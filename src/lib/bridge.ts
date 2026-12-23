@@ -58,6 +58,8 @@ export interface BridgeHolding {
 }
 
 export interface BridgeIncome {
+  /** General inflation: pensions are level in rupees, so they lose value each year. Absent ⇒ 0. */
+  inflationRate?: number;
   /** Annual rental income, post-tax (constant through retirement). */
   rentalAnnualPostTax: number;
   /** Annual EPS pension, post-tax (begins at `epsStartAge`). */
@@ -461,8 +463,15 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
 
   function incomeAtAge(age: number, npsStreams: AnnuityStream[]): number {
     let income = input.income.rentalAnnualPostTax;
-    for (const s of npsStreams) if (age >= s.startAge) income += s.annualPostTax;
-    if (age >= input.income.epsStartAge) income += input.income.epsAnnualPostTax;
+    // Today's rupees: the annuity is fixed from its start, the EPS amount is a future rupee figure.
+    const keeps = (years: number) =>
+      Math.pow(1 + (input.income.inflationRate ?? 0), -Math.max(0, years));
+    for (const s of npsStreams) {
+      if (age >= s.startAge) income += s.annualPostTax * keeps(age - s.startAge);
+    }
+    if (age >= input.income.epsStartAge) {
+      income += input.income.epsAnnualPostTax * keeps(age - input.anchorAge);
+    }
     return income;
   }
 

@@ -512,7 +512,9 @@ export function applyQuickAnswers(
   }
   const hasEpf = answers.hasEpf !== false;
   if (sip > 0) {
-    const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.monthlyContribution, hasEpf);
+    // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
+    // then stays out of the corpus (gh #244).
+    const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.annualSavings / 12, hasEpf);
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = solved.value;
   } else if (n(answers.income) > 0) {

@@ -5,6 +5,7 @@ import {
   postTaxAnnuityIncome,
   calculateHouseholdNps,
   npsLumpSumTax,
+  levelPensionRealFactor,
   NPS_FULL_WITHDRAWAL_THRESHOLD,
   NPS_EARLY_EXIT_THRESHOLD,
 } from "./nps-withdrawal";
@@ -152,5 +153,13 @@ describe("suggestNpsCap", () => {
     const rich = suggestNpsCap(0, 2_400_000).suggestedCap; // (2,400,000*5)/0.6 = 20,000,000
     expect(lean).toBe(5_000_000);
     expect(rich).toBe(20_000_000);
+  });
+});
+
+describe("levelPensionRealFactor — a fixed pension loses value to inflation", () => {
+  it("is 1 without inflation and the mean discount with it", () => {
+    expect(levelPensionRealFactor(0, 30)).toBe(1);
+    expect(levelPensionRealFactor(0.06, 1)).toBe(1);
+    expect(levelPensionRealFactor(0.06, 35)).toBeCloseTo(0.439, 3);
   });
 });

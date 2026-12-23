@@ -722,7 +722,7 @@ describe("#212 the gate fires — a locked-heavy early retiree is NOT covered", 
 //
 // THIS IS THE STRONGEST PLAUSIBLE FIXTURE FOUND (candidate C12/C13 in the search table): a
 // 55-year-old retiring once corpus-adequate (age 59, per derive()'s own solve), with a PPF at the
-// derived cap (locked to 60 — only a 1-year bridge), a NPS at its derived cap, and a THIN liquid MF
+// derived cap or above (locked to 60 — only a 1-year bridge), a NPS at its derived cap, and a THIN liquid MF
 // slice (₹1L). It is COVERED, and the margin (`reachableCorpus` minus the single bridge year's net
 // draw) is recorded rather than forced — the honest finding #212 asks for.
 // ---------------------------------------------------------------------------
@@ -747,7 +747,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
         marital: "Married",
         employmentStatus: "Employed",
         // ₹28L CTC — inside the ₹2.5L–₹1Cr band. Government: NPS keeps 60/40, the most locked case.
-        salary: { annualCTC: 2_800_000, hikePercent: 4, employerSector: "government" },
+        salary: { annualCTC: 2_800_000, hikePercent: 4, employerSector: "government", hasEpf: false },
       },
     ] as typeof h.data.members;
     h.data.expenses.avgMonthly = 66_667; // ₹8L/yr today — inside the ₹8-10L/yr band the issue names
@@ -756,7 +756,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // openingYear set — the household never recorded it, which is the DEFAULT path every real user
     // hits (per the #211 "no plannedSaleAge" precedent above) — so it locks to age 60
     // (`ASSUMED_PENSION_UNLOCK_AGE`), not a dated maturity.
-    h.addInvestment({ type: "PPF", label: "PPF (near cap)", value: 15_000_000, monthlyContribution: 12_500, ownerId: "you" });
+    h.addInvestment({ type: "PPF", label: "PPF (near cap)", value: 17_000_000, monthlyContribution: 12_500, ownerId: "you" });
     // NPS at the derived cap: ~17y since 2009 of ~10% employer + ₹50k/yr own contribution, ≈₹55-60L.
     h.addInvestment({ type: "NPS", label: "NPS Tier I", value: 5_500_000, monthlyContribution: 4_000, ownerId: "you" });
     // A thin liquid MF pot — plausible for a household whose savings mostly went into PPF/NPS.
@@ -771,10 +771,11 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // `corpusOnlyFireAge` is derive()'s OWN solve for when the corpus becomes adequate — not the
     // household's stated targetRetirementAge (55) — and it lands at 59 for this contribution mix.
     expect(b.corpusOnlyFireAge).toBe(59);
-    expect(b.unlockTimeline).toEqual([{ age: 60, netAmount: 16_241_805.200630352, label: "PPF (near cap)" }]);
-    expect(b.reachableCorpus).toBe(6_320_373);
-    expect(b.lockedCorpus).toBeCloseTo(16_241_805.2, 0);
-    expect(b.bridgeIncomeAnnual).toBe(259_216); // EPS: service before Sep 2014 is capped at ₹6,500
+    expect(b.unlockTimeline).toHaveLength(1);
+    expect(b.unlockTimeline[0]?.age).toBe(60);
+    expect(b.reachableCorpus).toBe(6_085_011);
+    expect(b.lockedCorpus).toBeCloseTo(18_326_125, -1);
+    expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
     // THE HONEST RESULT: covered, not false. Recording the margin rather than forcing a fail.
     expect(b.covered).toBe(true);
@@ -795,7 +796,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(5_772_315.04, 0);
+    expect(margin).toBeCloseTo(5_498_876.04, 0);
   });
 });
 

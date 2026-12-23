@@ -245,8 +245,8 @@ export function inflationRoute(inv: Investment): InflationRoute {
  * Phase 0 seam is in place and Phase 2 only swaps the stub bodies.
  */
 export function accumulationRule(inv: Investment): AccumulationRule {
-  // A3 (#7) EPF boundary: the engine does NOT derive contributions or split the
-  // 12% employer share into EPF (3.67%) and EPS (8.33%). For EPF_VPF the holding's
+  // A3 (#7) EPF boundary. The EPS share of employer contributions is taken off the corpus
+  // inflow by `withoutEpsShare` (eps-pension.ts, gh #244). For EPF_VPF the holding's
   // `value` is the USER-SUPPLIED EPF balance and is treated as the EPF corpus
   // as-is — it EXCLUDES the EPS pension portion. Do not assume a derived
   // accumulation here; corpus is entered, not computed (see EpfVpfThresholdCard).

@@ -14,11 +14,13 @@ import { describe, it, expect } from "vitest";
 import {
   calculateEpsPension,
   deriveEpsPensionForMember,
+  epsShareAnnualFor,
+  withoutEpsShare,
   EPS_WAGE_CEILING,
   EPS_NORMAL_START_AGE,
   EPS_MIN_SERVICE_FOR_PENSION,
 } from "./eps-pension";
-import type { Member } from "@/types/household";
+import type { Investment, Member } from "@/types/household";
 
 /** All service after 17 Sep 2026 — one ceiling (₹25,000), so the formula reads plainly. */
 const AFTER = new Date("2027-01-01");
@@ -196,4 +198,34 @@ it("an unreadable date of birth does not give the whole career the highest ceili
     new Date("2026-12-23"),
   );
   expect(r!.pensionableSalaryUsed).toBeLessThan(15_001);
+});
+
+describe("the EPS share of the employer's PF never reaches the EPF balance (gh #244)", () => {
+  const member = (basicAnnual: number, hasEpf?: boolean) =>
+    ({
+      id: "m",
+      name: "A",
+      role: "ADULT",
+      dateOfBirth: "1996-01-01",
+      salary: { annualCTC: 3_000_000, hikePercent: 8, basicAnnual, hasEpf },
+    }) as Member;
+  const row = (id: string, monthlyContribution: number) =>
+    ({ id, type: "EPF_VPF", ownerId: "m", value: 0, monthlyContribution }) as Investment;
+
+  it("is 8.33% of basic, capped at the ₹25,000 wage ceiling", () => {
+    expect(epsShareAnnualFor(member(120_000))).toBeCloseTo(9_996);
+    expect(epsShareAnnualFor(member(1_200_000))).toBeCloseTo(24_990);
+    expect(epsShareAnnualFor(member(1_200_000, false))).toBe(0);
+  });
+
+  it("comes off one EPF row once, and leaves the stored row alone", () => {
+    const rows = [row("a", 24_000), row("b", 5_000)];
+    const out = withoutEpsShare(rows, [member(1_200_000)]);
+    expect(out.map((r) => r.monthlyContribution)).toEqual([24_000 - 2_083, 5_000]);
+    expect(rows[0]?.monthlyContribution).toBe(24_000);
+  });
+
+  it("no EPF means no EPS pension either", () => {
+    expect(deriveEpsPensionForMember(member(1_200_000, false))).toBeNull();
+  });
 });

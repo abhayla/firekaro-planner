@@ -154,6 +154,8 @@ export interface SurplusPathInput {
   annualExpenses0: number;
   /** REAL annual expense drift (creep-adjusted basket deflated at general CPI). */
   realExpenseDrift: number;
+  /** PF paid out of salary that never reaches the corpus (the EPS pension share, gh #244). */
+  annualNonCorpusPf?: number;
 }
 
 /**
@@ -169,6 +171,6 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
   const income = householdRealIncomeAt(input.paths, t) + input.nonSalaryIncome0;
   const tax = income * input.effectiveTaxRate0;
   const expense = input.annualExpenses0 * Math.pow(1 + input.realExpenseDrift, t);
-  const surplus = income - tax - expense;
+  const surplus = income - tax - expense - (input.annualNonCorpusPf ?? 0);
   return Number.isFinite(surplus) ? surplus : 0;
 }

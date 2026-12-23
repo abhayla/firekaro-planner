@@ -157,6 +157,19 @@ export function npsLumpSumTax(
 }
 
 /**
+ * Average purchasing power, over `years` of retirement, of a pension that stays the same in
+ * rupees: the mean of 1/(1+inflation)^t. Multiply a level pension by this to state it in the
+ * money of its first year.
+ */
+export function levelPensionRealFactor(inflation: number, years: number): number {
+  const n = Math.max(1, Math.round(Number.isFinite(years) ? years : 1));
+  const i = Number.isFinite(inflation) ? Math.max(0, inflation) : 0;
+  let sum = 0;
+  for (let t = 0; t < n; t++) sum += Math.pow(1 + i, -t);
+  return sum / n;
+}
+
+/**
  * Post-tax annual annuity income — the NPS annuity is slab-taxable
  * (see {@link NpsWithdrawalSplit.annuityIncomeTaxable}). Returns the gross
  * annuity net of the retiree's marginal slab rate, so consumers that offset

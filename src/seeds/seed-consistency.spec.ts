@@ -13,6 +13,7 @@
  * Plus a soft "compelling + realistic accumulator" check (savings rate, FIRE
  * horizon) so the demo personas stay aspirational but plausible.
  */
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -114,7 +115,9 @@ describe("seed-persona financial consistency (#12)", () => {
       const a = useAssumptionsStore();
       persona.load(h, a);
       const k = derive(h.data, a.values, WHOLE_HOUSEHOLD, { currentYear: PINNED_CURRENT_YEAR });
-      expect(k.monthlyContribution).toBe(Math.round(k.annualSavings / 12));
+      // The EPS share of the employer's PF buys a pension, not corpus (gh #244).
+      const eps = h.data.members.reduce((s, m) => s + epsShareAnnualFor(m), 0);
+      expect(k.monthlyContribution).toBe(Math.round((k.annualSavings - eps) / 12));
     });
 
     it(`${persona.name}: marks profile + wizard complete (routes to the dashboard, not the wizard)`, () => {

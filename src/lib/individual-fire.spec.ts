@@ -248,12 +248,12 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
       // a large income vs small leftover), abhay 52→55 (now carries madhu's ₹9.6L/yr shortfall).
       // #232 round 2: the member age now rounds UP like the household (anchor + ceil(years)), not to
       // nearest. Each lock can only move later by <= 1: abhay 55->56, ravi 63->64; the other seven
-      // (rohit 43, priya 53, vikram 45, aanya 61, ashwin 45, madhu/lakshmi unreachable) did not move.
-      ["sharmas", loadSeedPersona as never, [["rohit", 43], ["priya", 53]]],
-      ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 61]]],
+      // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, madhu/lakshmi unreachable) did not move.
+      ["sharmas", loadSeedPersona as never, [["rohit", 43], ["priya", 54]]],
+      ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 62]]],
       ["iyers", loadIyersSeed as never, [["ashwin", 45], ["lakshmi", null]]],
       ["mauryas", loadMauryasSeed as never, [["abhay", 56], ["madhu", null]]],
-      ["ravi", loadRaviSeed as never, [["ravi", 64]]],
+      ["ravi", loadRaviSeed as never, [["ravi", 65]]],
     ];
     for (const [seed, load, rows] of seeds) {
       setActivePinia(createPinia());

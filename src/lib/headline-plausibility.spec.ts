@@ -952,11 +952,11 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
   //            15,10,982 -> 15,40,809 (+29,827). Madhu (non-earning) co-owns the Joint rental + FD;
   //            her half is now taxed on HER return (below the exemption) instead of Abhay's 30% slab.
   const SAVINGS_BASELINE: Record<string, { annualSavings: number; monthlyContribution: number }> = {
-    sharmas: { annualSavings: 2_376_444, monthlyContribution: 198_037 },
-    iyers: { annualSavings: 1_725_208, monthlyContribution: 143_767 },
-    mehtas: { annualSavings: 3_407_804, monthlyContribution: 283_984 },
+    sharmas: { annualSavings: 2_376_444, monthlyContribution: 193_872 },
+    iyers: { annualSavings: 1_725_208, monthlyContribution: 139_602 },
+    mehtas: { annualSavings: 3_407_804, monthlyContribution: 279_819 },
     // #87 round 3: Madhu's Joint share is clubbed to Abhay (§64(1)(iv)) — tax +₹29,827, savings −₹29,827.
-    mauryas: { annualSavings: 1_510_982, monthlyContribution: 125_915 },
+    mauryas: { annualSavings: 1_510_982, monthlyContribution: 123_833 },
   };
 
   for (const persona of PERSONAS) {
@@ -1038,8 +1038,9 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
     const postTaxGross = k.annualIncome.total - k.annualTax;
     expect(k.monthlyTakeHome * 12).toBeLessThan(postTaxGross);
     expect(k.monthlyTakeHome * 12).toBeGreaterThan(0.8 * postTaxGross);
-    // Zero tax at ₹3L, so the whole gap is PF + professional tax — and savings is untouched.
+    // Zero tax at ₹3L, so the whole gap is PF + professional tax. Savings are untouched; the
+    // corpus gets less than savings by the ₹12,495 EPS share (gh #244).
     expect(Math.round(k.annualSavings)).toBe(50_004);
-    expect(Math.round(k.monthlyContribution)).toBe(4_167);
+    expect(Math.round(k.monthlyContribution)).toBe(3_126);
   });
 });
