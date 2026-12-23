@@ -358,19 +358,18 @@ function saveEdit() {
               <div class="text-body-2 mb-1">
                 What does the pension (EPS) column in your EPF passbook show?
               </div>
-              <v-btn-toggle
+              <v-radio-group
                 v-model="editing.epsMembership"
-                mandatory
                 density="compact"
                 color="primary"
-                class="flex-wrap h-auto"
+                hide-details
                 data-testid="salary-eps-membership"
               >
-                <v-btn value="before2026" data-testid="salary-eps-before2026">Since before Sep 2026</v-btn>
-                <v-btn value="from2026" data-testid="salary-eps-from2026">Only from Sep 2026</v-btn>
-                <v-btn value="never" data-testid="salary-eps-never">Nothing</v-btn>
-                <v-btn value="unsure" data-testid="salary-eps-unsure">Not sure</v-btn>
-              </v-btn-toggle>
+                <v-radio value="before2026" label="Contributions since before September 2026" data-testid="salary-eps-before2026" />
+                <v-radio value="from2026" label="Contributions only from September 2026" data-testid="salary-eps-from2026" />
+                <v-radio value="never" label="No pension contributions" data-testid="salary-eps-never" />
+                <v-radio value="unsure" label="Not sure" data-testid="salary-eps-unsure" />
+              </v-radio-group>
               <div class="text-caption text-medium-emphasis">
                 {{
                   editingBasicMonthly > EPS_WAGE_CEILING
