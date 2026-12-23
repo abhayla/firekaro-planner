@@ -532,7 +532,12 @@ export function applyQuickAnswers(
     solvedContributionMonthly = 0;
   }
   if (salaryAnnualCTC > 0) {
-    self.salary = { annualCTC: salaryAnnualCTC, hikePercent: 0, hasEpf };
+    self.salary = {
+      annualCTC: salaryAnnualCTC,
+      hikePercent: 0,
+      hasEpf,
+      epsMembership: answers.epsMembership,
+    };
     const epf = autoEpfInvestment(self, hasEpf);
     if (epf) {
       hh.investments = hh.investments.filter((i) => i.id !== epf.id);
@@ -622,6 +627,7 @@ export function quickAnswersFromHousehold(
     // wrongly say "yes"). Prefer the persisted flag; fall back to row presence for a household
     // saved before this field existed.
     hasEpf: self.salary?.hasEpf ?? Boolean(epf),
+    epsMembership: self.salary?.epsMembership,
     // gh #169 — the total the user typed on card 4 is the equity line plus its own debt line back
     // out; the share is read from self's split (both adults are asked the SAME question, so the
     // ratio the store already applied to self is definitional for the card, not re-derived per

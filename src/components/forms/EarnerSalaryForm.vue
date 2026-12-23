@@ -13,7 +13,7 @@ import {
   salaryEditPercents,
 } from "@/lib/salary-percent";
 import { previewEarnerTakeHome } from "@/lib/tax-deductions";
-import { EPS_PREVIOUS_WAGE_CEILING } from "@/lib/eps-pension";
+import { EPS_PREVIOUS_WAGE_CEILING, EPS_WAGE_CEILING, epsStatus } from "@/lib/eps-pension";
 import { resolveBasicAnnual } from "@/lib/salary-cash";
 import type { Member } from "@/types/household";
 
@@ -81,7 +81,7 @@ const takeHome = computed(() =>
 // Law-grounded defaults prefill for a BRAND-NEW entry only; an existing record derives its
 // percentages from the stored ₹ amounts (absent → 0%, never resurrected to a default) —
 // salary-percent.ts owns the defaults + conversion and documents the why.
-const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean; epsMember: "yes" | "no" | "unsure" } | null>(null);
+const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean; epsMembership: NonNullable<Member["salary"]>["epsMembership"] | "unsure" } | null>(null);
 const showEdit = computed({
   get: () => !!editing.value,
   set: (v) => { if (!v) editing.value = null; },
@@ -96,9 +96,7 @@ function startEdit() {
     employerNpsPercent: pct.employerNpsPercent,
     employerSector: props.earner.salary?.employerSector ?? "private",
     hasEpf: props.earner.salary?.hasEpf ?? true,
-    epsMember: ({ true: "yes", false: "no", undefined: "unsure" } as const)[
-      `${props.earner.salary?.epsMember}`
-    ],
+    epsMembership: props.earner.salary?.epsMembership ?? "unsure",
   };
 }
 
@@ -129,16 +127,17 @@ const editingNpsAnnual = computed(() =>
 );
 
 // Pay at or below the old ceiling settles EPS membership, so the question is hidden.
-const askEpsMember = computed(
+const editingBasicMonthly = computed(
   () =>
-    !!editing.value?.hasEpf &&
     resolveBasicAnnual({
-      annualCTC: Number(editing.value.annualCTC) || 0,
+      annualCTC: Number(editing.value?.annualCTC) || 0,
       basicAnnual: editingBasicAnnual.value,
-    }) /
-      12 >
-      EPS_PREVIOUS_WAGE_CEILING,
+    }) / 12,
 );
+const askEpsMembership = computed(
+  () => !!editing.value?.hasEpf && editingBasicMonthly.value > EPS_PREVIOUS_WAGE_CEILING,
+);
+const epsUnanswered = computed(() => epsStatus(props.earner) === "unknown");
 
 // Q5 (v3) — reactive validation for salary edit dialog.
 const positiveCTCRules = [(v: number) => (v > 0) || "CTC must be > 0"];
@@ -183,8 +182,8 @@ function saveEdit() {
       employerNpsAnnual: editingNpsAnnual.value > 0 ? editingNpsAnnual.value : undefined,
       employerSector: editing.value.employerSector,
       hasEpf: editing.value.hasEpf,
-      epsMember:
-        editing.value.epsMember === "unsure" ? undefined : editing.value.epsMember === "yes",
+      epsMembership:
+        editing.value.epsMembership === "unsure" ? undefined : editing.value.epsMembership,
     },
   });
   editing.value = null;
@@ -193,6 +192,14 @@ function saveEdit() {
 
 <template>
   <v-card variant="outlined" class="pa-3 mb-2">
+    <v-row v-if="epsUnanswered" dense>
+      <v-col cols="12">
+        <v-alert type="info" variant="tonal" density="compact" data-testid="eps-unanswered">
+          Your plan counts no EPS pension for {{ earner.name }} yet.
+          <v-btn variant="text" size="small" @click="startEdit">Answer one question</v-btn>
+        </v-alert>
+      </v-col>
+    </v-row>
     <v-row dense align="center">
       <v-col cols="12" md="3">
         <div class="text-subtitle-2">{{ earner.name }}</div>
@@ -347,26 +354,29 @@ function saveEdit() {
                 <v-btn :value="false" data-testid="salary-has-epf-no">No</v-btn>
               </v-btn-toggle>
             </v-col>
-            <v-col v-if="askEpsMember" cols="12">
-              <div class="d-flex align-center justify-space-between flex-wrap ga-2">
-                <span class="text-body-2">
-                  Did your EPF passbook show pension (EPS) contributions before September 2026?
-                </span>
-                <v-btn-toggle
-                  v-model="editing.epsMember"
-                  mandatory
-                  density="compact"
-                  color="primary"
-                  data-testid="salary-eps-member"
-                >
-                  <v-btn value="yes" data-testid="salary-eps-member-yes">Yes</v-btn>
-                  <v-btn value="no" data-testid="salary-eps-member-no">No</v-btn>
-                  <v-btn value="unsure" data-testid="salary-eps-member-unsure">Not sure</v-btn>
-                </v-btn-toggle>
+            <v-col v-if="askEpsMembership" cols="12">
+              <div class="text-body-2 mb-1">
+                What does the pension (EPS) column in your EPF passbook show?
               </div>
+              <v-btn-toggle
+                v-model="editing.epsMembership"
+                mandatory
+                density="compact"
+                color="primary"
+                class="flex-wrap h-auto"
+                data-testid="salary-eps-membership"
+              >
+                <v-btn value="before2026" data-testid="salary-eps-before2026">Since before Sep 2026</v-btn>
+                <v-btn value="from2026" data-testid="salary-eps-from2026">Only from Sep 2026</v-btn>
+                <v-btn value="never" data-testid="salary-eps-never">Nothing</v-btn>
+                <v-btn value="unsure" data-testid="salary-eps-unsure">Not sure</v-btn>
+              </v-btn-toggle>
               <div class="text-caption text-medium-emphasis">
-                Check the pension column in your EPFO passbook. Until you answer, your plan does not
-                count on an EPS pension you may not have.
+                {{
+                  editingBasicMonthly > EPS_WAGE_CEILING
+                    ? "Until you answer, your plan counts no EPS pension."
+                    : "Until you answer, your plan counts an EPS pension from September 2026 only."
+                }}
               </div>
             </v-col>
           </v-row>

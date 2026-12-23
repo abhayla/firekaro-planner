@@ -181,7 +181,7 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
  * Who is in EPS (EPS 2026 para 7(1), clause (iii) added by G.S.R. 847(E), 25 Sep 2026:
  * https://www.staffnews.in/wp-content/uploads/2026/09/276595.pdf, a copy of the gazette).
  *  - "full": pension for the whole career.
- *  - "from2026": an EPF member on pay within ₹25,000 who was not shown to be in EPS before.
+ *  - "from2026": joined through the widening, whatever the pay is now.
  *  - "unknown": pay above ₹25,000 and unanswered. Counts neither a pension nor the pension
  *    share as corpus, so the plan is never too early.
  *  - "none": no EPF, or above the ceiling and not a member.
@@ -189,11 +189,13 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
 export function epsStatus(member: Member): "full" | "from2026" | "unknown" | "none" {
   const salary = member.salary;
   if (member.role !== "ADULT" || !salary?.annualCTC || salary.hasEpf === false) return "none";
-  if (salary.epsMember === true) return "full";
+  if (salary.epsMembership === "before2026") return "full";
+  if (salary.epsMembership === "from2026") return "from2026";
+  const never = salary.epsMembership === "never";
   const basicMonthly = resolveBasicAnnual(salary) / 12;
-  if (basicMonthly <= EPS_PREVIOUS_WAGE_CEILING) return "full";
+  if (basicMonthly <= EPS_PREVIOUS_WAGE_CEILING && !never) return "full";
   if (basicMonthly <= EPS_WAGE_CEILING) return "from2026";
-  return salary.epsMember === false ? "none" : "unknown";
+  return never ? "none" : "unknown";
 }
 
 /**

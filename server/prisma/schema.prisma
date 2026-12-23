@@ -158,7 +158,7 @@ model Member {
   salaryBasicAnnual       Float? // Basic+DA, caps 80CCD(2) at 10%/14% (gh-issue #3)
   salaryEmployerSector    String? // "private" | "government" — govt gets 14% OLD ceiling (gh-issue #4)
   salaryHasEpf            Boolean? // #223 — does this salary have EPF (PF deducted)? Nullable ⇒ absent = true (most salaried members are EPF-covered); false ⇒ autoFlowSalaryToEPF creates/keeps no row for this member.
-  salaryEpsMember         Boolean? // EPS passbook answer; NULL = not answered (src/lib/eps-pension.ts epsStatus)
+  salaryEpsMembership     String? // "before2026" | "from2026" | "never"; NULL = not answered (epsStatus)
 
   // Q2.1 onboarding fields.
   city             String  @default("Metro")

@@ -48,13 +48,15 @@ describe("household-repo — rowToMember / memberToRow round-trip (#223 salary.h
   });
 
   it("the EPS passbook answer round-trips, and no answer stays NULL", () => {
-    for (const epsMember of [true, false, undefined]) {
+    for (const epsMembership of ["before2026", "from2026", "never", undefined] as const) {
       const row = memberToRow(
-        makeMember({ salary: { annualCTC: 30_00_000, hikePercent: 0, epsMember } }),
+        makeMember({ salary: { annualCTC: 30_00_000, hikePercent: 0, epsMembership } }),
         "user-1",
       );
-      expect(row.salaryEpsMember).toBe(epsMember ?? null);
-      expect(rowToMember(row as Parameters<typeof rowToMember>[0]).salary?.epsMember).toBe(epsMember);
+      expect(row.salaryEpsMembership).toBe(epsMembership ?? null);
+      expect(rowToMember(row as Parameters<typeof rowToMember>[0]).salary?.epsMembership).toBe(
+        epsMembership,
+      );
     }
   });
 
