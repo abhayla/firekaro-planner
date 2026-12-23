@@ -121,8 +121,8 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
       asOf,
     );
     // basic ₹1.2L/yr = ₹10k/mo: above the ₹6,500 cap to 2014, under the later caps.
-    expect(r!.pensionableSalaryUsed).toBeGreaterThan(6_500);
-    expect(r!.pensionableSalaryUsed).toBeLessThan(10_000);
+    // (6,500 × 7.67y + 10,000 × 21.33y) / 29y
+    expect(r!.pensionableSalaryUsed).toBeCloseTo(9_075, -2);
   });
 
   it("discloses to an early retiree that EPS only begins at 58 (can't fund FIRE→58)", () => {
@@ -181,4 +181,19 @@ describe("EPS wage ceiling is applied pro rata by service period", () => {
     } as Member);
     expect(r!.pensionableSalaryUsed).toBe(12_000);
   });
+});
+
+it("an unreadable date of birth does not give the whole career the highest ceiling", () => {
+  const r = deriveEpsPensionForMember(
+    {
+      id: "m",
+      name: "A",
+      role: "ADULT",
+      dateOfBirth: "",
+      targetRetirementAge: 50,
+      salary: { annualCTC: 3_000_000, hikePercent: 8 },
+    } as Member,
+    new Date("2026-12-23"),
+  );
+  expect(r!.pensionableSalaryUsed).toBeLessThan(15_001);
 });

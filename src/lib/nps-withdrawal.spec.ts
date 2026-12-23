@@ -88,6 +88,20 @@ describe("calculateHouseholdNps — limits are per subscriber", () => {
   });
 });
 
+describe("calculateHouseholdNps — exit type is per owner", () => {
+  it("uses each owner's own exit type", () => {
+    const r = calculateHouseholdNps(
+      [
+        { ownerId: "a", value: 1_000_000 },
+        { ownerId: "b", value: 1_000_000 },
+      ],
+      () => "private",
+      (id) => (id === "a" ? "early" : "normal"),
+    );
+    expect(r.annuityCorpus).toBe(800_000 + 200_000);
+  });
+});
+
 describe("npsLumpSumTax", () => {
   it("is zero with nothing taxable", () => {
     expect(npsLumpSumTax(0, 0.3, "2026-27")).toBe(0);

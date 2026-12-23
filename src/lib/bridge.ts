@@ -377,10 +377,27 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
     // Shared ₹1.25L equity LTCG exemption, threaded across holdings (not per-asset).
     let equityExemptionRemaining = LTCG_LISTED_EXEMPTION;
 
-    for (const { asset, ownerDob, npsSector } of input.holdings) {
+    // NPS limits are per subscriber, so one owner's NPS rows are added up before the split.
+    const projectedHoldings: (BridgeHolding & { projectedValue: number })[] = [];
+    for (const h of input.holdings) {
+      const value = projectedValueOf(h.asset, retAge);
+      const same =
+        h.asset.type === "NPS"
+          ? projectedHoldings.find(
+              (p) => p.asset.type === "NPS" && p.asset.ownerId === h.asset.ownerId,
+            )
+          : undefined;
+      if (same) {
+        same.projectedValue += value;
+        same.asset = { ...same.asset, value: same.asset.value + h.asset.value };
+      } else {
+        projectedHoldings.push({ ...h, projectedValue: value });
+      }
+    }
+
+    for (const { asset, ownerDob, npsSector, projectedValue } of projectedHoldings) {
       // #212: project the holding's value to the retirement age by its OWN instrument rule
       // (falling back to the uniform `corpusScale` only when no projection was supplied).
-      const projectedValue = projectedValueOf(asset, retAge);
       const projected: Investment =
         projectedValue === asset.value ? asset : { ...asset, value: projectedValue };
       const acc = accessibleAtAge(projected, retAge, ownerDob, asOf, npsSector);

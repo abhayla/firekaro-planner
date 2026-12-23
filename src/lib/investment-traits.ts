@@ -30,7 +30,7 @@ export type Liquidity = "liquid" | "moderate" | "illiquid";
 /**
  * Indian tax-treatment buckets (audit Entries #14-#20):
  *   - EEE: Exempt-Exempt-Exempt (PPF, EPF/VPF under threshold, Sukanya).
- *   - EET: Exempt-Exempt-Taxed (NPS 40% annuity portion at exit slab).
+ *   - EET: Exempt-Exempt-Taxed (NPS annuity and lump above 60% at slab).
  *   - ETT: Exempt-Taxed-Taxed (rare — interest accrual taxed plus exit).
  *   - slab: Treated as ordinary income at user's slab (FD interest, savings
  *           interest, Crypto, debt MF post-2023, rental income).

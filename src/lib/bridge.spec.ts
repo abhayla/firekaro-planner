@@ -148,6 +148,16 @@ describe("computeBridgeCoverage — bridge income shortens / closes the gap", ()
   });
 });
 
+describe("computeBridgeCoverage — NPS limits are per subscriber", () => {
+  it("two ₹4L NPS rows of one owner are one ₹8L balance on early exit (above ₹5L)", () => {
+    const run = (holdings: ReturnType<typeof holding>[]) =>
+      computeBridgeCoverage(baseInput({ holdings, retirementAge: 47 })).reachableCorpus;
+    expect(run([holding("NPS", 400_000), holding("NPS", 400_000)])).toBe(
+      run([holding("NPS", 800_000)]),
+    );
+  });
+});
+
 describe("computeBridgeCoverage — NPS early exit strands money in an annuity", () => {
   it("a large NPS on an early exit → most locked into an annuity income stream, not a lump", () => {
     const r = computeBridgeCoverage(

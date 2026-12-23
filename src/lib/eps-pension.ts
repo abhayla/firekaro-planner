@@ -193,9 +193,14 @@ export function deriveEpsPensionForMember(
   const basicAnnual = basicForNpsCap(member.salary);
   const monthlyPensionableSalary = basicAnnual > 0 ? basicAnnual / 12 : undefined;
 
+  // Unreadable DOB ⇒ assume the service is already behind them (the older, lower ceilings)
+  // rather than all ahead at the highest one.
   const born = new Date(member.dateOfBirth);
-  const serviceStart = Number.isFinite(born.getTime()) ? born : new Date(asOf);
-  serviceStart.setFullYear(serviceStart.getFullYear() + ASSUMED_CAREER_START_AGE);
+  const known = Number.isFinite(born.getTime());
+  const serviceStart = known ? born : new Date(asOf);
+  serviceStart.setFullYear(
+    serviceStart.getFullYear() + (known ? ASSUMED_CAREER_START_AGE : -serviceYears),
+  );
 
   const result = calculateEpsPension({ serviceYears, serviceStart, monthlyPensionableSalary });
 

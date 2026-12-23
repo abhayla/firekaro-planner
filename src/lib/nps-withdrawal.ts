@@ -116,12 +116,16 @@ export function calculateNpsWithdrawal(input: NpsWithdrawalInput): NpsWithdrawal
 export function calculateHouseholdNps(
   holdings: readonly { ownerId: string; value: number }[],
   sectorOf: (ownerId: string) => NpsSector | undefined,
-  exitType: "normal" | "early" = "normal",
+  exitTypeOf: (ownerId: string) => "normal" | "early" = () => "normal",
 ): NpsWithdrawalSplit {
   const byOwner = new Map<string, number>();
   for (const h of holdings) byOwner.set(h.ownerId, (byOwner.get(h.ownerId) ?? 0) + h.value);
   const splits = [...byOwner].map(([ownerId, totalCorpus]) =>
-    calculateNpsWithdrawal({ totalCorpus, exitType, sector: sectorOf(ownerId) }),
+    calculateNpsWithdrawal({
+      totalCorpus,
+      exitType: exitTypeOf(ownerId),
+      sector: sectorOf(ownerId),
+    }),
   );
   const sum = (pick: (s: NpsWithdrawalSplit) => number) =>
     splits.reduce((total, s) => total + pick(s), 0);
@@ -137,8 +141,8 @@ export function calculateHouseholdNps(
 }
 
 /**
- * Estimated tax on the taxable part of the lump sum. Planning estimate, leaning
- * high: the larger of (a) the new-regime slab tax on that amount and (b) that
+ * Estimated tax on the taxable part of the lump sum. A planning estimate: the
+ * larger of (a) the new-regime slab tax on that amount and (b) that
  * amount at the household's marginal rate. No rebate, cess or surcharge.
  */
 export function npsLumpSumTax(

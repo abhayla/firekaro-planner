@@ -56,7 +56,10 @@ const split = computed(() =>
   calculateHouseholdNps(
     projectedHoldings.value,
     (ownerId) => household.data.members.find((m) => m.id === ownerId)?.salary?.employerSector,
-    (household.earners[0]?.targetRetirementAge ?? 60) < 60 ? "early" : "normal",
+    (ownerId) =>
+      (household.data.members.find((m) => m.id === ownerId)?.targetRetirementAge ?? 60) < 60
+        ? "early"
+        : "normal",
   ),
 );
 
