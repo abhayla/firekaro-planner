@@ -18,7 +18,10 @@
  *       2015: https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=124740),
  *       ₹25,000 from 17 Sep 2026 (S.O. 5109(E), 17 Sep 2026:
  *       https://www.labour.gov.in/static/uploads/2026/09/2b0f1dbbd3769fc388416186ec145328.pdf).
- *     - pensionable service: contributory years, +2 bonus if service ≥ 20yr.
+ *     - pensionable service: years with contributions (EPS 2026 para 10(1)), so it ends when
+ *       work ends and stops at superannuation (58). The +2 year weightage needs BOTH
+ *       superannuating and 20 years (para 10(2)), so an early retiree never gets it.
+ *       https://egazette.gov.in/WriteReadData/2026/273951.pdf
  *     - ≥ 10 years' service required to draw a monthly pension at all (else a
  *       one-time withdrawal benefit, not modelled here).
  *     - ₹1,000/month statutory minimum.
@@ -62,6 +65,8 @@ export interface EpsPensionInput {
   monthlyPensionableSalary?: number;
   /** Contributory service in years (before the +2 bonus). */
   serviceYears: number;
+  /** Member works until superannuation (58). Required for the +2 year weightage. */
+  superannuates?: boolean;
   /** Date contributory service began — splits service across the ceiling periods. */
   serviceStart: Date;
   /** Pension start age (default 58). */
@@ -133,7 +138,8 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
   // The +2 weightage is added to the OLDEST period that has service (the lowest
   // ceiling) — the conservative reading.
   const slices = splitByCeiling(input.serviceStart, serviceYears).filter((s) => s.years > 0);
-  const bonus = serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? EPS_SERVICE_BONUS : 0;
+  const bonus =
+    input.superannuates && serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? EPS_SERVICE_BONUS : 0;
   if (bonus > 0 && slices[0]) slices[0] = { ...slices[0], years: slices[0].years + bonus };
   const salaryIn = (ceiling: number) =>
     input.higherPensionOpted
@@ -243,13 +249,23 @@ export function withoutEpsShare(
 export function deriveEpsPensionForMember(
   member: Member,
   asOf: Date = new Date(),
+  /** Years of work left (the derived FIRE age). Omitted ⇒ works to the target retirement age. */
+  yearsToExit?: number,
 ): EpsPensionResult | null {
   // gh #67: EPS is salaried-employment pension — gate on adult + actual salary (the labour-income
   // signal), not a manual earner flag. A non-adult / salary-less member has no EPS.
   const status = epsStatus(member);
   if (status === "none" || status === "unknown" || !member.salary) return null;
 
-  const retirementAge = member.targetRetirementAge ?? EPS_NORMAL_START_AGE;
+  const born = new Date(member.dateOfBirth);
+  const known = Number.isFinite(born.getTime());
+  const ageNow = (asOf.getTime() - born.getTime()) / MS_PER_YEAR;
+  const exitAge =
+    known && yearsToExit !== undefined && Number.isFinite(yearsToExit)
+      ? ageNow + Math.max(0, yearsToExit)
+      : (member.targetRetirementAge ?? EPS_NORMAL_START_AGE);
+  // Whole years only, and none after superannuation.
+  const retirementAge = Math.floor(Math.min(exitAge, EPS_NORMAL_START_AGE) + 1e-6);
   let serviceYears = Math.max(0, retirementAge - ASSUMED_CAREER_START_AGE);
 
   // Unrecorded basic ⇒ the LOWER (40%-of-CTC) fallback, so a low earner is not
@@ -259,8 +275,6 @@ export function deriveEpsPensionForMember(
 
   // Unreadable DOB ⇒ assume the service is already behind them (the older, lower ceilings)
   // rather than all ahead at the highest one.
-  const born = new Date(member.dateOfBirth);
-  const known = Number.isFinite(born.getTime());
   const serviceStart = known ? born : new Date(asOf);
   serviceStart.setFullYear(
     serviceStart.getFullYear() + (known ? ASSUMED_CAREER_START_AGE : -serviceYears),
@@ -274,7 +288,12 @@ export function deriveEpsPensionForMember(
     serviceStart.setTime(widened.getTime());
   }
 
-  const result = calculateEpsPension({ serviceYears, serviceStart, monthlyPensionableSalary });
+  const result = calculateEpsPension({
+    serviceYears,
+    serviceStart,
+    monthlyPensionableSalary,
+    superannuates: retirementAge >= EPS_NORMAL_START_AGE,
+  });
 
   // Disclose the service-derivation assumption (principle 1). The eligibility
   // caveat matters: a member who started their career LATER than 23 may have
@@ -286,7 +305,7 @@ export function deriveEpsPensionForMember(
     assumed:
       status === "from2026"
         ? `EPS service counted from 17 Sep 2026 only: ${serviceYears} years to age ${retirementAge}`
-        : `EPS service assumed at ${serviceYears} years (career start age ${ASSUMED_CAREER_START_AGE} → retire ${retirementAge})`,
+        : `EPS service assumed at ${serviceYears} years (career start age ${ASSUMED_CAREER_START_AGE} → work ends at ${retirementAge})`,
     why: "your exact EPS contributory service is not recorded, so it is estimated assuming a full career from age 23",
     impact:
       "a later actual career start means fewer service years — and below 10 years there is no monthly pension at all",

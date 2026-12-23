@@ -29,7 +29,7 @@ const AFTER = new Date("2027-01-01");
 describe("calculateEpsPension — the formula", () => {
   it("pension = capped salary × (service + 2yr bonus) / 70, starting at 58", () => {
     // 25 yrs service (≥20 → +2 = 27), salary above the ₹25k ceiling → capped.
-    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 50_000, serviceYears: 25 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 50_000, serviceYears: 25, superannuates: true });
     expect(r.pensionableSalaryUsed).toBe(EPS_WAGE_CEILING); // ₹25,000 cap binds
     expect(r.serviceYearsUsed).toBe(27); // 25 + 2 bonus
     expect(r.monthlyPension).toBe(Math.round((25_000 * 27) / 70)); // ₹9,643
@@ -47,6 +47,7 @@ describe("calculateEpsPension — the formula", () => {
     const r = calculateEpsPension({ serviceStart: AFTER, 
       monthlyPensionableSalary: 50_000,
       serviceYears: 25,
+      superannuates: true,
       higherPensionOpted: true,
     });
     expect(r.pensionableSalaryUsed).toBe(50_000); // ceiling does NOT bind
@@ -106,13 +107,13 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
   it("derives ~27 years of service (start 23 → retire 50) and discloses the career-start assumption", () => {
     const r = deriveEpsPensionForMember(earner(), asOf);
     expect(r).not.toBeNull();
-    // service = retire 50 − assumed career start 23 = 27 (≥20 → +2 bonus = 29)
-    expect(r!.serviceYearsUsed).toBe(29);
-    // 2009→2036: ~5.67y at ₹6,500 (+2 bonus), ~12.04y at ₹15,000, ~9.29y at ₹25,000.
-    expect(r!.monthlyPension).toBeGreaterThan(Math.round((15_000 * 29) / 70));
-    expect(r!.monthlyPension).toBeLessThan(Math.round((25_000 * 29) / 70));
+    // service = retire 50 − assumed career start 23 = 27; no bonus, they stop before 58.
+    expect(r!.serviceYearsUsed).toBe(27);
+    // 2009→2036: ~5.67y at ₹6,500, ~12.04y at ₹15,000, ~9.29y at ₹25,000.
+    expect(r!.monthlyPension).toBeGreaterThan(Math.round((15_000 * 27) / 70));
+    expect(r!.monthlyPension).toBeLessThan(Math.round((25_000 * 27) / 70));
     expect(r!.monthlyPension).toBeCloseTo(
-      (6_500 * 7.666 + 15_000 * 12.044 + 25_000 * 9.29) / 70,
+      (6_500 * 5.666 + 15_000 * 12.044 + 25_000 * 9.29) / 70,
       -2,
     );
     expect(r!.assumptions.some((a) => /career|start|23/i.test(a.assumed + a.why))).toBe(true);
@@ -124,8 +125,8 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
       asOf,
     );
     // basic ₹1.2L/yr = ₹10k/mo: above the ₹6,500 cap to 2014, under the later caps.
-    // (6,500 × 7.67y + 10,000 × 21.33y) / 29y
-    expect(r!.pensionableSalaryUsed).toBeCloseTo(9_075, -2);
+    // (6,500 × 5.67y + 10,000 × 21.33y) / 27y
+    expect(r!.pensionableSalaryUsed).toBeCloseTo(9_266, -2);
   });
 
   it("discloses to an early retiree that EPS only begins at 58 (can't fund FIRE→58)", () => {
@@ -169,8 +170,8 @@ describe("EPS wage ceiling is applied pro rata by service period", () => {
   });
 
   it("a career straddling 17 Sep 2026 is split, not moved wholly to ₹25,000", () => {
-    // 10 years either side of the change (+2 bonus on the older slice).
-    expect(pension("2016-09-17", 20)).toBeCloseTo((15_000 * 12 + 25_000 * 10) / 70, -1);
+    // 10 years either side of the change; no bonus without superannuation.
+    expect(pension("2016-09-17", 20)).toBeCloseTo((15_000 * 10 + 25_000 * 10) / 70, -1);
   });
 
   it("an unrecorded basic uses 40% of CTC, not the full ceiling", () => {
@@ -288,5 +289,27 @@ describe("EPS membership (G.S.R. 847(E), 25 Sep 2026)", () => {
     const none = member(60_000, "never");
     expect(deriveEpsPensionForMember(none)).toBeNull();
     expect(epsShareAnnualFor(none)).toBe(0);
+  });
+});
+
+describe("EPS service ends when work does (EPS 2026 para 10)", () => {
+  const asOf = new Date("2026-01-01");
+  const member = {
+    id: "m",
+    name: "A",
+    role: "ADULT",
+    dateOfBirth: "1986-01-01",
+    targetRetirementAge: 65,
+    salary: { annualCTC: 3_000_000, hikePercent: 8, epsMembership: "before2026" },
+  } as Member;
+
+  it("stops at the FIRE age, not the target retirement age", () => {
+    const r = deriveEpsPensionForMember(member, asOf, 5)!; // stops at 45
+    expect(r.serviceYearsUsed).toBe(22);
+  });
+
+  it("stops at 58 and gives the two extra years only then", () => {
+    expect(deriveEpsPensionForMember(member, asOf)!.serviceYearsUsed).toBe(37); // 35 + 2
+    expect(deriveEpsPensionForMember(member, asOf, 17)!.serviceYearsUsed).toBe(34); // stops at 57
   });
 });
