@@ -53,10 +53,16 @@ import {
   calculateHouseholdNps,
   npsLumpSumTax,
   postTaxAnnuityIncome,
+  levelPensionRealFactor,
 } from "@/lib/nps-withdrawal";
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
-import { deriveEpsPensionForMember, EPS_NORMAL_START_AGE } from "@/lib/eps-pension";
+import {
+  deriveEpsPensionForMember,
+  epsShareAnnualFor,
+  withoutEpsShare,
+  EPS_NORMAL_START_AGE,
+} from "@/lib/eps-pension";
 import { deriveGratuityForMember } from "@/lib/gratuity";
 import type { ReturnSchedule, ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver, scalarToSegments } from "@/lib/contribution-schedule";
@@ -578,7 +584,10 @@ export function derive(
     // early. SIPs are a subset of the surplus, never additive to it.
     // T-377: the solver replaces ONLY the corpus inflow — `annualSavings`/`savingsRate` keep
     // describing the household's real cashflow, so no display figure is silently rewritten.
-    const monthlyContribution = contributionOverride ?? Math.round(annualSavings / 12);
+    // gh #244: the EPS share of the employer's PF buys a pension, not corpus.
+    const annualEpsShare = scopeEarners.reduce((sum, m) => sum + epsShareAnnualFor(m), 0);
+    const monthlyContribution =
+      contributionOverride ?? Math.round(Math.max(0, annualSavings - annualEpsShare) / 12);
     // gh #218 — `monthlyTakeHome` is the CASH figure a user can recognise on a payslip: gross
     // minus the PF that leaves it, income tax and professional tax. It used to be `gross - tax`,
     // which for the salaried-accumulator persona overstated the bank credit by the whole PF
@@ -700,6 +709,7 @@ export function derive(
           effectiveTaxRate0,
           annualExpenses0: annualExpensesToday,
           realExpenseDrift,
+          annualNonCorpusPf: annualEpsShare,
         },
         yearIndex,
       );
@@ -717,7 +727,7 @@ export function derive(
       realIncomeScaleAt(paths, yearIndex);
 
     // Primary-residence exclusion (A20.2).
-    const fireCorpusInvestments = scopeInvestments.filter(
+    const fireCorpusInvestments = withoutEpsShare(scopeInvestments, scopeEarners).filter(
       (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
     );
     const totalCorpus = fireCorpusInvestments.reduce((s, i) => s + i.value, 0);
@@ -827,23 +837,12 @@ export function derive(
   // design — do NOT "fix" it to the effective rate; the slab-proxy above already
   // over-taxes the annuity, and adding cess would double-stack the conservatism.
   //
-  // ADR-0006 Phase 1d — STATED SIMPLIFICATION (the frame). The annuity is credited as a LEVEL
-  // NOMINAL income: PFRDA annuities are overwhelmingly level-payout, so this is the product, not
-  // an approximation. But `netAnnualExpenses` — the difference it is subtracted from — is a
-  // TODAY's-rupee figure that the kernel then grows at the household basket. Netting a level
-  // nominal stream against a growing one and then growing the REMAINDER at the basket lets the
-  // annuity keep its full purchasing power for the whole horizon, when in reality it decays at
-  // CPI. The effect is to slightly UNDERSTATE the gap the corpus must fund, i.e. slightly
-  // optimistic, bounded by how large the annuity is relative to expenses (zero for any household
-  // below the ₹8 L NPS threshold, which is most of them, and a few percent otherwise).
-  //
-  // The conservative alternative, named so the next reader does not have to re-derive it: credit
-  // the annuity as a DECAYING real stream — `npsAnnuityIncome / (1 + CPI)^t` — inside the target
-  // schedule rather than as a one-off subtraction from today's expenses. Not done here because it
-  // turns `netAnnualExpenses` from a scalar into a schedule, which touches the variants, the
-  // family layer and the bridge's "annuity-once" contract; it belongs in its own change with its
-  // own per-persona numbers, not as a rider.
-  const npsAnnuityIncome = postTaxAnnuityIncome(npsSplit.annuityIncomeAnnual, householdMarginalRate);
+  // The annuity is a LEVEL rupee payment, while expenses rise with prices. It is credited at its
+  // average purchasing power over the retirement years (`levelPensionRealFactor`).
+  const npsAnnuityIncome = Math.round(
+    postTaxAnnuityIncome(npsSplit.annuityIncomeAnnual, householdMarginalRate) *
+      levelPensionRealFactor(assumptions.inflation, planToAge - targetRetirementAge),
+  );
   const npsAnnuityCorpus = npsSplit.annuityCorpus;
   // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
   // spending, never something the corpus perpetually funds.
@@ -1454,6 +1453,7 @@ export function derive(
         rentalAnnualPostTax: Math.round(rentalAnnualPostTax),
         // EPS pension is fully taxable (no Sec 24a) — postTax() taxes the full gross, correct here.
         epsAnnualPostTax: Math.round(postTax(epsAnnualGross)),
+        inflationRate: assumptions.inflation,
         epsStartAge: EPS_NORMAL_START_AGE,
       },
       exitLumpNet: Math.round(gratuityNet),

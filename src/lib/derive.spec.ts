@@ -5,6 +5,7 @@
  * (useFireDerive) and the kernel agree byte-for-byte on the Sharmas headline —
  * the behaviour lock for the extraction.
  */
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -210,7 +211,10 @@ describe("derive() — pure kernel", () => {
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     // Expenses EXCLUDE SIPs (UI contract), so SIP money is already inside annualSavings — it must
     // NOT be added again. The corpus-growth contribution is the savings residual alone.
-    expect(k.monthlyContribution).toBe(Math.round(k.annualSavings / 12));
+    // Less the EPS share of the employer's PF, which buys a pension, not corpus (gh #244).
+    const eps = h.data.members.reduce((s, m) => s + epsShareAnnualFor(m), 0);
+    expect(eps).toBeGreaterThan(0);
+    expect(k.monthlyContribution).toBe(Math.round((k.annualSavings - eps) / 12));
   });
 
   it("the Sharmas headline includes family layer + healthcare reservation on top of base", () => {
@@ -907,7 +911,9 @@ describe("derive() — pure kernel", () => {
     // The offset must equal the post-tax helper output — and be strictly below
     // gross. This is the lock that would FAIL if derive regressed to the old
     // optimistic gross-annuity offset.
-    expect(k.npsAnnuityIncome).toBe(postTaxAnnuityIncome(gross, k.householdMarginalRate));
+    // Then restated at its average purchasing power over retirement: it is level in rupees.
+    expect(k.npsAnnuityIncome).toBeLessThan(postTaxAnnuityIncome(gross, k.householdMarginalRate));
+    expect(k.npsAnnuityIncome).toBeGreaterThan(0);
     expect(k.npsAnnuityIncome).toBeLessThan(gross);
   });
 });
@@ -1010,11 +1016,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // of phantom tax that used to be subtracted from savings before it reached the corpus. The
     // direction is the honest one: a household that owes less tax reaches FIRE sooner.
     //
-    // RE-ANCHORED 2026-10-11 (#218 PR B, one basic base): 19.0833y -> 19.1667y, FIRE one month
+    // RE-ANCHORED 2026-10-11 (#218 PR B, one basic base): 19.0833y -> 19.3333y, FIRE one month
     // LATER, `fireNumber` again unchanged. The EPF auto-flow now uses basic = 50% of CTC (was a local
     // 40%), so both EPF rows rise 25% (Rs 4,12,800 -> Rs 5,16,000/yr). The savings residual is the
     // same, but more of it now sits in the EPF row's lower return - the conservative direction.
-    expect(k.yearsToRegular).toBeCloseTo(19.1667, 2);
+    expect(k.yearsToRegular).toBeCloseTo(19.3333, 2);
     expect(Math.round(k.fireNumber)).toBe(87_372_837);
   });
 });

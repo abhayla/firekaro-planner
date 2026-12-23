@@ -28,9 +28,9 @@
  * Pure — no store/DOM access. (Service derives from the retirement age, not the
  * current date; `asOf` is only the fallback for an unreadable date of birth.)
  */
-import type { Member } from "@/types/household";
+import type { Investment, Member } from "@/types/household";
 import type { AssumptionNote } from "@/lib/accessibility";
-import { basicForNpsCap } from "@/lib/salary-cash";
+import { basicForNpsCap, resolveBasicAnnual } from "@/lib/salary-cash";
 
 export const EPS_WAGE_CEILING = 25_000; // ₹/month cap for service from 17 Sep 2026
 /** ₹/month pensionable-salary cap by service period; `before` is exclusive (ISO date). */
@@ -40,6 +40,8 @@ export const EPS_WAGE_CEILING_PERIODS = [
   { before: null, ceiling: EPS_WAGE_CEILING },
 ] as const;
 export const EPS_FORMULA_DIVISOR = 70;
+/** Share of the employer's PF contribution that goes to the pension fund, on wages up to the ceiling. */
+export const EPS_CONTRIBUTION_RATE = 0.0833;
 export const EPS_SERVICE_BONUS_THRESHOLD = 20; // years
 export const EPS_SERVICE_BONUS = 2; // years
 export const EPS_MIN_SERVICE_FOR_PENSION = 10; // years to be pension-eligible
@@ -171,6 +173,44 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
   };
 }
 
+/** The one test for "has an EPS pension": it gates BOTH the pension and the contribution. */
+function isEpsMember(member: Member): boolean {
+  return member.role === "ADULT" && !!member.salary?.annualCTC && member.salary.hasEpf !== false;
+}
+
+/**
+ * The yearly part of the employer's 12% that buys the EPS pension (gh #244). It is paid out
+ * of CTC but never reaches the EPF balance, so it must not be counted as corpus.
+ */
+export function epsShareAnnualFor(member: Member): number {
+  if (!isEpsMember(member)) return 0;
+  return Math.min(resolveBasicAnnual(member.salary), EPS_WAGE_CEILING * 12) * EPS_CONTRIBUTION_RATE;
+}
+
+/**
+ * Copy of `investments` in which each EPS member's EPF row (the first one carrying a
+ * contribution) adds only what the EPF account receives. The stored row keeps the whole
+ * payslip deduction, which take-home still needs.
+ */
+export function withoutEpsShare(
+  investments: readonly Investment[],
+  members: readonly Member[],
+): Investment[] {
+  const out = [...investments];
+  for (const m of members) {
+    const share = Math.round(epsShareAnnualFor(m) / 12);
+    if (share <= 0) continue;
+    const i = out.findIndex(
+      (r) => r.type === "EPF_VPF" && r.ownerId === m.id && (r.monthlyContribution ?? 0) > 0,
+    );
+    const row = out[i];
+    if (row) {
+      out[i] = { ...row, monthlyContribution: Math.max(0, (row.monthlyContribution ?? 0) - share) };
+    }
+  }
+  return out;
+}
+
 /**
  * Derive an EPS pension for a household member, estimating contributory service
  * from age and disclosing the career-start assumption. Returns null for members
@@ -183,7 +223,7 @@ export function deriveEpsPensionForMember(
 ): EpsPensionResult | null {
   // gh #67: EPS is salaried-employment pension — gate on adult + actual salary (the labour-income
   // signal), not a manual earner flag. A non-adult / salary-less member has no EPS.
-  if (member.role !== "ADULT" || !member.salary) return null;
+  if (!isEpsMember(member) || !member.salary) return null;
 
   const retirementAge = member.targetRetirementAge ?? EPS_NORMAL_START_AGE;
   const serviceYears = Math.max(0, retirementAge - ASSUMED_CAREER_START_AGE);

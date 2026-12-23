@@ -34,6 +34,7 @@
  * figure; this is a clearly-caveated secondary view. This helper NEVER feeds the household number
  * (derive only ADDS it alongside).
  */
+import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
 import { isAdultRole, type Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -216,6 +217,7 @@ function memberCashflow(
       effectiveTaxRate0: attributableAnnualIncome > 0 ? attributableAnnualTax / attributableAnnualIncome : 0,
       annualExpenses0: attributableAnnualExpenses,
       realExpenseDrift,
+      annualNonCorpusPf: epsShareAnnualFor(member),
     },
   };
 }
@@ -306,7 +308,7 @@ export function computeIndividualFire(
   // funds retirement. The member path has no bridge gate at all (see the #162 part-2 note below),
   // so there is no unlock timeline here to date a sale into; the caveat on that line is what tells
   // the user this age carries no liquidity check.
-  const fireInvestments = household.investments.filter(
+  const fireInvestments = withoutEpsShare(household.investments, household.members).filter(
     (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
   );
   let attributableCorpus = 0;
@@ -386,9 +388,12 @@ export function computeIndividualFire(
     return conserveSurplus(raws, total).get(memberId) ?? 0;
   };
 
-  const attributableAnnualSavings = memberAnnualSurplusAt(0);
+  // Savings stay the cash residual (as in the household lens); only what goes to the corpus is
+  // net of the EPS share (gh #244).
+  const corpusSurplus0 = memberAnnualSurplusAt(0);
+  const attributableAnnualSavings = corpusSurplus0 + epsShareAnnualFor(member);
   const monthlyContribution =
-    usableOverride(overrides?.monthlyContributionReal, 0) ?? Math.round(attributableAnnualSavings / 12);
+    usableOverride(overrides?.monthlyContributionReal, 0) ?? Math.round(corpusSurplus0 / 12);
   const contributionIsOverride = usableOverride(overrides?.monthlyContributionReal, 0) != null;
 
   const cfg = getTaxConfigForFY(currentFY);
