@@ -46,6 +46,7 @@ export function loadMauryasSeed(
       employerNpsAnnual: 120000, // corporate-NPS 80CCD(2) line (deductible in both regimes)
       basicAnnual: 1680000, // 40% of CTC — caps the 80CCD(2) deduction
       employerSector: "private",
+      epsMember: true,
     },
     city: "Metro", // Wakad, Pune
     health: "Healthy",

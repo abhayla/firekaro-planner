@@ -107,6 +107,7 @@ export function rowToMember(row: {
   salaryBasicAnnual: number | null;
   salaryEmployerSector: string | null;
   salaryHasEpf: boolean | null;
+  salaryEpsMember: boolean | null;
   city: string;
   health: string;
   educationStage: string | null;
@@ -143,6 +144,7 @@ export function rowToMember(row: {
       // #223 — round-trip the dedicated column; absent stays undefined (defaults to true at
       // every consumer per memberSalarySchema), never coerced to a stored false.
       hasEpf: row.salaryHasEpf ?? undefined,
+      epsMember: row.salaryEpsMember ?? undefined,
     };
   }
   return m;
@@ -167,6 +169,7 @@ export function memberToRow(m: Member, userId: string) {
     // #223 — undefined (absent) persists as NULL, never coerced to false, so an old household
     // that never saw the toggle keeps reading "true" (the honest default) after this round-trips.
     salaryHasEpf: m.salary?.hasEpf ?? null,
+    salaryEpsMember: m.salary?.epsMember ?? null,
     city: m.city,
     health: m.health,
     educationStage: m.educationStage ?? null,

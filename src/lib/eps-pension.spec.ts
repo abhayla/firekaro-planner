@@ -15,6 +15,7 @@ import {
   calculateEpsPension,
   deriveEpsPensionForMember,
   epsShareAnnualFor,
+  epsStatus,
   withoutEpsShare,
   EPS_WAGE_CEILING,
   EPS_NORMAL_START_AGE,
@@ -97,7 +98,7 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
       health: "Healthy",
       riskAppetite: "Moderate",
       marital: "Married",
-      salary: { annualCTC: 3_000_000, hikePercent: 8 },
+      salary: { annualCTC: 3_000_000, hikePercent: 8, epsMember: true },
       ...over,
     } as Member;
   }
@@ -193,7 +194,7 @@ it("an unreadable date of birth does not give the whole career the highest ceili
       role: "ADULT",
       dateOfBirth: "",
       targetRetirementAge: 50,
-      salary: { annualCTC: 3_000_000, hikePercent: 8 },
+      salary: { annualCTC: 3_000_000, hikePercent: 8, epsMember: true },
     } as Member,
     new Date("2026-12-23"),
   );
@@ -227,5 +228,52 @@ describe("the EPS share of the employer's PF never reaches the EPF balance (gh #
 
   it("no EPF means no EPS pension either", () => {
     expect(deriveEpsPensionForMember(member(1_200_000, false))).toBeNull();
+  });
+});
+
+describe("EPS membership (G.S.R. 847(E), 25 Sep 2026)", () => {
+  const member = (basicMonthly: number, epsMember?: boolean, hasEpf?: boolean) =>
+    ({
+      id: "m",
+      name: "A",
+      role: "ADULT",
+      dateOfBirth: "1996-01-01",
+      targetRetirementAge: 55,
+      salary: {
+        annualCTC: 3_000_000,
+        hikePercent: 8,
+        basicAnnual: basicMonthly * 12,
+        epsMember,
+        hasEpf,
+      },
+    }) as Member;
+
+  it("asks nothing of pay up to ₹15,000, and never counts pay without EPF", () => {
+    expect(epsStatus(member(15_000))).toBe("full");
+    expect(epsStatus(member(15_000, undefined, false))).toBe("none");
+  });
+
+  it("covers ₹15,001–25,000 from 17 Sep 2026, unless the passbook shows earlier membership", () => {
+    expect(epsStatus(member(25_000))).toBe("from2026");
+    expect(epsStatus(member(20_000, false))).toBe("from2026");
+    expect(epsStatus(member(20_000, true))).toBe("full");
+    const asOf = new Date("2026-12-23");
+    const later = deriveEpsPensionForMember(member(20_000), asOf)!;
+    const whole = deriveEpsPensionForMember(member(20_000, true), asOf)!;
+    expect(later.serviceYearsUsed).toBeLessThan(whole.serviceYearsUsed);
+    expect(later.annualPension).toBeLessThan(whole.annualPension);
+  });
+
+  it("above ₹25,000 and unanswered counts neither a pension nor the share as corpus", () => {
+    const unknown = member(60_000);
+    expect(epsStatus(unknown)).toBe("unknown");
+    expect(deriveEpsPensionForMember(unknown)).toBeNull();
+    expect(epsShareAnnualFor(unknown)).toBeGreaterThan(0);
+  });
+
+  it("above ₹25,000 and not a member keeps the whole employer share in EPF", () => {
+    const none = member(60_000, false);
+    expect(deriveEpsPensionForMember(none)).toBeNull();
+    expect(epsShareAnnualFor(none)).toBe(0);
   });
 });

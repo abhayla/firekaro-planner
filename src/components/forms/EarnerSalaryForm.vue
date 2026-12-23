@@ -13,6 +13,8 @@ import {
   salaryEditPercents,
 } from "@/lib/salary-percent";
 import { previewEarnerTakeHome } from "@/lib/tax-deductions";
+import { EPS_PREVIOUS_WAGE_CEILING } from "@/lib/eps-pension";
+import { resolveBasicAnnual } from "@/lib/salary-cash";
 import type { Member } from "@/types/household";
 
 const props = defineProps<{ earner: Member }>();
@@ -79,7 +81,7 @@ const takeHome = computed(() =>
 // Law-grounded defaults prefill for a BRAND-NEW entry only; an existing record derives its
 // percentages from the stored ₹ amounts (absent → 0%, never resurrected to a default) —
 // salary-percent.ts owns the defaults + conversion and documents the why.
-const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean } | null>(null);
+const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean; epsMember: "yes" | "no" | "unsure" } | null>(null);
 const showEdit = computed({
   get: () => !!editing.value,
   set: (v) => { if (!v) editing.value = null; },
@@ -94,6 +96,9 @@ function startEdit() {
     employerNpsPercent: pct.employerNpsPercent,
     employerSector: props.earner.salary?.employerSector ?? "private",
     hasEpf: props.earner.salary?.hasEpf ?? true,
+    epsMember: ({ true: "yes", false: "no", undefined: "unsure" } as const)[
+      `${props.earner.salary?.epsMember}`
+    ],
   };
 }
 
@@ -121,6 +126,18 @@ const editingNpsAnnual = computed(() =>
         Number(editing.value.employerNpsPercent) || 0,
       )
     : 0,
+);
+
+// Pay at or below the old ceiling settles EPS membership, so the question is hidden.
+const askEpsMember = computed(
+  () =>
+    !!editing.value?.hasEpf &&
+    resolveBasicAnnual({
+      annualCTC: Number(editing.value.annualCTC) || 0,
+      basicAnnual: editingBasicAnnual.value,
+    }) /
+      12 >
+      EPS_PREVIOUS_WAGE_CEILING,
 );
 
 // Q5 (v3) — reactive validation for salary edit dialog.
@@ -166,6 +183,8 @@ function saveEdit() {
       employerNpsAnnual: editingNpsAnnual.value > 0 ? editingNpsAnnual.value : undefined,
       employerSector: editing.value.employerSector,
       hasEpf: editing.value.hasEpf,
+      epsMember:
+        editing.value.epsMember === "unsure" ? undefined : editing.value.epsMember === "yes",
     },
   });
   editing.value = null;
@@ -327,6 +346,28 @@ function saveEdit() {
                 <v-btn :value="true" data-testid="salary-has-epf-yes">Yes</v-btn>
                 <v-btn :value="false" data-testid="salary-has-epf-no">No</v-btn>
               </v-btn-toggle>
+            </v-col>
+            <v-col v-if="askEpsMember" cols="12">
+              <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+                <span class="text-body-2">
+                  Did your EPF passbook show pension (EPS) contributions before September 2026?
+                </span>
+                <v-btn-toggle
+                  v-model="editing.epsMember"
+                  mandatory
+                  density="compact"
+                  color="primary"
+                  data-testid="salary-eps-member"
+                >
+                  <v-btn value="yes" data-testid="salary-eps-member-yes">Yes</v-btn>
+                  <v-btn value="no" data-testid="salary-eps-member-no">No</v-btn>
+                  <v-btn value="unsure" data-testid="salary-eps-member-unsure">Not sure</v-btn>
+                </v-btn-toggle>
+              </div>
+              <div class="text-caption text-medium-emphasis">
+                Check the pension column in your EPFO passbook. Until you answer, your plan does not
+                count on an EPS pension you may not have.
+              </div>
             </v-col>
           </v-row>
         </v-card-text>
