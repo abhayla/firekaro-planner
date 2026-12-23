@@ -585,7 +585,7 @@ describe("the stated investing includes employer PF, so the EPS part is not corp
     });
     const eps = household.members.reduce((s, m) => s + epsShareAnnualFor(m), 0);
     expect(eps).toBeGreaterThan(0);
-    expect(Math.abs(k.annualSavings / 12 - AMIT.sip)).toBeLessThan(1_000);
+    expect(Math.abs(k.annualSavings / 12 - (AMIT.sip ?? 0))).toBeLessThan(1_000);
     expect(k.monthlyContribution).toBe(Math.round((k.annualSavings - eps) / 12));
   });
 });
