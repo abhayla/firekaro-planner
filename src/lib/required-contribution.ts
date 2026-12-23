@@ -43,6 +43,7 @@
  * and `paceFireAge` is `null` when the current pace never reaches the number within the horizon.
  * No field is ever NaN.
  */
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive, type DeriveLens } from "@/lib/derive";
@@ -229,7 +230,7 @@ export function requiredMonthlyContributionFor(
     base.individualFireByMember.find((m) => m.memberId === lensedMemberId) ?? null;
 
   const currentMonthlyReal = lensedAdult
-    ? Math.round(lensedAdult.attributableAnnualSavings / 12)
+    ? Math.round(lensedAdult.attributableAnnualCorpusSavings / 12)
     : base.monthlyContribution;
 
   // paceFireAge is resolved BELOW from the at-target kernel run, so the "at today's pace you'd
@@ -387,7 +388,14 @@ export function requiredMonthlyContributionFor(
   const livingFloor = Math.max(committedMonthly, MIN_LIVING_RETENTION * monthlyExpenses);
   // The PF already committed is investable headroom by definition (it IS an investment), so it
   // is added back on top of the cash figure before the living floor is taken off.
-  const hi = Math.max(0, monthlyTakeHome + Math.round(ceilingPf / 12) - livingFloor);
+  // The EPS share of that PF buys a pension, so it is not headroom for the corpus (gh #244).
+  const scopeEps = snapshot.members
+    .filter((m) => !atTargetAdult || m.id === atTargetAdult.memberId)
+    .reduce((sum, m) => sum + epsShareAnnualFor(m), 0);
+  const hi = Math.max(
+    0,
+    monthlyTakeHome + Math.round((ceilingPf - Math.min(ceilingPf, scopeEps)) / 12) - livingFloor,
+  );
 
   let requiredMonthlyReal: number;
   const solve = input.solve !== false;

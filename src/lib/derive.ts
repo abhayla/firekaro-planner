@@ -839,8 +839,13 @@ export function derive(
   //
   // The annuity is a LEVEL rupee payment, while expenses rise with prices. It is credited at its
   // average purchasing power over the retirement years (`levelPensionRealFactor`).
+  // The chart below runs in nominal rupees, so it takes the level payment itself.
+  const npsAnnuityLevel = postTaxAnnuityIncome(
+    npsSplit.annuityIncomeAnnual,
+    householdMarginalRate,
+  );
   const npsAnnuityIncome = Math.round(
-    postTaxAnnuityIncome(npsSplit.annuityIncomeAnnual, householdMarginalRate) *
+    npsAnnuityLevel *
       levelPensionRealFactor(assumptions.inflation, planToAge - targetRetirementAge),
   );
   const npsAnnuityCorpus = npsSplit.annuityCorpus;
@@ -1554,7 +1559,7 @@ export function derive(
       ? {
           retirementAge: targetRetirementAge,
           config: { ...DEFAULT_FLOOR_CEILING, swr: effectiveSWR, inflation: householdInflation },
-          retirementIncomeAnnual: npsAnnuityIncome,
+          retirementIncomeAnnual: npsAnnuityLevel,
         }
       : undefined;
 
@@ -1633,6 +1638,8 @@ export function derive(
         // #232: the members' surpluses are conserved to THIS household surplus, year by year.
         householdRealMonthlySurplusAt: (t) =>
           householdScope.realMonthlySurplusAt(t, householdScope.conservativePaths),
+        householdAnnualSavings: householdScope.annualSavings,
+        householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
       }),
     )
     .filter((r): r is NonNullable<ReturnType<typeof computeIndividualFire>> => r != null);

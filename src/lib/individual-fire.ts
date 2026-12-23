@@ -73,6 +73,8 @@ export interface IndividualFireResult {
   attributableAnnualIncome: number;
   attributableAnnualTax: number;
   attributableAnnualSavings: number;
+  /** The part of those savings that reaches the corpus, per year (net of the EPS share). */
+  attributableAnnualCorpusSavings: number;
   /** SWR-based personal FIRE number from attributable expenses. ₹ today. */
   individualFireNumber: number;
   /** The member's OWN real (inflation-adjusted) blended return — the rate their FIRE age was
@@ -278,7 +280,12 @@ export function computeIndividualFire(
   asOf: Date = new Date(),
   /** #232: the household surplus the members' surpluses are conserved to (derive.ts passes it).
    *  Omitted → the adults' own surpluses, a non-earner's shortfall carried by the earner(s). */
-  conservation?: { householdRealMonthlySurplusAt?: (yearIndex: number) => number },
+  conservation?: {
+    householdRealMonthlySurplusAt?: (yearIndex: number) => number;
+    /** Household cash savings and total EPS share, per year — used when nothing reaches the corpus. */
+    householdAnnualSavings?: number;
+    householdAnnualEps?: number;
+  },
 ): IndividualFireResult | null {
   const member = household.members.find((m) => m.id === memberId);
   if (!member || !isAdultRole(member.role)) return null;
@@ -391,7 +398,15 @@ export function computeIndividualFire(
   // Savings stay the cash residual (as in the household lens); only what goes to the corpus is
   // net of the EPS share (gh #244).
   const corpusSurplus0 = memberAnnualSurplusAt(0);
-  const attributableAnnualSavings = corpusSurplus0 + epsShareAnnualFor(member);
+  const ownEps = epsShareAnnualFor(member);
+  // When the whole household's savings are smaller than its EPS share, split what there is, so
+  // the members never add up to more than the household.
+  const epsShort =
+    conservation?.householdAnnualEps != null &&
+    (conservation.householdAnnualSavings ?? 0) < conservation.householdAnnualEps;
+  const attributableAnnualSavings = epsShort
+    ? ((conservation.householdAnnualSavings ?? 0) * ownEps) / (conservation.householdAnnualEps || 1)
+    : corpusSurplus0 + ownEps;
   const monthlyContribution =
     usableOverride(overrides?.monthlyContributionReal, 0) ?? Math.round(corpusSurplus0 / 12);
   const contributionIsOverride = usableOverride(overrides?.monthlyContributionReal, 0) != null;
@@ -527,6 +542,7 @@ export function computeIndividualFire(
     attributableAnnualIncome,
     attributableAnnualTax,
     attributableAnnualSavings,
+    attributableAnnualCorpusSavings: corpusSurplus0,
     individualFireNumber,
     realReturn,
     /** ADR-0006: the NOMINAL blended return this member's FIRE age was solved at. */

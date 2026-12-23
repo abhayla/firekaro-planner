@@ -188,8 +188,8 @@ export function epsShareAnnualFor(member: Member): number {
 }
 
 /**
- * Copy of `investments` in which each EPS member's EPF row (the first one carrying a
- * contribution) adds only what the EPF account receives. The stored row keeps the whole
+ * Copy of `investments` in which each EPS member's EPF rows add only what the EPF account
+ * receives. The stored row keeps the whole
  * payslip deduction, which take-home still needs.
  */
 export function withoutEpsShare(
@@ -198,14 +198,17 @@ export function withoutEpsShare(
 ): Investment[] {
   const out = [...investments];
   for (const m of members) {
-    const share = Math.round(epsShareAnnualFor(m) / 12);
-    if (share <= 0) continue;
-    const i = out.findIndex(
-      (r) => r.type === "EPF_VPF" && r.ownerId === m.id && (r.monthlyContribution ?? 0) > 0,
-    );
-    const row = out[i];
-    if (row) {
-      out[i] = { ...row, monthlyContribution: Math.max(0, (row.monthlyContribution ?? 0) - share) };
+    let share = Math.round(epsShareAnnualFor(m) / 12);
+    // The auto-flowed salary row first; anything it cannot absorb comes off the member's others.
+    const rows = out
+      .map((row, i) => ({ row, i }))
+      .filter(({ row }) => row.type === "EPF_VPF" && row.ownerId === m.id)
+      .sort((a, b) => Number(!!b.row.autoFlowSource) - Number(!!a.row.autoFlowSource));
+    for (const { row, i } of rows) {
+      const cut = Math.min(share, row.monthlyContribution ?? 0);
+      if (cut <= 0) continue;
+      out[i] = { ...row, monthlyContribution: (row.monthlyContribution ?? 0) - cut };
+      share -= cut;
     }
   }
   return out;

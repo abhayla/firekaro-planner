@@ -9,6 +9,7 @@ import {
 import { emptyQuickAnswers, type QuickAnswers } from "@/types/quick-number";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { useHouseholdStore } from "@/stores/household";
 import type { Household } from "@/types/household";
 
@@ -571,5 +572,20 @@ describe("applyQuickAnswers — the minimal honest answer set", () => {
     expect(
       apply(MINIMAL).household.expenses.recurring.some((r) => /Unaccounted/.test(r.label)),
     ).toBe(false);
+  });
+});
+
+describe("the stated investing includes employer PF, so the EPS part is not corpus (gh #244)", () => {
+  it("savings match what the user typed; the corpus gets that less the EPS share", () => {
+    const { household } = apply(AMIT);
+    const k = derive(household, DEFAULT_ASSUMPTIONS, {
+      isFamilyView: false,
+      viewingMemberId: null,
+      currentFY: "2026-27",
+    });
+    const eps = household.members.reduce((s, m) => s + epsShareAnnualFor(m), 0);
+    expect(eps).toBeGreaterThan(0);
+    expect(Math.abs(k.annualSavings / 12 - AMIT.sip)).toBeLessThan(1_000);
+    expect(k.monthlyContribution).toBe(Math.round((k.annualSavings - eps) / 12));
   });
 });
