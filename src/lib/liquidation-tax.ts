@@ -113,7 +113,7 @@ export function postTaxLiquidation(
   switch (treatment) {
     case "tax-free":
       // EPF (≥5yr service — near-universal for the accumulator), PPF maturity,
-      // NPS lump are exit-exempt. No haircut.
+      // NPS lump: the 60% exempt part passes through here; bridge.ts taxes any excess.
       return passThrough("tax-free");
 
     case "pass-through":

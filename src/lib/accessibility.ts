@@ -27,7 +27,7 @@
  */
 import type { Investment } from "@/types/household";
 import { accessibilityClass } from "@/lib/investment-traits";
-import { calculateNpsWithdrawal } from "@/lib/nps-withdrawal";
+import { calculateNpsWithdrawal, type NpsSector } from "@/lib/nps-withdrawal";
 import { ageFromDOB } from "@/lib/age";
 
 /** PPF statutory lock from the account opening year. */
@@ -119,6 +119,8 @@ export interface AccessibilityResult {
   unlockAge: number;
   /** GROSS lump that unlocks at `unlockAge` (pre-liquidation-tax). */
   accessibleLumpGross: number;
+  /** Part of the lump that is taxable income in the unlock year (NPS above 60%). */
+  taxableLumpSum?: number;
   /** A pension income stream this holding throws off, if any (NPS annuity). */
   incomeStream?: IncomeStream;
   /**
@@ -148,6 +150,7 @@ export function accessibleAtAge(
   retirementAge: number,
   memberDob: string | null | undefined,
   asOf: Date = new Date(),
+  npsSector: NpsSector = "private",
 ): AccessibilityResult {
   const assetId = asset.id;
   // Defensive: these are pure libs — guard a NaN/negative value even though the
@@ -175,7 +178,7 @@ export function accessibleAtAge(
       return classifyPpf(asset, retirementAge, memberDob, asOf, value);
 
     case "nps":
-      return classifyNps(asset, retirementAge, value);
+      return classifyNps(asset, retirementAge, value, npsSector);
 
     case "realEstate":
       return classifyRealEstate(asset, retirementAge, value);
@@ -233,18 +236,21 @@ function classifyNps(
   asset: Investment,
   retirementAge: number,
   value: number,
+  sector: NpsSector,
 ): AccessibilityResult {
   const assetId = asset.id;
   const isEarly = retirementAge < NPS_EARLY_RETIREMENT_AGE;
   const split = calculateNpsWithdrawal({
     totalCorpus: value,
     exitType: isEarly ? "early" : "normal",
+    sector,
   });
 
   const result: AccessibilityResult = {
     assetId,
     unlockAge: retirementAge,
     accessibleLumpGross: split.lumpSum,
+    taxableLumpSum: split.taxableLumpSum,
   };
 
   if (split.annuityIncomeAnnual > 0) {
@@ -258,23 +264,24 @@ function classifyNps(
 
   // Both-options disclosure (principle 1): the early-exit penalty is large, so
   // always surface what waiting until 60 would free up.
+  const pct = (part: number) => `${value > 0 ? Math.round((part / value) * 100) : 0}%`;
+  const normalPct = sector === "government" ? "60%" : "80%";
+  const taxNote = split.taxableLumpSum > 0 ? "; cash above 60% of the total is taxed" : "";
   result.assumption = isEarly
     ? {
         id: `nps-early-exit:${assetId}`,
         assetId,
-        assumed:
-          "NPS taken at early exit → only 20% as cash, 80% into an immediate annuity",
+        assumed: `NPS taken at early exit → ${pct(split.lumpSum)} as cash, ${pct(split.annuityCorpus)} into an immediate annuity${taxNote}`,
         why: `you retire before ${NPS_EARLY_RETIREMENT_AGE}, so the premature-exit rule applies`,
-        impact:
-          "waiting until 60 would free 60% as cash (vs 20%); the 80% annuity is assumed to begin paying immediately at your FIRE age",
+        impact: `waiting until 60 would free up to ${normalPct} as cash; any annuity is assumed to begin paying at your FIRE age`,
         fixField: "targetRetirementAge",
       }
     : {
         id: `nps-normal-exit:${assetId}`,
         assetId,
-        assumed: "NPS taken at normal exit → 60% cash, 40% annuity",
+        assumed: `NPS taken at normal exit → ${pct(split.lumpSum)} cash, ${pct(split.annuityCorpus)} annuity${taxNote}`,
         why: `you retire at/after ${NPS_EARLY_RETIREMENT_AGE}`,
-        impact: "the 40% annuity slice is a pension, not a spendable lump",
+        impact: "the annuity slice is a pension, not a spendable lump",
         fixField: "targetRetirementAge",
       };
 

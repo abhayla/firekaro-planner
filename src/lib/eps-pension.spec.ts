@@ -7,7 +7,7 @@
  * note). For the salaried accumulator it is real bridge + post-FIRE income.
  *
  * Pins the current EPS formula (pensionable salary × pensionable service / 70,
- * ₹15k wage ceiling, +2yr service bonus ≥20yr, ₹1,000 floor, 10yr eligibility,
+ * per-period wage ceilings, +2yr service bonus ≥20yr, ₹1,000 floor, 10yr eligibility,
  * starts at 58) and the assumption disclosures (principle 1).
  */
 import { describe, it, expect } from "vitest";
@@ -20,25 +20,28 @@ import {
 } from "./eps-pension";
 import type { Member } from "@/types/household";
 
+/** All service after 17 Sep 2026 — one ceiling (₹25,000), so the formula reads plainly. */
+const AFTER = new Date("2027-01-01");
+
 describe("calculateEpsPension — the formula", () => {
   it("pension = capped salary × (service + 2yr bonus) / 70, starting at 58", () => {
-    // 25 yrs service (≥20 → +2 = 27), salary above the ₹15k ceiling → capped.
-    const r = calculateEpsPension({ monthlyPensionableSalary: 50_000, serviceYears: 25 });
-    expect(r.pensionableSalaryUsed).toBe(EPS_WAGE_CEILING); // ₹15,000 cap binds
+    // 25 yrs service (≥20 → +2 = 27), salary above the ₹25k ceiling → capped.
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 50_000, serviceYears: 25 });
+    expect(r.pensionableSalaryUsed).toBe(EPS_WAGE_CEILING); // ₹25,000 cap binds
     expect(r.serviceYearsUsed).toBe(27); // 25 + 2 bonus
-    expect(r.monthlyPension).toBe(Math.round((15_000 * 27) / 70)); // ₹5,786
+    expect(r.monthlyPension).toBe(Math.round((25_000 * 27) / 70)); // ₹9,643
     expect(r.annualPension).toBe(r.monthlyPension * 12);
     expect(r.pensionStartAge).toBe(EPS_NORMAL_START_AGE);
   });
 
   it("no +2 bonus below 20 years of service", () => {
-    const r = calculateEpsPension({ monthlyPensionableSalary: 15_000, serviceYears: 15 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 15_000, serviceYears: 15 });
     expect(r.serviceYearsUsed).toBe(15);
     expect(r.monthlyPension).toBe(Math.round((15_000 * 15) / 70));
   });
 
   it("uses actual salary when higher-pension is opted (post-2022 SC ruling)", () => {
-    const r = calculateEpsPension({
+    const r = calculateEpsPension({ serviceStart: AFTER, 
       monthlyPensionableSalary: 50_000,
       serviceYears: 25,
       higherPensionOpted: true,
@@ -47,33 +50,33 @@ describe("calculateEpsPension — the formula", () => {
     expect(r.monthlyPension).toBe(Math.round((50_000 * 27) / 70));
   });
 
-  it("defaults the pensionable salary to the ₹15k ceiling when unknown + discloses it", () => {
-    const r = calculateEpsPension({ serviceYears: 30 });
+  it("defaults the pensionable salary to the ceiling when unknown + discloses it", () => {
+    const r = calculateEpsPension({ serviceStart: AFTER,  serviceYears: 30 });
     expect(r.pensionableSalaryUsed).toBe(EPS_WAGE_CEILING);
-    expect(r.assumptions.some((a) => /15,?000|ceiling/i.test(a.assumed))).toBe(true);
+    expect(r.assumptions.some((a) => /ceiling/i.test(a.assumed))).toBe(true);
   });
 
   it("enforces the ₹1,000 minimum monthly pension", () => {
     // Tiny service → formula < ₹1,000 → floored.
-    const r = calculateEpsPension({ monthlyPensionableSalary: 15_000, serviceYears: 10 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 15_000, serviceYears: 10 });
     const raw = Math.round((15_000 * 10) / 70); // ₹2,143 — above floor here
     expect(r.monthlyPension).toBe(Math.max(1_000, raw));
   });
 
   it("less than 10 years of service → NO monthly pension (withdrawal benefit only) + note", () => {
-    const r = calculateEpsPension({ monthlyPensionableSalary: 15_000, serviceYears: 8 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 15_000, serviceYears: 8 });
     expect(r.monthlyPension).toBe(0);
     expect(r.annualPension).toBe(0);
     expect(r.assumptions.some((a) => /10 year|eligib|withdrawal/i.test(a.assumed + a.why))).toBe(true);
   });
 
   it("discloses when a non-58 start age is used (unadjusted early/deferred amount)", () => {
-    const r = calculateEpsPension({ monthlyPensionableSalary: 15_000, serviceYears: 25, pensionStartAge: 50 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: 15_000, serviceYears: 25, pensionStartAge: 50 });
     expect(r.assumptions.some((a) => a.id === "eps-start-age-unadjusted")).toBe(true);
   });
 
   it("is defensive: NaN/negative inputs do not crash and floor at zero pension", () => {
-    const r = calculateEpsPension({ monthlyPensionableSalary: NaN, serviceYears: -5 });
+    const r = calculateEpsPension({ serviceStart: AFTER,  monthlyPensionableSalary: NaN, serviceYears: -5 });
     expect(r.monthlyPension).toBe(0);
     expect(Number.isFinite(r.annualPension)).toBe(true);
   });
@@ -102,17 +105,24 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
     expect(r).not.toBeNull();
     // service = retire 50 − assumed career start 23 = 27 (≥20 → +2 bonus = 29)
     expect(r!.serviceYearsUsed).toBe(29);
-    expect(r!.monthlyPension).toBe(Math.round((EPS_WAGE_CEILING * 29) / 70));
+    // 2009→2036: ~5.67y at ₹6,500 (+2 bonus), ~12.04y at ₹15,000, ~9.29y at ₹25,000.
+    expect(r!.monthlyPension).toBeGreaterThan(Math.round((15_000 * 29) / 70));
+    expect(r!.monthlyPension).toBeLessThan(Math.round((25_000 * 29) / 70));
+    expect(r!.monthlyPension).toBeCloseTo(
+      (6_500 * 7.666 + 15_000 * 12.044 + 25_000 * 9.29) / 70,
+      -2,
+    );
     expect(r!.assumptions.some((a) => /career|start|23/i.test(a.assumed + a.why))).toBe(true);
   });
 
-  it("uses basic salary for the pensionable salary when present (still capped at ₹15k)", () => {
+  it("uses basic salary for the pensionable salary when present (still capped)", () => {
     const r = deriveEpsPensionForMember(
       earner({ salary: { annualCTC: 3_000_000, hikePercent: 8, basicAnnual: 120_000 } }),
       asOf,
     );
-    // basic ₹1.2L/yr = ₹10k/mo < ₹15k ceiling → uses ₹10k.
-    expect(r!.pensionableSalaryUsed).toBe(10_000);
+    // basic ₹1.2L/yr = ₹10k/mo: above the ₹6,500 cap to 2014, under the later caps.
+    // (6,500 × 7.67y + 10,000 × 21.33y) / 29y
+    expect(r!.pensionableSalaryUsed).toBeCloseTo(9_075, -2);
   });
 
   it("discloses to an early retiree that EPS only begins at 58 (can't fund FIRE→58)", () => {
@@ -133,4 +143,57 @@ describe("deriveEpsPensionForMember — derives service from age, discloses assu
 // Re-export sanity: the eligibility threshold is the current 10 years.
 it("EPS_MIN_SERVICE_FOR_PENSION is the current 10-year eligibility floor", () => {
   expect(EPS_MIN_SERVICE_FOR_PENSION).toBe(10);
+});
+
+describe("EPS wage ceiling is applied pro rata by service period", () => {
+  const pension = (start: string, years: number, salary = 100_000) =>
+    calculateEpsPension({
+      serviceStart: new Date(start),
+      serviceYears: years,
+      monthlyPensionableSalary: salary,
+    }).monthlyPension;
+
+  it("service wholly before 1 Sep 2014 is capped at ₹6,500", () => {
+    expect(pension("2000-01-01", 14)).toBe(Math.round((6_500 * 14) / 70));
+  });
+
+  it("service between 1 Sep 2014 and 16 Sep 2026 keeps the ₹15,000 cap", () => {
+    expect(pension("2014-09-01", 12)).toBe(Math.round((15_000 * 12) / 70));
+  });
+
+  it("service from 17 Sep 2026 uses ₹25,000", () => {
+    expect(pension("2026-09-17", 12)).toBe(Math.round((25_000 * 12) / 70));
+  });
+
+  it("a career straddling 17 Sep 2026 is split, not moved wholly to ₹25,000", () => {
+    // 10 years either side of the change (+2 bonus on the older slice).
+    expect(pension("2016-09-17", 20)).toBeCloseTo((15_000 * 12 + 25_000 * 10) / 70, -1);
+  });
+
+  it("an unrecorded basic uses 40% of CTC, not the full ceiling", () => {
+    const r = deriveEpsPensionForMember({
+      id: "m",
+      name: "A",
+      role: "ADULT",
+      dateOfBirth: "2004-01-01",
+      targetRetirementAge: 40,
+      salary: { annualCTC: 360_000, hikePercent: 8 },
+    } as Member);
+    expect(r!.pensionableSalaryUsed).toBe(12_000);
+  });
+});
+
+it("an unreadable date of birth does not give the whole career the highest ceiling", () => {
+  const r = deriveEpsPensionForMember(
+    {
+      id: "m",
+      name: "A",
+      role: "ADULT",
+      dateOfBirth: "",
+      targetRetirementAge: 50,
+      salary: { annualCTC: 3_000_000, hikePercent: 8 },
+    } as Member,
+    new Date("2026-12-23"),
+  );
+  expect(r!.pensionableSalaryUsed).toBeLessThan(15_001);
 });

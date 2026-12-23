@@ -3,100 +3,116 @@ import {
   calculateNpsWithdrawal,
   suggestNpsCap,
   postTaxAnnuityIncome,
+  calculateHouseholdNps,
+  npsLumpSumTax,
   NPS_FULL_WITHDRAWAL_THRESHOLD,
   NPS_EARLY_EXIT_THRESHOLD,
 } from "./nps-withdrawal";
 
-// PFRDA 2025 exit rules: corpus ≤ ₹5L → 100% lump sum; corpus > ₹5L →
-// 60% tax-free lump sum + 40% mandatory annuity (taxed at slab). Tests pin
-// the threshold, the 60/40 split, the annuity income, and the cap heuristic.
+// PFRDA exit rules as amended 16 Dec 2025 (PIB 2206763). Only 60% is tax-free
+// (Income-tax Act 2025, Schedule II, Sl. No. 6). Before the amendment: 60/40 with
+// a full lump ≤ ₹5L (normal) and ≤ ₹2.5L (premature).
 
-describe("calculateNpsWithdrawal — below the ₹5L threshold", () => {
-  it("returns the full corpus as a lump sum with no annuity", () => {
-    const r = calculateNpsWithdrawal({ totalCorpus: 400_000 });
-    expect(r.lumpSum).toBe(400_000);
-    expect(r.annuityCorpus).toBe(0);
-    expect(r.annuityIncomeAnnual).toBe(0);
+describe("normal exit, non-government", () => {
+  it("corpus up to ₹8L (old limit ₹5L) is a full lump; 40% of it is taxable", () => {
+    const r = calculateNpsWithdrawal({ totalCorpus: NPS_FULL_WITHDRAWAL_THRESHOLD });
     expect(r.isBelowThreshold).toBe(true);
-    // A2 (#7): no annuity below the threshold → nothing slab-taxable.
+    expect(r.lumpSum).toBe(800_000);
+    expect(r.taxableLumpSum).toBe(320_000);
+    expect(r.annuityCorpus).toBe(0);
     expect(r.annuityIncomeTaxable).toBe(false);
   });
 
-  it("treats exactly ₹5L as below-threshold (full withdrawal)", () => {
-    const r = calculateNpsWithdrawal({ totalCorpus: NPS_FULL_WITHDRAWAL_THRESHOLD });
-    expect(r.isBelowThreshold).toBe(true);
-    expect(r.lumpSum).toBe(500_000);
-  });
-});
-
-describe("calculateNpsWithdrawal — above the threshold", () => {
-  it("splits 60% lump sum / 40% annuity and computes annuity income at 6%", () => {
+  it("above ₹8L: 80% lump (20% of it taxable) and 20% annuity (old 60/40)", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000 });
-    expect(r.lumpSum).toBe(6_000_000);
-    expect(r.annuityCorpus).toBe(4_000_000);
-    expect(r.annuityIncomeAnnual).toBe(240_000); // 4,000,000 * 0.06
-    expect(r.isBelowThreshold).toBe(false);
-    // A2 (#7): the annuity income is slab-taxable each year (only the 60% lump
-    // sum is tax-free). The marker forbids any consumer treating it as net.
+    expect(r.lumpSum).toBe(8_000_000);
+    expect(r.taxableLumpSum).toBe(2_000_000);
+    expect(r.annuityCorpus).toBe(2_000_000);
+    expect(r.annuityIncomeAnnual).toBe(120_000);
     expect(r.annuityIncomeTaxable).toBe(true);
   });
 
   it("honors a custom annuity rate", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000, annuityRate: 0.065 });
-    expect(r.annuityIncomeAnnual).toBe(260_000); // 4,000,000 * 0.065
-  });
-
-  it("splits just above the threshold too (no special-casing)", () => {
-    const r = calculateNpsWithdrawal({ totalCorpus: 600_000 });
-    expect(r.lumpSum).toBe(360_000);
-    expect(r.annuityCorpus).toBe(240_000);
-    expect(r.isBelowThreshold).toBe(false);
+    expect(r.annuityIncomeAnnual).toBe(130_000);
   });
 });
 
-describe("calculateNpsWithdrawal — early exit (premature, before 60)", () => {
-  // PFRDA premature-exit rules (exit before 60): corpus ≤ ₹2.5L → 100% lump;
-  // corpus > ₹2.5L → 20% lump (tax-free) + 80% MANDATORY annuity (slab-taxed).
-  // The accumulation bridge (#15) needs this for the salaried accumulator who
-  // retires at, e.g., 47 and cannot take the normal 60/40 NPS exit.
-  it("returns the full corpus as lump below the ₹2.5L early-exit threshold", () => {
-    const r = calculateNpsWithdrawal({ totalCorpus: 200_000, exitType: "early" });
-    expect(r.lumpSum).toBe(200_000);
-    expect(r.annuityCorpus).toBe(0);
-    expect(r.annuityIncomeAnnual).toBe(0);
-    expect(r.isBelowThreshold).toBe(true);
-    expect(r.annuityIncomeTaxable).toBe(false);
+describe("normal exit, government keeps 60/40", () => {
+  it("has no taxable lump above the threshold", () => {
+    const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000, sector: "government" });
+    expect(r.lumpSum).toBe(6_000_000);
+    expect(r.annuityCorpus).toBe(4_000_000);
+    expect(r.taxableLumpSum).toBe(0);
   });
+});
 
-  it("treats exactly ₹2.5L as below the early-exit threshold (full lump)", () => {
+describe("premature exit (before 60), both sectors", () => {
+  it("corpus up to ₹5L (old limit ₹2.5L) is a full lump", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: NPS_EARLY_EXIT_THRESHOLD, exitType: "early" });
-    expect(r.isBelowThreshold).toBe(true);
-    expect(r.lumpSum).toBe(250_000);
+    expect(r.lumpSum).toBe(500_000);
+    expect(r.taxableLumpSum).toBe(200_000);
   });
 
-  it("splits 20% lump / 80% annuity above ₹2.5L on early exit", () => {
+  it("above ₹5L: 20% tax-free lump, 80% annuity", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000, exitType: "early" });
-    expect(r.lumpSum).toBe(2_000_000); // 20%
-    expect(r.annuityCorpus).toBe(8_000_000); // 80%
-    expect(r.annuityIncomeAnnual).toBe(480_000); // 8,000,000 * 0.06
-    expect(r.isBelowThreshold).toBe(false);
-    expect(r.annuityIncomeTaxable).toBe(true);
+    expect(r.lumpSum).toBe(2_000_000);
+    expect(r.taxableLumpSum).toBe(0);
+    expect(r.annuityCorpus).toBe(8_000_000);
+    expect(r.annuityIncomeAnnual).toBe(480_000);
+  });
+});
+
+describe("calculateHouseholdNps — limits are per subscriber", () => {
+  it("does not pool two ₹6L balances into an annuity", () => {
+    const r = calculateHouseholdNps(
+      [
+        { ownerId: "a", value: 600_000 },
+        { ownerId: "b", value: 600_000 },
+      ],
+      () => "private",
+    );
+    expect(r.annuityCorpus).toBe(0);
+    expect(r.lumpSum).toBe(1_200_000);
   });
 
-  it("early exit annuitises FAR more than normal exit (conservative: less cash now)", () => {
-    const normal = calculateNpsWithdrawal({ totalCorpus: 10_000_000 });
-    const early = calculateNpsWithdrawal({ totalCorpus: 10_000_000, exitType: "early" });
-    // Touching NPS before 60 strands 80% in an annuity vs 40% at/after 60 — the
-    // honest, conservative direction for an early-retiring accumulator.
-    expect(early.lumpSum).toBeLessThan(normal.lumpSum);
-    expect(early.annuityCorpus).toBeGreaterThan(normal.annuityCorpus);
+  it("applies each owner's sector", () => {
+    const r = calculateHouseholdNps(
+      [
+        { ownerId: "gov", value: 2_000_000 },
+        { ownerId: "pvt", value: 2_000_000 },
+      ],
+      (id) => (id === "gov" ? "government" : "private"),
+    );
+    expect(r.annuityCorpus).toBe(800_000 + 400_000);
+  });
+});
+
+describe("calculateHouseholdNps — exit type is per owner", () => {
+  it("uses each owner's own exit type", () => {
+    const r = calculateHouseholdNps(
+      [
+        { ownerId: "a", value: 1_000_000 },
+        { ownerId: "b", value: 1_000_000 },
+      ],
+      () => "private",
+      (id) => (id === "a" ? "early" : "normal"),
+    );
+    expect(r.annuityCorpus).toBe(800_000 + 200_000);
+  });
+});
+
+describe("npsLumpSumTax", () => {
+  it("is zero with nothing taxable", () => {
+    expect(npsLumpSumTax(0, 0.3, "2026-27")).toBe(0);
   });
 
-  it("defaults to normal exit (exitType absent) — byte-identical to before", () => {
-    const a = calculateNpsWithdrawal({ totalCorpus: 10_000_000 });
-    const b = calculateNpsWithdrawal({ totalCorpus: 10_000_000, exitType: "normal" });
-    expect(a).toEqual(b);
-    expect(a.lumpSum).toBe(6_000_000);
+  it("uses the marginal rate when that is higher than the slab tax on the amount", () => {
+    expect(npsLumpSumTax(200_000, 0.3, "2026-27")).toBe(60_000);
+  });
+
+  it("uses the slab tax for a large lump of a low-rate household", () => {
+    expect(npsLumpSumTax(2_000_000, 0, "2026-27")).toBe(200_000);
   });
 });
 

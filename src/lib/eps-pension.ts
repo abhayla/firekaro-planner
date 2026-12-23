@@ -9,9 +9,15 @@
  * that helps cover the 58→later bridge span AND ongoing post-FIRE income.
  *
  * Current EPS formula (EPS 1995, post wage-ceiling rules):
- *   monthly pension = pensionable salary × pensionable service / 70
- *     - pensionable salary: avg of last 60 months, CAPPED at ₹15,000/mo unless
- *       the member opted for higher pension on actual salary (2022 SC ruling).
+ *   monthly pension = Σ (pensionable salary × service in that period) / 70
+ *     - pensionable salary: avg of last 60 months, CAPPED at the wage ceiling of
+ *       each period (pro rata — EPS 2026 paras 11(1) and 12(2), G.S.R. 527(E),
+ *       29 Jun 2026) unless the member opted for higher pension on actual salary
+ *       (2022 SC ruling).
+ *     - ceilings: ₹6,500 to 31 Aug 2014, ₹15,000 from 1 Sep 2014 (PIB, 10 Aug
+ *       2015: https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=124740),
+ *       ₹25,000 from 17 Sep 2026 (S.O. 5109(E), 17 Sep 2026:
+ *       https://www.labour.gov.in/static/uploads/2026/09/2b0f1dbbd3769fc388416186ec145328.pdf).
  *     - pensionable service: contributory years, +2 bonus if service ≥ 20yr.
  *     - ≥ 10 years' service required to draw a monthly pension at all (else a
  *       one-time withdrawal benefit, not modelled here).
@@ -20,12 +26,19 @@
  *   4%/yr — MVP models the standard 58 start, noted).
  *
  * Pure — no store/DOM access. (Service derives from the retirement age, not the
- * current date, so `asOf` is accepted only for deriver-signature symmetry.)
+ * current date; `asOf` is only the fallback for an unreadable date of birth.)
  */
 import type { Member } from "@/types/household";
 import type { AssumptionNote } from "@/lib/accessibility";
+import { basicForNpsCap } from "@/lib/salary-cash";
 
-export const EPS_WAGE_CEILING = 15_000; // ₹/month pensionable-salary cap
+export const EPS_WAGE_CEILING = 25_000; // ₹/month cap for service from 17 Sep 2026
+/** ₹/month pensionable-salary cap by service period; `before` is exclusive (ISO date). */
+export const EPS_WAGE_CEILING_PERIODS = [
+  { before: "2014-09-01", ceiling: 6_500 },
+  { before: "2026-09-17", ceiling: 15_000 },
+  { before: null, ceiling: EPS_WAGE_CEILING },
+] as const;
 export const EPS_FORMULA_DIVISOR = 70;
 export const EPS_SERVICE_BONUS_THRESHOLD = 20; // years
 export const EPS_SERVICE_BONUS = 2; // years
@@ -37,12 +50,14 @@ export const ASSUMED_CAREER_START_AGE = 23;
 
 export interface EpsPensionInput {
   /**
-   * Monthly pensionable salary (basic + DA). Capped at ₹15,000 unless
-   * `higherPensionOpted`. Omitted ⇒ use the ceiling (+ a disclosure note).
+   * Monthly pensionable salary (basic + DA). Capped per period unless
+   * `higherPensionOpted`. Omitted ⇒ use each ceiling (+ a disclosure note).
    */
   monthlyPensionableSalary?: number;
   /** Contributory service in years (before the +2 bonus). */
   serviceYears: number;
+  /** Date contributory service began — splits service across the ceiling periods. */
+  serviceStart: Date;
   /** Pension start age (default 58). */
   pensionStartAge?: number;
   /** Member opted for higher pension on actual salary (2022 SC ruling). */
@@ -53,12 +68,28 @@ export interface EpsPensionResult {
   monthlyPension: number;
   annualPension: number;
   pensionStartAge: number;
+  /** Service-weighted average of the per-period pensionable salaries. */
   pensionableSalaryUsed: number;
   /** Service used in the formula (incl. the +2 bonus). */
   serviceYearsUsed: number;
   /** Whether the member clears the 10-year monthly-pension eligibility bar. */
   eligible: boolean;
   assumptions: AssumptionNote[];
+}
+
+const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+
+/** Split `years` of service from `start` into the wage-ceiling periods, oldest first. */
+function splitByCeiling(start: Date, years: number): { years: number; ceiling: number }[] {
+  let used = 0;
+  return EPS_WAGE_CEILING_PERIODS.map(({ before, ceiling }) => {
+    const until =
+      before == null ? years : (Date.parse(before) - start.getTime()) / MS_PER_YEAR;
+    const upto = Math.min(years, Math.max(used, until));
+    const slice = { years: upto - used, ceiling };
+    used = upto;
+    return slice;
+  });
 }
 
 /** Pure EPS pension formula. */
@@ -86,16 +117,26 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
   if (rawSalary == null) {
     assumptions.push({
       id: "eps-salary-ceiling",
-      assumed: `EPS pensionable salary assumed at the ₹${EPS_WAGE_CEILING.toLocaleString("en-IN")}/mo statutory ceiling`,
-      why: "your basic salary is not recorded, so the default pensionable-salary cap is used",
-      impact:
-        "if you opted for higher pension on actual salary, your EPS pension is larger — record basic pay to refine it",
+      assumed: `EPS pensionable salary assumed at the statutory wage ceiling (₹${EPS_WAGE_CEILING.toLocaleString("en-IN")}/mo from 17 Sep 2026, lower before)`,
+      why: "your basic salary is not recorded, so the pensionable-salary cap is used",
+      impact: "if your basic pay is below the cap, your EPS pension is smaller — record basic pay",
       fixField: "basicAnnual",
     });
   }
-  const pensionableSalaryUsed = input.higherPensionOpted
-    ? (rawSalary ?? EPS_WAGE_CEILING)
-    : Math.min(rawSalary ?? EPS_WAGE_CEILING, EPS_WAGE_CEILING);
+
+  // The +2 weightage is added to the OLDEST period that has service (the lowest
+  // ceiling) — the conservative reading.
+  const slices = splitByCeiling(input.serviceStart, serviceYears).filter((s) => s.years > 0);
+  const bonus = serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? EPS_SERVICE_BONUS : 0;
+  if (bonus > 0 && slices[0]) slices[0] = { ...slices[0], years: slices[0].years + bonus };
+  const salaryIn = (ceiling: number) =>
+    input.higherPensionOpted
+      ? (rawSalary ?? ceiling)
+      : Math.min(rawSalary ?? ceiling, ceiling);
+  const serviceYearsUsed = serviceYears + bonus;
+  const salaryService = slices.reduce((sum, s) => sum + salaryIn(s.ceiling) * s.years, 0);
+  const pensionableSalaryUsed =
+    serviceYearsUsed > 0 ? Math.round(salaryService / serviceYearsUsed) : 0;
 
   const eligible = serviceYears >= EPS_MIN_SERVICE_FOR_PENSION;
   if (!eligible) {
@@ -116,9 +157,7 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
     };
   }
 
-  const serviceYearsUsed =
-    serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? serviceYears + EPS_SERVICE_BONUS : serviceYears;
-  const formula = (pensionableSalaryUsed * serviceYearsUsed) / EPS_FORMULA_DIVISOR;
+  const formula = salaryService / EPS_FORMULA_DIVISOR;
   const monthlyPension = Math.max(EPS_MIN_MONTHLY_PENSION, Math.round(formula));
 
   return {
@@ -140,7 +179,7 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
  */
 export function deriveEpsPensionForMember(
   member: Member,
-  _asOf: Date = new Date(),
+  asOf: Date = new Date(),
 ): EpsPensionResult | null {
   // gh #67: EPS is salaried-employment pension — gate on adult + actual salary (the labour-income
   // signal), not a manual earner flag. A non-adult / salary-less member has no EPS.
@@ -149,11 +188,21 @@ export function deriveEpsPensionForMember(
   const retirementAge = member.targetRetirementAge ?? EPS_NORMAL_START_AGE;
   const serviceYears = Math.max(0, retirementAge - ASSUMED_CAREER_START_AGE);
 
-  const basicAnnual = member.salary.basicAnnual;
-  const monthlyPensionableSalary =
-    basicAnnual != null && Number.isFinite(basicAnnual) ? basicAnnual / 12 : undefined;
+  // Unrecorded basic ⇒ the LOWER (40%-of-CTC) fallback, so a low earner is not
+  // credited the full ₹25,000 ceiling.
+  const basicAnnual = basicForNpsCap(member.salary);
+  const monthlyPensionableSalary = basicAnnual > 0 ? basicAnnual / 12 : undefined;
 
-  const result = calculateEpsPension({ serviceYears, monthlyPensionableSalary });
+  // Unreadable DOB ⇒ assume the service is already behind them (the older, lower ceilings)
+  // rather than all ahead at the highest one.
+  const born = new Date(member.dateOfBirth);
+  const known = Number.isFinite(born.getTime());
+  const serviceStart = known ? born : new Date(asOf);
+  serviceStart.setFullYear(
+    serviceStart.getFullYear() + (known ? ASSUMED_CAREER_START_AGE : -serviceYears),
+  );
+
+  const result = calculateEpsPension({ serviceYears, serviceStart, monthlyPensionableSalary });
 
   // Disclose the service-derivation assumption (principle 1). The eligibility
   // caveat matters: a member who started their career LATER than 23 may have

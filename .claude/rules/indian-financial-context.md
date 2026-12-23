@@ -9,9 +9,9 @@ paths: ["src/lib/**", "src/types/**"]
 
 | Instrument | Interest/Return | Key Rules |
 |------------|----------------|-----------|
-| **EPF** | 8.25% | Employer contributes 12% of basic (3.67% EPF, 8.33% EPS) |
+| **EPF** | 8.25% | Employer 12% of basic; 8.33% of wages up to ₹25,000 (₹15,000 before 17 Sep 2026) goes to EPS |
 | **PPF** | 7.1% | 15-year lock-in, ₹1.5L/year max, partial withdrawal after 7th year |
-| **NPS** | Market-linked | 60% lump sum tax-free, 40% annuity; corpus ≤ ₹5L fully withdrawable |
+| **NPS** | Market-linked | Exit: private 80% lump/20% annuity, govt 60/40, early 20/80; full up to ₹8L (early ₹5L); only 60% tax-free |
 | **ESOP/RSU** | Varies | Vesting types: CLIFF/GRADED/MILESTONE/HYBRID, perquisite tax at vesting |
 
 ## Tax Deduction Limits

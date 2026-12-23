@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * NPS planning card — projects current NPS corpus + monthly SIP to
- * retirement and renders PFRDA 2025 60/20/20 split + cap-suggestion.
+ * retirement and renders the PFRDA lump-sum/annuity split + cap-suggestion.
  *
  * Phase 4 Stage K per docs/goals/build-firekaro-mvp-v5.md §7.
  * Audit Entry #14 A14.3 — consumer of lib/nps-withdrawal.
@@ -12,7 +12,7 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { calculateNpsWithdrawal, suggestNpsCap } from "@/lib/nps-withdrawal";
+import { calculateHouseholdNps, suggestNpsCap } from "@/lib/nps-withdrawal";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
@@ -37,23 +37,34 @@ const yearsToRetirement = computed(() => {
   return Math.max(0, retire - (fire.anchorAge.value || 35));
 });
 
-const projectedCorpus = computed(() => {
-  // FV: current + annuity (annual contribution at NPS return for years).
+// FV of each holding: current value + annuity of its annual contribution.
+const projectedHoldings = computed(() => {
   const r = 0.09; // research-grounded NPS return default
   const yrs = yearsToRetirement.value;
-  if (yrs <= 0) return currentNps.value;
-  const fvCurrent = currentNps.value * Math.pow(1 + r, yrs);
-  const annual = annualNpsContribution.value;
-  const fvAnnuity =
-    annual > 0 && r > 0
-      ? annual * ((Math.pow(1 + r, yrs) - 1) / r)
-      : annual * yrs;
-  return fvCurrent + fvAnnuity;
+  const growth = Math.pow(1 + r, yrs);
+  return npsHoldings.value.map((h) => ({
+    ownerId: h.ownerId,
+    value: h.value * growth + (h.monthlyContribution ?? 0) * 12 * ((growth - 1) / r),
+  }));
 });
 
-const split = computed(() =>
-  calculateNpsWithdrawal({ totalCorpus: projectedCorpus.value }),
+const projectedCorpus = computed(() =>
+  projectedHoldings.value.reduce((s, h) => s + h.value, 0),
 );
+
+const split = computed(() =>
+  calculateHouseholdNps(
+    projectedHoldings.value,
+    (ownerId) => household.data.members.find((m) => m.id === ownerId)?.salary?.employerSector,
+    (ownerId) =>
+      (household.data.members.find((m) => m.id === ownerId)?.targetRetirementAge ?? 60) < 60
+        ? "early"
+        : "normal",
+  ),
+);
+
+const percentOfCorpus = (part: number) =>
+  projectedCorpus.value > 0 ? Math.round((part / projectedCorpus.value) * 100) : 0;
 
 const cap = computed(() =>
   suggestNpsCap(projectedCorpus.value, fire.annualExpensesToday.value),
@@ -80,8 +91,10 @@ const showCard = computed(
     </v-card-title>
     <v-card-text>
       <div class="text-body-2 text-medium-emphasis mb-3">
-        Projected NPS corpus at retirement and the 60/20/20 lump-sum
-        + annuity split per PFRDA 2025 (audit Entry #14).
+        Projected NPS corpus at retirement and the lump-sum / annuity split
+        under the PFRDA exit rules of December 2025. Only 60% of the corpus is
+        tax-free; any cash above that is taxed in the year you exit. If you plan to
+        retire before 60, the early-exit split (20% cash, 80% annuity) applies.
       </div>
       <div class="nps-grid mb-3">
         <div>
@@ -90,17 +103,19 @@ const showCard = computed(
           <div class="nps-detail">at {{ yearsToRetirement }} yrs out, 9% return</div>
         </div>
         <div>
-          <div class="nps-label">Lump sum (tax-free)</div>
+          <div class="nps-label">Lump sum</div>
           <div class="nps-value">{{ formatINRCompact(split.lumpSum) }}</div>
           <div class="nps-detail">
-            <span v-if="split.isBelowThreshold">100% — corpus ≤ ₹5L</span>
-            <span v-else>60%</span>
+            <span>{{ percentOfCorpus(split.lumpSum) }}%</span>
+            <span v-if="split.taxableLumpSum > 0">
+              · {{ formatINRCompact(split.taxableLumpSum) }} taxable
+            </span>
           </div>
         </div>
         <div v-if="!split.isBelowThreshold">
           <div class="nps-label">Annuity corpus</div>
           <div class="nps-value">{{ formatINRCompact(split.annuityCorpus) }}</div>
-          <div class="nps-detail">40% mandatory · ~6% annuity</div>
+          <div class="nps-detail">{{ percentOfCorpus(split.annuityCorpus) }}% mandatory · ~6% annuity</div>
         </div>
         <div v-if="!split.isBelowThreshold">
           <div class="nps-label">Annuity income / yr</div>

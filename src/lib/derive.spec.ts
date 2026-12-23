@@ -676,16 +676,17 @@ describe("derive() — pure kernel", () => {
     expect(k.progressPercent).toBe(0);
   });
 
-  it("A14.2 — the Sharmas' ₹4L NPS (below the ₹5L threshold) yields no annuity → headline unchanged", () => {
+  it("A14.2 — the Sharmas' ₹4L NPS (below the ₹8L threshold) yields no annuity, only tax on the 40% above the exemption", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.npsAnnuityIncome).toBe(0);
-    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus);
+    // ₹1.6L of the ₹4L is taxable, at the household's 30% rate.
+    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 48_000);
   });
 
-  it("A14.2 — an NPS corpus above ₹5L lowers the required FIRE number vs the same household without NPS", () => {
+  it("A14.2 — an NPS corpus above ₹8L lowers the required FIRE number vs the same household without NPS", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
@@ -693,15 +694,15 @@ describe("derive() — pure kernel", () => {
 
     const withoutNps = derive(h.data, a.values, lens);
 
-    // Add a large NPS holding (> ₹5L) so the mandatory 40% annuity kicks in.
+    // Add a large NPS holding (> ₹5L) so the mandatory annuity kicks in.
     h.addInvestment({ type: "NPS", label: "NPS top-up", value: 5_000_000, monthlyContribution: 0, ownerId: "rohit" });
     const withNps = derive(h.data, a.values, lens);
 
-    // Annuity income is positive (40% × 50L × 6% = ₹1.2L/yr).
+    // Annuity income is positive (20% × 50L × 6% = ₹60k/yr gross).
     expect(withNps.npsAnnuityIncome).toBeGreaterThan(0);
     // The FIRE number drops by ~ annuityIncome / SWR (the annuity's present value).
     expect(withNps.fireNumber).toBeLessThan(withoutNps.fireNumber);
-    // The withdrawable corpus excludes the annuitised 40% (no double-count).
+    // The withdrawable corpus excludes the annuitised part (no double-count).
     expect(withNps.fireWithdrawableCorpus).toBeLessThan(withNps.totalCorpus);
 
     // #17 cross-leg "annuity-once" SUBSTANCE lock (no double-offset): the adequacy leg
@@ -892,7 +893,7 @@ describe("derive() — pure kernel", () => {
     loadSeedPersona(h, a);
     // Whole-household lens → the NPS corpus the kernel sees is deterministic.
     const lens = { isFamilyView: true, viewingMemberId: null, currentFY: "2025-26" };
-    // Large NPS so the mandatory 40% annuity fires (> ₹5L).
+    // Large NPS so the mandatory annuity fires (> ₹8L).
     h.addInvestment({ type: "NPS", label: "NPS top-up", value: 8_000_000, monthlyContribution: 0, ownerId: "rohit" });
 
     const k = derive(h.data, a.values, lens);

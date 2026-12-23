@@ -126,7 +126,7 @@ export const TERM_GLOSSARY = {
   nps: {
     label: "NPS",
     explanation:
-      "National Pension System — market-linked retirement scheme. Tier-I locks until 60 (with 60% lump-sum + 40% mandatory annuity). Extra ₹50K deduction available under 80CCD(1B).",
+      "National Pension System — market-linked retirement scheme. Tier-I locks until 60; at exit, private-sector subscribers above ₹8L can take up to 80% as a lump sum (20% annuity), government subscribers 60% (40% annuity). Only 60% is tax-free. Extra ₹50K deduction available under 80CCD(1B).",
   },
   elss: {
     label: "ELSS",
@@ -335,7 +335,7 @@ export const TERM_GLOSSARY = {
   "pfrda": {
     label: "PFRDA",
     explanation:
-      "Pension Fund Regulatory and Development Authority — regulates NPS (National Pension System). The 2025 Master Direction sets the 60/40 lump-sum/annuity split rules.",
+      "Pension Fund Regulatory and Development Authority — regulates NPS (National Pension System). Its 2025 amendment to the exit regulations sets the lump-sum/annuity split rules.",
   },
   "rbi-master-direction": {
     label: "RBI Master Direction",
