@@ -197,7 +197,7 @@ export function taxBucket(inv: Investment): TaxBucket {
       // threshold; bucket is the dominant treatment.
       return "EEE";
     case "NPS":
-      // 60% lump-sum tax-free + 40% annuity at slab => EET dominant.
+      // Up to 60% tax-free on exit; annuity and any excess lump at slab => EET dominant.
       return "EET";
     case "Stocks":
     case "MutualFunds":
@@ -386,7 +386,7 @@ export function returnBucketKey(inv: Investment): ReturnBucketKey {
  *                  sale friction are not multi-year locks, so they count liquid.
  *  - epf         → EPF/VPF — accessible on job exit (≈ the FIRE age).
  *  - ppf         → 15-year lock from the opening year (else assumed locked to 60).
- *  - nps         → 60/40 normal exit (≥60) or 20/80 premature exit (<60).
+ *  - nps         → 80/20 (govt 60/40) normal exit (≥60) or 20/80 premature exit (<60).
  *  - realEstate  → primary residence already excluded from corpus; investment /
  *                  inherited property is illiquid (rental income still counts).
  *

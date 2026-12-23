@@ -49,7 +49,11 @@ import {
   perAssesseeHouseholdTax,
 } from "@/lib/tax-deductions";
 import { DEFAULT_FLOOR_CEILING } from "@/lib/withdrawal-strategy";
-import { calculateNpsWithdrawal, postTaxAnnuityIncome } from "@/lib/nps-withdrawal";
+import {
+  calculateHouseholdNps,
+  npsLumpSumTax,
+  postTaxAnnuityIncome,
+} from "@/lib/nps-withdrawal";
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
 import { deriveEpsPensionForMember, EPS_NORMAL_START_AGE } from "@/lib/eps-pension";
@@ -801,17 +805,18 @@ export function derive(
   // Horizon-driven SWR (A1.1).
   const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
 
-  // A14.2 — NPS annuity in retirement. The mandatory 40% annuitised portion
-  // (PFRDA 2025, corpus > ₹5L) becomes a pension that offsets the net expenses
+  // A14.2 — NPS annuity in retirement. The mandatory annuitised portion
+  // (20% private / 40% government, corpus > ₹8L — see nps-withdrawal.ts) becomes a pension that offsets the net expenses
   // the corpus must fund, AND is removed from the withdrawable corpus so it is
   // not double-counted. Modelled on the CURRENT NPS corpus (documented
   // simplification — a precise model would project the corpus to NPS-exit age;
-  // below the ₹5L threshold the annuity is zero, so most MVP households — incl.
-  // the Sharmas at ₹4L — see no change).
-  const npsCorpus = fireCorpusInvestments
-    .filter((i) => i.type === "NPS")
-    .reduce((s, i) => s + i.value, 0);
-  const npsSplit = calculateNpsWithdrawal({ totalCorpus: npsCorpus });
+  // below the ₹8L threshold the annuity is zero and only the taxable 40% is haircut).
+  const npsSectorOf = (ownerId: string) =>
+    members.find((m) => m.id === ownerId)?.salary?.employerSector;
+  const npsSplit = calculateHouseholdNps(
+    fireCorpusInvestments.filter((i) => i.type === "NPS"),
+    npsSectorOf,
+  );
   // A2 (#7): the NPS annuity is slab-taxable — offset expenses with the POST-TAX
   // pension, never the gross figure. Offsetting by gross over-credits the annuity
   // and under-states the required FIRE corpus (an optimistic error — the worst
@@ -830,7 +835,7 @@ export function derive(
   // annuity keep its full purchasing power for the whole horizon, when in reality it decays at
   // CPI. The effect is to slightly UNDERSTATE the gap the corpus must fund, i.e. slightly
   // optimistic, bounded by how large the annuity is relative to expenses (zero for any household
-  // below the ₹5 L NPS threshold, which is most of them, and a few percent otherwise).
+  // below the ₹8 L NPS threshold, which is most of them, and a few percent otherwise).
   //
   // The conservative alternative, named so the next reader does not have to re-derive it: credit
   // the annuity as a DECAYING real stream — `npsAnnuityIncome / (1 + CPI)^t` — inside the target
@@ -843,8 +848,14 @@ export function derive(
   // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
   // spending, never something the corpus perpetually funds.
   const netAnnualExpenses = Math.max(0, retirementAnnualExpensesToday - npsAnnuityIncome);
-  // Corpus available for withdrawal excludes the locked annuitised portion.
-  const fireWithdrawableCorpus = Math.max(0, totalCorpus - npsAnnuityCorpus);
+  // Corpus available for withdrawal excludes the locked annuitised portion, and the
+  // tax on any NPS lump above the 60% exemption.
+  const fireWithdrawableCorpus = Math.max(
+    0,
+    totalCorpus -
+      npsAnnuityCorpus -
+      npsLumpSumTax(npsSplit.taxableLumpSum, householdMarginalRate),
+  );
 
   const baseFireNumber = calculateFIRENumber(netAnnualExpenses, effectiveSWR, anchorAge);
 
@@ -1344,6 +1355,7 @@ export function derive(
     const holdings: BridgeHolding[] = fireCorpusInvestments.map((asset) => ({
       asset,
       ownerDob: dobForOwner(asset.ownerId),
+      npsSector: npsSectorOf(asset.ownerId),
     }));
 
     // Bridge rental cash, post-tax & per-line (Sec 24a let-out → gross·(1−mr·0.7); exempt → full).

@@ -25,32 +25,32 @@ import {
 import type { Investment } from "@/types/household";
 
 // ============================================================================
-// NPS withdrawal (PFRDA 2025 60/20/20)
+// NPS withdrawal (PFRDA exit rules, December 2025)
 // ============================================================================
 
 describe("calculateNpsWithdrawal", () => {
-  it("full lump sum when corpus <= ₹5L threshold", () => {
+  it("full lump sum when corpus <= ₹8L threshold", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: NPS_FULL_WITHDRAWAL_THRESHOLD });
     expect(r.lumpSum).toBe(NPS_FULL_WITHDRAWAL_THRESHOLD);
     expect(r.annuityCorpus).toBe(0);
     expect(r.isBelowThreshold).toBe(true);
   });
 
-  it("60/40 split when corpus above threshold", () => {
+  it("80/20 split when corpus above threshold", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000 });
-    expect(r.lumpSum).toBe(6_000_000);
-    expect(r.annuityCorpus).toBe(4_000_000);
+    expect(r.lumpSum).toBe(8_000_000);
+    expect(r.annuityCorpus).toBe(2_000_000);
     expect(r.isBelowThreshold).toBe(false);
   });
 
   it("annuity income uses provided annuityRate", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000, annuityRate: 0.065 });
-    expect(r.annuityIncomeAnnual).toBe(4_000_000 * 0.065);
+    expect(r.annuityIncomeAnnual).toBe(2_000_000 * 0.065);
   });
 
   it("default annuity rate is 0.06", () => {
     const r = calculateNpsWithdrawal({ totalCorpus: 10_000_000 });
-    expect(r.annuityIncomeAnnual).toBe(240_000); // 4M * 0.06
+    expect(r.annuityIncomeAnnual).toBe(120_000); // 2M * 0.06
   });
 });
 

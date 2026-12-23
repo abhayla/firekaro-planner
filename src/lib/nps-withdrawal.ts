@@ -1,43 +1,42 @@
 /**
  * NPS withdrawal modeling — PFRDA exit splits (normal + premature).
  *
- * Phase 2 Stage D per docs/goals/build-firekaro-mvp-v5.md §5.
- * Audit Entry #14 A14.1 — replaces v4's missing NPS withdrawal model.
- * #15 bridge: extended with the premature-exit (before 60) split.
+ * Source: PFRDA (Exits and Withdrawals under the NPS) (Amendment) Regulations,
+ * 2025, notified 16 Dec 2025, as summarised in PIB release 2206763 (19 Dec 2025):
+ * https://www.pib.gov.in/PressReleasePage.aspx?PRID=2206763
  *
- * PFRDA exit rules (per Master Direction):
- *   NORMAL exit (at/after 60 — the default):
- *   - Corpus ≤ ₹5L: 100% withdrawable lump sum (no annuity requirement).
- *   - Corpus > ₹5L: 60% lump sum tax-FREE + 40% MANDATORY annuity (slab-taxed).
+ *   NORMAL exit, non-government (All Citizen + Corporate):
+ *   - Corpus ≤ ₹8L: 100% lump sum.
+ *   - Corpus > ₹8L: up to 80% lump sum, at least 20% annuity. (₹8–12L also has a
+ *     "₹6L + unit redemption" option, not modelled.)
+ *   NORMAL exit, government: ≤ ₹8L 100%; above that 60% lump / 40% annuity.
+ *   PREMATURE exit (both sectors): ≤ ₹5L 100%; above that 20% lump / 80% annuity.
  *
- *   PREMATURE exit (before 60 — `exitType: "early"`):
- *   - Corpus ≤ ₹2.5L: 100% withdrawable lump sum.
- *   - Corpus > ₹2.5L: 20% lump sum tax-FREE + 80% MANDATORY annuity (slab-taxed).
+ * TAX: only up to 60% of the total is exempt on closure — Income-tax Act, 2025,
+ * Schedule II, Sl. No. 6 (https://www.incometaxindia.gov.in/w/schedule-ii-10).
+ * Any lump sum above 60% is taxable in the year of exit.
  *
- * For corpus in the special low-band (≤₹5L), the user can take it all
- * as lump-sum. Above the band, the 40% annuity is mandatory regardless
- * of user preference.
+ * Before the amendment the rules were 60/40 (normal, full lump ≤ ₹5L) and 20/80
+ * (premature, full lump ≤ ₹2.5L).
  */
+import { calculateSlabTax, getTaxConfigForFY } from "@/lib/tax";
+import { getCurrentFinancialYear } from "@/lib/expense-history";
 
-export const NPS_FULL_WITHDRAWAL_THRESHOLD = 500_000;
-export const NPS_LUMPSUM_PERCENT = 0.6;
-export const NPS_ANNUITY_PERCENT = 0.4;
+export type NpsSector = "private" | "government";
 
-/**
- * Premature-exit rules (exit BEFORE 60 — the salaried accumulator who retires
- * early). Stricter than the normal 60/40 split: the corpus floor for a full
- * lump is half (₹2.5L), and above it only 20% comes out as cash while 80% is
- * forced into an annuity. This is the conservative, honest treatment for the
- * #15 accumulation bridge — touching NPS early strands far more of it.
- */
-export const NPS_EARLY_EXIT_THRESHOLD = 250_000;
+export const NPS_FULL_WITHDRAWAL_THRESHOLD = 800_000;
+export const NPS_EARLY_EXIT_THRESHOLD = 500_000;
+export const NPS_TAX_FREE_LUMPSUM_PERCENT = 0.6;
+export const NPS_PRIVATE_LUMPSUM_PERCENT = 0.8;
+export const NPS_GOVERNMENT_LUMPSUM_PERCENT = 0.6;
 export const NPS_EARLY_LUMPSUM_PERCENT = 0.2;
-export const NPS_EARLY_ANNUITY_PERCENT = 0.8;
 
 export interface NpsWithdrawalSplit {
   totalCorpus: number;
-  /** Tax-free lump sum at exit. */
+  /** Lump sum at exit, BEFORE tax. */
   lumpSum: number;
+  /** The part of `lumpSum` above the 60% exemption — taxable in the exit year. */
+  taxableLumpSum: number;
   /** Corpus that MUST convert to annuity. */
   annuityCorpus: number;
   /**
@@ -47,15 +46,14 @@ export interface NpsWithdrawalSplit {
   annuityIncomeAnnual: number;
   /**
    * A2 (#7): the annuity income is taxed at the retiree's income-tax slab each
-   * year. Only the 60% lump sum is tax-free; the 40% annuitised pension is NOT.
-   * Consumers MUST NOT present `annuityIncomeAnnual` as net / tax-free income
+   * year. Consumers MUST NOT present `annuityIncomeAnnual` as net / tax-free income
    * (e.g. offsetting expenses by the gross figure over-credits the pension and
    * under-states the required FIRE corpus — an optimistic error). Apply
    * {@link postTaxAnnuityIncome} with the retiree's marginal rate first. True
    * whenever `annuityIncomeAnnual > 0`.
    */
   annuityIncomeTaxable: boolean;
-  /** True when the corpus is below the ₹5L full-withdrawal threshold. */
+  /** True when the corpus is within the full-withdrawal threshold. */
   isBelowThreshold: boolean;
 }
 
@@ -63,24 +61,15 @@ export interface NpsWithdrawalInput {
   totalCorpus: number;
   /** Annuity rate as decimal (e.g. 0.06 = 6% annual annuity payout). */
   annuityRate?: number;
-  /**
-   * "normal" = exit at/after 60 (60/40 split, ₹5L lump floor — the default).
-   * "early"  = premature exit before 60 (20/80 split, ₹2.5L lump floor).
-   * Absent ⇒ "normal" so every existing caller is byte-identical.
-   */
+  /** "normal" = exit at/after 60 (default). "early" = premature exit before 60. */
   exitType?: "normal" | "early";
+  /** Subscriber's sector. Absent ⇒ "private" (non-government). */
+  sector?: NpsSector;
 }
 
 /**
- * Compute the lump-sum / annuity split per PFRDA 2025 rules.
- *
- * Normal exit (≥60, default):
- * - Below ₹5L: full lump sum, no annuity.
- * - Above ₹5L: 60% lump sum, 40% annuity.
- *
- * Early exit (<60, `exitType: "early"`):
- * - Below ₹2.5L: full lump sum, no annuity.
- * - Above ₹2.5L: 20% lump sum, 80% annuity.
+ * Compute the lump-sum / annuity split for ONE subscriber (the corpus thresholds
+ * are per subscriber, so never pool two people's balances).
  *
  * Annuity uses the assumed annuity rate (default 0.06 — research Ch 03 §3.7
  * cites Indian annuity rates typically 5.5-6.5%).
@@ -89,37 +78,78 @@ export function calculateNpsWithdrawal(input: NpsWithdrawalInput): NpsWithdrawal
   const { totalCorpus } = input;
   const annuityRate = input.annuityRate ?? 0.06;
   const isEarly = input.exitType === "early";
-  const fullWithdrawalThreshold = isEarly
-    ? NPS_EARLY_EXIT_THRESHOLD
-    : NPS_FULL_WITHDRAWAL_THRESHOLD;
-  const lumpSumPercent = isEarly ? NPS_EARLY_LUMPSUM_PERCENT : NPS_LUMPSUM_PERCENT;
-  const annuityPercent = isEarly ? NPS_EARLY_ANNUITY_PERCENT : NPS_ANNUITY_PERCENT;
+  const threshold = isEarly ? NPS_EARLY_EXIT_THRESHOLD : NPS_FULL_WITHDRAWAL_THRESHOLD;
+  const isBelowThreshold = totalCorpus <= threshold;
+  const lumpSumPercent = isBelowThreshold
+    ? 1
+    : isEarly
+      ? NPS_EARLY_LUMPSUM_PERCENT
+      : input.sector === "government"
+        ? NPS_GOVERNMENT_LUMPSUM_PERCENT
+        : NPS_PRIVATE_LUMPSUM_PERCENT;
 
-  if (totalCorpus <= fullWithdrawalThreshold) {
-    return {
-      totalCorpus,
-      lumpSum: totalCorpus,
-      annuityCorpus: 0,
-      annuityIncomeAnnual: 0,
-      annuityIncomeTaxable: false,
-      isBelowThreshold: true,
-    };
-  }
-
-  const lumpSum = totalCorpus * lumpSumPercent;
-  const annuityCorpus = totalCorpus * annuityPercent;
+  const lumpSum = Math.round(totalCorpus * lumpSumPercent);
+  const annuityCorpus = Math.round(totalCorpus - lumpSum);
   const annuityIncomeAnnual = Math.round(annuityCorpus * annuityRate);
+  const taxableLumpSum = Math.max(
+    0,
+    lumpSum - Math.round(totalCorpus * NPS_TAX_FREE_LUMPSUM_PERCENT),
+  );
 
   return {
     totalCorpus,
-    lumpSum: Math.round(lumpSum),
-    annuityCorpus: Math.round(annuityCorpus),
+    lumpSum,
+    taxableLumpSum,
+    annuityCorpus,
     annuityIncomeAnnual,
     // Derive the marker so the documented invariant literally holds even at a
     // 0% annuity rate (above-threshold but annuityIncomeAnnual rounds to 0).
     annuityIncomeTaxable: annuityIncomeAnnual > 0,
-    isBelowThreshold: false,
+    isBelowThreshold,
   };
+}
+
+/**
+ * Split a household's NPS balances owner by owner (thresholds and sector rules
+ * are per subscriber) and add the results. `sectorOf` returns the owner's sector.
+ */
+export function calculateHouseholdNps(
+  holdings: readonly { ownerId: string; value: number }[],
+  sectorOf: (ownerId: string) => NpsSector | undefined,
+  exitType: "normal" | "early" = "normal",
+): NpsWithdrawalSplit {
+  const byOwner = new Map<string, number>();
+  for (const h of holdings) byOwner.set(h.ownerId, (byOwner.get(h.ownerId) ?? 0) + h.value);
+  const splits = [...byOwner].map(([ownerId, totalCorpus]) =>
+    calculateNpsWithdrawal({ totalCorpus, exitType, sector: sectorOf(ownerId) }),
+  );
+  const sum = (pick: (s: NpsWithdrawalSplit) => number) =>
+    splits.reduce((total, s) => total + pick(s), 0);
+  return {
+    totalCorpus: sum((s) => s.totalCorpus),
+    lumpSum: sum((s) => s.lumpSum),
+    taxableLumpSum: sum((s) => s.taxableLumpSum),
+    annuityCorpus: sum((s) => s.annuityCorpus),
+    annuityIncomeAnnual: sum((s) => s.annuityIncomeAnnual),
+    annuityIncomeTaxable: splits.some((s) => s.annuityIncomeTaxable),
+    isBelowThreshold: splits.every((s) => s.isBelowThreshold),
+  };
+}
+
+/**
+ * Estimated tax on the taxable part of the lump sum. Planning estimate, leaning
+ * high: the larger of (a) the new-regime slab tax on that amount and (b) that
+ * amount at the household's marginal rate. No rebate, cess or surcharge.
+ */
+export function npsLumpSumTax(
+  taxableLumpSum: number,
+  marginalRate: number,
+  fy: string = getCurrentFinancialYear(),
+): number {
+  const amount = Math.max(0, taxableLumpSum);
+  const r = Math.min(Math.max(marginalRate, 0), 1);
+  const slabTax = calculateSlabTax(amount, getTaxConfigForFY(fy).newRegime.slabs);
+  return Math.round(Math.max(slabTax, amount * r));
 }
 
 /**
@@ -138,12 +168,12 @@ export function postTaxAnnuityIncome(grossAnnuityIncome: number, marginalRate: n
 /**
  * Suggested NPS contribution cap — audit Entry #14 A14.3. When the
  * projected NPS corpus at retirement exceeds the "sweet spot" (where
- * the mandatory 40% annuity becomes a yield-drag relative to alternative
+ * the mandatory annuity becomes a yield-drag relative to alternative
  * instruments), Dashboard surfaces a "consider capping NPS at X" nudge.
  *
  * Sweet spot heuristic per research Ch 03 §3.9:
  *   - Annuity yield (~6%) < typical equity expected return (~10%)
- *   - 40% of corpus locked at lower yield = opportunity cost
+ *   - 20% (government: 40%) of corpus locked at lower yield = opportunity cost
  *   - Cap at the corpus level where lump-sum portion alone funds 5 years
  *     of expenses (industry guidance for retiree liquidity).
  */
@@ -160,15 +190,15 @@ export function suggestNpsCap(
   projectedNpsCorpus: number,
   annualExpenses: number,
 ): NpsCapSuggestion {
-  // Rule of thumb: cap NPS where the 60% lump-sum portion covers 5 years
-  // of expenses. Above that, the 40% annuity becomes deadweight.
-  const suggestedCap = (annualExpenses * 5) / NPS_LUMPSUM_PERCENT;
+  // Rule of thumb: cap NPS where the tax-free 60% covers 5 years of
+  // expenses. Above that, the mandatory annuity becomes deadweight.
+  const suggestedCap = (annualExpenses * 5) / NPS_TAX_FREE_LUMPSUM_PERCENT;
   const suggestCap = projectedNpsCorpus > suggestedCap;
   return {
     suggestCap,
     suggestedCap: Math.round(suggestedCap),
     reason: suggestCap
-      ? `Your projected NPS corpus exceeds the point where the mandatory 40% annuity (~6% yield) becomes a drag versus equity (~10%). Consider redirecting new contributions to ELSS / VPF.`
-      : "NPS corpus is within the sweet spot — 60% lump sum + 40% annuity remains efficient.",
+      ? `Your projected NPS corpus exceeds the point where the mandatory annuity (~6% yield) becomes a drag versus equity (~10%). Consider redirecting new contributions to ELSS / VPF.`
+      : "NPS corpus is within the sweet spot — the lump sum and annuity split remains efficient.",
   };
 }

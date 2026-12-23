@@ -46,13 +46,15 @@ import type { Investment } from "@/types/household";
 import { accessibleAtAge, type AssumptionNote } from "@/lib/accessibility";
 import { accessibilityClass } from "@/lib/investment-traits";
 import { postTaxLiquidation, type LiquidationContext } from "@/lib/liquidation-tax";
-import { postTaxAnnuityIncome } from "@/lib/nps-withdrawal";
+import { npsLumpSumTax, postTaxAnnuityIncome, type NpsSector } from "@/lib/nps-withdrawal";
 import { LTCG_LISTED_EXEMPTION } from "@/lib/esop-tax";
 
 export interface BridgeHolding {
   asset: Investment;
   /** DOB of the holding's owner (ISO) — converts PPF maturity years to ages. */
   ownerDob: string | null;
+  /** Owner's employer sector — decides the NPS normal-exit split (absent ⇒ private). */
+  npsSector?: NpsSector;
 }
 
 export interface BridgeIncome {
@@ -375,13 +377,13 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
     // Shared ₹1.25L equity LTCG exemption, threaded across holdings (not per-asset).
     let equityExemptionRemaining = LTCG_LISTED_EXEMPTION;
 
-    for (const { asset, ownerDob } of input.holdings) {
+    for (const { asset, ownerDob, npsSector } of input.holdings) {
       // #212: project the holding's value to the retirement age by its OWN instrument rule
       // (falling back to the uniform `corpusScale` only when no projection was supplied).
       const projectedValue = projectedValueOf(asset, retAge);
       const projected: Investment =
         projectedValue === asset.value ? asset : { ...asset, value: projectedValue };
-      const acc = accessibleAtAge(projected, retAge, ownerDob, asOf);
+      const acc = accessibleAtAge(projected, retAge, ownerDob, asOf, npsSector);
       if (acc.assumption) assumptions.push(acc.assumption);
 
       const liqCtx: LiquidationContext = {
@@ -392,6 +394,11 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
       if (liq.assumption) assumptions.push(liq.assumption);
       equityExemptionRemaining = Math.max(0, equityExemptionRemaining - liq.equityExemptionUsed);
 
+      // An NPS lump above the 60% exemption is taxable income in the exit year.
+      const net = Math.max(
+        0,
+        liq.net - npsLumpSumTax(acc.taxableLumpSum ?? 0, input.marginalRate),
+      );
       // #211 — a holding that is illiquid AND has no unlock event (primary residence, or any
       // future family with `unlockAge: Infinity`) is locked forever: it counts in the portfolio
       // total but NEVER becomes runway. A holding that is illiquid but HAS a finite unlock age is
@@ -403,10 +410,10 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
       if (acc.illiquid && !Number.isFinite(acc.unlockAge)) {
         lockedCorpus += Math.max(0, projected.value);
       } else if (acc.unlockAge <= retAge) {
-        reachableCorpus += liq.net;
+        reachableCorpus += net;
       } else {
-        lockedCorpus += liq.net;
-        tranches.push({ age: acc.unlockAge, netAmount: liq.net, label: asset.label ?? asset.type });
+        lockedCorpus += net;
+        tranches.push({ age: acc.unlockAge, netAmount: net, label: asset.label ?? asset.type });
       }
 
       // NPS annuity slice → a post-tax pension from its own start age (gated, not

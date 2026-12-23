@@ -7,8 +7,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "corpusOnlyYearsToRegular": 16.8333,
   "effectiveSWR": 0.035,
   "fireAge": 54.83,
-  "fireNumber": 80319726,
-  "fireWithdrawableCorpus": 17080000,
+  "fireNumber": 80780526,
+  "fireWithdrawableCorpus": 17304000,
   "lensedEarners": 2,
   "monthlyContribution": 143767,
   "monthlyTakeHome": 262267,
@@ -16,8 +16,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "savingsRate": 47,
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
-  "yearsToFat": 16.6667,
-  "yearsToLean": 5.5833,
+  "yearsToFat": 16.5833,
+  "yearsToLean": 5.5,
   "yearsToRegular": 16.8333,
 }
 `;
@@ -29,8 +29,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mauryas: d
   "corpusOnlyYearsToRegular": 21.6667,
   "effectiveSWR": 0.0325,
   "fireAge": 65.67,
-  "fireNumber": 105335102,
-  "fireWithdrawableCorpus": 35520000,
+  "fireNumber": 105707286,
+  "fireWithdrawableCorpus": 35688000,
   "lensedEarners": 1,
   "monthlyContribution": 125915,
   "monthlyTakeHome": 296357,
@@ -39,7 +39,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mauryas: d
   "targetRetirementAge": 50,
   "totalCorpus": 36000000,
   "yearsToFat": 23.3333,
-  "yearsToLean": 4,
+  "yearsToLean": 3.9167,
   "yearsToRegular": 21.6667,
 }
 `;
@@ -48,11 +48,11 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3407804,
-  "corpusOnlyYearsToRegular": 5.0833,
+  "corpusOnlyYearsToRegular": 5.1667,
   "effectiveSWR": 0.0325,
-  "fireAge": 50.08,
-  "fireNumber": 102333391,
-  "fireWithdrawableCorpus": 79880000,
+  "fireAge": 50.17,
+  "fireNumber": 102891668,
+  "fireWithdrawableCorpus": 80132000,
   "lensedEarners": 2,
   "monthlyContribution": 283984,
   "monthlyTakeHome": 421817,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
   "savingsRate": 57.3,
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
-  "yearsToFat": 7.5833,
+  "yearsToFat": 7.5,
   "yearsToLean": 0,
-  "yearsToRegular": 5.0833,
+  "yearsToRegular": 5.1667,
 }
 `;
 
@@ -74,7 +74,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "effectiveSWR": 0.0325,
   "fireAge": 50.17,
   "fireNumber": 87372837,
-  "fireWithdrawableCorpus": 11000000,
+  "fireWithdrawableCorpus": 10952000,
   "lensedEarners": 2,
   "monthlyContribution": 198037,
   "monthlyTakeHome": 327703,

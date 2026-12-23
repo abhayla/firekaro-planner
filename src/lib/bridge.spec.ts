@@ -736,7 +736,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
         riskAppetite: "Conservative",
         marital: "Married",
         employmentStatus: "Employed",
-        salary: { annualCTC: 2_800_000, hikePercent: 4 }, // ₹28L CTC — inside the ₹2.5L–₹1Cr band
+        // ₹28L CTC — inside the ₹2.5L–₹1Cr band. Government: NPS keeps 60/40, the most locked case.
+        salary: { annualCTC: 2_800_000, hikePercent: 4, employerSector: "government" },
       },
     ] as typeof h.data.members;
     h.data.expenses.avgMonthly = 66_667; // ₹8L/yr today — inside the ₹8-10L/yr band the issue names
@@ -763,7 +764,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.unlockTimeline).toEqual([{ age: 60, netAmount: 16_241_805.200630352, label: "PPF (near cap)" }]);
     expect(b.reachableCorpus).toBe(6_320_373);
     expect(b.lockedCorpus).toBeCloseTo(16_241_805.2, 0);
-    expect(b.bridgeIncomeAnnual).toBe(282_341);
+    expect(b.bridgeIncomeAnnual).toBe(259_216); // EPS: service before Sep 2014 is capped at ₹6,500
 
     // THE HONEST RESULT: covered, not false. Recording the margin rather than forcing a fail.
     expect(b.covered).toBe(true);
@@ -784,7 +785,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(5_795_440.04, 0);
+    expect(margin).toBeCloseTo(5_772_315.04, 0);
   });
 });
 

@@ -120,13 +120,14 @@ describe("accessibleAtAge — PPF 15-year lock from the opening year", () => {
 });
 
 describe("accessibleAtAge — NPS split depends on the FIRE age (< 60 = premature)", () => {
-  it("retire ≥ 60 → 60% lump at the FIRE age + 40% annuity income stream", () => {
+  it("retire ≥ 60 → 80% lump at the FIRE age + 20% annuity income stream", () => {
     const r = accessibleAtAge(makeInv("NPS", { value: 10_000_000 }), 60, DOB_1990, ASOF);
     expect(r.unlockAge).toBe(60);
-    expect(r.accessibleLumpGross).toBe(6_000_000); // 60%
+    expect(r.accessibleLumpGross).toBe(8_000_000); // 80%
+    expect(r.taxableLumpSum).toBe(2_000_000); // above the 60% exemption
     expect(r.incomeStream).toBeDefined();
     expect(r.incomeStream!.startAge).toBe(60);
-    expect(r.incomeStream!.annualGross).toBe(240_000); // 40% × 10M × 6%
+    expect(r.incomeStream!.annualGross).toBe(120_000); // 20% × 10M × 6%
     expect(r.incomeStream!.taxable).toBe(true);
     expect(r.assumption).toBeDefined(); // both-options disclosure
   });
@@ -137,12 +138,12 @@ describe("accessibleAtAge — NPS split depends on the FIRE age (< 60 = prematur
     expect(r.accessibleLumpGross).toBe(2_000_000); // 20%
     expect(r.incomeStream!.annualGross).toBe(480_000); // 80% × 10M × 6%
     expect(r.incomeStream!.startAge).toBe(47);
-    // The both-options note exposes that waiting till 60 would free 60% instead of 20%.
+    // The both-options note exposes that waiting till 60 would free 80% instead of 20%.
     expect(r.assumption).toBeDefined();
     expect(r.assumption!.assumed).toMatch(/20%|early/i);
   });
 
-  it("small NPS (≤ ₹2.5L) on early exit → full lump, no annuity", () => {
+  it("small NPS (≤ ₹5L) on early exit → full lump, no annuity", () => {
     const r = accessibleAtAge(makeInv("NPS", { value: 200_000 }), 47, DOB_1990, ASOF);
     expect(r.accessibleLumpGross).toBe(200_000);
     expect(r.incomeStream).toBeUndefined();

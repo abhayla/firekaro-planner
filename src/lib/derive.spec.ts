@@ -676,16 +676,17 @@ describe("derive() — pure kernel", () => {
     expect(k.progressPercent).toBe(0);
   });
 
-  it("A14.2 — the Sharmas' ₹4L NPS (below the ₹5L threshold) yields no annuity → headline unchanged", () => {
+  it("A14.2 — the Sharmas' ₹4L NPS (below the ₹8L threshold) yields no annuity, only tax on the 40% above the exemption", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.npsAnnuityIncome).toBe(0);
-    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus);
+    // ₹1.6L of the ₹4L is taxable, at the household's 30% rate.
+    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 48_000);
   });
 
-  it("A14.2 — an NPS corpus above ₹5L lowers the required FIRE number vs the same household without NPS", () => {
+  it("A14.2 — an NPS corpus above ₹8L lowers the required FIRE number vs the same household without NPS", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
