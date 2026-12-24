@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  calculateNpsWithdrawal,
+  calculateNpsWithdrawal, npsExitType,
   suggestNpsCap,
   postTaxAnnuityIncome,
   calculateHouseholdNps,
@@ -161,5 +161,19 @@ describe("levelPensionRealFactor — a fixed pension loses value to inflation", 
     expect(levelPensionRealFactor(0, 30)).toBe(1);
     expect(levelPensionRealFactor(0.06, 1)).toBe(1);
     expect(levelPensionRealFactor(0.06, 35)).toBeCloseTo(0.439, 3);
+  });
+});
+
+describe("npsExitType — PFRDA 2025 reg 3(1)(b) and 4(1)(a)", () => {
+  it("is normal from 60 for everyone", () => {
+    expect(npsExitType("government", 60, 1)).toBe("normal");
+    expect(npsExitType("private", 62, 1)).toBe("normal");
+  });
+
+  it("is normal before 60 only for non-government subscribers with 15 years", () => {
+    expect(npsExitType("private", 50, 15)).toBe("normal");
+    expect(npsExitType(undefined, 50, 15)).toBe("normal");
+    expect(npsExitType("private", 50, 14)).toBe("early");
+    expect(npsExitType("government", 50, 30)).toBe("early");
   });
 });

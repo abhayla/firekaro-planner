@@ -153,7 +153,9 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
       lens: LENS,
       targetAge: k.anchorAge,
     });
-    expect(r.haveAtTargetReal).toBe(Math.round(k.fireWithdrawableCorpus));
+    // "Today" also means NPS split as if taken today.
+    const now = derive(h.data, a.values, LENS, { npsExitYears: 0 });
+    expect(r.haveAtTargetReal).toBe(Math.round(now.fireWithdrawableCorpus));
   });
 
   it("haveAtTargetReal grows STRICTLY with the target age (one year = one year, never two)", () => {
@@ -413,6 +415,7 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     // comparing against the default-target figure would be comparing two different plans).
     const atTarget = derive(h.data, a.values, { ...LENS, viewingMemberId: adult.memberId }, {
       targetRetirementAge: 55,
+      npsExitYears: 55 - adult.anchorAge,
     });
     const adultAtTarget = atTarget.individualFireByMember.find((m) => m.memberId === adult.memberId)!;
     // ADR-0006: `needReal` is the today's-₹ number AT THE TARGET AGE, so it carries the target's
@@ -432,7 +435,10 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     );
     // (rounded — every monetary output of the solver is an integer rupee, per the
     // calculation-module convention.)
-    const householdAtTarget = derive(h.data, a.values, LENS, { targetRetirementAge: 55 });
+    const householdAtTarget = derive(h.data, a.values, LENS, {
+      targetRetirementAge: 55,
+      npsExitYears: 55 - k.anchorAge,
+    });
     expect(household.needReal).toBe(
       Math.round(
         householdAtTarget.fireNumber * driftFactor(householdAtTarget, householdAtTarget.anchorAge),
@@ -698,5 +704,22 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
     // (or the `!reaches(hi)` branch), which — for an already-adequate corpus — converges to a
     // near-zero but NON-EXACT positive bracket value, never the clean `0` the direct branch emits.
     expect(r.requiredMonthlyReal).toBe(0);
+  });
+});
+
+describe("pace age takes NPS when work actually stops, not at the slider age", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it.each([40, 60])("target %i with a large NPS balance", (targetAge) => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    for (const i of h.data.investments) if (i.type === "NPS") i.value *= 40;
+    const own = derive(h.data, a.values, LENS, { targetRetirementAge: targetAge }).householdFireAge!;
+    const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge });
+    const pinned = derive(h.data, a.values, LENS, {
+      targetRetirementAge: targetAge,
+      npsExitYears: Math.max(0, targetAge - r.anchorAgeUsed),
+    }).householdFireAge!;
+    expect(r.paceFireAge).toBe(pinned <= targetAge ? Math.min(own, targetAge) : own > targetAge ? own : pinned);
   });
 });

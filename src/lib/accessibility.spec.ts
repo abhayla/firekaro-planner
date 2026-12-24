@@ -240,3 +240,17 @@ describe("accessibleAtAge — purity / determinism", () => {
     );
   });
 });
+
+describe("NPS exit rule uses the owner's age, not the household axis", () => {
+  const nps = { id: "n", type: "NPS", value: 5_000_000, ownerId: "spouse", monthlyContribution: 0 } as never;
+  const asOf = new Date("2026-12-24");
+  it("younger spouse stopping in 10 years exits early even when the axis age is 55", () => {
+    // Spouse is 35, the household axis reaches 55 in 10 years.
+    const r = accessibleAtAge(nps, 55, "1991-01-01", asOf, "private", 10);
+    expect(r.accessibleLumpGross).toBe(1_000_000);
+  });
+  it("without the years, the owner is the person on the axis (unchanged)", () => {
+    const r = accessibleAtAge(nps, 55, "1991-01-01", asOf, "private");
+    expect(r.accessibleLumpGross).toBe(4_000_000);
+  });
+});

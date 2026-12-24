@@ -27,7 +27,13 @@
  */
 import type { Investment } from "@/types/household";
 import { accessibilityClass } from "@/lib/investment-traits";
-import { calculateNpsWithdrawal, type NpsSector } from "@/lib/nps-withdrawal";
+import {
+  calculateNpsWithdrawal,
+  npsExitType,
+  NPS_MIN_SUBSCRIPTION_YEARS,
+  NPS_SUPERANNUATION_AGE,
+  type NpsSector,
+} from "@/lib/nps-withdrawal";
 import { ageFromDOB } from "@/lib/age";
 
 /** PPF statutory lock from the account opening year. */
@@ -134,7 +140,6 @@ export interface AccessibilityResult {
   assumption?: AssumptionNote;
 }
 
-const NPS_EARLY_RETIREMENT_AGE = 60;
 
 /**
  * Classify a single holding's retirement accessibility.
@@ -151,6 +156,9 @@ export function accessibleAtAge(
   memberDob: string | null | undefined,
   asOf: Date = new Date(),
   npsSector: NpsSector = "private",
+  /** Years until work stops. `retirementAge` is on the household age axis, so the NPS exit
+   *  rule needs this to find the OWNER's age. Omitted: the owner is the person on that axis. */
+  yearsToExit?: number,
 ): AccessibilityResult {
   const assetId = asset.id;
   // Defensive: these are pure libs — guard a NaN/negative value even though the
@@ -177,8 +185,13 @@ export function accessibleAtAge(
     case "ppf":
       return classifyPpf(asset, retirementAge, memberDob, asOf, value);
 
-    case "nps":
-      return classifyNps(asset, retirementAge, value, npsSector);
+    case "nps": {
+      const ownerNow = memberDob ? ageFromDOB(memberDob, asOf) : null;
+      // Unknown date of birth ⇒ no years to count, so only age 60 gives the normal exit.
+      const years = ownerNow == null ? 0 : (yearsToExit ?? retirementAge - ownerNow);
+      const ageAtExit = ownerNow == null ? retirementAge : ownerNow + years;
+      return classifyNps(asset, retirementAge, value, npsSector, years, ageAtExit);
+    }
 
     case "realEstate":
       return classifyRealEstate(asset, retirementAge, value);
@@ -237,9 +250,11 @@ function classifyNps(
   retirementAge: number,
   value: number,
   sector: NpsSector,
+  yearsToExit: number,
+  ownerAgeAtExit: number,
 ): AccessibilityResult {
   const assetId = asset.id;
-  const isEarly = retirementAge < NPS_EARLY_RETIREMENT_AGE;
+  const isEarly = npsExitType(sector, ownerAgeAtExit, yearsToExit) === "early";
   const split = calculateNpsWithdrawal({
     totalCorpus: value,
     exitType: isEarly ? "early" : "normal",
@@ -272,15 +287,15 @@ function classifyNps(
         id: `nps-early-exit:${assetId}`,
         assetId,
         assumed: `NPS taken at early exit → ${pct(split.lumpSum)} as cash, ${pct(split.annuityCorpus)} into an immediate annuity${taxNote}`,
-        why: `you retire before ${NPS_EARLY_RETIREMENT_AGE}, so the premature-exit rule applies`,
-        impact: `waiting until 60 would free up to ${normalPct} as cash; any annuity is assumed to begin paying at your FIRE age`,
+        why: `you stop before ${NPS_SUPERANNUATION_AGE} without the ${NPS_MIN_SUBSCRIPTION_YEARS} years of NPS that give a normal exit`,
+        impact: `a normal exit would free up to ${normalPct} as cash; any annuity is assumed to begin paying at your FIRE age`,
         fixField: "targetRetirementAge",
       }
     : {
         id: `nps-normal-exit:${assetId}`,
         assetId,
         assumed: `NPS taken at normal exit → ${pct(split.lumpSum)} cash, ${pct(split.annuityCorpus)} annuity${taxNote}`,
-        why: `you retire at/after ${NPS_EARLY_RETIREMENT_AGE}`,
+        why: `you stop at ${NPS_SUPERANNUATION_AGE} or later, or after ${NPS_MIN_SUBSCRIPTION_YEARS} years in NPS (non-government)`,
         impact: "the annuity slice is a pension, not a spendable lump",
         fixField: "targetRetirementAge",
       };

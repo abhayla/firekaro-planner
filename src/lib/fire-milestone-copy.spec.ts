@@ -9,6 +9,7 @@ import {
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
+import { loadIyersSeed } from "@/seeds/iyers";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromInvestmentRows } from "@/lib/salary-cash";
@@ -93,18 +94,18 @@ describe("expectedHeadlineCopy — real kernel output (Core proof, gh #185 step 
 
   beforeEach(() => setActivePinia(createPinia()));
 
-  it("Sharmas seed (earners hikePercent 9% / 8%, both > 0): the kernel yields a genuine second number and the helper renders it", () => {
+  it("Iyers seed (earners with hikes above zero): the kernel yields a genuine second number and the helper renders it", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
-    loadSeedPersona(h, a);
+    loadIyersSeed(h, a);
     const k = derive(h.data, a.values, DEFAULT_LENS);
 
-    expect(k.householdFireAge, "Sharmas must have a reachable conservative headline").not.toBeNull();
-    expect(k.expectedFireAgeBasis, "Sharmas earners typed hikes > 0 — basis must be set").not.toBeNull();
+    expect(k.householdFireAge, "Iyers must have a reachable conservative headline").not.toBeNull();
+    expect(k.expectedFireAgeBasis, "Iyers earners typed hikes > 0 — basis must be set").not.toBeNull();
     expect(k.expectedFireAge, "expected age must be present when basis is set").not.toBeNull();
 
     const copy = expectedHeadlineCopy(k.householdFireAge, k.expectedFireAge, k.expectedFireAgeBasis);
-    expect(copy, "the second number must render for Sharmas on the real kernel output").not.toBeNull();
+    expect(copy, "the second number must render for Iyers on the real kernel output").not.toBeNull();
     expect(copy).toMatch(/^\d+ if your [\d.]+% hikes continue$/);
     // The rendered age must be the SAME number the kernel computed — never a re-derivation.
     expect(copy).toContain(`${k.expectedFireAge} if your`);

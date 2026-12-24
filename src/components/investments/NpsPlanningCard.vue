@@ -12,7 +12,7 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { calculateHouseholdNps, suggestNpsCap } from "@/lib/nps-withdrawal";
+import { calculateHouseholdNps, npsExitType, suggestNpsCap } from "@/lib/nps-withdrawal";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
@@ -56,10 +56,14 @@ const split = computed(() =>
   calculateHouseholdNps(
     projectedHoldings.value,
     (ownerId) => household.data.members.find((m) => m.id === ownerId)?.salary?.employerSector,
-    (ownerId) =>
-      (household.data.members.find((m) => m.id === ownerId)?.targetRetirementAge ?? 60) < 60
-        ? "early"
-        : "normal",
+    (ownerId) => {
+      const m = household.data.members.find((x) => x.id === ownerId);
+      return npsExitType(
+        m?.salary?.employerSector,
+        m?.targetRetirementAge ?? 60,
+        yearsToRetirement.value,
+      );
+    },
   ),
 );
 

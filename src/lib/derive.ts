@@ -51,6 +51,7 @@ import {
 import { DEFAULT_FLOOR_CEILING } from "@/lib/withdrawal-strategy";
 import {
   calculateHouseholdNps,
+  npsExitType,
   npsLumpSumTax,
   postTaxAnnuityIncome,
   levelPensionRealFactor,
@@ -163,6 +164,30 @@ export function derive(
   assumptions: Assumptions,
   lens: DeriveLens,
   overrides?: DeriveOverrides,
+) {
+  const solve = (npsExitYears: number) =>
+    deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears);
+  const today = solve(0);
+  if (!household.investments.some((i) => i.type === "NPS")) return today;
+  // "What do I need to stop at age X" takes NPS at X, not at the current pace's date.
+  const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
+  if (pinnedYears != null) return solve(pinnedYears);
+  if (!Number.isFinite(today.yearsToRegular)) return today;
+  // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
+  // then. A third pass settles the date; the later of the two is the one kept.
+  const second = solve(today.yearsToRegular);
+  if (!Number.isFinite(second.yearsToRegular)) return second;
+  const third = solve(second.yearsToRegular);
+  return third.yearsToRegular >= second.yearsToRegular ? third : second;
+}
+
+function deriveWithNpsExit(
+  household: Household,
+  assumptions: Assumptions,
+  lens: DeriveLens,
+  overrides: DeriveOverrides | undefined,
+  /** Years from today at which NPS is taken (0 ⇒ today's balance). */
+  npsExitYears: number,
 ) {
   const contributionOverride = usableOverride(overrides?.monthlyContributionReal, 0);
   const targetAgeOverride = usableOverride(overrides?.targetRetirementAge, 1);
@@ -815,111 +840,6 @@ export function derive(
   // Horizon-driven SWR (A1.1).
   const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
 
-  // A14.2 — NPS annuity in retirement. The mandatory annuitised portion
-  // (20% private / 40% government, corpus > ₹8L — see nps-withdrawal.ts) becomes a pension that offsets the net expenses
-  // the corpus must fund, AND is removed from the withdrawable corpus so it is
-  // not double-counted. Modelled on the CURRENT NPS corpus (documented
-  // simplification — a precise model would project the corpus to NPS-exit age;
-  // below the ₹8L threshold the annuity is zero and only the taxable 40% is haircut).
-  const npsSectorOf = (ownerId: string) =>
-    members.find((m) => m.id === ownerId)?.salary?.employerSector;
-  const npsSplit = calculateHouseholdNps(
-    fireCorpusInvestments.filter((i) => i.type === "NPS"),
-    npsSectorOf,
-  );
-  // A2 (#7): the NPS annuity is slab-taxable — offset expenses with the POST-TAX
-  // pension, never the gross figure. Offsetting by gross over-credits the annuity
-  // and under-states the required FIRE corpus (an optimistic error — the worst
-  // class for the accumulator). The household's current marginal rate is a
-  // conservative proxy for the retiree's slab (documented simplification:
-  // retirement income is usually lower, so this errs on the safe side).
-  // Note: householdMarginalRate is the bare slab rate (no 4% cess/surcharge) by
-  // design — do NOT "fix" it to the effective rate; the slab-proxy above already
-  // over-taxes the annuity, and adding cess would double-stack the conservatism.
-  //
-  // The annuity is a LEVEL rupee payment, while expenses rise with prices. It is credited at its
-  // average purchasing power over the retirement years (`levelPensionRealFactor`).
-  // The chart below runs in nominal rupees, so it takes the level payment itself.
-  const npsAnnuityLevel = postTaxAnnuityIncome(
-    npsSplit.annuityIncomeAnnual,
-    householdMarginalRate,
-  );
-  const npsAnnuityIncome = Math.round(
-    npsAnnuityLevel *
-      levelPensionRealFactor(assumptions.inflation, planToAge - targetRetirementAge),
-  );
-  const npsAnnuityCorpus = npsSplit.annuityCorpus;
-  // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
-  // spending, never something the corpus perpetually funds.
-  const netAnnualExpenses = Math.max(0, retirementAnnualExpensesToday - npsAnnuityIncome);
-  // Corpus available for withdrawal excludes the locked annuitised portion, and the
-  // tax on any NPS lump above the 60% exemption.
-  const fireWithdrawableCorpus = Math.max(
-    0,
-    totalCorpus -
-      npsAnnuityCorpus -
-      npsLumpSumTax(npsSplit.taxableLumpSum, householdMarginalRate),
-  );
-
-  const baseFireNumber = calculateFIRENumber(netAnnualExpenses, effectiveSWR, anchorAge);
-
-  // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
-  // (general/education/marriage/medical/undefined kind) enters the lump — not just
-  // education+marriage. A general goal (e.g. a house upgrade) that doesn't move the
-  // FIRE number is an optimistic honesty error for the accumulator persona.
-  const familyLayer = derivedFamilyLayer(household);
-  const plannedGoalsLumpToday = familyLayer.allPlannedGoals.reduce(
-    (s, g) => s + (g.todayAmount ?? 0),
-    0,
-  );
-  const extendedContingencyAnnual = familyLayer.extendedContingency
-    ? familyLayer.extendedContingency.amount * 12
-    : 0;
-  const familyLayerCorpus = calculateFamilyLayerCorpus({
-    plannedGoalsLumpToday,
-    extendedContingencyAnnual,
-    swr: effectiveSWR,
-  });
-  // ADR-0006 Phase 1c — the two HALVES of the family layer drift differently, so they are kept
-  // apart here (their sum is `familyLayerCorpus` by construction — same clamps, same order as
-  // `calculateFamilyLayerCorpus`). The extended-family contingency is a PERPETUAL expense
-  // capitalised at SWR, so it rises with the household basket like the base. The planned goals are
-  // DATED lumps, so each one rises at its OWN bucket rate and stops on its due year (below).
-  const extendedContingencyCorpusToday = Math.max(
-    0,
-    effectiveSWR > 0 ? extendedContingencyAnnual / effectiveSWR : 0,
-  );
-
-  // Healthcare corpus reservation (A10.5).
-  const healthcareReservationPercent = household.healthcareCorpusReservationPercent ?? 0.2;
-  // ADR-0006 Phase 1c (FinTech Phase-1b fork 1, DECIDED): the reservation is SIZED off the base
-  // today, but it DRIFTS at `healthcareInflation` (9%), not at the household basket.
-  //
-  // It buffers MEDICAL SHOCKS — a hospitalisation, a surgery, a long-term-care episode — whose
-  // price rises at medical inflation, not at the household's all-items basket. The basket's own
-  // 8%-weighted healthcare bucket covers RECURRING healthcare SPEND (premiums, consultations,
-  // medicines) inside the ongoing-expenses corpus. Different rupees, so no double count.
-  //
-  // The consequence is the mechanism, not a bug: a buffer that is 20% of the base today grows
-  // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
-  // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
-  // path, because both legs are explicit schedules rather than one blended rate.
-  const healthcareReservation = baseFireNumber * healthcareReservationPercent;
-
-  // Headline FIRE target = base + family layer + healthcare reservation.
-  const fireNumber = calculateFireTarget({
-    baseFireNumber,
-    familyLayerCorpus,
-    healthcareReservationPercent,
-  });
-
-  // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
-  // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
-  const variants = calculateFIREVariants(annualExpensesToday, effectiveSWR, {
-    lean: assumptions.leanMultiplier,
-    fat: assumptions.fatMultiplier,
-  });
-
   // EPF/VPF after-tax yield drag (A15.3).
   const annualEpfVpfContribution = fireCorpusInvestments
     .filter((i) => i.type === "EPF_VPF")
@@ -981,6 +901,136 @@ export function derive(
         return blendedReturn - equityShed * equityRiskPremium;
       }
     : blendedReturn;
+
+  // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
+  // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
+  // spendable corpus. The split is worked out on the balance projected to the exit year, because
+  // the ₹8L / ₹5L thresholds and the tax apply to that balance, not today's. The shares then
+  // apply to today's balance AND to the NPS part of future saving.
+  const npsSectorOf = (ownerId: string) =>
+    members.find((m) => m.id === ownerId)?.salary?.employerSector;
+  const npsHoldings = fireCorpusInvestments.filter((i) => i.type === "NPS");
+  const npsYears = Math.max(0, Math.floor(npsExitYears));
+  const npsInflation = Number.isFinite(assumptions.inflation) ? assumptions.inflation : 0;
+  // Only money that really goes in: the rows' flat monthly figure (a step-up plan is display
+  // metadata, gh #11), and never more than the household's whole monthly saving.
+  const npsMonthlyRows = npsHoldings.reduce((sum, i) => sum + (i.monthlyContribution ?? 0), 0);
+  const npsFunded =
+    npsMonthlyRows > 0 ? Math.min(1, Math.max(0, monthlyContribution) / npsMonthlyRows) : 0;
+  const npsProjected = npsHoldings.map((inv) => {
+    const annualReturn = expectedReturn(inv, assumptions);
+    const monthly = (inv.monthlyContribution ?? 0) * npsFunded;
+    let value = inv.value;
+    for (let y = 0; y < npsYears; y++) {
+      // Never faster than the corpus itself grows, or the pension would count money twice.
+      const corpusReturn =
+        typeof expectedReturnSchedule === "function"
+          ? expectedReturnSchedule(y)
+          : expectedReturnSchedule;
+      value =
+        value * (1 + Math.min(annualReturn, corpusReturn)) +
+        monthly * 12 * (1 + npsInflation) ** y;
+    }
+    return { ownerId: inv.ownerId, value };
+  });
+  const npsSplit = calculateHouseholdNps(npsProjected, npsSectorOf, (ownerId) => {
+    const owner = members.find((m) => m.id === ownerId);
+    const ageNow = owner ? ageFromDOB(owner.dateOfBirth, pinnedAsOf) : anchorAge;
+    return npsExitType(npsSectorOf(ownerId), ageNow + npsExitYears, npsExitYears);
+  });
+  const npsTax = npsLumpSumTax(npsSplit.taxableLumpSum, householdMarginalRate);
+  const npsShare = (part: number) =>
+    npsSplit.totalCorpus > 0 ? part / npsSplit.totalCorpus : 0;
+  const npsTodayValue = npsHoldings.reduce((sum, i) => sum + i.value, 0);
+  const npsAnnuityCorpus = Math.round(npsTodayValue * npsShare(npsSplit.annuityCorpus));
+  /** Real ₹/month of saving that goes into NPS but will not be spendable corpus. */
+  const npsLockedMonthly =
+    npsMonthlyRows * npsFunded * npsShare(npsSplit.annuityCorpus + npsTax);
+  // A2 (#7): the NPS annuity is slab-taxable — offset expenses with the POST-TAX pension.
+  // The current marginal rate is a conservative proxy for the retiree's slab (bare slab rate,
+  // no cess, by design).
+  //
+  // The annuity is a LEVEL rupee payment from the exit year, while expenses rise with prices. It is
+  // credited at its average purchasing power over the retirement years (`levelPensionRealFactor`),
+  // in today's rupees. The chart below runs in nominal rupees, so it takes the level payment.
+  // Deflated at general CPI, so that today's FIRE number does not move with the expense basket.
+  const npsAnnuityLevel = postTaxAnnuityIncome(
+    npsSplit.annuityIncomeAnnual,
+    householdMarginalRate,
+  );
+  const npsRetirementAge = npsYears > 0 ? anchorAge + npsYears : targetRetirementAge;
+  const npsAnnuityIncome = Math.round(
+    (npsAnnuityLevel / (1 + npsInflation) ** npsYears) *
+      levelPensionRealFactor(npsInflation, planToAge - npsRetirementAge),
+  );
+  // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
+  // spending, never something the corpus perpetually funds.
+  const netAnnualExpenses = Math.max(0, retirementAnnualExpensesToday - npsAnnuityIncome);
+  // Corpus available for withdrawal excludes the locked annuitised portion, and the
+  // tax on any NPS lump above the 60% exemption.
+  const fireWithdrawableCorpus = Math.max(
+    0,
+    totalCorpus - npsAnnuityCorpus - Math.round(npsTodayValue * npsShare(npsTax)),
+  );
+
+  const baseFireNumber = calculateFIRENumber(netAnnualExpenses, effectiveSWR, anchorAge);
+
+  // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
+  // (general/education/marriage/medical/undefined kind) enters the lump — not just
+  // education+marriage. A general goal (e.g. a house upgrade) that doesn't move the
+  // FIRE number is an optimistic honesty error for the accumulator persona.
+  const familyLayer = derivedFamilyLayer(household);
+  const plannedGoalsLumpToday = familyLayer.allPlannedGoals.reduce(
+    (s, g) => s + (g.todayAmount ?? 0),
+    0,
+  );
+  const extendedContingencyAnnual = familyLayer.extendedContingency
+    ? familyLayer.extendedContingency.amount * 12
+    : 0;
+  const familyLayerCorpus = calculateFamilyLayerCorpus({
+    plannedGoalsLumpToday,
+    extendedContingencyAnnual,
+    swr: effectiveSWR,
+  });
+  // ADR-0006 Phase 1c — the two HALVES of the family layer drift differently, so they are kept
+  // apart here (their sum is `familyLayerCorpus` by construction — same clamps, same order as
+  // `calculateFamilyLayerCorpus`). The extended-family contingency is a PERPETUAL expense
+  // capitalised at SWR, so it rises with the household basket like the base. The planned goals are
+  // DATED lumps, so each one rises at its OWN bucket rate and stops on its due year (below).
+  const extendedContingencyCorpusToday = Math.max(
+    0,
+    effectiveSWR > 0 ? extendedContingencyAnnual / effectiveSWR : 0,
+  );
+
+  // Healthcare corpus reservation (A10.5).
+  const healthcareReservationPercent = household.healthcareCorpusReservationPercent ?? 0.2;
+  // ADR-0006 Phase 1c (FinTech Phase-1b fork 1, DECIDED): the reservation is SIZED off the base
+  // today, but it DRIFTS at `healthcareInflation` (9%), not at the household basket.
+  //
+  // It buffers MEDICAL SHOCKS — a hospitalisation, a surgery, a long-term-care episode — whose
+  // price rises at medical inflation, not at the household's all-items basket. The basket's own
+  // 8%-weighted healthcare bucket covers RECURRING healthcare SPEND (premiums, consultations,
+  // medicines) inside the ongoing-expenses corpus. Different rupees, so no double count.
+  //
+  // The consequence is the mechanism, not a bug: a buffer that is 20% of the base today grows
+  // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
+  // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
+  // path, because both legs are explicit schedules rather than one blended rate.
+  const healthcareReservation = baseFireNumber * healthcareReservationPercent;
+
+  // Headline FIRE target = base + family layer + healthcare reservation.
+  const fireNumber = calculateFireTarget({
+    baseFireNumber,
+    familyLayerCorpus,
+    healthcareReservationPercent,
+  });
+
+  // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
+  // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
+  const variants = calculateFIREVariants(annualExpensesToday, effectiveSWR, {
+    lean: assumptions.leanMultiplier,
+    fat: assumptions.fatMultiplier,
+  });
 
   // ===== ADR-0006 — ONE FRAME (supersedes the #20 "collapse both sides to CPI" decision) =====
   //
@@ -1130,6 +1180,12 @@ export function derive(
       : (yearIndex: number) =>
           conservativeSurplusAt(yearIndex, householdScope.expectedPaths) * stepUpFactor(yearIndex);
 
+  // The part of NPS saving that ends up as annuity or tax is not corpus.
+  const spendable = (schedule: ContributionSchedule): ContributionSchedule =>
+    npsLockedMonthly <= 0 || typeof schedule === "number"
+      ? schedule
+      : (yearIndex: number) => Math.max(0, schedule(yearIndex) - npsLockedMonthly);
+
   // QN-5 (T-379): optional EXTRA segments from the override seam (the "roll the EMI into
   // investing when the loan ends" lever) are SUMMED onto the base inflow — each segment gets
   // its own resolver because `buildContributionResolver` picks the latest-starting segment on
@@ -1140,14 +1196,12 @@ export function derive(
   );
   const householdContributionSchedule: ContributionSchedule =
     extraSegments.length === 0
-      ? baseContributionSchedule
+      ? spendable(baseContributionSchedule)
       : (() => {
           const extras = extraSegments.map((s) => buildContributionResolver([s], anchorAge));
           return (yearIndex: number) => {
-            const base =
-              typeof baseContributionSchedule === "function"
-                ? baseContributionSchedule(yearIndex)
-                : baseContributionSchedule;
+            const spent = spendable(baseContributionSchedule);
+            const base = typeof spent === "function" ? spent(yearIndex) : spent;
             return extras.reduce((sum, r) => sum + r(yearIndex), base);
           };
         })();
@@ -1298,7 +1352,9 @@ export function derive(
   // Same solver, same target, same return schedule — ONLY the income growth rate differs. It is a
   // separate field and never substituted into the headline: an optimistic headline makes this
   // persona UNDER-SAVE, which is the Tier-0 failure mode (spec §3.2, `goal-anchored-decisions.md`).
-  const expectedNominalContributionSchedule = toNominalContribution(expectedContributionSchedule);
+  const expectedNominalContributionSchedule = toNominalContribution(
+    spendable(expectedContributionSchedule),
+  );
   const expectedYearsToRegular = hasFireTarget
     ? calculateYearsToTarget(
         fireWithdrawableCorpus,
@@ -1419,10 +1475,13 @@ export function derive(
     // `computeBridgeCoverage`).
     const perAssetContributionResolvers = new Map<string, (yearIndex: number) => number>();
     for (const inv of fireCorpusInvestments) {
+      // NPS: the same funded flat figure the exit split above uses.
       const segments =
-        inv.contributionSchedule && inv.contributionSchedule.length > 0
-          ? inv.contributionSchedule
-          : scalarToSegments(inv.monthlyContribution);
+        inv.type === "NPS"
+          ? scalarToSegments((inv.monthlyContribution ?? 0) * npsFunded)
+          : inv.contributionSchedule && inv.contributionSchedule.length > 0
+            ? inv.contributionSchedule
+            : scalarToSegments(inv.monthlyContribution);
       perAssetContributionResolvers.set(inv.id, buildContributionResolver(segments, anchorAge));
     }
 

@@ -402,7 +402,14 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
       // (falling back to the uniform `corpusScale` only when no projection was supplied).
       const projected: Investment =
         projectedValue === asset.value ? asset : { ...asset, value: projectedValue };
-      const acc = accessibleAtAge(projected, retAge, ownerDob, asOf, npsSector);
+      const acc = accessibleAtAge(
+        projected,
+        retAge,
+        ownerDob,
+        asOf,
+        npsSector,
+        retAge - input.anchorAge,
+      );
       if (acc.assumption) assumptions.push(acc.assumption);
 
       const liqCtx: LiquidationContext = {

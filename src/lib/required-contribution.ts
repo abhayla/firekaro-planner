@@ -239,15 +239,34 @@ export function requiredMonthlyContributionFor(
   // "your current amount is enough for 55" and "at today's pace: 56" (FinTech MEDIUM-HIGH-5).
 
   // ---- the plan AS IF retirement were at `targetAge` (moves SWR, glide, bridge window) ----
-  const atTarget = derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge });
+  // NPS is taken at the slider age, so its exit rule and balance are those of that age.
+  const npsExitYears = Math.max(0, targetAge - (lensedAdult ?? base).anchorAge);
+  const atTarget = derive(snapshot, assumptions, lens, {
+    ...extraOverride,
+    targetRetirementAge: targetAge,
+    npsExitYears,
+  });
   const atTargetAdult =
     atTarget.individualFireByMember.find((m) => m.memberId === lensedMemberId) ?? null;
 
-  const paceFireAgeRaw = atTargetAdult
-    ? Number.isFinite(atTargetAdult.individualFireAge)
-      ? atTargetAdult.individualFireAge
-      : null
-    : atTarget.householdFireAge;
+  const paceOf = (k: typeof atTarget) => {
+    const adult = k.individualFireByMember.find((m) => m.memberId === lensedMemberId);
+    if (!adult) return k.householdFireAge;
+    return Number.isFinite(adult.individualFireAge) ? adult.individualFireAge : null;
+  };
+  // "Today's pace" stops whenever the money is enough, so NPS is taken then, not at the slider
+  // age. The two runs differ only when NPS is held, and must not contradict each other: if
+  // stopping at the target works, the pace age is never later than it.
+  const paceAtTarget = paceOf(atTarget);
+  const paceOwnExit = snapshot.investments.some((i) => i.type === "NPS")
+    ? paceOf(derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge }))
+    : paceAtTarget;
+  const paceFireAgeRaw =
+    paceAtTarget != null && paceAtTarget <= targetAge
+      ? Math.min(paceOwnExit ?? paceAtTarget, targetAge)
+      : paceOwnExit != null && paceOwnExit > targetAge
+        ? paceOwnExit
+        : paceAtTarget;
 
   const needRealToday = atTargetAdult ? atTargetAdult.individualFireNumber : atTarget.fireNumber;
   const swrUsed = safe(atTarget.effectiveSWR, 0.035);
@@ -337,6 +356,7 @@ export function requiredMonthlyContributionFor(
       ...extraOverride,
       monthlyContributionReal: monthly,
       targetRetirementAge: targetAge,
+      npsExitYears,
     });
     if (lensedMemberId) {
       const m = k.individualFireByMember.find((x) => x.memberId === lensedMemberId);
