@@ -6,6 +6,8 @@ import { useUiStore } from "@/stores/ui";
 import { featuresGuardingRoute } from "@/lib/features";
 import { getAuthProvider } from "@/lib/auth-provider";
 import { isPublicRouteName } from "./public-routes";
+import { findPublicPage } from "@/lib/public-pages";
+import { reportPageView } from "@/lib/activation-events";
 import { releaseStuckScrollLock } from "@/lib/scroll-lock-recovery";
 
 function realRoute(
@@ -31,6 +33,8 @@ const routes: RouteRecordRaw[] = [
   // like Splash/Login (App.vue only special-cases 'sidebar'), and deliberately outside the
   // onboarding guard's sidebar branch so a brand-new user with zero members can reach it.
   { path: "/quick", name: "quick", component: () => import("@/pages/QuickNumber.vue") },
+  { path: "/disclaimer", name: "disclaimer", component: () => import("@/pages/public/Disclaimer.vue") },
+  { path: "/privacy", name: "privacy", component: () => import("@/pages/public/Privacy.vue") },
   { path: "/wizard", redirect: "/wizard/profile" },
   {
     path: "/wizard/:step",
@@ -207,6 +211,18 @@ router.beforeEach((to) => {
 // position:fixed with NO scrollbar across every screen until a reload. After each
 // navigation, release the lock IFF no overlay is actually open. Deferred to the
 // next frame so the outgoing route's overlays have finished unmounting.
+// Listed public pages: set the tab title and count the visit.
+router.afterEach((to, _from, failure) => {
+  if (failure || typeof window === "undefined") return;
+  const page = findPublicPage(to.name);
+  if (!page) {
+    document.title = "FireKaro · Plan your path to FIRE";
+    return;
+  }
+  document.title = page.title;
+  reportPageView(page.name);
+});
+
 router.afterEach(() => {
   if (typeof window === "undefined") return;
   requestAnimationFrame(() => releaseStuckScrollLock());

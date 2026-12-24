@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { ratio } from "../src/lib/funnel-ratio";
+import { PUBLIC_PAGES } from "../../src/lib/public-pages";
 
 /**
  * #44 — the funnel report: the five counts and the two conversion ratios.
@@ -45,6 +46,27 @@ async function main(): Promise<void> {
     console.log(
       `    quick_completed -> signed_up      ${ratio(counts.signed_up!, counts.quick_completed!)}\n`,
     );
+
+    // Public pages: visits, distinct visitors and completed calculations.
+    const createdAt = since ? { createdAt: { gte: since } } : {};
+    console.log("  Public pages (views / visitors / calculations)");
+    for (const { name } of PUBLIC_PAGES) {
+      const views = await prisma.activationEvent.count({ where: { event: "page_viewed", page: name, ...createdAt } });
+      const visitors = await prisma.activationEvent.findMany({
+        where: { event: "page_viewed", page: name, ...createdAt },
+        distinct: ["anonId"],
+        select: { anonId: true },
+      });
+      // /quick has its own completion event from before page counts existed.
+      const done = await prisma.activationEvent.count({
+        where: {
+          ...(name === "quick" ? { event: "quick_completed" } : { event: "calculation_completed", page: name }),
+          ...createdAt,
+        },
+      });
+      console.log(`    ${name.padEnd(20)} ${views} / ${visitors.length} / ${done}`);
+    }
+    console.log("");
   } finally {
     await prisma.$disconnect();
   }

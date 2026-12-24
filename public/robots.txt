@@ -1,0 +1,6 @@
+# Private screens are kept out of search by `noindex` in the page itself, so crawlers must be
+# allowed to read them. /api stays allowed too: the public pages call it while they render.
+User-agent: *
+Allow: /
+
+Sitemap: https://firekaro.com/sitemap.xml

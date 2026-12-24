@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { authClient } from "@/lib/auth-client";
+import PublicFooter from "@/components/public/PublicFooter.vue";
 
 /**
  * v6 login UI. Triggers Better Auth Google social sign-in; on success the browser
@@ -28,7 +29,7 @@ async function signInWithGoogle() {
 </script>
 
 <template>
-  <v-container class="fill-height d-flex align-center justify-center">
+  <v-container class="fill-height d-flex flex-column align-center justify-center">
     <v-card variant="outlined" max-width="420" class="pa-8 text-center" rounded="xl">
       <div class="text-h5 font-weight-bold mb-1">FireKaro</div>
       <div class="text-body-2 text-medium-emphasis mb-6">
@@ -57,5 +58,6 @@ async function signInWithGoogle() {
         {{ error }}
       </v-alert>
     </v-card>
+    <PublicFooter />
   </v-container>
 </template>

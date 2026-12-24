@@ -51,8 +51,8 @@ describe("router auth gate — #187 public /quick", () => {
   });
   afterEach(() => setAuthProvider(original));
 
-  it("exempts ONLY login + quick", () => {
-    expect([...PUBLIC_ROUTE_NAMES].sort()).toEqual(["login", "quick"]);
+  it("exempts ONLY login + the listed public pages", () => {
+    expect([...PUBLIC_ROUTE_NAMES].sort()).toEqual(["disclaimer", "login", "privacy", "quick"]);
   });
 
   it("a signed-out visitor reaches /quick (no /login redirect)", async () => {

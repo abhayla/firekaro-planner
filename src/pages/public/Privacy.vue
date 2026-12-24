@@ -1,0 +1,82 @@
+<script setup lang="ts">
+/**
+ * Every sentence here describes what the code does. Change the code and this page together:
+ * sign-up copy (server/src/lib/comms-signup.ts), counters (activation-events.ts, events.ts),
+ * share links (quick-share.ts), WhatsApp (whatsapp-sender.ts, send-log-retention.ts).
+ */
+import PublicFooter from "@/components/public/PublicFooter.vue";
+</script>
+
+<template>
+  <v-container tag="main" aria-label="Privacy" class="py-8">
+    <v-row justify="center">
+      <v-col cols="12" md="9" lg="7">
+        <router-link to="/quick" class="text-body-2">FireKaro</router-link>
+        <h1 class="text-h4 font-weight-bold mt-2 mb-1">Privacy</h1>
+        <p class="text-body-2 text-medium-emphasis mb-4">Last updated 24 December 2026.</p>
+
+        <h2 class="text-h6 mb-2">Without signing in</h2>
+        <p class="mb-4">
+          What you type into a calculator is worked out in your browser. Your answers to the quick
+          FIRE number questions are kept in this browser's storage. If you later sign in to an
+          account that has no plan yet, they are uploaded to that account.
+        </p>
+
+        <h2 class="text-h6 mb-2">Share links</h2>
+        <p class="mb-4">
+          A share link contains your answers, including income, spending and savings, inside the web
+          address. Anyone who has the link can read them, and web servers that handle the address can
+          record it. Share it only with people you would tell those figures to.
+        </p>
+
+        <h2 class="text-h6 mb-2">Visit counts</h2>
+        <p class="mb-4">
+          We count visits to our public pages, completed calculations, sign-ups, returns and plan
+          updates. Each count carries a random ID made in your browser, and your account ID if you
+          are signed in. It does not carry your name or the figures you entered. We do not use
+          advertising cookies.
+        </p>
+
+        <h2 class="text-h6 mb-2">When you sign in</h2>
+        <p class="mb-2">Sign-in is with Google. We store:</p>
+        <ul class="mb-4 pl-6">
+          <li>your name, email address, profile picture and Google sign-in tokens</li>
+          <li>your IP address and browser type for each sign-in session</li>
+          <li>
+            the plan you enter, which can include names and dates of birth of family members
+            (including children), health status, income, expenses, investments, loans and insurance
+          </li>
+        </ul>
+        <p class="mb-4">
+          A sign-in cookie keeps you signed in. Account and plan data is stored with Supabase in its
+          Mumbai region. The website runs on a Hostinger server behind Cloudflare, which handle your
+          requests and keep technical logs.
+        </p>
+
+        <h2 class="text-h6 mb-2">Who else receives your details</h2>
+        <ul class="mb-4 pl-6">
+          <li>
+            When you first sign up, your name and email address are copied into the customer records
+            system (Zoho CRM) of Passive Income Financial Solutions Private Limited. Your plan and
+            figures are not copied there.
+          </li>
+          <li>
+            If you add a WhatsApp number in Preferences, we may send you messages through Wati, which
+            receives the number and the message. A message can include figures from your plan, such as net worth, savings rate and FIRE date. You can revoke
+            this in Preferences. Phone numbers in our message log are removed after 90 days.
+          </li>
+          <li>Google, when you use it to sign in.</li>
+        </ul>
+        <p class="mb-4">We do not sell your data.</p>
+
+        <h2 class="text-h6 mb-2">Keeping and deleting</h2>
+        <p class="mb-4">
+          We keep your account and plan until they are deleted. There is no button yet to delete your
+          account.
+        </p>
+
+        <PublicFooter />
+      </v-col>
+    </v-row>
+  </v-container>
+</template>
