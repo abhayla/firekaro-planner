@@ -111,7 +111,7 @@ const ENTITY_KEY = "household";
 export const DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT = 0.075;
 export const DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT = 0.2;
 
-function emptyHousehold(): Household {
+export function emptyHousehold(): Household {
   return {
     name: "",
     setupMode: "Solo",
