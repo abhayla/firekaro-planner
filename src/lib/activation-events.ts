@@ -43,13 +43,15 @@ export async function reportActivationEvent(
   anonId: string,
   page?: string,
 ): Promise<boolean> {
-  if (!countersEnabled() || !anonId) return false;
+  if (!countersEnabled() || !anonId || isCrawler(globalThis.navigator?.userAgent ?? "")) return false;
   try {
     const res = await fetch(`${apiBase()}/api/events`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
       keepalive: true,
+      // A share link carries figures in its query string; do not repeat it in the Referer header.
+      referrerPolicy: "origin",
       body: JSON.stringify(eventBody(event, anonId, page)),
     });
     return res.ok;
@@ -68,7 +70,7 @@ export function isCrawler(userAgent: string): boolean {
 let calculationCounted = false;
 
 function reportPageEvent(event: "page_viewed" | "calculation_completed", page: string): void {
-  if (!countersEnabled() || isCrawler(globalThis.navigator?.userAgent ?? "")) return;
+  if (!countersEnabled()) return;
   const ui = useUiStore();
   ui.hydrate();
   void reportActivationEvent(event, ui.ensureAnonId(), page);

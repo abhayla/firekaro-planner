@@ -26,15 +26,18 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
         <p class="mb-4">
           A share link contains your answers, including income, spending and savings, inside the web
           address. Anyone who has the link can read them, and web servers that handle the address can
-          record it. Share it only with people you would tell those figures to.
+          record it. Share it only with people you would tell those figures to. Opening someone's link
+          without signing in also saves their answers in your browser, and they become your plan if
+          you then sign up with an account that has none.
         </p>
 
         <h2 class="text-h6 mb-2">Visit counts</h2>
         <p class="mb-4">
           We count visits to our public pages, completed calculations, sign-ups, returns and plan
-          updates. Each count carries a random ID made in your browser, and your account ID if you
-          are signed in. It does not carry your name or the figures you entered. We do not use
-          advertising cookies.
+          updates. Visits and calculations carry a random ID made in your browser, which stays with
+          your account if you sign in, and your account ID while you are signed in. The other counts
+          carry your account ID. None of them carries your name or the figures you entered. We do
+          not use advertising cookies.
         </p>
 
         <h2 class="text-h6 mb-2">When you sign in</h2>
