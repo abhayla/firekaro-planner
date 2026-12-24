@@ -1475,10 +1475,13 @@ function deriveWithNpsExit(
     // `computeBridgeCoverage`).
     const perAssetContributionResolvers = new Map<string, (yearIndex: number) => number>();
     for (const inv of fireCorpusInvestments) {
+      // NPS: the same funded flat figure the exit split above uses.
       const segments =
-        inv.contributionSchedule && inv.contributionSchedule.length > 0
-          ? inv.contributionSchedule
-          : scalarToSegments(inv.monthlyContribution);
+        inv.type === "NPS"
+          ? scalarToSegments((inv.monthlyContribution ?? 0) * npsFunded)
+          : inv.contributionSchedule && inv.contributionSchedule.length > 0
+            ? inv.contributionSchedule
+            : scalarToSegments(inv.monthlyContribution);
       perAssetContributionResolvers.set(inv.id, buildContributionResolver(segments, anchorAge));
     }
 

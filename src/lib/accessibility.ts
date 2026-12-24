@@ -156,6 +156,9 @@ export function accessibleAtAge(
   memberDob: string | null | undefined,
   asOf: Date = new Date(),
   npsSector: NpsSector = "private",
+  /** Years until work stops. `retirementAge` is on the household age axis, so the NPS exit
+   *  rule needs this to find the OWNER's age. Omitted: the owner is the person on that axis. */
+  yearsToExit?: number,
 ): AccessibilityResult {
   const assetId = asset.id;
   // Defensive: these are pure libs — guard a NaN/negative value even though the
@@ -182,15 +185,13 @@ export function accessibleAtAge(
     case "ppf":
       return classifyPpf(asset, retirementAge, memberDob, asOf, value);
 
-    case "nps":
-      return classifyNps(
-        asset,
-        retirementAge,
-        value,
-        npsSector,
-        // Unknown date of birth ⇒ no years to count, so only age 60 gives the normal exit.
-        memberDob ? retirementAge - ageFromDOB(memberDob, asOf) : 0,
-      );
+    case "nps": {
+      const ownerNow = memberDob ? ageFromDOB(memberDob, asOf) : null;
+      // Unknown date of birth ⇒ no years to count, so only age 60 gives the normal exit.
+      const years = ownerNow == null ? 0 : (yearsToExit ?? retirementAge - ownerNow);
+      const ageAtExit = ownerNow == null ? retirementAge : ownerNow + years;
+      return classifyNps(asset, retirementAge, value, npsSector, years, ageAtExit);
+    }
 
     case "realEstate":
       return classifyRealEstate(asset, retirementAge, value);
@@ -250,9 +251,10 @@ function classifyNps(
   value: number,
   sector: NpsSector,
   yearsToExit: number,
+  ownerAgeAtExit: number,
 ): AccessibilityResult {
   const assetId = asset.id;
-  const isEarly = npsExitType(sector, retirementAge, yearsToExit) === "early";
+  const isEarly = npsExitType(sector, ownerAgeAtExit, yearsToExit) === "early";
   const split = calculateNpsWithdrawal({
     totalCorpus: value,
     exitType: isEarly ? "early" : "normal",

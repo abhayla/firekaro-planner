@@ -249,11 +249,24 @@ export function requiredMonthlyContributionFor(
   const atTargetAdult =
     atTarget.individualFireByMember.find((m) => m.memberId === lensedMemberId) ?? null;
 
-  const paceFireAgeRaw = atTargetAdult
-    ? Number.isFinite(atTargetAdult.individualFireAge)
-      ? atTargetAdult.individualFireAge
-      : null
-    : atTarget.householdFireAge;
+  const paceOf = (k: typeof atTarget) => {
+    const adult = k.individualFireByMember.find((m) => m.memberId === lensedMemberId);
+    if (!adult) return k.householdFireAge;
+    return Number.isFinite(adult.individualFireAge) ? adult.individualFireAge : null;
+  };
+  // "Today's pace" stops whenever the money is enough, so NPS is taken then, not at the slider
+  // age. The two runs differ only when NPS is held, and must not contradict each other: if
+  // stopping at the target works, the pace age is never later than it.
+  const paceAtTarget = paceOf(atTarget);
+  const paceOwnExit = snapshot.investments.some((i) => i.type === "NPS")
+    ? paceOf(derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge }))
+    : paceAtTarget;
+  const paceFireAgeRaw =
+    paceAtTarget != null && paceAtTarget <= targetAge
+      ? Math.min(paceOwnExit ?? paceAtTarget, targetAge)
+      : paceOwnExit != null && paceOwnExit > targetAge
+        ? paceOwnExit
+        : paceAtTarget;
 
   const needRealToday = atTargetAdult ? atTargetAdult.individualFireNumber : atTarget.fireNumber;
   const swrUsed = safe(atTarget.effectiveSWR, 0.035);

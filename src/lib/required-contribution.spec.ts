@@ -706,3 +706,20 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
     expect(r.requiredMonthlyReal).toBe(0);
   });
 });
+
+describe("pace age takes NPS when work actually stops, not at the slider age", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  it.each([40, 60])("target %i with a large NPS balance", (targetAge) => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    for (const i of h.data.investments) if (i.type === "NPS") i.value *= 40;
+    const own = derive(h.data, a.values, LENS, { targetRetirementAge: targetAge }).householdFireAge!;
+    const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge });
+    const pinned = derive(h.data, a.values, LENS, {
+      targetRetirementAge: targetAge,
+      npsExitYears: Math.max(0, targetAge - r.anchorAgeUsed),
+    }).householdFireAge!;
+    expect(r.paceFireAge).toBe(pinned <= targetAge ? Math.min(own, targetAge) : own > targetAge ? own : pinned);
+  });
+});
