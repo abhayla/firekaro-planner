@@ -18,7 +18,10 @@
  *       2015: https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=124740),
  *       ₹25,000 from 17 Sep 2026 (S.O. 5109(E), 17 Sep 2026:
  *       https://www.labour.gov.in/static/uploads/2026/09/2b0f1dbbd3769fc388416186ec145328.pdf).
- *     - pensionable service: contributory years, +2 bonus if service ≥ 20yr.
+ *     - pensionable service: years with contributions (EPS 2026 para 10(1)), so it ends when
+ *       work ends and stops at superannuation (58). The +2 year weightage needs BOTH
+ *       superannuating and 20 years (para 10(2)), so an early retiree never gets it.
+ *       https://egazette.gov.in/WriteReadData/2026/273951.pdf
  *     - ≥ 10 years' service required to draw a monthly pension at all (else a
  *       one-time withdrawal benefit, not modelled here).
  *     - ₹1,000/month statutory minimum.
@@ -33,6 +36,10 @@ import type { AssumptionNote } from "@/lib/accessibility";
 import { basicForNpsCap, resolveBasicAnnual } from "@/lib/salary-cash";
 
 export const EPS_WAGE_CEILING = 25_000; // ₹/month cap for service from 17 Sep 2026
+/** Basic pay at or below the 2014–2026 ceiling settles membership without asking. */
+export const EPS_PREVIOUS_WAGE_CEILING = 15_000;
+/** G.S.R. 847(E), 25 Sep 2026: EPF members on pay up to the ₹25,000 ceiling join EPS from this date. */
+export const EPS_WIDENED_FROM = "2026-09-17";
 /** ₹/month pensionable-salary cap by service period; `before` is exclusive (ISO date). */
 export const EPS_WAGE_CEILING_PERIODS = [
   { before: "2014-09-01", ceiling: 6_500 },
@@ -58,6 +65,8 @@ export interface EpsPensionInput {
   monthlyPensionableSalary?: number;
   /** Contributory service in years (before the +2 bonus). */
   serviceYears: number;
+  /** Member works until superannuation (58). Required for the +2 year weightage. */
+  superannuates?: boolean;
   /** Date contributory service began — splits service across the ceiling periods. */
   serviceStart: Date;
   /** Pension start age (default 58). */
@@ -129,7 +138,8 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
   // The +2 weightage is added to the OLDEST period that has service (the lowest
   // ceiling) — the conservative reading.
   const slices = splitByCeiling(input.serviceStart, serviceYears).filter((s) => s.years > 0);
-  const bonus = serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? EPS_SERVICE_BONUS : 0;
+  const bonus =
+    input.superannuates && serviceYears >= EPS_SERVICE_BONUS_THRESHOLD ? EPS_SERVICE_BONUS : 0;
   if (bonus > 0 && slices[0]) slices[0] = { ...slices[0], years: slices[0].years + bonus };
   const salaryIn = (ceiling: number) =>
     input.higherPensionOpted
@@ -173,9 +183,25 @@ export function calculateEpsPension(input: EpsPensionInput): EpsPensionResult {
   };
 }
 
-/** The one test for "has an EPS pension": it gates BOTH the pension and the contribution. */
-function isEpsMember(member: Member): boolean {
-  return member.role === "ADULT" && !!member.salary?.annualCTC && member.salary.hasEpf !== false;
+/**
+ * Who is in EPS (EPS 2026 para 7(1), clause (iii) added by G.S.R. 847(E), 25 Sep 2026:
+ * https://www.staffnews.in/wp-content/uploads/2026/09/276595.pdf, a copy of the gazette).
+ *  - "full": pension for the whole career.
+ *  - "from2026": joined through the widening, whatever the pay is now.
+ *  - "unknown": pay above ₹25,000 and unanswered. Counts neither a pension nor the pension
+ *    share as corpus, so the plan is never too early.
+ *  - "none": no EPF, or above the ceiling and not a member.
+ */
+export function epsStatus(member: Member): "full" | "from2026" | "unknown" | "none" {
+  const salary = member.salary;
+  if (member.role !== "ADULT" || !salary?.annualCTC || salary.hasEpf === false) return "none";
+  if (salary.epsMembership === "before2026") return "full";
+  if (salary.epsMembership === "from2026") return "from2026";
+  const never = salary.epsMembership === "never";
+  const basicMonthly = resolveBasicAnnual(salary) / 12;
+  if (basicMonthly <= EPS_PREVIOUS_WAGE_CEILING && !never) return "full";
+  if (basicMonthly <= EPS_WAGE_CEILING) return "from2026";
+  return never ? "none" : "unknown";
 }
 
 /**
@@ -183,7 +209,7 @@ function isEpsMember(member: Member): boolean {
  * of CTC but never reaches the EPF balance, so it must not be counted as corpus.
  */
 export function epsShareAnnualFor(member: Member): number {
-  if (!isEpsMember(member)) return 0;
+  if (epsStatus(member) === "none") return 0;
   return Math.min(resolveBasicAnnual(member.salary), EPS_WAGE_CEILING * 12) * EPS_CONTRIBUTION_RATE;
 }
 
@@ -217,19 +243,30 @@ export function withoutEpsShare(
 /**
  * Derive an EPS pension for a household member, estimating contributory service
  * from age and disclosing the career-start assumption. Returns null for members
- * with no salaried EPS participation (no salary / not an earner). Whether the
+ * with no known EPS participation (see {@link epsStatus}). Whether the
  * member is salaried (vs self-employed) is the caller's gate.
  */
 export function deriveEpsPensionForMember(
   member: Member,
   asOf: Date = new Date(),
+  /** Years of work left (the derived FIRE age). Omitted ⇒ works to the target retirement age. */
+  yearsToExit?: number,
 ): EpsPensionResult | null {
   // gh #67: EPS is salaried-employment pension — gate on adult + actual salary (the labour-income
   // signal), not a manual earner flag. A non-adult / salary-less member has no EPS.
-  if (!isEpsMember(member) || !member.salary) return null;
+  const status = epsStatus(member);
+  if (status === "none" || status === "unknown" || !member.salary) return null;
 
-  const retirementAge = member.targetRetirementAge ?? EPS_NORMAL_START_AGE;
-  const serviceYears = Math.max(0, retirementAge - ASSUMED_CAREER_START_AGE);
+  const born = new Date(member.dateOfBirth);
+  const known = Number.isFinite(born.getTime());
+  const ageNow = (asOf.getTime() - born.getTime()) / MS_PER_YEAR;
+  const exitAge =
+    known && yearsToExit !== undefined && Number.isFinite(yearsToExit)
+      ? ageNow + Math.max(0, yearsToExit)
+      : (member.targetRetirementAge ?? EPS_NORMAL_START_AGE);
+  // Whole years only, and none after superannuation.
+  const retirementAge = Math.floor(Math.min(exitAge, EPS_NORMAL_START_AGE) + 1e-6);
+  let serviceYears = Math.max(0, retirementAge - ASSUMED_CAREER_START_AGE);
 
   // Unrecorded basic ⇒ the LOWER (40%-of-CTC) fallback, so a low earner is not
   // credited the full ₹25,000 ceiling.
@@ -238,14 +275,25 @@ export function deriveEpsPensionForMember(
 
   // Unreadable DOB ⇒ assume the service is already behind them (the older, lower ceilings)
   // rather than all ahead at the highest one.
-  const born = new Date(member.dateOfBirth);
-  const known = Number.isFinite(born.getTime());
   const serviceStart = known ? born : new Date(asOf);
   serviceStart.setFullYear(
     serviceStart.getFullYear() + (known ? ASSUMED_CAREER_START_AGE : -serviceYears),
   );
 
-  const result = calculateEpsPension({ serviceYears, serviceStart, monthlyPensionableSalary });
+  // Newly covered members earn pension service only from the date the scheme widened.
+  const widened = new Date(EPS_WIDENED_FROM);
+  if (status === "from2026" && serviceStart < widened) {
+    const elapsed = (widened.getTime() - serviceStart.getTime()) / MS_PER_YEAR;
+    serviceYears = Math.floor(Math.max(0, serviceYears - elapsed));
+    serviceStart.setTime(widened.getTime());
+  }
+
+  const result = calculateEpsPension({
+    serviceYears,
+    serviceStart,
+    monthlyPensionableSalary,
+    superannuates: retirementAge >= EPS_NORMAL_START_AGE,
+  });
 
   // Disclose the service-derivation assumption (principle 1). The eligibility
   // caveat matters: a member who started their career LATER than 23 may have
@@ -254,7 +302,10 @@ export function deriveEpsPensionForMember(
   result.assumptions.unshift({
     id: `eps-service-derived:${member.id}`,
     assetId: member.id,
-    assumed: `EPS service assumed at ${serviceYears} years (career start age ${ASSUMED_CAREER_START_AGE} → retire ${retirementAge})`,
+    assumed:
+      status === "from2026"
+        ? `EPS service counted from 17 Sep 2026 only: ${serviceYears} years to age ${retirementAge}`
+        : `EPS service assumed at ${serviceYears} years (career start age ${ASSUMED_CAREER_START_AGE} → work ends at ${retirementAge})`,
     why: "your exact EPS contributory service is not recorded, so it is estimated assuming a full career from age 23",
     impact:
       "a later actual career start means fewer service years — and below 10 years there is no monthly pension at all",

@@ -1373,7 +1373,8 @@ export function derive(
     let epsAnnualGross = 0;
     let gratuityNet = 0;
     for (const m of householdEarners) {
-      const eps = deriveEpsPensionForMember(m);
+      // Pension service ends when work does: at the age the corpus is reached, not the target.
+      const eps = deriveEpsPensionForMember(m, pinnedAsOf, corpusOnlyYearsToRegular);
       if (eps) epsAnnualGross += eps.annualPension;
       const grat = deriveGratuityForMember(m, householdMarginalRate);
       if (grat) gratuityNet += grat.net;

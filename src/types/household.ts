@@ -47,6 +47,10 @@ export const memberSalarySchema = z.object({
   // read to decide whether to create/keep the member's EPF row — household state, not `/quick`-only
   // state, so Profile/Salary-form saves can never silently rebuild a row a "no EPF" answer removed.
   hasEpf: z.boolean().optional(),
+  // What the EPF passbook's pension (EPS) column shows: contributions from before 17 Sep 2026,
+  // only from then, or none. Asked only when basic pay alone can't settle it; absent ⇒ not
+  // answered (see `epsStatus`).
+  epsMembership: z.enum(["before2026", "from2026", "never"]).optional(),
 });
 export type MemberSalary = z.infer<typeof memberSalarySchema>;
 

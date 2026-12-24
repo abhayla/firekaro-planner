@@ -253,6 +253,10 @@ failures, auth brute-force / rate-limit storms. AND **external uptime + cron-wat
 healthchecks.io) — the "whole VPS down" alert Notifier structurally can't self-report; needs your free
 account signup (1-2 logins).
 
+## F. Next deploy
+
+- [ ] Run `npm run prisma:migrate:deploy` (adds `members.salaryEpsMembership`) before the server restarts on the new code. Without it, reading and saving members fails.
+
 ## What I'll do the moment each unblocks
 - A1 → exchange code, store `ZOHO_*`, verify a real lead upsert (to a test source).
 - A3 → wire `COMMS_TEMPLATE_*`, run `/wati-send-and-verify-delivery` per template to your number.

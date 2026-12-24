@@ -28,6 +28,8 @@ export const quickAnswersSchema = z.object({
    * the existing salary/income card, not an eleventh card.
    */
   hasEpf: z.boolean().optional(),
+  // Not asked on /quick; carried so a re-run keeps the answer given on the salary form.
+  epsMembership: z.enum(["before2026", "from2026", "never"]).optional(),
 
   /** Card 4 — every investment except the home they live in (₹). */
   corpus: z.number().min(0).optional(),

@@ -13,6 +13,8 @@ import {
   salaryEditPercents,
 } from "@/lib/salary-percent";
 import { previewEarnerTakeHome } from "@/lib/tax-deductions";
+import { EPS_PREVIOUS_WAGE_CEILING, EPS_WAGE_CEILING, epsStatus } from "@/lib/eps-pension";
+import { resolveBasicAnnual } from "@/lib/salary-cash";
 import type { Member } from "@/types/household";
 
 const props = defineProps<{ earner: Member }>();
@@ -79,7 +81,7 @@ const takeHome = computed(() =>
 // Law-grounded defaults prefill for a BRAND-NEW entry only; an existing record derives its
 // percentages from the stored ₹ amounts (absent → 0%, never resurrected to a default) —
 // salary-percent.ts owns the defaults + conversion and documents the why.
-const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean } | null>(null);
+const editing = ref<{ annualCTC: number; hikePercent: number; vpfTopUpPercent: number | null; basicPercent: number; employerNpsPercent: number; employerSector: "private" | "government"; hasEpf: boolean; epsMembership: NonNullable<Member["salary"]>["epsMembership"] | "unsure" } | null>(null);
 const showEdit = computed({
   get: () => !!editing.value,
   set: (v) => { if (!v) editing.value = null; },
@@ -94,6 +96,7 @@ function startEdit() {
     employerNpsPercent: pct.employerNpsPercent,
     employerSector: props.earner.salary?.employerSector ?? "private",
     hasEpf: props.earner.salary?.hasEpf ?? true,
+    epsMembership: props.earner.salary?.epsMembership ?? "unsure",
   };
 }
 
@@ -122,6 +125,19 @@ const editingNpsAnnual = computed(() =>
       )
     : 0,
 );
+
+// Pay at or below the old ceiling settles EPS membership, so the question is hidden.
+const editingBasicMonthly = computed(
+  () =>
+    resolveBasicAnnual({
+      annualCTC: Number(editing.value?.annualCTC) || 0,
+      basicAnnual: editingBasicAnnual.value,
+    }) / 12,
+);
+const askEpsMembership = computed(
+  () => !!editing.value?.hasEpf && editingBasicMonthly.value > EPS_PREVIOUS_WAGE_CEILING,
+);
+const epsUnanswered = computed(() => epsStatus(props.earner) === "unknown");
 
 // Q5 (v3) — reactive validation for salary edit dialog.
 const positiveCTCRules = [(v: number) => (v > 0) || "CTC must be > 0"];
@@ -166,6 +182,8 @@ function saveEdit() {
       employerNpsAnnual: editingNpsAnnual.value > 0 ? editingNpsAnnual.value : undefined,
       employerSector: editing.value.employerSector,
       hasEpf: editing.value.hasEpf,
+      epsMembership:
+        editing.value.epsMembership === "unsure" ? undefined : editing.value.epsMembership,
     },
   });
   editing.value = null;
@@ -174,6 +192,14 @@ function saveEdit() {
 
 <template>
   <v-card variant="outlined" class="pa-3 mb-2">
+    <v-row v-if="epsUnanswered" dense>
+      <v-col cols="12">
+        <v-alert type="info" variant="tonal" density="compact" data-testid="eps-unanswered">
+          Your plan counts no EPS pension for {{ earner.name }} yet.
+          <v-btn variant="text" size="small" @click="startEdit">Answer one question</v-btn>
+        </v-alert>
+      </v-col>
+    </v-row>
     <v-row dense align="center">
       <v-col cols="12" md="3">
         <div class="text-subtitle-2">{{ earner.name }}</div>
@@ -327,6 +353,30 @@ function saveEdit() {
                 <v-btn :value="true" data-testid="salary-has-epf-yes">Yes</v-btn>
                 <v-btn :value="false" data-testid="salary-has-epf-no">No</v-btn>
               </v-btn-toggle>
+            </v-col>
+            <v-col v-if="askEpsMembership" cols="12">
+              <div class="text-body-2 mb-1">
+                What does the pension (EPS) column in your EPF passbook show?
+              </div>
+              <v-radio-group
+                v-model="editing.epsMembership"
+                density="compact"
+                color="primary"
+                hide-details
+                data-testid="salary-eps-membership"
+              >
+                <v-radio value="before2026" label="Contributions since before September 2026" data-testid="salary-eps-before2026" />
+                <v-radio value="from2026" label="Contributions only from September 2026" data-testid="salary-eps-from2026" />
+                <v-radio value="never" label="No pension contributions" data-testid="salary-eps-never" />
+                <v-radio value="unsure" label="Not sure" data-testid="salary-eps-unsure" />
+              </v-radio-group>
+              <div class="text-caption text-medium-emphasis">
+                {{
+                  editingBasicMonthly > EPS_WAGE_CEILING
+                    ? "Until you answer, your plan counts no EPS pension."
+                    : "Until you answer, your plan counts an EPS pension from September 2026 only."
+                }}
+              </div>
             </v-col>
           </v-row>
         </v-card-text>

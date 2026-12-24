@@ -47,7 +47,7 @@ export function loadSeedPersona(
     dateOfBirth: dobFromAge(30, seedAsOf),
     role: "ADULT",
     targetRetirementAge: 47,
-    salary: { annualCTC: 2500000, hikePercent: 9 },
+    salary: { annualCTC: 2500000, hikePercent: 9, epsMembership: "before2026" },
     // Q2.1 — Indian techie persona defaults
     city: "Metro",
     health: "Healthy",
@@ -61,7 +61,7 @@ export function loadSeedPersona(
     dateOfBirth: dobFromAge(29, seedAsOf),
     role: "ADULT",
     targetRetirementAge: 50,
-    salary: { annualCTC: 1800000, hikePercent: 8 },
+    salary: { annualCTC: 1800000, hikePercent: 8, epsMembership: "before2026" },
     city: "Metro",
     health: "Healthy",
     riskAppetite: "Moderate",
