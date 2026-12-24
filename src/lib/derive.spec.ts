@@ -680,14 +680,14 @@ describe("derive() — pure kernel", () => {
     expect(k.progressPercent).toBe(0);
   });
 
-  it("A14.2 — the Sharmas' ₹4L NPS (below the ₹8L threshold) yields no annuity, only tax on the 40% above the exemption", () => {
+  it("A14.2 — the Sharmas' ₹4L NPS is split on the balance at exit, above ₹8L, not on today's", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
-    expect(k.npsAnnuityIncome).toBe(0);
-    // ₹1.6L of the ₹4L is taxable, at the household's 30% rate.
-    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 48_000);
+    expect(k.npsAnnuityIncome).toBeGreaterThan(0);
+    // 20% annuity (₹80k of today's ₹4L) plus 30% tax on the lump above the 60% exemption (₹24k).
+    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 104_000);
   });
 
   it("A14.2 — an NPS corpus above ₹8L lowers the required FIRE number vs the same household without NPS", () => {
@@ -1021,7 +1021,7 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // 40%), so both EPF rows rise 25% (Rs 4,12,800 -> Rs 5,16,000/yr). The savings residual is the
     // same, but more of it now sits in the EPF row's lower return - the conservative direction.
     expect(k.yearsToRegular).toBeCloseTo(19.3333, 2);
-    expect(Math.round(k.fireNumber)).toBe(87_372_837);
+    expect(Math.round(k.fireNumber)).toBe(87_088_714);
   });
 });
 
@@ -1231,8 +1231,8 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
     });
 
     expect(doubled.monthlyContribution).toBe(base.monthlyContribution * 2);
-    // The FIRE NUMBER must be untouched by a contribution change (it is expense-driven).
-    expect(doubled.fireNumber).toBe(base.fireNumber);
+    // Expense-driven, except that the NPS pension offsetting it depends on the age work stops.
+    expect(Math.abs(doubled.fireNumber / base.fireNumber - 1)).toBeLessThan(0.01);
     expect(doubled.yearsToRegular).toBeLessThanOrEqual(base.yearsToRegular);
   });
 
@@ -1515,4 +1515,20 @@ describe("gh #218 — take-home is cash; savings is the residual (identity locks
       );
     });
   }
+});
+
+describe("NPS is split on the balance and rule at the exit year", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("counts less of the NPS as spendable for a government early retiree", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" };
+    for (const i of h.data.investments) if (i.type === "NPS") i.value = 3_000_000;
+    const privateSector = derive(h.data, a.values, lens);
+    for (const m of h.data.members) if (m.salary) m.salary.employerSector = "government";
+    const government = derive(h.data, a.values, lens);
+    expect(government.fireWithdrawableCorpus).toBeLessThan(privateSector.fireWithdrawableCorpus);
+  });
 });

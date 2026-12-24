@@ -746,7 +746,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
         riskAppetite: "Conservative",
         marital: "Married",
         employmentStatus: "Employed",
-        // ₹28L CTC — inside the ₹2.5L–₹1Cr band. Government: NPS keeps 60/40, the most locked case.
+        // ₹28L CTC — inside the ₹2.5L–₹1Cr band. Government leaving before 60: 80% annuity, the most locked case.
         salary: { annualCTC: 2_800_000, hikePercent: 4, employerSector: "government", hasEpf: false },
       },
     ] as typeof h.data.members;
@@ -773,7 +773,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.corpusOnlyFireAge).toBe(59);
     expect(b.unlockTimeline).toHaveLength(1);
     expect(b.unlockTimeline[0]?.age).toBe(60);
-    expect(b.reachableCorpus).toBe(6_085_011);
+    expect(b.reachableCorpus).toBe(4_017_821);
     expect(b.lockedCorpus).toBeCloseTo(18_326_125, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -796,7 +796,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(5_498_876.04, 0);
+    expect(margin).toBeCloseTo(3_431_686.04, 0);
   });
 });
 

@@ -26,6 +26,9 @@ export type NpsSector = "private" | "government";
 
 export const NPS_FULL_WITHDRAWAL_THRESHOLD = 800_000;
 export const NPS_EARLY_EXIT_THRESHOLD = 500_000;
+export const NPS_SUPERANNUATION_AGE = 60;
+/** Non-government subscribers get the normal exit after this many years, at any age. */
+export const NPS_MIN_SUBSCRIPTION_YEARS = 15;
 export const NPS_TAX_FREE_LUMPSUM_PERCENT = 0.6;
 export const NPS_PRIVATE_LUMPSUM_PERCENT = 0.8;
 export const NPS_GOVERNMENT_LUMPSUM_PERCENT = 0.6;
@@ -65,6 +68,22 @@ export interface NpsWithdrawalInput {
   exitType?: "normal" | "early";
   /** Subscriber's sector. Absent ⇒ "private" (non-government). */
   sector?: NpsSector;
+}
+
+/**
+ * Which exit rule applies when work stops (PFRDA 2025 reg 4(1)(a): 15 years of subscription,
+ * age 60 or superannuation; government resignation before 60 is reg 3(1)(b)).
+ *
+ * `yearsToExit` is years from today. The subscriber already holds NPS, so their subscription
+ * is at least that long; past years are not recorded, which errs towards "early".
+ */
+export function npsExitType(
+  sector: NpsSector | undefined,
+  ageAtExit: number,
+  yearsToExit: number,
+): "normal" | "early" {
+  if (ageAtExit >= NPS_SUPERANNUATION_AGE) return "normal";
+  return sector !== "government" && yearsToExit >= NPS_MIN_SUBSCRIPTION_YEARS ? "normal" : "early";
 }
 
 /**
