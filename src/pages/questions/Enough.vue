@@ -7,7 +7,7 @@ import SavingsInputs from "@/components/questions/SavingsInputs.vue";
 import LakhInput from "@/components/quick/LakhInput.vue";
 import { emptyHousehold } from "@/stores/household";
 import { inputProblem, isItEnough, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
-import { BUFFERS, INFLATION, RETURNS, SAFE_RATE } from "@/lib/question-sources";
+import { BUFFERS, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -32,8 +32,14 @@ const result = computed(() =>
 const headline = computed(() => {
   const r = result.value;
   if (r.verdict === "enough") return "Yes, on these assumptions it is enough.";
+  const afterTaxShort = r.monthlyAfterTax < spend.value;
+  const gives = `after tax your money gives about ${formatINRCompact(r.monthlyAfterTax)} a month`;
   if (r.verdict === "short-after-tax")
     return `Not quite. After tax this gives about ${formatINRCompact(r.monthlyAfterTax)} a month, less than you spend.`;
+  if (r.verdict === "short" && afterTaxShort)
+    return `Not yet. You are at least ${formatINRCompact(r.gap)} short, and more once tax is counted: ${gives}.`;
+  if (r.verdict === "locked-money" && afterTaxShort)
+    return `Not yet. Too much is locked until 60, and ${gives}.`;
   if (r.verdict === "short") return `Not yet. You are about ${formatINRCompact(r.gap)} short.`;
   const from = r.workableFromAge;
   const when = from != null && from > age.value && from < planToAge.value ? ` It works from about age ${from}.` : "";
@@ -52,7 +58,7 @@ watch(
     current="q-enough"
     title="Is my money enough to retire?"
     intro="Enter what you spend and what you have. This checks whether you could stop working today."
-    :sources="[SAFE_RATE, INFLATION, RETURNS, BUFFERS]"
+    :sources="[SAFE_RATE, INFLATION, RETURNS, BUFFERS, EQUITY_TAX, SLAB_TAX, GAIN_SHARE]"
   >
     <template #inputs>
       <v-row dense>
@@ -82,7 +88,7 @@ watch(
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">
         Not counted: children's education or weddings, a house purchase, pensions, rent or other
-        income. The "need" figure is before tax; the answer above allows for it. EPF and PPF are treated
+        income. The "need" figure and any shortfall are before tax. EPF and PPF are treated
         as out of reach until 60 (EPF can often be taken out earlier, so this errs cautious).
       </p>
     </template>

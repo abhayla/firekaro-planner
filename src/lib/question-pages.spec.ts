@@ -70,6 +70,7 @@ describe("is it enough", () => {
     expect(inputProblem({ age: 45, planToAge: 40 })).toMatch(/last to an age/);
     expect(inputProblem({ age: 85, planToAge: 90 })).toMatch(/18 to 80/);
     expect(inputProblem({ age: 45, planToAge: 90, equityPercent: 150 })).toMatch(/0 to 100/);
+    expect(inputProblem({ age: 45.5, planToAge: 90 })).toMatch(/whole years/);
     expect(inputProblem({ age: 45, planToAge: 90, ratePercent: 4 })).toBeNull();
   });
 

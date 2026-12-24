@@ -48,8 +48,9 @@ export function inputProblem(v: {
   equityPercent?: number;
   ratePercent?: number;
 }): string | null {
-  if (!(v.age >= 18 && v.age <= 80)) return "Enter an age from 18 to 80.";
-  if (!(v.planToAge > v.age && v.planToAge <= 110))
+  if (!(Number.isInteger(v.age) && v.age >= 18 && v.age <= 80))
+    return "Enter your age in whole years, from 18 to 80.";
+  if (!(Number.isInteger(v.planToAge) && v.planToAge > v.age && v.planToAge <= 110))
     return "The money must last to an age after the one above, up to 110.";
   if (v.equityPercent != null && !(v.equityPercent >= 0 && v.equityPercent <= 100))
     return "The share in equity is from 0 to 100%.";

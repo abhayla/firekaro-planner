@@ -284,10 +284,14 @@ function deriveWithNpsExit(
       const m = members.find((x) => x.id === effectiveLensMemberId);
       if (m) return ageFromDOB(m.dateOfBirth, pinnedAsOf);
     }
-    // A household where nobody earns (already retired) is as old as its first adult, not 30:
-    // the locked-money check counts the years to 60 from this age.
-    const primary = earners[0] ?? members.find((m) => isAdultRole(m.role));
-    return primary ? ageFromDOB(primary.dateOfBirth, pinnedAsOf) : 30;
+    if (earners[0]) return ageFromDOB(earners[0].dateOfBirth, pinnedAsOf);
+    // A household where nobody earns (already retired) is not 30: the locked-money check counts
+    // the years to 60 from this age. The youngest adult is the cautious choice.
+    const ages = members
+      .filter((m) => isAdultRole(m.role))
+      .map((m) => ageFromDOB(m.dateOfBirth, pinnedAsOf))
+      .filter((a) => a > 0);
+    return ages.length ? Math.min(...ages) : 30;
   }
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
