@@ -74,6 +74,9 @@ export const uiBodySchema = z.object({
   currentFY: z.string().optional(),
   lifecycleSnapshot: lifecycleSnapshotSchema.nullable().optional(),
   quick: quickPrefsSchema.nullable().optional(),
+  // #44 — the counters' random browser ID. Declared so strip mode keeps it: without it a signed-in
+  // visitor got a new ID on every load and was counted as a new visitor each time.
+  anonId: z.string().max(64).optional(),
 });
 
 export const expenseSnapshotSchema = z.object({

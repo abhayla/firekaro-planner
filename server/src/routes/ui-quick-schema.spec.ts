@@ -17,6 +17,11 @@ import { describe, it, expect } from "vitest";
 import { uiBodySchema, quickPrefsSchema } from "./planner";
 
 describe("uiBodySchema — the T-377 `quick` carve-out", () => {
+  it("keeps the counters' anonId, so a signed-in visitor stays one visitor", () => {
+    const parsed = uiBodySchema.safeParse({ anonId: "9f2c1b4e-0a7d-4c1a-9e33-2b6d5f1c8a90" });
+    expect(parsed.success && parsed.data.anonId).toBe("9f2c1b4e-0a7d-4c1a-9e33-2b6d5f1c8a90");
+  });
+
   it("accepts and PRESERVES a full quick blob (without the schema entry it would be stripped)", () => {
     const quick = {
       guess: 100_000_000,
