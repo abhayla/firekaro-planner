@@ -195,10 +195,13 @@ describe("ADR-0006 — the FIRE target and the corpus must not share one inflati
       "corpus grows at the NOMINAL return. If both sides were collapsed onto general CPI again, " +
       "every assertion below would read UNCHANGED.";
 
-    // `fireNumber` is a TODAY's-rupee figure — an inflation rate cannot move it.
-    expect(kHot.fireNumber, `${why} — fireNumber is today's ₹ and must not move`).toBeCloseTo(
-      kBase.fireNumber, 6,
-    );
+    // `fireNumber` is a TODAY's-rupee figure — an inflation rate cannot move it. The NPS pension
+    // netted off it does depend on the age work stops, so that is held fixed here.
+    const pinned = { npsExitYears: T };
+    expect(
+      derive(h.data, hotter, DEFAULT_PRODUCT_LENS, pinned).fireNumber,
+      `${why} — fireNumber is today's ₹ and must not move`,
+    ).toBeCloseTo(derive(h.data, baseline, DEFAULT_PRODUCT_LENS, pinned).fireNumber, 6);
     // …but everything that looks FORWARD must get harder.
     expect(kHot.realTargetDriftRate, `${why} — the real target drift must rise`).toBeGreaterThan(
       kBase.realTargetDriftRate,

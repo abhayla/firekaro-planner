@@ -169,6 +169,9 @@ export function derive(
     deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears);
   const today = solve(0);
   if (!household.investments.some((i) => i.type === "NPS")) return today;
+  // "What do I need to stop at age X" takes NPS at X, not at the current pace's date.
+  const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
+  if (pinnedYears != null) return solve(pinnedYears);
   if (!Number.isFinite(today.yearsToRegular)) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
@@ -837,6 +840,68 @@ function deriveWithNpsExit(
   // Horizon-driven SWR (A1.1).
   const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
 
+  // EPF/VPF after-tax yield drag (A15.3).
+  const annualEpfVpfContribution = fireCorpusInvestments
+    .filter((i) => i.type === "EPF_VPF")
+    .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
+  // cfg / householdMarginalRate are computed earlier (NPS A2 offset); slabs now live in computeScope.
+  const epfAfterTaxReturn = epfBucketAfterTaxReturn({
+    annualContribution: annualEpfVpfContribution,
+    marginalSlabRate: householdMarginalRate,
+    epfRate: assumptions.epfReturn,
+  });
+
+  const returnWeights = {
+    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
+    international: 0, reit: 0, crypto: 0, other: 0,
+  };
+  // gh #194 — the CONTRIBUTION-weighted fallback mix, used by blendPortfolioReturn/Volatility only
+  // when `returnWeights` totals zero (every new user + the ₹2.5L-₹10L band, whose only holding is
+  // an auto-flowed EPF line at `value: 0`). Built alongside the value weights so a household with
+  // no accumulated corpus yet is still blended by what it's actually funding, never all-equity.
+  const contributionWeights = {
+    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
+    international: 0, reit: 0, crypto: 0, other: 0,
+  };
+  for (const inv of fireCorpusInvestments) {
+    returnWeights[returnBucketKey(inv)] += inv.value;
+    contributionWeights[returnBucketKey(inv)] += inv.monthlyContribution ?? 0;
+  }
+  const blendedReturn = blendPortfolioReturn(
+    assumptions,
+    returnWeights,
+    epfAfterTaxReturn,
+    contributionWeights,
+  );
+
+  // M1 (#9): when the glide path is enabled, the corpus must compound each year
+  // at a DE-RISKED return reflecting that year's equity allocation, not one static
+  // blended return — else the projection AND the headline "years to FIRE" over-state
+  // growth and report an optimistically EARLY FIRE date (Tier-0 for the salaried
+  // accumulator).
+  //
+  // The schedule is ANCHORED to the household's actual `blendedReturn`: as the
+  // glide sheds equity (startEquityPercent → endEquityPercent over the taper),
+  // the return drops by the shed-equity fraction × the equity risk premium
+  // (equityReturn − debtReturn). It is therefore ALWAYS ≤ blendedReturn and equals
+  // blendedReturn before the taper begins — so enabling the glide can only push the
+  // FIRE date LATER or leave it unchanged, never earlier. (An earlier naive model
+  // rebased the whole portfolio to a 75%-equity 2-asset blend, which RAISED the
+  // return — and pulled FIRE optimistically earlier — for any household whose real
+  // equity weight was below 75%; rules 24/25 caught that on the Sharmas seed.)
+  // Non-glide households keep the flat blended return → byte-identical to before.
+  const glide = household.glidePath;
+  const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
+  const equityRiskPremium = Math.max(0, assumptions.equityReturn - assumptions.debtReturn);
+  const expectedReturnSchedule: ReturnSchedule = glide?.enabled
+    ? (yearIndex: number) => {
+        const startEquity = glide.startEquityPercent / 100;
+        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+        const equityShed = Math.max(0, startEquity - equityNow);
+        return blendedReturn - equityShed * equityRiskPremium;
+      }
+    : blendedReturn;
+
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
   // spendable corpus. The split is worked out on the balance projected to the exit year, because
@@ -847,17 +912,24 @@ function deriveWithNpsExit(
   const npsHoldings = fireCorpusInvestments.filter((i) => i.type === "NPS");
   const npsYears = Math.max(0, Math.floor(npsExitYears));
   const npsInflation = Number.isFinite(assumptions.inflation) ? assumptions.inflation : 0;
+  // Only money that really goes in: the rows' flat monthly figure (a step-up plan is display
+  // metadata, gh #11), and never more than the household's whole monthly saving.
+  const npsMonthlyRows = npsHoldings.reduce((sum, i) => sum + (i.monthlyContribution ?? 0), 0);
+  const npsFunded =
+    npsMonthlyRows > 0 ? Math.min(1, Math.max(0, monthlyContribution) / npsMonthlyRows) : 0;
   const npsProjected = npsHoldings.map((inv) => {
     const annualReturn = expectedReturn(inv, assumptions);
-    const contributionAt = buildContributionResolver(
-      inv.contributionSchedule?.length
-        ? inv.contributionSchedule
-        : scalarToSegments(inv.monthlyContribution),
-      anchorAge,
-    );
+    const monthly = (inv.monthlyContribution ?? 0) * npsFunded;
     let value = inv.value;
     for (let y = 0; y < npsYears; y++) {
-      value = value * (1 + annualReturn) + contributionAt(y) * 12 * (1 + npsInflation) ** y;
+      // Never faster than the corpus itself grows, or the pension would count money twice.
+      const corpusReturn =
+        typeof expectedReturnSchedule === "function"
+          ? expectedReturnSchedule(y)
+          : expectedReturnSchedule;
+      value =
+        value * (1 + Math.min(annualReturn, corpusReturn)) +
+        monthly * 12 * (1 + npsInflation) ** y;
     }
     return { ownerId: inv.ownerId, value };
   });
@@ -873,8 +945,7 @@ function deriveWithNpsExit(
   const npsAnnuityCorpus = Math.round(npsTodayValue * npsShare(npsSplit.annuityCorpus));
   /** Real ₹/month of saving that goes into NPS but will not be spendable corpus. */
   const npsLockedMonthly =
-    npsHoldings.reduce((sum, i) => sum + (i.monthlyContribution ?? 0), 0) *
-    npsShare(npsSplit.annuityCorpus + npsTax);
+    npsMonthlyRows * npsFunded * npsShare(npsSplit.annuityCorpus + npsTax);
   // A2 (#7): the NPS annuity is slab-taxable — offset expenses with the POST-TAX pension.
   // The current marginal rate is a conservative proxy for the retiree's slab (bare slab rate,
   // no cess, by design).
@@ -882,6 +953,7 @@ function deriveWithNpsExit(
   // The annuity is a LEVEL rupee payment from the exit year, while expenses rise with prices. It is
   // credited at its average purchasing power over the retirement years (`levelPensionRealFactor`),
   // in today's rupees. The chart below runs in nominal rupees, so it takes the level payment.
+  // Deflated at general CPI, so that today's FIRE number does not move with the expense basket.
   const npsAnnuityLevel = postTaxAnnuityIncome(
     npsSplit.annuityIncomeAnnual,
     householdMarginalRate,
@@ -889,7 +961,7 @@ function deriveWithNpsExit(
   const npsRetirementAge = npsYears > 0 ? anchorAge + npsYears : targetRetirementAge;
   const npsAnnuityIncome = Math.round(
     (npsAnnuityLevel / (1 + npsInflation) ** npsYears) *
-      levelPensionRealFactor(assumptions.inflation, planToAge - npsRetirementAge),
+      levelPensionRealFactor(npsInflation, planToAge - npsRetirementAge),
   );
   // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
   // spending, never something the corpus perpetually funds.
@@ -959,68 +1031,6 @@ function deriveWithNpsExit(
     lean: assumptions.leanMultiplier,
     fat: assumptions.fatMultiplier,
   });
-
-  // EPF/VPF after-tax yield drag (A15.3).
-  const annualEpfVpfContribution = fireCorpusInvestments
-    .filter((i) => i.type === "EPF_VPF")
-    .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
-  // cfg / householdMarginalRate are computed earlier (NPS A2 offset); slabs now live in computeScope.
-  const epfAfterTaxReturn = epfBucketAfterTaxReturn({
-    annualContribution: annualEpfVpfContribution,
-    marginalSlabRate: householdMarginalRate,
-    epfRate: assumptions.epfReturn,
-  });
-
-  const returnWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
-  // gh #194 — the CONTRIBUTION-weighted fallback mix, used by blendPortfolioReturn/Volatility only
-  // when `returnWeights` totals zero (every new user + the ₹2.5L-₹10L band, whose only holding is
-  // an auto-flowed EPF line at `value: 0`). Built alongside the value weights so a household with
-  // no accumulated corpus yet is still blended by what it's actually funding, never all-equity.
-  const contributionWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
-  for (const inv of fireCorpusInvestments) {
-    returnWeights[returnBucketKey(inv)] += inv.value;
-    contributionWeights[returnBucketKey(inv)] += inv.monthlyContribution ?? 0;
-  }
-  const blendedReturn = blendPortfolioReturn(
-    assumptions,
-    returnWeights,
-    epfAfterTaxReturn,
-    contributionWeights,
-  );
-
-  // M1 (#9): when the glide path is enabled, the corpus must compound each year
-  // at a DE-RISKED return reflecting that year's equity allocation, not one static
-  // blended return — else the projection AND the headline "years to FIRE" over-state
-  // growth and report an optimistically EARLY FIRE date (Tier-0 for the salaried
-  // accumulator).
-  //
-  // The schedule is ANCHORED to the household's actual `blendedReturn`: as the
-  // glide sheds equity (startEquityPercent → endEquityPercent over the taper),
-  // the return drops by the shed-equity fraction × the equity risk premium
-  // (equityReturn − debtReturn). It is therefore ALWAYS ≤ blendedReturn and equals
-  // blendedReturn before the taper begins — so enabling the glide can only push the
-  // FIRE date LATER or leave it unchanged, never earlier. (An earlier naive model
-  // rebased the whole portfolio to a 75%-equity 2-asset blend, which RAISED the
-  // return — and pulled FIRE optimistically earlier — for any household whose real
-  // equity weight was below 75%; rules 24/25 caught that on the Sharmas seed.)
-  // Non-glide households keep the flat blended return → byte-identical to before.
-  const glide = household.glidePath;
-  const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
-  const equityRiskPremium = Math.max(0, assumptions.equityReturn - assumptions.debtReturn);
-  const expectedReturnSchedule: ReturnSchedule = glide?.enabled
-    ? (yearIndex: number) => {
-        const startEquity = glide.startEquityPercent / 100;
-        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-        const equityShed = Math.max(0, startEquity - equityNow);
-        return blendedReturn - equityShed * equityRiskPremium;
-      }
-    : blendedReturn;
 
   // ===== ADR-0006 — ONE FRAME (supersedes the #20 "collapse both sides to CPI" decision) =====
   //

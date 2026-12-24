@@ -23,6 +23,11 @@ export interface DeriveOverrides {
   /** Evaluate the plan as if retirement were targeted at this age (the hero slider). */
   targetRetirementAge?: number;
   /**
+   * Take NPS this many years from today instead of at the solved FIRE date. The required-
+   * contribution solver sets it to the slider age, so "need at X" uses the exit rule at X.
+   */
+  npsExitYears?: number;
+  /**
    * QN-5 — ADDITIONAL real contribution segments layered ON TOP of the household savings
    * residual (ADR-0004 segments, age-relative, REAL ₹/month). The "roll the EMI into investing
    * when the loan ends" lever is the one caller: a segment starting at the loan's end age. The

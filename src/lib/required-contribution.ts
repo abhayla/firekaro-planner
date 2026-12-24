@@ -239,7 +239,13 @@ export function requiredMonthlyContributionFor(
   // "your current amount is enough for 55" and "at today's pace: 56" (FinTech MEDIUM-HIGH-5).
 
   // ---- the plan AS IF retirement were at `targetAge` (moves SWR, glide, bridge window) ----
-  const atTarget = derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge });
+  // NPS is taken at the slider age, so its exit rule and balance are those of that age.
+  const npsExitYears = Math.max(0, targetAge - (lensedAdult ?? base).anchorAge);
+  const atTarget = derive(snapshot, assumptions, lens, {
+    ...extraOverride,
+    targetRetirementAge: targetAge,
+    npsExitYears,
+  });
   const atTargetAdult =
     atTarget.individualFireByMember.find((m) => m.memberId === lensedMemberId) ?? null;
 
@@ -337,6 +343,7 @@ export function requiredMonthlyContributionFor(
       ...extraOverride,
       monthlyContributionReal: monthly,
       targetRetirementAge: targetAge,
+      npsExitYears,
     });
     if (lensedMemberId) {
       const m = k.individualFireByMember.find((x) => x.memberId === lensedMemberId);

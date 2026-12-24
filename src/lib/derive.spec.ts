@@ -1021,7 +1021,7 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // 40%), so both EPF rows rise 25% (Rs 4,12,800 -> Rs 5,16,000/yr). The savings residual is the
     // same, but more of it now sits in the EPF row's lower return - the conservative direction.
     expect(k.yearsToRegular).toBeCloseTo(19.3333, 2);
-    expect(Math.round(k.fireNumber)).toBe(87_088_714);
+    expect(Math.round(k.fireNumber)).toBe(87_100_788);
   });
 });
 
@@ -1530,5 +1530,19 @@ describe("NPS is split on the balance and rule at the exit year", () => {
     for (const m of h.data.members) if (m.salary) m.salary.employerSector = "government";
     const government = derive(h.data, a.values, lens);
     expect(government.fireWithdrawableCorpus).toBeLessThan(privateSector.fireWithdrawableCorpus);
+  });
+
+  it("a display-only NPS step-up plan never moves the date", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" };
+    const plain = derive(h.data, a.values, lens);
+    for (const i of h.data.investments)
+      if (i.type === "NPS")
+        i.contributionSchedule = [
+          { startAtAge: 30, amount: 500_000, stepUpPercentPerYear: 10 },
+        ] as typeof i.contributionSchedule;
+    expect(derive(h.data, a.values, lens).yearsToRegular).toBe(plain.yearsToRegular);
   });
 });
