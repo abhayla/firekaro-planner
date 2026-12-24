@@ -31,6 +31,10 @@ const routes: RouteRecordRaw[] = [
   // like Splash/Login (App.vue only special-cases 'sidebar'), and deliberately outside the
   // onboarding guard's sidebar branch so a brand-new user with zero members can reach it.
   { path: "/quick", name: "quick", component: () => import("@/pages/QuickNumber.vue") },
+  // Public question pages (no sidebar, no account needed); listed in lib/public-pages.
+  { path: "/questions/enough-to-retire", name: "q-enough", component: () => import("@/pages/questions/Enough.vue") },
+  { path: "/questions/monthly-withdrawal", name: "q-withdrawal", component: () => import("@/pages/questions/Withdrawal.vue") },
+  { path: "/questions/4-percent-rule-at-40", name: "q-four-percent", component: () => import("@/pages/questions/FourPercent.vue") },
   { path: "/wizard", redirect: "/wizard/profile" },
   {
     path: "/wizard/:step",
