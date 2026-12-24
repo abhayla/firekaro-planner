@@ -14,7 +14,7 @@ describe("public pages — what a search engine may list", () => {
   it.each(PUBLIC_PAGES)("$name gets its own indexable HTML with title and canonical", (page) => {
     const html = pageHtml(shell, page);
     expect(html).not.toContain("noindex");
-    expect(html).toContain(`<link rel="canonical" href="https://firekaro.com${page.path}" />`);
+    expect(html).toContain(`<link rel="canonical" href="https://firekaro.com${page.path}/" />`);
     expect(html).toContain("<title>");
     expect(html).not.toContain("<title>FireKaro · Plan your path to FIRE</title>");
   });
@@ -25,7 +25,7 @@ describe("public pages — what a search engine may list", () => {
 
   it("lists exactly the public pages in the sitemap", () => {
     const locs = [...sitemapXml().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(PUBLIC_PAGES.map((p) => `https://firekaro.com${p.path}`));
+    expect(locs).toEqual(PUBLIC_PAGES.map((p) => `https://firekaro.com${p.path}/`));
   });
 
   it("escapes page text and fails loudly if the shell loses a tag", () => {

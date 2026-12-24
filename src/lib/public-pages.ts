@@ -55,11 +55,19 @@ function replaceTag(html: string, pattern: RegExp, replacement: string): string 
   return html.replace(pattern, () => replacement);
 }
 
+/**
+ * The address search engines should keep. With a trailing slash because that is what nginx serves
+ * for a directory's index.html: `/privacy` answers with a redirect to `/privacy/`.
+ */
+export function pageUrl(page: PublicPage): string {
+  return `${SITE_ORIGIN}${page.path}/`;
+}
+
 /** The indexable HTML file for one public page, made from the built (noindex) index.html. */
 export function pageHtml(shell: string, page: PublicPage): string {
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
-  const url = `${SITE_ORIGIN}${page.path}`;
+  const url = pageUrl(page);
   let html = shell;
   html = replaceTag(html, /<meta name="robots"[^>]*>/, `<link rel="canonical" href="${url}" />`);
   html = replaceTag(html, /<meta name="description"[^>]*>/, `<meta name="description" content="${description}" />`);
@@ -73,6 +81,6 @@ export function pageHtml(shell: string, page: PublicPage): string {
 }
 
 export function sitemapXml(pages: readonly PublicPage[] = PUBLIC_PAGES): string {
-  const urls = pages.map((p) => `  <url><loc>${SITE_ORIGIN}${p.path}</loc></url>`).join("\n");
+  const urls = pages.map((p) => `  <url><loc>${pageUrl(p)}</loc></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
