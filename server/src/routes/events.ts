@@ -5,9 +5,10 @@ import { apiSuccess, apiError, ErrorCode } from "../lib/api-utils";
 import { logger } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { rateLimit } from "../middleware/rate-limit";
+import { PUBLIC_PAGES } from "../../../src/lib/public-pages";
 
 /**
- * POST /api/events — #44, the five funnel counters.
+ * POST /api/events — #44, the funnel counters, plus visits and calculations per public page.
  *
  * DELIBERATELY OUTSIDE authMiddleware: the first two events (`quick_opened`, `quick_completed`)
  * happen on the PUBLIC /quick route (#187), where there is no session by definition. That makes
@@ -22,14 +23,22 @@ import { rateLimit } from "../middleware/rate-limit";
  */
 
 /** Events a visitor with no session may report. */
-const ANONYMOUS_EVENTS = ["quick_opened", "quick_completed"] as const;
+const ANONYMOUS_EVENTS = ["quick_opened", "quick_completed", "page_viewed", "calculation_completed"] as const;
 /** Events that REQUIRE a session — the row carries the session's userId. */
 const AUTHED_EVENTS = ["signed_up", "returned_7d", "data_refreshed"] as const;
+
+/** Events that say which public page they happened on. */
+const PAGE_EVENTS: readonly string[] = ["page_viewed", "calculation_completed"];
 
 export const activationEventSchema = z.object({
   event: z.enum([...ANONYMOUS_EVENTS, ...AUTHED_EVENTS]),
   /** The browser-minted uuid. Bounded so a flooder cannot store arbitrary blobs. */
   anonId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  /** Allow-listed public page name — never free text. */
+  page: z.enum(PUBLIC_PAGES.map((p) => p.name) as [string, ...string[]]).optional(),
+}).refine((b) => PAGE_EVENTS.includes(b.event) === (b.page !== undefined), {
+  message: "page is required for page events and not allowed for others",
+  path: ["page"],
 });
 
 export type ActivationEventBody = z.infer<typeof activationEventSchema>;
@@ -57,7 +66,7 @@ app.post("/", async (c) => {
   if (!parsed.success) {
     return apiError(c, `Invalid event: ${parsed.error.message}`, 422, ErrorCode.VALIDATION_ERROR);
   }
-  const { event, anonId } = parsed.data;
+  const { event, anonId, page } = parsed.data;
 
   // userId comes from the session ONLY — never from the body (the same invariant planner.ts holds).
   let userId: string | null = null;
@@ -73,7 +82,7 @@ app.post("/", async (c) => {
   }
 
   try {
-    await prisma.activationEvent.create({ data: { event, anonId, userId } });
+    await prisma.activationEvent.create({ data: { event, anonId, userId, page: page ?? null } });
     return apiSuccess(c, { recorded: true }, 201);
   } catch (err) {
     // A counter must NEVER break the page it is counting. The row is lost, the log line is not.

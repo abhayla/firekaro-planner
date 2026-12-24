@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { reportCalculation } from "@/lib/activation-events";
 import QuestionShell from "@/components/questions/QuestionShell.vue";
 import NumberField from "@/components/questions/NumberField.vue";
 import SavingsInputs from "@/components/questions/SavingsInputs.vue";
 import { emptyHousehold } from "@/stores/household";
-import { clampAge, monthlyWithdrawal, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
+import { inputProblem, monthlyWithdrawal, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
 import {
   BUFFERS, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX,
 } from "@/lib/question-sources";
@@ -16,15 +17,21 @@ const planToAge = ref(90);
 const savings = ref<Savings>({ equity: 0, deposits: 0, locked: 0 });
 const clock = { today: todayIsoLocal(), year: new Date().getFullYear(), fy: QUESTION_TAX_FY };
 
-const usedAge = computed(() => clampAge(retireAge.value, 18, 80, 50));
-const usedPlanTo = computed(() => clampAge(planToAge.value, usedAge.value + 1, 110, 90));
+const problem = computed(() =>
+  inputProblem({ age: retireAge.value, planToAge: planToAge.value }),
+);
 const ready = computed(() => savingsTotal(savings.value) > 0);
 const result = computed(() =>
   monthlyWithdrawal(
     emptyHousehold(),
-    { retireAge: usedAge.value, planToAge: usedPlanTo.value, savings: savings.value },
+    { retireAge: retireAge.value, planToAge: planToAge.value, savings: savings.value },
     clock,
   ),
+);
+// Counted once per visit, and only from the visitor's own figures.
+watch(
+  () => ready.value && !problem.value,
+  (answered) => answered && void reportCalculation("q-withdrawal"),
 );
 </script>
 
@@ -45,14 +52,20 @@ const result = computed(() =>
       <SavingsInputs v-model="savings" />
     </template>
 
-    <p v-if="!ready" class="text-body-2 text-medium-emphasis">Add your money to see the answer.</p>
+    <v-alert v-if="problem" type="info" variant="tonal" data-testid="q-problem">{{ problem }}</v-alert>
+    <p v-else-if="!ready" class="text-body-2 text-medium-emphasis">Add your money to see the answer.</p>
     <template v-else>
-      <v-alert type="info" variant="tonal" data-testid="q-verdict">
+      <v-alert v-if="result.lockedMoneyShort" type="warning" variant="tonal" data-testid="q-verdict">
+        Too much of your money is locked until 60 to draw a safe amount from age {{ retireAge }}.
+        The figures below apply only if you can reach all of it.
+      </v-alert>
+      <v-alert v-else-if="result.monthlyAfterTax <= 0" type="warning" variant="tonal" data-testid="q-verdict">
+        Tax on the deposit interest would be as large as the safe withdrawal, so this mix gives no
+        safe amount to spend.
+      </v-alert>
+      <v-alert v-else type="info" variant="tonal" data-testid="q-verdict">
         About {{ formatINRCompact(result.monthlyAfterTax) }} a month after tax, in today's rupees,
         raised every year with prices.
-      </v-alert>
-      <v-alert v-if="result.lockedMoneyShort" type="warning" variant="tonal" class="mt-3" data-testid="q-locked-warning">
-        Too much of your money is locked until 60 to pay this from age {{ usedAge }}.
       </v-alert>
       <v-table density="compact" class="mt-3">
         <tbody>
@@ -70,6 +83,7 @@ const result = computed(() =>
       <p class="text-caption text-medium-emphasis mt-2">
         Tax is worked out for one resident on the new regime with no other income, on today's rules.
         Money split between two people is usually taxed less.
+        EPF and PPF are treated as out of reach until 60 (EPF can often be taken out earlier).
         <template v-if="result.surchargeNotIncluded">Surcharge applies at your size and is not included.</template>
       </p>
     </template>

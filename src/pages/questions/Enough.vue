@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { reportCalculation } from "@/lib/activation-events";
 import QuestionShell from "@/components/questions/QuestionShell.vue";
 import NumberField from "@/components/questions/NumberField.vue";
 import SavingsInputs from "@/components/questions/SavingsInputs.vue";
 import LakhInput from "@/components/quick/LakhInput.vue";
 import { emptyHousehold } from "@/stores/household";
-import { clampAge, isItEnough, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
+import { inputProblem, isItEnough, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
 import { BUFFERS, INFLATION, RETURNS, SAFE_RATE } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
@@ -16,13 +17,14 @@ const spend = ref(0);
 const savings = ref<Savings>({ equity: 0, deposits: 0, locked: 0 });
 const clock = { today: todayIsoLocal(), year: new Date().getFullYear(), fy: QUESTION_TAX_FY };
 
-const usedAge = computed(() => clampAge(age.value, 18, 80, 45));
-const usedPlanTo = computed(() => clampAge(planToAge.value, usedAge.value + 1, 110, 90));
+const problem = computed(() =>
+  inputProblem({ age: age.value, planToAge: planToAge.value }),
+);
 const ready = computed(() => spend.value > 0 && savingsTotal(savings.value) > 0);
 const result = computed(() =>
   isItEnough(
     emptyHousehold(),
-    { age: usedAge.value, planToAge: usedPlanTo.value, monthlySpend: spend.value, savings: savings.value },
+    { age: age.value, planToAge: planToAge.value, monthlySpend: spend.value, savings: savings.value },
     clock,
   ),
 );
@@ -30,12 +32,19 @@ const result = computed(() =>
 const headline = computed(() => {
   const r = result.value;
   if (r.verdict === "enough") return "Yes, on these assumptions it is enough.";
+  if (r.verdict === "short-after-tax")
+    return `Not quite. After tax this gives about ${formatINRCompact(r.monthlyAfterTax)} a month, less than you spend.`;
   if (r.verdict === "short") return `Not yet. You are about ${formatINRCompact(r.gap)} short.`;
   const from = r.workableFromAge;
-  const when = from != null && from < usedPlanTo.value ? ` It works from about age ${from}.` : "";
+  const when = from != null && from > age.value && from < planToAge.value ? ` It works from about age ${from}.` : "";
   return `The total is enough, but too much of it is locked until 60.${when}`;
 });
 const tone = computed(() => (result.value.verdict === "enough" ? "success" : "warning"));
+// Counted once per visit, and only from the visitor's own figures.
+watch(
+  () => ready.value && !problem.value,
+  (answered) => answered && void reportCalculation("q-enough"),
+);
 </script>
 
 <template>
@@ -56,7 +65,8 @@ const tone = computed(() => (result.value.verdict === "enough" ? "success" : "wa
       <SavingsInputs v-model="savings" />
     </template>
 
-    <p v-if="!ready" class="text-body-2 text-medium-emphasis">
+    <v-alert v-if="problem" type="info" variant="tonal" data-testid="q-problem">{{ problem }}</v-alert>
+    <p v-else-if="!ready" class="text-body-2 text-medium-emphasis">
       Add your monthly spending and your money to see the answer.
     </p>
     <template v-else>
@@ -72,7 +82,8 @@ const tone = computed(() => (result.value.verdict === "enough" ? "success" : "wa
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">
         Not counted: children's education or weddings, a house purchase, pensions, rent or other
-        income, and tax on what you withdraw.
+        income. The "need" figure is before tax; the answer above allows for it. EPF and PPF are treated
+        as out of reach until 60 (EPF can often be taken out earlier, so this errs cautious).
       </p>
     </template>
   </QuestionShell>

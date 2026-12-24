@@ -1,3 +1,7 @@
+import {
+  DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT,
+  DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT,
+} from "@/lib/household-defaults";
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import type {
@@ -108,8 +112,7 @@ const ENTITY_KEY = "household";
 // The Household entity is the canonical home for these (not the flat assumption
 // store) — /preferences resets and the hydrate backfill both read them from
 // here so there is a single source (DRY). See ADR-0002.
-export const DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT = 0.075;
-export const DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT = 0.2;
+export { DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT, DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT };
 
 export function emptyHousehold(): Household {
   return {

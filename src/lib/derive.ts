@@ -284,7 +284,9 @@ function deriveWithNpsExit(
       const m = members.find((x) => x.id === effectiveLensMemberId);
       if (m) return ageFromDOB(m.dateOfBirth, pinnedAsOf);
     }
-    const primary = earners[0];
+    // A household where nobody earns (already retired) is as old as its first adult, not 30:
+    // the locked-money check counts the years to 60 from this age.
+    const primary = earners[0] ?? members.find((m) => isAdultRole(m.role));
     return primary ? ageFromDOB(primary.dateOfBirth, pinnedAsOf) : 30;
   }
   function targetRetirementAgeFor(applyForScope: boolean): number {
@@ -1473,6 +1475,10 @@ function deriveWithNpsExit(
     // The liquid pool absorbs `driftedTargetReal − Σ(bounded projections)` so the household total
     // still equals the target the adequacy solve found (the reconciliation identity — see
     // `computeBridgeCoverage`).
+    // Already there: what the household holds today IS the retirement corpus. Re-sizing it to
+    // the target would throw away spare liquid money and report a lock that does not exist.
+    const alreadyThere = corpusOnlyYearsToRegular === 0;
+
     const perAssetContributionResolvers = new Map<string, (yearIndex: number) => number>();
     for (const inv of fireCorpusInvestments) {
       // NPS: the same funded flat figure the exit split above uses.
@@ -1523,8 +1529,8 @@ function deriveWithNpsExit(
       },
       exitLumpNet: Math.round(gratuityNet),
       marginalRate: householdMarginalRate,
-      corpusScale,
-      projection: {
+      corpusScale: alreadyThere ? 1 : corpusScale,
+      projection: alreadyThere ? undefined : {
         targetReal: driftedTargetReal,
         realReturnFor: (asset) => toRealReturn(expectedReturn(asset, assumptions)),
         realMonthlyContributionFor: (asset, yearIndex) =>

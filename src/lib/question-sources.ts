@@ -12,7 +12,7 @@ import { DECUMULATION_EARLY_SHOCK, DECUMULATION_SHOCK_YEARS } from "@/lib/decumu
 import {
   DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT,
   DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT,
-} from "@/stores/household";
+} from "@/lib/household-defaults";
 
 export interface SourceRow {
   what: string;
@@ -46,6 +46,13 @@ export const RETURNS: SourceRow = {
   date: "Set 28 May 2026",
 };
 
+export const PRICES: SourceRow = {
+  what: "Prices rise each year by",
+  value: `${pct(A.inflation)}, the same as the planner's drawdown test; returns are before tax and fees`,
+  source: OURS,
+  date: "Set 27 Aug 2026",
+};
+
 export const INFLATION: SourceRow = {
   what: "Inflation",
   value: `General ${pct(A.inflation)}; a retired household's spending ${pct(resolveHouseholdInflation(A))}`,
@@ -57,7 +64,7 @@ export const BUFFERS: SourceRow = {
   what: "Money kept aside on top of spending",
   value: `Family emergencies ${pct(DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT)} of yearly spending; medical shocks ${pct(DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT)} of the base amount`,
   source: OURS,
-  date: "Set 27 May 2026",
+  date: "In the planner on 24 Dec 2026",
 };
 
 export const EQUITY_TAX: SourceRow = {
@@ -70,7 +77,7 @@ export const EQUITY_TAX: SourceRow = {
 
 export const SLAB_TAX: SourceRow = {
   what: "Tax on deposit interest",
-  value: "New regime slabs for tax year 2026-27; rebate up to ₹12 lakh, not against equity gains",
+  value: "New regime slabs for tax year 2026-27; rebate when total income is up to ₹12 lakh, never against equity gains",
   source: "Income-tax Act, 2025, sections 202 and 156 (explained by ClearTax)",
   date: "Slabs checked 6 Jun 2026; rebate rule 24 Dec 2026",
   url: "https://cleartax.in/s/section-156-income-tax-act-2025",
@@ -80,12 +87,12 @@ export const GAIN_SHARE: SourceRow = {
   what: "Share of each equity sale that is taxable gain",
   value: pct(ASSUMED_GAIN_FRACTION),
   source: `${OURS}. Assumes investments held for many years`,
-  date: "Set 3 Jun 2026",
+  date: "In the planner on 24 Dec 2026",
 };
 
 export const CRASH: SourceRow = {
   what: "Bad-start test",
   value: `${pct(DECUMULATION_EARLY_SHOCK)} fall in year one, then no growth above inflation until year ${DECUMULATION_SHOCK_YEARS + 1}`,
   source: `${OURS}. A test, not a prediction`,
-  date: "Set 3 Jun 2026",
+  date: "In the planner on 24 Dec 2026",
 };

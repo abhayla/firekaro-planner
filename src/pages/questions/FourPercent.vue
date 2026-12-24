@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { reportCalculation } from "@/lib/activation-events";
 import QuestionShell from "@/components/questions/QuestionShell.vue";
 import NumberField from "@/components/questions/NumberField.vue";
 import { emptyHousehold } from "@/stores/household";
-import { clampAge, testRate, QUESTION_TAX_FY, type RateOutcome } from "@/lib/question-pages";
-import { CRASH, RETURNS, SAFE_RATE, INFLATION } from "@/lib/question-sources";
+import { inputProblem, testRate, QUESTION_TAX_FY, type RateOutcome } from "@/lib/question-pages";
+import { CRASH, PRICES, RETURNS, SAFE_RATE } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 
 const retireAge = ref(40);
@@ -13,20 +14,20 @@ const equityPercent = ref(60);
 const ratePercent = ref(4);
 const clock = { today: todayIsoLocal(), year: new Date().getFullYear(), fy: QUESTION_TAX_FY };
 
-const usedAge = computed(() => clampAge(retireAge.value, 18, 80, 40));
-const usedPlanTo = computed(() => clampAge(planToAge.value, usedAge.value + 1, 110, 90));
-const usedRate = computed(() => (ratePercent.value > 0 ? Math.min(20, ratePercent.value) : 4) / 100);
+const problem = computed(() =>
+  inputProblem({ age: retireAge.value, planToAge: planToAge.value, equityPercent: equityPercent.value, ratePercent: ratePercent.value }),
+);
 const result = computed(() =>
   testRate(
     emptyHousehold(),
-    { retireAge: usedAge.value, planToAge: usedPlanTo.value, equityPercent: equityPercent.value, rate: usedRate.value },
+    { retireAge: retireAge.value, planToAge: planToAge.value, equityPercent: equityPercent.value, rate: ratePercent.value / 100 },
     clock,
   ),
 );
 
 const show = (rate: number) => `${Math.round(rate * 10_000) / 100}%`;
 const cell = (ranOutAt: number | null) =>
-  ranOutAt == null ? `Lasts to ${usedPlanTo.value}` : `Runs out at ${ranOutAt}`;
+  ranOutAt == null ? `Lasts to ${planToAge.value}` : `Runs out at ${ranOutAt}`;
 
 const ROWS: { key: keyof Omit<RateOutcome, "rate">; label: string }[] = [
   { key: "steady", label: "Steady markets" },
@@ -38,13 +39,17 @@ const headline = computed(() => {
   const t = result.value.tested;
   const failed = [t.steady, t.sharesFall, t.everythingFalls].filter((v) => v != null).length;
   const rate = show(t.rate);
-  if (failed === 0) return `${rate} lasts to ${usedPlanTo.value} in all three tests.`;
+  if (failed === 0) return `${rate} lasts to ${planToAge.value} in all three tests.`;
   if (t.steady != null) return `No. ${rate} runs out even in steady markets.`;
   return `Not safe. ${rate} lasts in steady markets but not after a bad start.`;
 });
 const tone = computed(() =>
   result.value.tested.everythingFalls == null ? "success" : "warning",
 );
+// Counted once per visit, and only after the visitor changes something (the page opens filled in).
+watch([retireAge, planToAge, equityPercent, ratePercent], () => {
+  if (!problem.value) void reportCalculation("q-four-percent");
+});
 </script>
 
 <template>
@@ -52,7 +57,7 @@ const tone = computed(() =>
     current="q-four-percent"
     title="Is a 4% withdrawal rate safe if I retire at 40?"
     intro="The 4% rule comes from the US and a 30-year retirement. Retiring at 40 can mean 50 years."
-    :sources="[SAFE_RATE, RETURNS, INFLATION, CRASH]"
+    :sources="[SAFE_RATE, RETURNS, PRICES, CRASH]"
   >
     <template #inputs>
       <v-row dense>
@@ -68,6 +73,8 @@ const tone = computed(() =>
       <p class="text-caption text-medium-emphasis mt-2">The rest is in fixed deposits.</p>
     </template>
 
+    <v-alert v-if="problem" type="info" variant="tonal" data-testid="q-problem">{{ problem }}</v-alert>
+    <template v-else>
     <v-alert :type="tone" variant="tonal" data-testid="q-verdict">{{ headline }}</v-alert>
     <v-table density="compact" class="mt-3" data-testid="q-outcomes">
       <thead>
@@ -88,7 +95,8 @@ const tone = computed(() =>
     <p class="text-caption text-medium-emphasis mt-2">
       You take the same amount every year, raised with prices, with no cuts in bad years, before tax.
       "Steady" means {{ (result.realReturn * 100).toFixed(1) }}% a year above inflation, which real
-      markets do not deliver smoothly.
+      markets do not deliver smoothly. Returns are before tax and fees, so real results are lower.
     </p>
+    </template>
   </QuestionShell>
 </template>

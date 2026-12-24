@@ -5,6 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import TrustPill from "@/components/shared/TrustPill.vue";
+import PublicFooter from "@/components/public/PublicFooter.vue";
 
 // DEMO-ONLY: the "Explore with sample data" path loads a demo persona. In server/
 // authenticated mode it must NOT show — it would pollute the real user's account
@@ -122,6 +123,7 @@ function continuePlan() {
 
         <!-- Phase 7 Stage U — extended 4-claim trust pill. -->
         <TrustPill variant="splash" />
+        <PublicFooter />
       </v-col>
     </v-row>
   </v-container>

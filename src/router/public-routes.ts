@@ -1,12 +1,14 @@
 /**
  * #187 — the PUBLIC route names: reachable with NO session at all.
  *
- * `/quick` is the shareable front door (a recipient of a shared link has no account) and
- * `/login` is where everyone else is sent. EVERY other route stays gated by the auth guard in
- * ./index.ts. Kept in its own module (no vue-router import) so the invariant spec
- * `router-auth-gate.spec.ts` can assert it without booting a `createWebHistory` router.
+ * `/login` is where a signed-out visitor is sent; every other public route is a listed page in
+ * lib/public-pages.ts. EVERY other route stays gated by the auth guard in ./index.ts. Kept in its
+ * own module (no vue-router import) so the invariant spec `router-auth-gate.spec.ts` can assert it
+ * without booting a `createWebHistory` router.
  */
-export const PUBLIC_ROUTE_NAMES: ReadonlySet<string> = new Set(["login", "quick"]);
+import { PUBLIC_PAGES } from "@/lib/public-pages";
+
+export const PUBLIC_ROUTE_NAMES: ReadonlySet<string> = new Set(["login", ...PUBLIC_PAGES.map((p) => p.name)]);
 
 /** True when a signed-out visitor is allowed on this route name. */
 export function isPublicRouteName(name: unknown): boolean {

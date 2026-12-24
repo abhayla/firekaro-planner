@@ -17,6 +17,7 @@ import { useRoute, useRouter } from "vue-router";
 import QuickCard from "@/components/quick/QuickCard.vue";
 import LakhInput from "@/components/quick/LakhInput.vue";
 import QuickResult from "@/components/quick/QuickResult.vue";
+import PublicFooter from "@/components/public/PublicFooter.vue";
 import {
   QUICK_CARDS,
   sanityLine,
@@ -543,6 +544,8 @@ function editAnswers() {
         </template>
 
         <QuickResult v-else :answers="answers" @edit="editAnswers" />
+
+        <PublicFooter />
       </v-col>
     </v-row>
   </v-container>

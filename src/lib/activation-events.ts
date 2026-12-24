@@ -1,5 +1,8 @@
+import { useUiStore } from "@/stores/ui";
+
 /**
- * #44 — the two CLIENT-side funnel counters. The other three are derived server-side
+ * #44 — the CLIENT-side counters: the two /quick funnel steps, plus visits and completed
+ * calculations on the listed public pages. The other three are derived server-side
  * (server/src/lib/activation-triggers.ts) because only the server can tell a first /me from a
  * tenth, or a first write from a refresh.
  *
@@ -8,7 +11,7 @@
  * often follows the event.
  */
 
-export type ClientActivationEvent = "quick_opened" | "quick_completed";
+export type ClientActivationEvent = "quick_opened" | "quick_completed" | "page_viewed" | "calculation_completed";
 
 function apiBase(): string {
   return import.meta.env.VITE_API_BASE_URL ?? "";
@@ -23,8 +26,12 @@ export function countersEnabled(): boolean {
 }
 
 /** Build the POST body. Exported so the shape is testable without a network. */
-export function eventBody(event: ClientActivationEvent, anonId: string): { event: string; anonId: string } {
-  return { event, anonId };
+export function eventBody(
+  event: ClientActivationEvent,
+  anonId: string,
+  page?: string,
+): { event: string; anonId: string; page?: string } {
+  return page ? { event, anonId, page } : { event, anonId };
 }
 
 /**
@@ -34,6 +41,7 @@ export function eventBody(event: ClientActivationEvent, anonId: string): { event
 export async function reportActivationEvent(
   event: ClientActivationEvent,
   anonId: string,
+  page?: string,
 ): Promise<boolean> {
   if (!countersEnabled() || !anonId) return false;
   try {
@@ -42,11 +50,42 @@ export async function reportActivationEvent(
       headers: { "content-type": "application/json" },
       credentials: "include",
       keepalive: true,
-      body: JSON.stringify(eventBody(event, anonId)),
+      body: JSON.stringify(eventBody(event, anonId, page)),
     });
     return res.ok;
   } catch {
     // A dropped counter is invisible to the user by design; it must stay that way.
     return false;
   }
+}
+
+/** Crawlers render the page too; they are not visitors. */
+export function isCrawler(userAgent: string): boolean {
+  return /(?<!cu)bot\b|crawl|spider|slurp|lighthouse/i.test(userAgent);
+}
+
+/** The page the visitor is on has already had its calculation counted. */
+let calculationCounted = false;
+
+function reportPageEvent(event: "page_viewed" | "calculation_completed", page: string): void {
+  if (!countersEnabled() || isCrawler(globalThis.navigator?.userAgent ?? "")) return;
+  const ui = useUiStore();
+  ui.hydrate();
+  void reportActivationEvent(event, ui.ensureAnonId(), page);
+}
+
+/** Called by the router on every arrival at a listed public page. */
+export function reportPageView(page: string): void {
+  calculationCounted = false;
+  reportPageEvent("page_viewed", page);
+}
+
+/**
+ * Call when the visitor gets a result from their OWN input (not the pre-filled example). Counts once
+ * per visit to the page, so it is safe to call on every recalculation.
+ */
+export function reportCalculation(page: string): void {
+  if (calculationCounted) return;
+  calculationCounted = true;
+  reportPageEvent("calculation_completed", page);
 }

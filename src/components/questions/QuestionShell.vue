@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Shared frame of the public question pages: question, inputs, answer, assumptions. */
 import { RouterLink } from "vue-router";
+import PublicFooter from "@/components/public/PublicFooter.vue";
 import type { SourceRow } from "@/lib/question-sources";
 
 const props = defineProps<{ current: string; title: string; intro: string; sources: SourceRow[] }>();
@@ -26,7 +27,7 @@ const QUESTIONS = [
           <slot name="inputs" />
         </v-card>
 
-        <section aria-live="polite" aria-label="Answer">
+        <section aria-label="Answer">
           <slot />
         </section>
 
@@ -54,6 +55,7 @@ const QUESTIONS = [
             {{ q.title }}
           </RouterLink>
         </nav>
+        <PublicFooter />
       </v-col>
     </v-row>
   </v-container>

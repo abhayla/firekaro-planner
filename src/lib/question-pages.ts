@@ -41,8 +41,21 @@ export interface Clock {
 
 const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
 
-export function clampAge(v: number, lo: number, hi: number, fallback: number): number {
-  return Number.isFinite(v) && v > 0 ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
+/** Why the pages cannot answer for these inputs, or null. Inputs are never silently altered. */
+export function inputProblem(v: {
+  age: number;
+  planToAge: number;
+  equityPercent?: number;
+  ratePercent?: number;
+}): string | null {
+  if (!(v.age >= 18 && v.age <= 80)) return "Enter an age from 18 to 80.";
+  if (!(v.planToAge > v.age && v.planToAge <= 110))
+    return "The money must last to an age after the one above, up to 110.";
+  if (v.equityPercent != null && !(v.equityPercent >= 0 && v.equityPercent <= 100))
+    return "The share in equity is from 0 to 100%.";
+  if (v.ratePercent != null && !(v.ratePercent > 0 && v.ratePercent <= 20))
+    return "Enter a rate above 0 and up to 20%.";
+  return null;
 }
 
 export const savingsTotal = (s: Savings): number =>
@@ -100,7 +113,9 @@ function planFor(
 // ---------------------------------------------------------------------------
 
 export interface EnoughResult {
-  verdict: "enough" | "locked-money" | "short" | "unknown";
+  verdict: "enough" | "short-after-tax" | "locked-money" | "short" | "unknown";
+  /** Monthly spending money this corpus gives after tax (page 2's figure). */
+  monthlyAfterTax: number;
   have: number;
   need: number;
   /** need − have, floored at 0. */
@@ -126,12 +141,24 @@ export function isItEnough(
     currentAge: k.anchorAge,
     targetRetirementAge: input.age,
   });
+  // Same figure as page 2, so the two pages can never disagree.
+  const monthlyAfterTax =
+    need > 0
+      ? monthlyWithdrawal(
+          base,
+          { retireAge: input.age, planToAge: input.planToAge, savings: input.savings },
+          clock,
+          assumptions,
+        ).monthlyAfterTax
+      : 0;
   let verdict: EnoughResult["verdict"];
   if (!(need > 0) || input.planToAge <= input.age) verdict = "unknown";
   else if (have < need) verdict = "short";
-  else verdict = readiness.state === "ready-now" ? "enough" : "locked-money";
+  else if (readiness.state !== "ready-now") verdict = "locked-money";
+  else verdict = monthlyAfterTax >= clean(input.monthlySpend) ? "enough" : "short-after-tax";
   return {
     verdict,
+    monthlyAfterTax,
     have,
     need,
     gap: Math.max(0, need - have),
@@ -205,7 +232,7 @@ export function yearlyWithdrawalTax(
     equity,
     interest: interestTax,
     total: equity + interestTax,
-    surchargeNotIncluded: interest + gain > 5_000_000,
+    surchargeNotIncluded: gain > 0 && interest + gain > 5_000_000,
   };
 }
 
@@ -229,7 +256,10 @@ export function monthlyWithdrawal(
   const yearlyBeforeTax = monthlyBeforeTax * 12;
   const safeRate = k.effectiveSWR;
 
-  const equityShare = total > 0 ? clean(input.savings.equity) / total : 0;
+  // Before 60 nothing comes out of EPF/PPF, so the whole draw is from reachable money.
+  const drawnFrom =
+    input.retireAge < 60 ? clean(input.savings.equity) + clean(input.savings.deposits) : total;
+  const equityShare = drawnFrom > 0 ? clean(input.savings.equity) / drawnFrom : 0;
   const tax = yearlyWithdrawalTax(
     yearlyBeforeTax * equityShare,
     clean(input.savings.deposits) * assumptions.debtReturn,
@@ -319,7 +349,11 @@ export function testRate(
     return {
       rate,
       steady: steady == null ? null : input.retireAge + steady,
-      sharesFall: stress((DECUMULATION_EARLY_SHOCK * equity) / 100),
+      // With no shares there is nothing for this test to hit.
+      sharesFall:
+        equity > 0
+          ? stress((DECUMULATION_EARLY_SHOCK * equity) / 100)
+          : steady == null ? null : input.retireAge + steady,
       everythingFalls: stress(DECUMULATION_EARLY_SHOCK),
     };
   };

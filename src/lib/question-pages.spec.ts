@@ -8,6 +8,7 @@ import {
   yearlyWithdrawalTax,
   type Clock,
   type Savings,
+  inputProblem,
 } from "./question-pages";
 
 const clock: Clock = { today: "2026-12-24", year: 2026, fy: "2026-27" };
@@ -15,12 +16,12 @@ const base = emptyHousehold();
 const liquid: Savings = { equity: 3e7, deposits: 1e7, locked: 0 };
 
 describe("is it enough", () => {
-  const input = { age: 45, planToAge: 90, monthlySpend: 80_000, savings: liquid };
+  const input = { age: 45, planToAge: 90, monthlySpend: 70_000, savings: liquid };
 
   it("uses the planner's safe rate and buffers, and the parts add up", () => {
     const r = isItEnough(base, input, clock);
     expect(r.safeRate).toBe(0.0325); // 45-year horizon
-    expect(r.parts.spending).toBeCloseTo((80_000 * 12) / 0.0325, 0);
+    expect(r.parts.spending).toBeCloseTo((70_000 * 12) / 0.0325, 0);
     expect(r.parts.spending + r.parts.familyBuffer + r.parts.medicalBuffer).toBeCloseTo(r.need, 0);
     expect(r.need / r.parts.spending).toBeCloseTo(1.275, 3);
     expect(r.have).toBe(4e7);
@@ -37,6 +38,39 @@ describe("is it enough", () => {
     const r = isItEnough(base, { ...input, savings: { equity: 0, deposits: 2e6, locked: 3.8e7 } }, clock);
     expect(r.verdict).toBe("locked-money");
     expect(r.workableFromAge).toBeGreaterThan(45);
+  });
+
+  it("uses the visitor's age, not a default, for money locked until 60", () => {
+    const allLocked: Savings = { equity: 0, deposits: 0, locked: 5e7 };
+    const at = (age: number) =>
+      isItEnough(base, { age, planToAge: 90, monthlySpend: 50_000, savings: allLocked }, clock);
+    expect(at(65).verdict).toBe("enough");
+    expect(at(45).verdict).toBe("locked-money");
+    expect(at(45).workableFromAge).toBe(60);
+    // Under 30 the lock is longer, never shorter.
+    expect(at(20).verdict).toBe("locked-money");
+  });
+
+  it("counts all the reachable money, not just the slice the target needs", () => {
+    const r = isItEnough(base, { ...input, savings: { equity: 3e7, deposits: 0, locked: 4e7 } }, clock);
+    expect(r.verdict).toBe("enough");
+  });
+
+  it("does not say yes when tax leaves less than the spending", () => {
+    const r = isItEnough(
+      base,
+      { age: 40, planToAge: 90, monthlySpend: 100_000, savings: { equity: 0, deposits: 5.2e7, locked: 0 } },
+      clock,
+    );
+    expect(r.have).toBeGreaterThan(r.need);
+    expect(r.verdict).toBe("short-after-tax");
+  });
+
+  it("refuses impossible inputs instead of altering them", () => {
+    expect(inputProblem({ age: 45, planToAge: 40 })).toMatch(/last to an age/);
+    expect(inputProblem({ age: 85, planToAge: 90 })).toMatch(/18 to 80/);
+    expect(inputProblem({ age: 45, planToAge: 90, equityPercent: 150 })).toMatch(/0 to 100/);
+    expect(inputProblem({ age: 45, planToAge: 90, ratePercent: 4 })).toBeNull();
   });
 
   it("gives no verdict without spending", () => {
@@ -94,6 +128,17 @@ describe("monthly withdrawal", () => {
     );
     expect(locked.lockedMoneyShort).toBe(true);
     expect(r.lockedMoneyShort).toBe(false);
+  });
+});
+
+describe("plausibility", () => {
+  it("keeps the headline figures in a sane band", () => {
+    for (const age of [30, 40, 50, 60, 70]) {
+      const r = monthlyWithdrawal(base, { retireAge: age, planToAge: 90, savings: liquid }, clock);
+      const yearlyShare = r.yearlyAfterTax / 4e7;
+      expect(yearlyShare).toBeGreaterThan(0.018);
+      expect(yearlyShare).toBeLessThan(0.045);
+    }
   });
 });
 
