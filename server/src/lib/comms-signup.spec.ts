@@ -1,48 +1,33 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 import { onUserCreated, maybeSendWelcome, type SignupDeps, type WelcomeDeps } from "./comms-signup";
 
 /**
- * Signup side-effects — seeds consent + syncs a Zoho lead, and is fail-safe:
- * a failure in either step is logged but NEVER throws (signup must not break).
+ * Signup side-effects — seeds consent, is fail-safe (never throws: signup must not break), and
+ * copies nothing to the PIFS CRM without consent.
  */
 
 const user = { id: "u1", email: "a@b.com", name: "Abhay Kumar" };
 
-function deps(over: Partial<SignupDeps> = {}): SignupDeps {
-  return {
-    createDefaultConsent: vi.fn(async () => {}),
-    syncLead: vi.fn(async () => ({ ok: true })),
-    ...over,
-  };
-}
-
 describe("onUserCreated", () => {
-  it("seeds default consent and syncs the lead", async () => {
-    const d = deps();
+  it("seeds default consent", async () => {
+    const d: SignupDeps = { createDefaultConsent: vi.fn(async () => {}) };
     await onUserCreated(user, d);
     expect(d.createDefaultConsent).toHaveBeenCalledWith("u1");
-    expect(d.syncLead).toHaveBeenCalledWith(user);
   });
 
-  it("does NOT throw and STILL syncs the lead when consent seeding fails", async () => {
-    const syncLead = vi.fn(async () => ({ ok: true }));
-    const d = deps({
+  it("does NOT throw when consent seeding fails", async () => {
+    const d: SignupDeps = {
       createDefaultConsent: vi.fn(async () => {
         throw new Error("db down");
       }),
-      syncLead,
-    });
+    };
     await expect(onUserCreated(user, d)).resolves.toBeUndefined();
-    expect(syncLead).toHaveBeenCalled();
   });
 
-  it("does NOT throw when the Zoho sync fails", async () => {
-    const d = deps({
-      syncLead: vi.fn(async () => {
-        throw new Error("zoho 500");
-      }),
-    });
-    await expect(onUserCreated(user, d)).resolves.toBeUndefined();
+  it("does not send a new user's details to the CRM", () => {
+    const source = readFileSync(new URL("./comms-signup.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/from "\.\/zoho/);
   });
 });
 

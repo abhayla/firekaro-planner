@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Every sentence here describes what the code does. Change the code and this page together:
- * sign-up copy (server/src/lib/comms-signup.ts), counters (activation-events.ts, events.ts),
+ * sign-up (server/src/lib/comms-signup.ts — no CRM copy), counters (activation-events.ts, events.ts),
  * share links (quick-share.ts), WhatsApp (whatsapp-sender.ts, send-log-retention.ts).
  */
 import PublicFooter from "@/components/public/PublicFooter.vue";
@@ -58,11 +58,6 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
 
         <h2 class="text-h6 mb-2">Who else receives your details</h2>
         <ul class="mb-4 pl-6">
-          <li>
-            When you first sign up, your name and email address are copied into the customer records
-            system (Zoho CRM) of Passive Income Financial Solutions Private Limited. Your plan and
-            figures are not copied there.
-          </li>
           <li>
             If you add a WhatsApp number in Preferences, we may send you messages through Wati, which
             receives the number and the message. A message can include figures from your plan, such as net worth, savings rate and FIRE date. You can revoke
