@@ -256,6 +256,7 @@ account signup (1-2 logins).
 ## F. Next deploy
 
 - [ ] Run `npm run prisma:migrate:deploy` (adds `members.salaryEpsMembership`) before the server restarts on the new code. Without it, reading and saving members fails.
+- [ ] Approve merging PR #249 (public pages findable), then PR #250 (three question pages). Deploy is a separate go-ahead.
 
 ## What I'll do the moment each unblocks
 - A1 → exchange code, store `ZOHO_*`, verify a real lead upsert (to a test source).
