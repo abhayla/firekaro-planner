@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { eventBody, reportActivationEvent, countersEnabled } from "./activation-events";
+import { setActivePinia, createPinia } from "pinia";
+import {
+  eventBody,
+  reportActivationEvent,
+  countersEnabled,
+  reportPageView,
+  reportCalculation,
+  isCrawler,
+} from "./activation-events";
 
 describe("#44 client activation events", () => {
   afterEach(() => {
@@ -52,5 +60,41 @@ describe("#44 client activation events", () => {
     vi.stubGlobal("fetch", fetchSpy);
     expect(await reportActivationEvent("quick_opened", "")).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("public page counts", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("counts one view per arrival and one calculation per visit, however often it recalculates", () => {
+    setActivePinia(createPinia());
+    vi.stubEnv("VITE_USE_SERVER_ADAPTER", "on");
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Android) Chrome/140" });
+
+    reportPageView("privacy");
+    reportCalculation("privacy");
+    reportCalculation("privacy");
+    reportPageView("privacy");
+    reportCalculation("privacy");
+
+    const sent = fetchSpy.mock.calls.map((c) => JSON.parse(c[1].body as string));
+    expect(sent.map((b) => b.event)).toEqual([
+      "page_viewed",
+      "calculation_completed",
+      "page_viewed",
+      "calculation_completed",
+    ]);
+    expect(sent.every((b) => b.page === "privacy")).toBe(true);
+    expect(new Set(sent.map((b) => b.anonId)).size).toBe(1);
+  });
+
+  it("does not count crawlers", () => {
+    expect(isCrawler("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(true);
+    expect(isCrawler("Mozilla/5.0 (Linux; Android 14; CUBOT) Chrome/140 Mobile Safari/537.36")).toBe(false);
   });
 });

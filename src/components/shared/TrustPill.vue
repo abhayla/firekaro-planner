@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isServerMode } from "@/lib/runtime-mode";
 /**
  * TrustPill — Phase 7 Stage U trust pill per
  * docs/goals/build-firekaro-mvp-v5.md §10 (audit Entry #34).
@@ -11,6 +12,10 @@
  *
  * Used on Splash + Dashboard footer.
  */
+// The "on your device" claim is true only for the localStorage demo; signed-in plans are stored on
+// the server and visits are counted (see pages/public/Privacy.vue).
+const serverMode = isServerMode();
+
 const props = defineProps<{
   variant?: "splash" | "footer";
 }>();
@@ -23,7 +28,8 @@ void props; // suppress unused-warning when variant defaults
     <div class="trust-pill__items">
       <div class="trust-pill__item">
         <v-icon icon="mdi-shield-lock-outline" size="small" />
-        <span>All data stays on your device — no login, no backend, no telemetry</span>
+        <span v-if="serverMode">Your plan is saved to your account. See <router-link to="/privacy">Privacy</router-link></span>
+        <span v-else>All data stays on your device — no login, no backend, no telemetry</span>
       </div>
       <div class="trust-pill__item">
         <v-icon icon="mdi-book-open-variant" size="small" />

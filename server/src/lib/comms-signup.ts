@@ -1,6 +1,4 @@
 import { prisma } from "./prisma";
-import { upsertLead } from "./zoho-crm-client";
-import { firekaroUserToZohoLead } from "./zoho-lead-mapping";
 import { alreadySent } from "./comms-repo";
 import { triggerWelcome } from "./whatsapp-triggers";
 import { logger } from "./logger";
@@ -9,8 +7,10 @@ import { notifyOwner } from "./owner-notify";
 /**
  * Signup side-effects: when a new FireKaro user is created (Better Auth
  * databaseHooks.user.create.after), seed a default WhatsApp consent row (marketing
- * OFF — DPDP opt-in is explicit) and sync a minimal lead to the PIFS Zoho CRM.
- * BOTH are best-effort — a CRM/DB hiccup must NEVER break the signup flow.
+ * OFF — DPDP opt-in is explicit). Best-effort — a DB hiccup must NEVER break the signup flow.
+ *
+ * Nothing is copied to the PIFS Zoho CRM here: that waits until users can clearly consent
+ * (decided 2026-12-24). The client and mapping (zoho-*.ts) are kept for that consent step.
  */
 
 export interface NewUser {
@@ -21,7 +21,6 @@ export interface NewUser {
 
 export interface SignupDeps {
   createDefaultConsent: (userId: string) => Promise<void>;
-  syncLead: (user: NewUser) => Promise<{ ok: boolean }>;
 }
 
 function defaultDeps(): SignupDeps {
@@ -33,8 +32,6 @@ function defaultDeps(): SignupDeps {
         update: {},
       });
     },
-    syncLead: async (user) =>
-      upsertLead(firekaroUserToZohoLead({ name: user.name, email: user.email })),
   };
 }
 
@@ -99,12 +96,5 @@ export async function onUserCreated(
     await deps.createDefaultConsent(user.id);
   } catch (e) {
     logger.warn({ err: e instanceof Error ? e.message : String(e) }, "default consent seed failed");
-  }
-
-  try {
-    const r = await deps.syncLead(user);
-    if (!r.ok) logger.warn({ userId: user.id }, "Zoho lead sync returned not-ok on signup");
-  } catch (e) {
-    logger.warn({ err: e instanceof Error ? e.message : String(e) }, "Zoho lead sync failed on signup");
   }
 }

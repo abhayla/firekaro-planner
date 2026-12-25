@@ -17,6 +17,7 @@ import { useRoute, useRouter } from "vue-router";
 import QuickCard from "@/components/quick/QuickCard.vue";
 import LakhInput from "@/components/quick/LakhInput.vue";
 import QuickResult from "@/components/quick/QuickResult.vue";
+import PublicFooter from "@/components/public/PublicFooter.vue";
 import {
   QUICK_CARDS,
   sanityLine,
@@ -73,6 +74,8 @@ const autoShowSharedResult = openedFromShare && !getAuthProvider().isAuthenticat
 const blockedReason = ref("");
 const step = ref(0);
 const showResult = ref(false);
+/** Set once the visitor goes back into the cards, so a later result is their own. */
+const answersEdited = ref(false);
 /** Recomputed only on card change — the preview must never cost a kernel run per keystroke. */
 const soFar = ref(SO_FAR_PLACEHOLDER);
 
@@ -215,8 +218,11 @@ function finish() {
     directPlans: answers.value.directPlans === true,
   });
   showResult.value = true;
-  // #44 — funnel event 2 of 5: the number is on screen.
-  void reportActivationEvent("quick_completed", ui.ensureAnonId());
+  // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number
+  // is not a calculation this visitor completed.
+  if (!autoShowSharedResult || answersEdited.value) {
+    void reportActivationEvent("quick_completed", ui.ensureAnonId());
+  }
   window.scrollTo({ top: 0 });
 }
 
@@ -228,6 +234,7 @@ onMounted(() => {
 });
 
 function editAnswers() {
+  answersEdited.value = true;
   showResult.value = false;
   step.value = 0;
   refreshSoFar();
@@ -543,6 +550,8 @@ function editAnswers() {
         </template>
 
         <QuickResult v-else :answers="answers" @edit="editAnswers" />
+
+        <PublicFooter />
       </v-col>
     </v-row>
   </v-container>

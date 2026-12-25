@@ -622,6 +622,8 @@ enum ActivationEventType {
   signed_up
   returned_7d
   data_refreshed
+  page_viewed
+  calculation_completed
 }
 
 model ActivationEvent {
@@ -631,6 +633,8 @@ model ActivationEvent {
   /// The browser-minted anonymous id — the key that joins a visit to a later signup.
   anonId    String
   event     ActivationEventType
+  /// Public page name (src/lib/public-pages.ts) for page_viewed / calculation_completed.
+  page      String?
   createdAt DateTime            @default(now())
 
   @@index([event, createdAt])

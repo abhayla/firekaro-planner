@@ -23,6 +23,15 @@ describe("POST /api/events — body validation (#44)", () => {
     }
   });
 
+  it("requires a listed public page on page events, and refuses it elsewhere", () => {
+    for (const event of ["page_viewed", "calculation_completed"]) {
+      expect(activationEventSchema.safeParse({ event, anonId, page: "privacy" }).success).toBe(true);
+      expect(activationEventSchema.safeParse({ event, anonId }).success).toBe(false);
+      expect(activationEventSchema.safeParse({ event, anonId, page: "fire-dashboard" }).success).toBe(false);
+    }
+    expect(activationEventSchema.safeParse({ event: "quick_opened", anonId, page: "quick" }).success).toBe(false);
+  });
+
   it("rejects an unknown event name", () => {
     expect(activationEventSchema.safeParse({ event: "bought_premium", anonId }).success).toBe(false);
   });
@@ -50,7 +59,7 @@ describe("POST /api/events — body validation (#44)", () => {
     expect(Object.keys(parsed.success ? parsed.data : {}).sort()).toEqual(["anonId", "event"]);
   });
 
-  it("splits the events into the anonymous two and the session-required three", () => {
+  it("splits the events into the anonymous ones and the session-required three", () => {
     expect(isAnonymousEvent("quick_opened")).toBe(true);
     expect(isAnonymousEvent("quick_completed")).toBe(true);
     for (const e of ["signed_up", "returned_7d", "data_refreshed"] as const) {
