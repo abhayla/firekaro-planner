@@ -39,6 +39,27 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     title: "Privacy · FireKaro",
     description: "What FireKaro collects, where it is stored and who receives it.",
   },
+  {
+    name: "q-enough",
+    path: "/questions/enough-to-retire",
+    title: "Is my money enough to retire? (India) · FireKaro",
+    description:
+      "Enter what you spend and what you have, and check whether you could stop working today on stated Indian assumptions.",
+  },
+  {
+    name: "q-withdrawal",
+    path: "/questions/monthly-withdrawal",
+    title: "Monthly withdrawal after tax and inflation (India) · FireKaro",
+    description:
+      "See what you could draw each month from your retirement money after Indian tax, and what inflation does to that amount.",
+  },
+  {
+    name: "q-four-percent",
+    path: "/questions/4-percent-rule-at-40",
+    title: "Is the 4% rule safe if I retire at 40 in India? · FireKaro",
+    description:
+      "Test a 4% withdrawal rate over 50 years, in steady markets and after a bad start.",
+  },
 ];
 
 export function findPublicPage(name: unknown): PublicPage | undefined {

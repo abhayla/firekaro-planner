@@ -42,6 +42,11 @@
 
 ## §2 — Active priority / roadmap (the "Now" order: correctness → stickiness → friction)
 
+**2026-12-24: three public question pages built** (working plan step 4; steps 3 and 4 run in parallel by
+Abhay's choice; merge and deploy each need his approval). Page maths reuses the kernel. Two locked-money
+kernel errors were fixed on the way (nobody-earns households aged 30; spare liquid money discarded).
+Open, not changed: the planner's FIRE number still adds no tax on withdrawals (ADR-0003); page 1 and 2 do.
+
 **FOCUS LOCK (2026-06-07, D-2026-06-07-07): MUST-HAVE ONLY** — no new good-to-have/nice-to-have build
 without Abhay's explicit per-item approval (`.claude/rules/must-have-only-focus.md`).
 

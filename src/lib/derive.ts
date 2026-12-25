@@ -284,8 +284,14 @@ function deriveWithNpsExit(
       const m = members.find((x) => x.id === effectiveLensMemberId);
       if (m) return ageFromDOB(m.dateOfBirth, pinnedAsOf);
     }
-    const primary = earners[0];
-    return primary ? ageFromDOB(primary.dateOfBirth, pinnedAsOf) : 30;
+    if (earners[0]) return ageFromDOB(earners[0].dateOfBirth, pinnedAsOf);
+    // A household where nobody earns (already retired) is not 30: the locked-money check counts
+    // the years to 60 from this age. The youngest adult is the cautious choice.
+    const ages = members
+      .filter((m) => isAdultRole(m.role))
+      .map((m) => ageFromDOB(m.dateOfBirth, pinnedAsOf))
+      .filter((a) => a > 0);
+    return ages.length ? Math.min(...ages) : 30;
   }
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
@@ -1473,6 +1479,10 @@ function deriveWithNpsExit(
     // The liquid pool absorbs `driftedTargetReal − Σ(bounded projections)` so the household total
     // still equals the target the adequacy solve found (the reconciliation identity — see
     // `computeBridgeCoverage`).
+    // Already there: what the household holds today IS the retirement corpus. Re-sizing it to
+    // the target would throw away spare liquid money and report a lock that does not exist.
+    const alreadyThere = corpusOnlyYearsToRegular === 0;
+
     const perAssetContributionResolvers = new Map<string, (yearIndex: number) => number>();
     for (const inv of fireCorpusInvestments) {
       // NPS: the same funded flat figure the exit split above uses.
@@ -1523,8 +1533,8 @@ function deriveWithNpsExit(
       },
       exitLumpNet: Math.round(gratuityNet),
       marginalRate: householdMarginalRate,
-      corpusScale,
-      projection: {
+      corpusScale: alreadyThere ? 1 : corpusScale,
+      projection: alreadyThere ? undefined : {
         targetReal: driftedTargetReal,
         realReturnFor: (asset) => toRealReturn(expectedReturn(asset, assumptions)),
         realMonthlyContributionFor: (asset, yearIndex) =>

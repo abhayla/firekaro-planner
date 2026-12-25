@@ -38,6 +38,7 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `coast-fire.ts` | Coast / Barista FIRE crossover |
 | `glide-path.ts` | Equity→debt glide path over the horizon |
 | `withdrawal-strategy.ts` | SWR-based + Floor/Ceiling withdrawal planning |
+| `question-pages.ts` | Maths behind the public `/questions/*` pages; composes derive, readiness, tax and drawdown (no model of its own) |
 | `adequacy.ts` | Corpus adequacy vs target |
 | `tax.ts` | Old/new regime slabs, surcharge, cess, rebate, marginal relief, CII |
 | `tax-deductions.ts` | 80C / 80D / 80CCD deduction caps |
