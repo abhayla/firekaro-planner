@@ -7,8 +7,8 @@ import { logger } from "./logger";
 /**
  * Better Auth — copy-adapted from the root app's server/lib/auth.ts, pointed at
  * firekaro_v6. Google sign-in + 7-day sessions; every record keyed by the real
- * userId. A user.create.after hook seeds default comms consent + syncs a minimal
- * lead to the PIFS Zoho CRM (both best-effort — never block signup).
+ * userId. A user.create.after hook seeds default comms consent (best-effort — never
+ * blocks signup).
  */
 export const auth = betterAuth({
   basePath: "/api/auth",
@@ -21,7 +21,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          // Fire-and-forget: signup must not wait on or fail due to CRM/consent.
+          // Fire-and-forget: signup must not wait on or fail due to consent seeding.
           void onUserCreated({ id: user.id, email: user.email, name: user.name }).catch((e) =>
             logger.warn({ err: e instanceof Error ? e.message : String(e) }, "onUserCreated failed"),
           );

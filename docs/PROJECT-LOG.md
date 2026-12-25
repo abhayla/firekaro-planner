@@ -12,6 +12,12 @@
 
 ---
 
+## Latest decision
+
+- **2026-12-24 — no CRM copy without consent (Abhay).** Sign-up no longer copies name and email to the PIFS Zoho CRM; it stays off until users can clearly consent. Existing CRM entries are untouched. PR #249. TODO(5W): this replaces the "FireKaro contacts live in PIFS CRM" funnel assumption (`docs/comms-go-live-handoff.md` B3).
+
+---
+
 ## §1 — Goal status (keep current)
 
 **Updated: 2026-09-13.** Persona widened (D-2026-09-13-02/03); the next must-have is the banded income path in the kernel (**#185**, spec `docs/goals/2026-09-13-income-path-kernel.md`) — PARKED for token budget, nothing started. The 2026-06-08 lines below are the last full status audit and are kept as history.
