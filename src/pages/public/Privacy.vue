@@ -13,7 +13,7 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
       <v-col cols="12" md="9" lg="7">
         <router-link to="/quick" class="text-body-2">FireKaro</router-link>
         <h1 class="text-h4 font-weight-bold mt-2 mb-1">Privacy</h1>
-        <p class="text-body-2 text-medium-emphasis mb-4">Last updated 24 December 2026.</p>
+        <p class="text-body-2 text-medium-emphasis mb-4">Last updated 26 December 2026.</p>
 
         <h2 class="text-h6 mb-2">Without signing in</h2>
         <p class="mb-4">
@@ -70,7 +70,8 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
         <h2 class="text-h6 mb-2">Keeping and deleting</h2>
         <p class="mb-4">
           We keep your account and plan until they are deleted. There is no button yet to delete your
-          account.
+          account. To have it deleted, or to ask anything about your data, email
+          <a href="mailto:privacy@firekaro.com">privacy@firekaro.com</a>.
         </p>
 
         <PublicFooter />
