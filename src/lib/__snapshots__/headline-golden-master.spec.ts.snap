@@ -26,10 +26,10 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mauryas: d
 {
   "anchorAge": 44,
   "annualSavings": 1510982,
-  "corpusOnlyYearsToRegular": 25.8333,
+  "corpusOnlyYearsToRegular": 25.0833,
   "effectiveSWR": 0.0325,
-  "fireAge": 69.83,
-  "fireNumber": 120203175,
+  "fireAge": 69.08,
+  "fireNumber": 117382344,
   "fireWithdrawableCorpus": 35688000,
   "lensedEarners": 1,
   "monthlyContribution": 123833,
@@ -38,9 +38,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mauryas: d
   "savingsRate": 38.1,
   "targetRetirementAge": 50,
   "totalCorpus": 36000000,
-  "yearsToFat": 29.25,
-  "yearsToLean": 6.25,
-  "yearsToRegular": 25.8333,
+  "yearsToFat": 28.3333,
+  "yearsToLean": 5.6667,
+  "yearsToRegular": 25.0833,
 }
 `;
 

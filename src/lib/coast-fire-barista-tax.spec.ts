@@ -20,4 +20,23 @@ describe("barista FIRE with tax (ADR-0009)", () => {
     expect(r.baristaCorpus).toBeGreaterThan(0);
     expect(r.hasReachedBarista(0)).toBe(false);
   });
+
+  it("stacks the part-time income on top of rent", () => {
+    const corpus = (otherTaxableAnnual: number) =>
+      calculateBaristaFire({
+        annualExpenses: 2_000_000,
+        baristaIncome: 1_000_000,
+        swr: 0.035,
+        taxProfile: {
+          mixes: [{ ...EMPTY_MIX, taxFree: 1 }],
+          ownerShares: [1],
+          pensionAnnual: 0,
+          otherTaxableAnnual,
+          depositReturn: 0.07,
+          fy: "2025-26",
+        },
+      }).baristaCorpus;
+    // Alone, ₹10L of pay is under the rebate. On top of ₹15L of rent it pays tax.
+    expect(corpus(1_500_000)).toBeGreaterThan(corpus(0) + 1_000_000);
+  });
 });

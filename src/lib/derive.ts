@@ -172,19 +172,25 @@ export function derive(
   lens: DeriveLens,
   overrides?: DeriveOverrides,
 ) {
-  const solve = (npsExitYears: number) =>
-    deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears);
+  const solve = (npsExitYears: number, taxStopYears?: number) =>
+    deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears, taxStopYears);
   const today = solve(0);
-  if (!household.investments.some((i) => i.type === "NPS")) return today;
-  // "What do I need to stop at age X" takes NPS at X, not at the current pace's date.
+  // "What do I need to stop at age X" takes NPS at X, not at the current pace's date. The tax on
+  // withdrawals is already worked out for the age it passes as the target.
   const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
   if (pinnedYears != null) return solve(pinnedYears);
   if (!Number.isFinite(today.yearsToRegular)) return today;
+  // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
+  // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
+  const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
+  const crosses60 = stopAge >= 60 !== today.targetRetirementAge >= 60;
+  if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
-  const second = solve(today.yearsToRegular);
+  const at = (years: number) => solve(years, Math.floor(years));
+  const second = at(today.yearsToRegular);
   if (!Number.isFinite(second.yearsToRegular)) return second;
-  const third = solve(second.yearsToRegular);
+  const third = at(second.yearsToRegular);
   return third.yearsToRegular >= second.yearsToRegular ? third : second;
 }
 
@@ -195,6 +201,8 @@ function deriveWithNpsExit(
   overrides: DeriveOverrides | undefined,
   /** Years from today at which NPS is taken (0 ⇒ today's balance). */
   npsExitYears: number,
+  /** Years from today at which work stops, for the tax on withdrawals. Unset ⇒ the target age. */
+  taxStopYears?: number,
 ) {
   const contributionOverride = usableOverride(overrides?.monthlyContributionReal, 0);
   const targetAgeOverride = usableOverride(overrides?.targetRetirementAge, 1);
@@ -1030,13 +1038,23 @@ function deriveWithNpsExit(
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
       holdings: retirementHoldings,
-      retirementAge: targetRetirementAge,
+      retirementAge: taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge,
       equityShiftedToDeposits: glideShift,
     }),
     pensionAnnual: npsAnnuityIncome,
     otherTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,
     fy: lens.currentFY,
+  };
+  // With PPF, EPF and NPS still locked: for a member who stops before 60 while the household,
+  // as a whole, gets there later.
+  const lockedTaxProfile: WithdrawalTaxProfile = {
+    ...taxProfile,
+    ...profileMoney({
+      holdings: retirementHoldings,
+      retirementAge: 0,
+      equityShiftedToDeposits: glideShift,
+    }),
   };
   /**
    * Corpus needed for `spending` a year, in today's rupees. Tax limits are assumed to rise with
@@ -1781,18 +1799,23 @@ function deriveWithNpsExit(
   // gap = household annual expenses − Σ(adults' attributable expenses) = the dependents' costs
   // (ring 3) + any unsplit remainder — surfaced so the individual numbers are never misread as
   // "the family can stop". computeIndividualFire owns the attribution (single canonical helper).
+  const memberFire = (memberId: string, profile: WithdrawalTaxProfile) =>
+    computeIndividualFire(household, assumptions, memberId, lens.currentFY, overrides, pinnedAsOf, {
+      // #232: the members' surpluses are conserved to THIS household surplus, year by year.
+      householdRealMonthlySurplusAt: (t) =>
+        householdScope.realMonthlySurplusAt(t, householdScope.conservativePaths),
+      householdAnnualSavings: householdScope.annualSavings,
+      householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
+      taxProfile: profile,
+    });
   const individualFireByMember = members
     .filter((m) => isAdultRole(m.role))
-    .map((m) =>
-      computeIndividualFire(household, assumptions, m.id, lens.currentFY, overrides, pinnedAsOf, {
-        // #232: the members' surpluses are conserved to THIS household surplus, year by year.
-        householdRealMonthlySurplusAt: (t) =>
-          householdScope.realMonthlySurplusAt(t, householdScope.conservativePaths),
-        householdAnnualSavings: householdScope.annualSavings,
-        householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
-        taxProfile,
-      }),
-    )
+    .map((m) => {
+      const result = memberFire(m.id, taxProfile);
+      const stopsBefore60 =
+        result != null && result.anchorAge + Math.floor(result.yearsToIndividualFire) < 60;
+      return stopsBefore60 && taxProfile.mixes.length === 1 ? memberFire(m.id, lockedTaxProfile) : result;
+    })
     .filter((r): r is NonNullable<ReturnType<typeof computeIndividualFire>> => r != null);
   const sumAdultAttributableExpenses = individualFireByMember.reduce(
     (s, r) => s + r.attributableAnnualExpenses,

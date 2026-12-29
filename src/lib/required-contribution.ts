@@ -265,12 +265,13 @@ export function requiredMonthlyContributionFor(
     return Number.isFinite(adult.individualFireAge) ? adult.individualFireAge : null;
   };
   // "Today's pace" stops whenever the money is enough, so NPS is taken then, not at the slider
-  // age. The two runs differ only when NPS is held, and must not contradict each other: if
-  // stopping at the target works, the pace age is never later than it.
+  // age. The two runs differ when NPS is held (its exit) or when the date reached is on the other
+  // side of 60 from the target (ADR-0009), and must not contradict each other: if stopping at the
+  // target works, the pace age is never later than it. The kernel decides whether they differ.
   const paceAtTarget = paceOf(atTarget);
-  const paceOwnExit = snapshot.investments.some((i) => i.type === "NPS")
-    ? paceOf(derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge }))
-    : paceAtTarget;
+  const paceOwnExit = paceOf(
+    derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge }),
+  );
   const paceFireAgeRaw =
     paceAtTarget != null && paceAtTarget <= targetAge
       ? Math.min(paceOwnExit ?? paceAtTarget, targetAge)

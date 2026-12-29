@@ -135,6 +135,11 @@ describe("rebate limit", () => {
     const p = profile({ mixes: [only("equity")], otherTaxableAnnual: 0, pensionAnnual: 1_190_000 });
     const without = taxOnDraw(0, 0, only("equity"), p);
     const withGain = taxOnDraw(25_000, 0, only("equity"), p);
-    expect(withGain - without).toBeLessThanOrEqual(10_000 * 1.04 + 1);
+    expect(withGain - without).toBe(10_400);
+  });
+
+  it("adds no slab tax when the slab income is already well past the limit", () => {
+    const p = profile({ mixes: [only("equity")], otherTaxableAnnual: 0, pensionAnnual: 1_300_000 });
+    expect(taxOnDraw(25_000, 0, only("equity"), p)).toBe(taxOnDraw(0, 0, only("equity"), p));
   });
 });
