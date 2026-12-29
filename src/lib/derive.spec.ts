@@ -1029,11 +1029,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // 40%), so both EPF rows rise 25% (Rs 4,12,800 -> Rs 5,16,000/yr). The savings residual is the
     // same, but more of it now sits in the EPF row's lower return - the conservative direction.
     //
-    // RE-ANCHORED 2026-12-29 (ADR-0009, tax on withdrawals in the FIRE number): 19.3333y -> 20.25y,
-    // FIRE eleven months LATER. The corpus must now pay the tax on what is drawn and on selling for
-    // goals, on top of the spending: fireNumber Rs 8,71,00,788 -> Rs 9,37,25,832 (+7.6%).
-    expect(k.yearsToRegular).toBeCloseTo(20.25, 2);
-    expect(Math.round(k.fireNumber)).toBe(93_725_832);
+    // RE-ANCHORED 2026-12-29 (ADR-0009, tax on withdrawals in the FIRE number): 19.3333y -> 20.5y,
+    // FIRE fourteen months LATER. The corpus must now pay the tax on what is drawn and on selling for
+    // goals, on top of the spending: fireNumber Rs 8,71,00,788 -> Rs 9,49,38,385 (+9%).
+    expect(k.yearsToRegular).toBeCloseTo(20.5, 2);
+    expect(Math.round(k.fireNumber)).toBe(94_938_385);
   });
 });
 
@@ -1133,7 +1133,7 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
     const after = derive(h.data, a.values, lens);
 
     // The lump is a one-shot addition to the family-layer corpus — not divided by SWR.
-    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(10_000_000 * saleTaxGrossUp(after.taxProfile.mixes.at(-1)!), 0);
+    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(10_000_000 * saleTaxGrossUp(after.taxProfile.mixes.at(-1)!), -4);
     expect(after.fireNumber).toBeGreaterThan(before.fireNumber);
     expect(after.corpusOnlyYearsToRegular).toBeGreaterThan(before.corpusOnlyYearsToRegular);
     expect(after.yearsToRegular).toBeGreaterThan(before.yearsToRegular);

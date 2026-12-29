@@ -71,7 +71,14 @@ describe("withdrawal tax", () => {
 
   it("returns no answer rather than a half-solved one for an impossible rate", () => {
     expect(corpusFor(5_000_000, 0, profile())).toBe(Infinity);
-    expect(corpusFor(5_000_000, 0.005, profile({ mixes: [only("deposits")] }))).toBe(Infinity);
+  });
+
+  it("still gives a number at a very low rate, and a lower rate never needs less", () => {
+    const deposits = profile({ mixes: [only("deposits")] });
+    const at = (rate: number) => corpusFor(5_000_000, rate, deposits);
+    expect(Number.isFinite(at(0.01))).toBe(true);
+    expect(at(0.01)).toBeGreaterThan(at(0.02));
+    expect(at(0.02)).toBeGreaterThan(at(0.035));
   });
 
   it("draw = spending - pension + tax, never less with more spending", () => {
@@ -120,5 +127,14 @@ describe("before-60 mix", () => {
       equityShiftedToDeposits: 0,
     });
     expect(mixes[0]!.deposits).toBeCloseTo(0.05, 5);
+  });
+});
+
+describe("rebate limit", () => {
+  it("a small gain past the limit costs no more than the income above it", () => {
+    const p = profile({ mixes: [only("equity")], otherTaxableAnnual: 0, pensionAnnual: 1_190_000 });
+    const without = taxOnDraw(0, 0, only("equity"), p);
+    const withGain = taxOnDraw(25_000, 0, only("equity"), p);
+    expect(withGain - without).toBeLessThanOrEqual(10_000 + 1);
   });
 });

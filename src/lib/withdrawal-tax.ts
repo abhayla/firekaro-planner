@@ -16,6 +16,8 @@ import type { Investment } from "@/types/household";
 export const WITHDRAWAL_GAIN_FRACTION = 0.8;
 /** Surcharge on capital gains never exceeds this. */
 const GAINS_SURCHARGE_CAP = 0.15;
+/** Taxed deposit interest is at most this many times the yearly draw (see `drawFor`). */
+const MAX_INTEREST_PER_DRAW = 2.4;
 const MAX_STEPS = 400;
 
 /** How the money is held, as shares that add up to 1. */
@@ -72,10 +74,12 @@ function ownerTax(i: OwnerIncome, fy: string): number {
   // Past the rebate limit (gains counted) the slab rebate is gone.
   const hasGain = total > i.slab;
   const onSlabIncome = computeTax({ grossIncome: i.slab, regime: "NEW", fy, isSalaried: false }).totalTax;
-  const slabTax =
-    hasGain && total > regime.rebateLimit
-      ? Math.max(onSlabIncome, calculateSlabTax(i.slab, regime.slabs) * (1 + CESS_RATE))
-      : onSlabIncome;
+  let slabTax = onSlabIncome;
+  if (hasGain && total > regime.rebateLimit) {
+    // Marginal relief: losing the rebate never costs more than the income above the limit.
+    const lost = Math.max(0, calculateSlabTax(i.slab, regime.slabs) * (1 + CESS_RATE) - onSlabIncome);
+    slabTax += Math.min(lost, total - regime.rebateLimit);
+  }
 
   let spareExemption = Math.max(0, regime.slabs[0].max - i.slab);
   const offset = (gain: number): number => {
@@ -142,11 +146,16 @@ function solve(need: number, rate: number, mix: WithdrawalMix, profile: Withdraw
 }
 
 export function drawFor(spending: number, rate: number, profile: WithdrawalTaxProfile): Draw {
+  // At a very low rate the tax on the interest of the whole corpus would outgrow the draw, and no
+  // corpus would ever be enough. Taxed interest is limited to a multiple of the draw, so there is
+  // always a (very large) number. It does not bite at the usual rates and returns.
+  const depositReturn = Math.min(clean(profile.depositReturn), MAX_INTEREST_PER_DRAW * rate);
+  const limited = { ...profile, depositReturn };
   // Below zero when the pension is larger than the spending: the surplus pays its own tax first.
   const need = clean(spending) - clean(profile.pensionAnnual);
   if (!(rate > 0)) return { draw: Infinity, tax: Infinity };
-  return profile.mixes
-    .map((mix) => solve(need, rate, mix, profile))
+  return limited.mixes
+    .map((mix) => solve(need, rate, mix, limited))
     .reduce((worst, d) => (d.draw > worst.draw ? d : worst), { draw: 0, tax: 0 });
 }
 
@@ -170,6 +179,8 @@ export interface RetirementHolding {
   value: number;
   /** PPF, EPF and NPS money cannot be counted on before 60. */
   lockedTo60: boolean;
+  /** Its growth is not taxed until it unlocks (NPS). */
+  untaxedWhileLocked?: boolean;
   owners: { id: string; share: number }[];
 }
 
@@ -198,7 +209,10 @@ export function profileMoney(args: {
     // Before 60 the sales come only from the reachable money, so it decides which gains are taxed.
     // Interest is earned on the deposits that exist, not as if the locked money were a deposit too.
     const sold = mixFromValues(reachable);
-    const deposits = reachable.deposits / sum(all);
+    // EPF and NPS money is locked from sale here, but what it earns is still taxed every year.
+    // NPS is the exception: it is not taxed while it stays inside NPS.
+    const untaxed = valuesOf(args.holdings.filter((h) => h.lockedTo60 && h.untaxedWhileLocked));
+    const deposits = (all.deposits - untaxed.deposits) / sum(all);
     const taxFree = Math.max(0, 1 - sold.equity - sold.otherGains - sold.crypto - deposits);
     mixes.unshift({ ...sold, deposits, taxFree });
   }

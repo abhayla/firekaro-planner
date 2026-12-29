@@ -588,7 +588,8 @@ describe("member-lensed FIRE headline (heroHeadline) — D-2026-06-13-02 locks",
           r.individualFireNumber / r.attributableAnnualExpenses,
           `${ctx} — fireNumber/expenses within the (1+reservation)/SWR band`,
         ).toBeGreaterThanOrEqual(26);
-        expect(r.individualFireNumber / r.attributableAnnualExpenses, ctx).toBeLessThanOrEqual(41);
+        // ADR-0009: tax on withdrawals is inside the target, so the ceiling rose from 41 to 50.
+        expect(r.individualFireNumber / r.attributableAnnualExpenses, ctx).toBeLessThanOrEqual(50);
         const memberPlanTo = h.data.members.find((m) => m.id === r.memberId)?.planToAge ?? 90;
         if (Number.isFinite(r.yearsToIndividualFire)) {
           expect(hh.reachable, ctx).toBe(true);

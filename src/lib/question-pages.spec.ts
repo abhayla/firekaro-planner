@@ -39,7 +39,7 @@ describe("is it enough", () => {
   });
 
   it("flags money locked until 60 instead of saying yes", () => {
-    const r = isItEnough(base, { ...input, savings: { equity: 0, deposits: 2e6, locked: 3.8e7 } }, clock);
+    const r = isItEnough(base, { ...input, savings: { equity: 0, deposits: 2e6, locked: 5.8e7 } }, clock);
     expect(r.verdict).toBe("locked-money");
     expect(r.workableFromAge).toBeGreaterThan(45);
   });

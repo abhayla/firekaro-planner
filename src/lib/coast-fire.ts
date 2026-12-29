@@ -1,3 +1,4 @@
+import { computeTax } from "./tax";
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 /**
  * Coast FIRE — the corpus point where you can stop saving and the
@@ -169,9 +170,14 @@ export interface BaristaFireResult {
 
 export function calculateBaristaFire(input: BaristaFireInput): BaristaFireResult {
   const { annualExpenses, baristaIncome, swr } = input;
-  // If barista income covers all expenses, you don't need any corpus.
-  const gap = Math.max(0, annualExpenses - baristaIncome);
   const profile = input.taxProfile;
+  // Part-time income pays its own tax first; only what is left covers expenses.
+  const incomeTax = profile
+    ? computeTax({ grossIncome: Math.max(0, baristaIncome), regime: "NEW", fy: profile.fy, isSalaried: false })
+        .totalTax
+    : 0;
+  // If barista income covers all expenses, you don't need any corpus.
+  const gap = Math.max(0, annualExpenses - (baristaIncome - incomeTax));
   // The part-time income uses up the low tax bands first, so it is counted as other taxable income.
   const baristaCorpus = profile
     ? corpusFor(gap, swr, { ...profile, otherTaxableAnnual: profile.otherTaxableAnnual + baristaIncome })

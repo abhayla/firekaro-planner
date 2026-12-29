@@ -53,7 +53,7 @@ const PERSONAS: Array<{
   // healthcare inflation (9%) rather than the household basket (6.24%), so the target this persona
   // is racing rises faster. Over a horizon this short the effect is small (+0.3y); the band is
   // re-tightened just above the new value, not widened to hide it.
-  { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a), savingsRate: [40, 60], maxYearsToFire: 7 }, // ADR-0009 tax on withdrawals: 6.1 -> 6.92
+  { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a), savingsRate: [40, 60], maxYearsToFire: 7.5 }, // ADR-0009 tax on withdrawals: 6.1 -> 7.42
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a), savingsRate: [40, 50], maxYearsToFire: 20 }, // ~19y, ≈2y past retire-goal 55
   // Single-income (₹42L CTC) + homemaker spouse + big education goals → honestly
   // behind the age-50 aspiration: ~23y to FIRE (age ~67), ~38% pre-EMI savings rate.
@@ -73,7 +73,7 @@ const PERSONAS: Array<{
   // step-up had no matching creep term, so it flattered them. Later is the CONSERVATIVE direction,
   // and the #22 fireAge ≤ 70 gate still passes (69.58, ~0.4y of margin — the tightest of the four,
   // and worth watching if the creep default is ever raised).
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a), savingsRate: [34, 42], maxYearsToFire: 26.0 }, // ADR-0007 income path: 25.0 → 25.6 (see below)
+  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a), savingsRate: [34, 42], maxYearsToFire: 26.5 }, // ADR-0007 income path: 25.0 → 25.6; ADR-0009 tax: 26.33
 ];
 
 const WHOLE_HOUSEHOLD = { isFamilyView: true, viewingMemberId: null, currentFY: "2025-26" };

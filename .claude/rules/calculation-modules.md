@@ -37,6 +37,7 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `fire-math.ts` | FIRE number, savings rate, horizon-driven SWR; exports `INDIA_SWR`/`INDIA_INFLATION`/`DEFAULT_RETURNS` |
 | `coast-fire.ts` | Coast / Barista FIRE crossover |
 | `glide-path.ts` | Equity→debt glide path over the horizon |
+| `withdrawal-tax.ts` | Tax on living off the corpus; what the FIRE number must cover on top of spending (ADR-0009) |
 | `withdrawal-strategy.ts` | SWR-based + Floor/Ceiling withdrawal planning |
 | `question-pages.ts` | Maths behind the public `/questions/*` pages; composes derive, readiness, tax and drawdown (no model of its own) |
 | `adequacy.ts` | Corpus adequacy vs target |

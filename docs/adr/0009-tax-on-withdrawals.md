@@ -27,12 +27,22 @@ plus that tax at the same safe withdrawal rate.
 
 ## Consequences
 
-- Numbers rise and dates move later. Sample households, default view: Sharmas +11 months, Mehtas
-  +1 year 7 months, Iyers +2 years 8 months, Mauryas +3 years 3 months.
+- Numbers rise and dates move later. Sample households, default view: Sharmas +14 months, Mehtas
+  +2 years 1 month, Iyers +2 years 8 months, Mauryas +4 years.
 - Money held mostly in deposits needs much more, since all its interest is taxed.
 - Saved history and locked plans from the earlier method are not compared with new ones
   (`FRAME_VERSION = "adr-0009"`, `ExpenseSnapshot.method`).
 - Tax law changes move the number: the slabs come from `src/lib/tax.ts`.
+
+- Public pages take "EPF and PPF" as one figure and tax it as EPF.
+- Taxed deposit interest is capped at 2.4 times the yearly draw, so very low withdrawal rates still
+  give a number.
+
+## Known gaps
+
+- The locked-money (bridge) check does not tax deposit interest, so it can be optimistic for money
+  held in deposits (it did not before this change either).
+- Lean and Fat ages on the milestones card are worked out differently from their amounts.
 
 ## Not covered
 

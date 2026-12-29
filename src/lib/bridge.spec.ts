@@ -985,10 +985,10 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     sharmas: { propertyLabel: null, saleAge: null },
     // #87: per-assessee household tax (₹19,99,140 → ₹13,57,200) moves the Mehtas golden-master
     // fireAge 50.83 → 50.08, so the corpus-only retirement age is 50 and the sale lands at 50 + 3.
-    // ADR-0009 (2026-12-29): the corpus is adequate later with tax on withdrawals: 53 -> 55, 69 -> 72.
+    // ADR-0009 (2026-12-29): the corpus is adequate later with tax on withdrawals: 53 -> 55, 69 -> 73.
     mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
     iyers: { propertyLabel: null, saleAge: null },
-    mauryas: { propertyLabel: "2BHK (let out)", saleAge: 72 },
+    mauryas: { propertyLabel: "2BHK (let out)", saleAge: 73 },
     ravi: { propertyLabel: null, saleAge: null },
   };
 

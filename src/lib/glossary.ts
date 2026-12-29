@@ -31,7 +31,7 @@ export const TERM_GLOSSARY = {
     label: "FIRE Number",
     explanation:
       "The corpus you need to live off investment returns indefinitely. Hit it and you're financially independent.",
-    formula: "FIRE Number = Annual expenses ÷ Safe Withdrawal Rate",
+    formula: "FIRE Number = (Annual expenses + tax on withdrawing them) ÷ Safe Withdrawal Rate",
   },
   swr: {
     label: "Safe Withdrawal Rate (SWR)",
@@ -178,7 +178,7 @@ export const TERM_GLOSSARY = {
   "variant-multiplier": {
     label: "Variant Multiplier (28× / 30× / 50×)",
     explanation:
-      "FIRE corpus expressed as a multiple of annual expenses. Lean = 28× annual expenses, Regular = 30×, Fat = 50×. Equivalent to SWR-based corpus but easier to reason about.",
+      "FIRE corpus expressed as a multiple of annual expenses. Lean plans for leaner spending and Fat for richer spending, each with the tax on withdrawing it. Equivalent to SWR-based corpus but easier to reason about.",
   },
   "inflation-bucket": {
     label: "4-bucket Inflation",

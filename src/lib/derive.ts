@@ -1009,9 +1009,10 @@ function deriveWithNpsExit(
           }))
         : [{ id: taxpayerFor(inv.ownerId), share: 1 }];
     return {
-      bucket: withdrawalBucket(inv),
+      bucket: overrides?.lockedMoneyTaxedAsEpf && inv.type === "PPF" ? "deposits" : withdrawalBucket(inv),
       value,
       lockedTo60: inv.type === "PPF" || inv.type === "EPF_VPF" || inv.type === "NPS",
+      untaxedWhileLocked: inv.type === "NPS",
       owners,
     };
   });

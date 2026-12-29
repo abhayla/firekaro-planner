@@ -103,7 +103,7 @@ function planFor(
     household,
     assumptions,
     { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
-    { currentYear: clock.year, targetRetirementAge: input.age },
+    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true },
   );
 }
 
