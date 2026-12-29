@@ -15,16 +15,33 @@ const AGE_CURVE: ReadonlyArray<readonly [number, number]> = [
 ];
 
 /**
- * Default yearly premium rise, editable by the user. Aon's projected 2026 medical trend for India
- * (11 Dec 2025). It measures employer plan cost per employee, so using it here is an assumption.
+ * Default yearly premium rise for the first years, editable by the user. Aon's projected 2027
+ * medical trend for India (Business Standard, 5 Nov 2026). It measures employer plan cost per
+ * employee, so using it for a family policy is an assumption.
  */
-export const DEFAULT_PREMIUM_RISE = 0.115;
+export const DEFAULT_PREMIUM_RISE = 0.101;
 
 /**
- * Years for which premiums rise at that rate. After that they rise with prices only (our own
- * assumption: a medical cost figure includes some ageing, which the age curve adds too).
+ * Our own assumption: the rise holds for `PREMIUM_RISE_HOLD_YEARS`, eases evenly until year
+ * `PREMIUM_RISE_EASED_BY`, and from then stays this far above general inflation.
  */
-export const MEDICAL_EXCESS_YEARS = 20;
+export const PREMIUM_RISE_HOLD_YEARS = 5;
+export const PREMIUM_RISE_EASED_BY = 20;
+export const PREMIUM_RISE_LONG_RUN_EXCESS = 0.01;
+
+/** The premium's price rise over prices, compounded over `years`. */
+export function premiumPriceFactor(rise: number, inflation: number, years: number): number {
+  const floor = Math.min(rise, inflation + PREMIUM_RISE_LONG_RUN_EXCESS);
+  const rateIn = (y: number) => {
+    const eased = (y - PREMIUM_RISE_HOLD_YEARS + 1) / (PREMIUM_RISE_EASED_BY - PREMIUM_RISE_HOLD_YEARS);
+    return rise + (floor - rise) * Math.min(1, Math.max(0, eased));
+  };
+  let factor = 1;
+  for (let y = 0; y < years; y++) {
+    factor *= Math.pow((1 + rateIn(y)) / (1 + inflation), Math.min(1, years - y));
+  }
+  return factor;
+}
 
 export function premiumAgeFactor(age: number): number {
   const first = AGE_CURVE[0]!;
@@ -88,10 +105,7 @@ export function extraPremiumAt(input: PremiumInput, t: number): number {
   const { premiumToday, ownPremiums, eldestAge } = input;
   if (!(premiumToday > 0) || !(eldestAge > 0)) return 0;
   const years = Math.max(0, t);
-  const excess = Math.pow(
-    (1 + input.premiumRise) / (1 + input.generalInflation),
-    Math.min(years, MEDICAL_EXCESS_YEARS),
-  );
+  const excess = premiumPriceFactor(input.premiumRise, input.generalInflation, years);
   const ageing = premiumAgeFactor(eldestAge + years) / premiumAgeFactor(eldestAge);
   const own =
     ownPremiums * Math.pow((1 + input.householdInflation) / (1 + input.generalInflation), years);

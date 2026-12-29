@@ -12,6 +12,7 @@ import {
   impliedRealRate,
   ownHealthPremiums,
   premiumAgeFactor,
+  premiumPriceFactor,
   premiumReserve,
   type PremiumInput,
 } from "./health-after-job";
@@ -36,10 +37,22 @@ describe("health premium after the job ends (F10)", () => {
     expect(premiumAgeFactor(120)).toBe(72127);
   });
 
-  it("starts at the typed figure, then rises; medical excess stops after 20 years", () => {
+  it("starts at the typed figure, then rises with price and age", () => {
     expect(extraPremiumAt(input, 0)).toBeCloseTo(30_000);
-    const excess = Math.pow(1.09 / 1.06, 20);
-    expect(extraPremiumAt(input, 45)).toBeCloseTo((30_000 * excess * premiumAgeFactor(80)) / 8729);
+    expect(extraPremiumAt(input, 45)).toBeCloseTo(
+      (30_000 * premiumPriceFactor(0.09, 0.06, 45) * premiumAgeFactor(80)) / 8729,
+    );
+  });
+
+  it("holds the rise for five years, then eases to 1% above inflation", () => {
+    const year = (y: number) => premiumPriceFactor(0.101, 0.06, y + 1) / premiumPriceFactor(0.101, 0.06, y);
+    expect(year(0)).toBeCloseTo(1.101 / 1.06);
+    expect(year(4)).toBeCloseTo(1.101 / 1.06);
+    expect(year(10)).toBeLessThan(year(4));
+    expect(year(19)).toBeCloseTo(1.07 / 1.06);
+    expect(year(40)).toBeCloseTo(1.07 / 1.06);
+    // A rise the user sets below the long-run figure is left as it is.
+    expect(premiumPriceFactor(0.05, 0.06, 30)).toBeCloseTo(Math.pow(1.05 / 1.06, 30));
   });
 
   it("subtracts premiums already in spending and never goes below zero", () => {

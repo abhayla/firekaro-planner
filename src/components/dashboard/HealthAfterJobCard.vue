@@ -7,7 +7,8 @@ import { useUiStore } from "@/stores/ui";
 import { derive } from "@/lib/derive";
 import {
   DEFAULT_PREMIUM_RISE,
-  MEDICAL_EXCESS_YEARS,
+  PREMIUM_RISE_EASED_BY,
+  PREMIUM_RISE_HOLD_YEARS,
   ownHealthPremiums,
 } from "@/lib/health-after-job";
 import { todayIsoLocal } from "@/lib/as-of-date";
@@ -92,7 +93,7 @@ function saveRise(input: HTMLInputElement) {
       min="0"
       max="30"
       suffix="%"
-      label="Premiums rise each year (assumption)"
+      label="Premium rise a year, early years (assumption)"
       density="compact"
       hide-details
       class="mt-2"
@@ -111,11 +112,12 @@ function saveRise(input: HTMLInputElement) {
       <template v-else>Your date moves about {{ effect.months }} months later.</template>
     </p>
     <p class="text-caption text-medium-emphasis mt-2">
-      Counted from the year work stops until your plan-to age. The default 11.5% is Aon's
-      projected 2026 medical cost rise for India (11 December 2025), measured on employer plans, so
-      treat it as an assumption and change it if you know better. Our own assumptions: that rise
-      lasts {{ MEDICAL_EXCESS_YEARS }} years and then follows prices, and premiums climb with age as
-      on New India Assurance's family floater chart.
+      Counted from the year work stops until your plan-to age, with the same family covered. The
+      default 10.1% is Aon's projected 2027 medical cost rise for India (published November 2026),
+      measured on employer plans. Our own assumptions: your rate holds for
+      {{ PREMIUM_RISE_HOLD_YEARS }} years from today, eases to at most 1% above inflation by year
+      {{ PREMIUM_RISE_EASED_BY }}, and premiums also climb with age as on New India Assurance's
+      family floater chart.
       <template v-if="own > 0">
         Less the {{ formatINRCompact(own) }} a year of health premiums already in your spending.
       </template>
