@@ -13,6 +13,7 @@ import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
+import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
 import RunwayCard from "@/components/dashboard/RunwayCard.vue";
 import PlanVarianceCard from "@/components/dashboard/PlanVarianceCard.vue";
@@ -241,6 +242,7 @@ onMounted(() => {
 
       <IncomeTodayCard class="mb-4" />
       <HealthAfterJobCard class="mb-4" />
+      <OwnOrRentCard class="mb-4" />
 
       <!-- Honesty pair: is my money actually reachable when I need it? -->
       <v-row dense>
