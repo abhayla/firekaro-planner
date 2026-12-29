@@ -172,51 +172,26 @@ export function derive(
   lens: DeriveLens,
   overrides?: DeriveOverrides,
 ) {
-  const solve = (npsExitYears: number, taxStopYears?: number, earliestYears?: number) =>
-    deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears, taxStopYears, earliestYears);
+  const solve = (npsExitYears: number, taxStopYears?: number) =>
+    deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears, taxStopYears);
   const today = solve(0);
-  // A date of 60 or later that was worked out with PPF, EPF and NPS still locked is too late:
-  // they can be sold from 60, so check again from there.
-  const unlocked = (result: typeof today) => {
-    if (result.taxProfile.mixes.length < 2) return result;
-    if (result.anchorAge + Math.floor(result.yearsToRegular) < 60) return result;
-    const to60 = Math.max(0, 60 - result.anchorAge);
-    const fromSixty = solve(to60, to60, to60);
-    if (!(fromSixty.yearsToRegular < result.yearsToRegular)) return result;
-    // The other dates on screen can fall before 60, where the money is still locked: keep those
-    // from the locked solve, and show none of the rest earlier than 60.
-    const sooner = (locked: number, free: number) =>
-      locked < to60 ? locked : Math.min(locked, Math.max(free, to60));
-    const expected = sooner(result.expectedYearsToRegular, fromSixty.expectedYearsToRegular);
-    return {
-      ...fromSixty,
-      yearsToLean: sooner(result.yearsToLean, fromSixty.yearsToLean),
-      yearsToFat: sooner(result.yearsToFat, fromSixty.yearsToFat),
-      expectedYearsToRegular: expected,
-      expectedFireAge: Number.isFinite(expected) ? fromSixty.anchorAge + Math.ceil(expected) : null,
-      expectedFireAgeBasis:
-        expected < fromSixty.yearsToRegular - 1e-9
-          ? (fromSixty.expectedFireAgeBasis ?? result.expectedFireAgeBasis)
-          : null,
-    };
-  };
   // "What do I need to stop at age X" takes NPS at X, not at the current pace's date. The tax on
   // withdrawals is already worked out for the age it passes as the target.
   const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
   if (pinnedYears != null) return solve(pinnedYears);
-  if (!Number.isFinite(today.yearsToRegular)) return unlocked(today);
+  if (!Number.isFinite(today.yearsToRegular)) return today;
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
   const crosses60 = stopAge >= 60 !== today.targetRetirementAge >= 60;
-  if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return unlocked(today);
+  if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
   const at = (years: number) => solve(years, Math.floor(years));
   const second = at(today.yearsToRegular);
-  if (!Number.isFinite(second.yearsToRegular)) return unlocked(second);
+  if (!Number.isFinite(second.yearsToRegular)) return second;
   const third = at(second.yearsToRegular);
-  return unlocked(third.yearsToRegular >= second.yearsToRegular ? third : second);
+  return third.yearsToRegular >= second.yearsToRegular ? third : second;
 }
 
 function deriveWithNpsExit(
@@ -228,8 +203,6 @@ function deriveWithNpsExit(
   npsExitYears: number,
   /** Years from today at which work stops, for the tax on withdrawals. Unset ⇒ the target age. */
   taxStopYears?: number,
-  /** The FIRE date is not reported earlier than this many years from today. */
-  earliestYears?: number,
 ) {
   const contributionOverride = usableOverride(overrides?.monthlyContributionReal, 0);
   const targetAgeOverride = usableOverride(overrides?.targetRetirementAge, 1);
@@ -1520,11 +1493,10 @@ function deriveWithNpsExit(
   // Only a genuine liquidity SHORTFALL moves the headline later — when the bridge
   // is covered (or not evaluated), the headline stays exactly on the adequacy leg
   // (byte-identical; no rounding artifact from the bridge's integer age math).
-  const reachedInYears =
+  const yearsToRegular =
     bridge && !bridge.covered
       ? Math.max(corpusOnlyYearsToRegular, bridge.effectiveFireAge - anchorAge)
       : corpusOnlyYearsToRegular;
-  const yearsToRegular = Math.max(reachedInYears, earliestYears ?? 0);
 
   function computeBridge() {
     // Only meaningful when the corpus actually reaches the FIRE number at a

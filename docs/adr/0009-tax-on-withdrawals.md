@@ -61,4 +61,7 @@ Rebalancing advice, the old regime, short-term gains, and moving money between s
 - **Known gaps:** Coast, Barista, Lean and what-if use the headline's mix even for ages on the other
   side of 60; holdings and EPS pension are still projected to the hoped-for age; retirement spending
   still includes loans that end between the hoped-for age and the date reached (cautious).
+- **Known gap, cautious side only (#258):** a plan aimed at 60 or later whose locked-money solve
+  lands just after 60 can show a headline up to a few years later than the age-60 answer, which the
+  "at today's pace" line may then show. A first fix made Lean and Fat ages too early and was removed.
 
