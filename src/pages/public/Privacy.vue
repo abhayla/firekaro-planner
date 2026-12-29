@@ -2,7 +2,8 @@
 /**
  * Every sentence here describes what the code does. Change the code and this page together:
  * sign-up (server/src/lib/comms-signup.ts — no CRM copy), counters (activation-events.ts, events.ts),
- * share links (quick-share.ts), WhatsApp (whatsapp-sender.ts, send-log-retention.ts).
+ * share links (quick-share.ts), WhatsApp (whatsapp-sender.ts). The 90-day purge (send-log-retention.ts) runs only from the daily
+ * lifecycle job, which is off, so this page must not promise it.
  */
 import PublicFooter from "@/components/public/PublicFooter.vue";
 </script>
@@ -13,7 +14,7 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
       <v-col cols="12" md="9" lg="7">
         <router-link to="/quick" class="text-body-2">FireKaro</router-link>
         <h1 class="text-h4 font-weight-bold mt-2 mb-1">Privacy</h1>
-        <p class="text-body-2 text-medium-emphasis mb-4">Last updated 26 December 2026.</p>
+        <p class="text-body-2 text-medium-emphasis mb-4">Last updated 29 December 2026.</p>
 
         <h2 class="text-h6 mb-2">Without signing in</h2>
         <p class="mb-4">
@@ -61,7 +62,9 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
           <li>
             If you add a WhatsApp number in Preferences, we may send you messages through Wati, which
             receives the number and the message. A message can include figures from your plan, such as net worth, savings rate and FIRE date. You can revoke
-            this in Preferences. Phone numbers in our message log are removed after 90 days.
+            this in Preferences, which stops the messages. Our message log keeps your number, including
+            where it appears in a delivery error, until you ask us to delete it by emailing
+            <a href="mailto:privacy@firekaro.com">privacy@firekaro.com</a>.
           </li>
           <li>Google, when you use it to sign in.</li>
         </ul>

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -14,7 +14,14 @@ import { deductionsForMember, LIMIT_SECTION_24 } from "@/lib/tax-deductions";
 import { todayIsoLocal } from "@/lib/as-of-date";
 
 describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  // Seed ages come from fixed birth dates and the bounds below were measured before
+  // 28 December 2026, so pin the clock: otherwise a seed member's birthday fails the run.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    setActivePinia(createPinia());
+  });
+  afterEach(() => vi.useRealTimers());
 
   function setup() {
     const h = useHouseholdStore();
