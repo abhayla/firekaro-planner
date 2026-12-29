@@ -372,8 +372,10 @@ const guessLine = computed(() => {
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
   const pace = req.value.paceFireAge;
+  // The "do this" tile shows an amount only when there is one and it is more than today's.
+  const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
-    const close = requiredFinite.value ? ` — the "do this" amount is what closes it` : "";
+    const close = showsAmount ? ` — the "do this" amount is what closes it` : "";
     return `At today's pace you would <b>not</b> reach this number within your plan horizon${close}.`;
   }
   if (pace <= targetAge.value) {
@@ -384,7 +386,7 @@ const paceLine = computed(() => {
   }
   const late = pace - targetAge.value;
   // With no monthly amount on the "do this" tile, there is nothing to point at.
-  const close = requiredFinite.value ? ` The "do this" amount closes that gap.` : "";
+  const close = showsAmount ? ` The "do this" amount closes that gap.` : "";
   return `At today's pace you'd get there at <b>${pace}</b> — <b>${late} year${late === 1 ? "" : "s"} later</b> than you'd like.${close}`;
 });
 
@@ -481,7 +483,7 @@ function yearsLabel(years: number): string {
         </div>
         <p class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
-          Two things can change it: the <b>plan</b> (drag the age above, or switch on a move below),
+          Two things can change it: the <b>plan</b> (drag the age below, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
           your savings step-up.
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">
