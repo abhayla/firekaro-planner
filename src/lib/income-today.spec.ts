@@ -91,6 +91,17 @@ describe("income if you stop today (F4)", () => {
     expect(r.leftOut).toMatchObject({ lockedPf: 0, lockedMixed: 5_000_000 });
   });
 
+  it("taxes the quick form's mixed figure as a deposit from 60", () => {
+    const big = 100_000_000;
+    const mixedRun = run(household([{ ...hold("PPF", big), quickSource: true }], 62));
+    const deposit = run(household([hold("FD", big)], 62));
+    expect(mixedRun.monthlyAfterTax).toBeCloseTo(deposit.monthlyAfterTax, 0);
+  });
+
+  it("gives no figure past the age the plan runs to", () => {
+    expect(run(household([hold("FD", 10_000_000)], 92)).status).toBe("past-plan");
+  });
+
   it("sets a loan aside before anything is spent", () => {
     const h = household([hold("MutualFunds", 10_000_000)]);
     const without = run(h).monthlyAfterTax;

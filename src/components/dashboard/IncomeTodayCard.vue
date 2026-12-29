@@ -77,7 +77,7 @@ const leftOut = computed(() =>
       Rent, insurance premiums and all living costs come out of this figure. Employer health cover
       ends with the job. An estimate, not advice.
       <template v-if="result.leftOut.lockedMixed >= 1">
-        List your deposits separately in the full planner to have them counted.
+        To have your deposits counted, replace that one figure in the full planner with your EPF, PPF, NPS and deposits entered separately.
       </template>
     </p>
   </v-card>

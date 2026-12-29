@@ -98,7 +98,11 @@ export function incomeIfYouStopToday(
       },
     );
   const held = sum(drawable);
-  const k = stopNow(drawable.map((i) => ({ ...i, monthlyContribution: 0 })));
+  // The quick form's one figure may be mostly deposits, so from 60 it is taxed as a deposit and
+  // not as tax-free PPF.
+  const k = stopNow(
+    drawable.map((i) => ({ ...i, type: mixed(i) ? ("FD" as const) : i.type, monthlyContribution: 0 })),
+  );
 
   const goals =
     household.expenses.plannedFuture.reduce((s, g) => s + Math.max(0, g.todayAmount || 0), 0) *
