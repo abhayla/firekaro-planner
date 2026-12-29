@@ -172,9 +172,11 @@ export function calculateBaristaFire(input: BaristaFireInput): BaristaFireResult
   const { annualExpenses, baristaIncome, swr } = input;
   const profile = input.taxProfile;
   // Part-time income pays its own tax first; only what is left covers expenses.
+  // It sits on top of any rent and EPS, so it is charged the extra tax it causes there.
+  const taxOn = (income: number, fy: string) =>
+    computeTax({ grossIncome: Math.max(0, income), regime: "NEW", fy, isSalaried: false }).totalTax;
   const incomeTax = profile
-    ? computeTax({ grossIncome: Math.max(0, baristaIncome), regime: "NEW", fy: profile.fy, isSalaried: false })
-        .totalTax
+    ? taxOn(profile.otherTaxableAnnual + baristaIncome, profile.fy) - taxOn(profile.otherTaxableAnnual, profile.fy)
     : 0;
   // If barista income covers all expenses, you don't need any corpus.
   const gap = Math.max(0, annualExpenses - (baristaIncome - incomeTax));

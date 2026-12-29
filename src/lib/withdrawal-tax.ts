@@ -76,9 +76,9 @@ function ownerTax(i: OwnerIncome, fy: string): number {
   const onSlabIncome = computeTax({ grossIncome: i.slab, regime: "NEW", fy, isSalaried: false }).totalTax;
   let slabTax = onSlabIncome;
   if (hasGain && total > regime.rebateLimit) {
-    // Marginal relief: losing the rebate never costs more than the income above the limit.
-    const lost = Math.max(0, calculateSlabTax(i.slab, regime.slabs) * (1 + CESS_RATE) - onSlabIncome);
-    slabTax += Math.min(lost, total - regime.rebateLimit);
+    // Marginal relief: just past the limit the tax is at most the income above it, plus cess.
+    const relieved = Math.min(calculateSlabTax(i.slab, regime.slabs), total - regime.rebateLimit);
+    slabTax = Math.max(onSlabIncome, relieved * (1 + CESS_RATE));
   }
 
   let spareExemption = Math.max(0, regime.slabs[0].max - i.slab);

@@ -135,6 +135,6 @@ describe("rebate limit", () => {
     const p = profile({ mixes: [only("equity")], otherTaxableAnnual: 0, pensionAnnual: 1_190_000 });
     const without = taxOnDraw(0, 0, only("equity"), p);
     const withGain = taxOnDraw(25_000, 0, only("equity"), p);
-    expect(withGain - without).toBeLessThanOrEqual(10_000 + 1);
+    expect(withGain - without).toBeLessThanOrEqual(10_000 * 1.04 + 1);
   });
 });

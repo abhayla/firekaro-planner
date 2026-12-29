@@ -43,6 +43,7 @@ plus that tax at the same safe withdrawal rate.
 - The locked-money (bridge) check does not tax deposit interest, so it can be optimistic for money
   held in deposits (it did not before this change either).
 - Lean and Fat ages on the milestones card are worked out differently from their amounts.
+- Before 60, even a very small reachable holding decides the gains mix, which can overstate the tax.
 
 ## Not covered
 
