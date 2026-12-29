@@ -65,6 +65,7 @@ import {
 } from "@/lib/nps-withdrawal";
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
+import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
 import {
   DEFAULT_PREMIUM_RISE,
   eldestAdultAge,
@@ -176,11 +177,16 @@ export function cpiWithinYearReindexFactor(inflation: number): number {
 }
 
 export function derive(
-  household: Household,
+  entered: Household,
   assumptions: Assumptions,
   lens: DeriveLens,
   overrides?: DeriveOverrides,
 ) {
+  // F9: goals priced abroad are brought up to this year's rupees first.
+  const household = withPricedForeignGoals(
+    entered,
+    overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)),
+  );
   const solve = (npsExitYears: number, taxStopYears?: number) =>
     deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears, taxStopYears);
   const today = solve(0);
@@ -1436,6 +1442,7 @@ function deriveWithNpsExit(
    * store's legacy backfill and the goal form cannot answer this differently.
    */
   const goalInflationRate = (goal: PlannedFutureLine): number => {
+    if (goal.foreign) return foreignRise(goal.foreign);
     const bucket = goal.inflationBucket ?? plannedGoalInflationBucket(goal.kind);
     switch (bucket) {
       case "healthcare":

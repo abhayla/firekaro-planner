@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { goalRise } from "@/lib/study-abroad";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -27,9 +28,9 @@ const annualBurn = computed(() => totalMonthlyBurn.value * 12);
 const recurringCount = computed(() => household.data.expenses.recurring.length);
 const plannedCount = computed(() => household.data.expenses.plannedFuture.length);
 
-function inflatedAt(amount: number, year: number): number {
+function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
-  return Math.round(amount * Math.pow(1 + assumptions.values.inflation, yrs));
+  return Math.round(amount * Math.pow(1 + rise, yrs));
 }
 </script>
 
@@ -126,7 +127,7 @@ function inflatedAt(amount: number, year: number): number {
         </template>
         <template #meta>
           {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
-          · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear)) }}
+          · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation))) }}
         </template>
       </EntityRow>
     </PanelCard>

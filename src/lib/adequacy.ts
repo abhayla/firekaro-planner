@@ -104,6 +104,8 @@ export interface EducationGoalInput {
   label?: string;
   todayAmount: number;
   targetYear: number;
+  /** This goal's own yearly rise, when it is not the Indian education rate. */
+  rise?: number;
 }
 
 /**
@@ -126,7 +128,7 @@ export function educationAdequacy(args: {
 
   const rows: EducationAdequacyRow[] = goals.map((g, i) => {
     const yearsToTarget = Math.max(0, g.targetYear - currentYear);
-    const futureValue = Math.round(g.todayAmount * Math.pow(1 + educationInflation, yearsToTarget));
+    const futureValue = Math.round(g.todayAmount * Math.pow(1 + (g.rise ?? educationInflation), yearsToTarget));
     const requiredMonthlySIP = requiredSIP(futureValue, yearsToTarget, expectedReturn);
     return {
       label: g.label?.trim() || `Education goal ${i + 1}`,

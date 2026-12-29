@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { foreignTodayAmount, goalRise } from "@/lib/study-abroad";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -68,9 +69,9 @@ watch(
   },
 );
 
-function inflatedAt(amount: number, year: number): number {
+function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
-  return Math.round(amount * Math.pow(1 + assumptions.values.inflation, yrs));
+  return Math.round(amount * Math.pow(1 + rise, yrs));
 }
 
 // Q5 (v3) — reactive validation.
@@ -120,11 +121,28 @@ const showEdit = computed({
 function startEdit(row: PlannedFutureLine) {
   editing.value = { ...row, kind: row.kind ?? "general", ownerId: row.ownerId ?? EXPENSE_OWNER_HOUSEHOLD };
 }
+function amountChanged(row: PlannedFutureLine): boolean {
+  const before = household.data.expenses.plannedFuture.find((p) => p.id === row.id);
+  return Number(row.todayAmount) !== before?.todayAmount;
+}
+/** Save drops the abroad details when the rupee amount is typed over, so the preview does too. */
+function editPreview(row: PlannedFutureLine): PlannedFutureLine {
+  return amountChanged(row) ? { ...row, foreign: undefined } : row;
+}
 function saveEdit() {
   if (!editing.value) return;
   const kind = editing.value.kind ?? "general";
   // Auto-route the bucket from the kind on save (mirrors the add-form watcher).
   const bucket = PLANNED_KIND_OPTIONS.find((k) => k.value === kind)?.defaultBucket ?? "general";
+  // Changing the number of years re-prices a course abroad.
+  const course = amountChanged(editing.value) ? undefined : editing.value.foreign;
+  const repriced =
+    course && editing.value.isMultiYear && editing.value.durationYears
+      ? { ...course, years: Math.min(10, Math.max(1, Math.round(editing.value.durationYears))) }
+      : course;
+  if (repriced && repriced.years !== course!.years) {
+    editing.value.todayAmount = foreignTodayAmount(repriced, new Date().getFullYear());
+  }
   household.updatePlannedFuture(editing.value.id, {
     label: editing.value.label,
     todayAmount: Number(editing.value.todayAmount),
@@ -134,6 +152,8 @@ function saveEdit() {
     kind,
     inflationBucket: bucket,
     ownerId: editing.value.ownerId ?? EXPENSE_OWNER_HOUSEHOLD,
+    // A rupee figure typed here replaces the foreign-currency pricing.
+    foreign: repriced,
   });
   editing.value = null;
 }
@@ -218,7 +238,7 @@ function saveEdit() {
               {{ ownerLabelFor(p) }}
             </v-chip>
             {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
-            · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear)) }}
+            · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation))) }}
           </template>
           <template #trailing>
             <v-btn icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(p)">
@@ -271,8 +291,9 @@ function saveEdit() {
             class="text-caption text-medium-emphasis mt-1"
           >
             {{ formatINRCompact(editing.todayAmount) }} today →
-            ~{{ formatINRCompact(inflatedAt(editing.todayAmount, editing.targetYear)) }}
-            in {{ editing.targetYear }} at {{ Math.round(assumptions.values.inflation * 100) }}% inflation.
+            ~{{ formatINRCompact(inflatedAt(editing.todayAmount, editing.targetYear, goalRise(editPreview(editing), assumptions.values.inflation))) }}
+            in {{ editing.targetYear }} at {{ +(goalRise(editPreview(editing), assumptions.values.inflation) * 100).toFixed(1) }}%
+            {{ editPreview(editing).foreign ? "a year (fees and the rupee's fall)" : "inflation" }}.
           </div>
         </v-card-text>
         <v-divider />

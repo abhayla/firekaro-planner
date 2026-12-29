@@ -24,6 +24,7 @@ import {
   simulateDrawdown,
 } from "@/lib/decumulation";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
+import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
 
 export interface IncomeTodayClock {
   today: string;
@@ -135,7 +136,14 @@ export function incomeIfYouStopToday(
   );
 
   const goals =
-    household.expenses.plannedFuture.reduce((s, g) => s + Math.max(0, g.todayAmount || 0), 0) *
+    withPricedForeignGoals(household, clock.year).expenses.plannedFuture.reduce((s, g) => {
+      // A goal abroad can rise faster than the money held for it earns: hold back the difference.
+      const behind = g.foreign
+        ? Math.max(1, (1 + foreignRise(g.foreign)) / (1 + assumptions.debtReturn)) **
+          Math.max(0, g.targetYear - clock.year)
+        : 1;
+      return s + Math.max(0, g.todayAmount || 0) * behind;
+    }, 0) *
     saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);
   const setAside = {
     loans: household.liabilities.reduce((s, l) => s + Math.max(0, l.outstandingBalance || 0), 0),
