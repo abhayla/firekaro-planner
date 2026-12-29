@@ -199,7 +199,7 @@ export function derive(
   const flips =
     later.taxProfile.mixes.length > 1 &&
     later.anchorAge + later.yearsToRegular > 60 &&
-    Math.min(second.yearsToRegular, third.yearsToRegular) < to60;
+    Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
   return {
     ...later,
