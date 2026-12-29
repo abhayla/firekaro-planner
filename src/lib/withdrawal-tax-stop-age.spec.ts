@@ -40,4 +40,23 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     expect(k.anchorAge + k.yearsToRegular).toBeLessThan(60);
     expect(k.taxProfile.mixes).toHaveLength(2);
   });
+
+  it("a higher return never shows a later date when the two passes flip across 60", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadMauryasSeed(h, a);
+    const lens = { ...LENS, currentFY: "2025-26" };
+    const scaled = (f: number) => {
+      const next = { ...a.values };
+      for (const k of Object.keys(next) as (keyof typeof next)[]) {
+        if (k.endsWith("Return")) (next as Record<string, unknown>)[k] = (next[k] as number) * f;
+      }
+      return derive(h.data, next, lens);
+    };
+    // Found by the property test: the second figure used to be a month LATER than the first.
+    const lower = scaled(1.2763282418853523);
+    const higher = scaled(1.2944272232979643);
+    expect(higher.yearsToRegular).toBeLessThanOrEqual(lower.yearsToRegular);
+    expect(higher.corpusOnlyYearsToRegular).toBeLessThanOrEqual(lower.corpusOnlyYearsToRegular);
+  });
 });

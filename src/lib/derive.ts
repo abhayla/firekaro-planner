@@ -191,7 +191,24 @@ export function derive(
   const second = at(today.yearsToRegular);
   if (!Number.isFinite(second.yearsToRegular)) return second;
   const third = at(second.yearsToRegular);
-  return third.yearsToRegular >= second.yearsToRegular ? third : second;
+  const later = third.yearsToRegular >= second.yearsToRegular ? third : second;
+  // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
+  // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
+  // Lean, Fat and the hike date keep the cautious locked figures.
+  const to60 = 60 - later.anchorAge;
+  const flips =
+    later.taxProfile.mixes.length > 1 &&
+    later.anchorAge + later.yearsToRegular > 60 &&
+    Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
+  if (!flips) return later;
+  return {
+    ...later,
+    yearsToRegular: to60,
+    corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
+    householdFireAge: 60,
+    expectedFireAgeBasis:
+      later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
+  };
 }
 
 function deriveWithNpsExit(
