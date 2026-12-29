@@ -267,3 +267,10 @@ describe("FireHero #218 — the feasibility note delegates, and tests on the sol
     );
   });
 });
+
+describe("FireHero pace line", () => {
+  it("only points at the \"do this\" amount when the tile shows one", () => {
+    const pace = src.slice(src.indexOf("const paceLine"), src.indexOf("const paceLine") + 1400);
+    expect(pace.match(/requiredFinite\.value \? /g)).toHaveLength(2);
+  });
+});
