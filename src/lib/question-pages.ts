@@ -13,7 +13,7 @@ import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/types/assumptions";
 import type { Household, Investment, InvestmentType } from "@/types/household";
 import { derive } from "@/lib/derive";
 import { computeReadiness } from "@/lib/readiness";
-import { corpusFor, taxOnDraw } from "@/lib/withdrawal-tax";
+import { corpusFor, spendSupportedBy, taxOnDraw } from "@/lib/withdrawal-tax";
 import { sequenceRiskWarning, simulateDrawdown, DECUMULATION_EARLY_SHOCK } from "@/lib/decumulation";
 import { getHorizonSWR } from "@/lib/fire-math";
 import { resolveHouseholdInflation } from "@/lib/assumption-math";
@@ -217,18 +217,16 @@ export function monthlyWithdrawal(
   const contingency =
     ((k.familyLayer.extendedContingency?.amount ?? 0) * 12) / (REFERENCE_MONTHLY_SPEND * 12);
   const corpusAt = (yearly: number) => corpusFor(yearly, safeRate, k.taxProfile);
-  /** Page 1's number for a yearly spend: the corpus, its family buffer and its medical buffer. */
-  const needFor = (yearly: number) =>
-    corpusAt(yearly * (1 + contingency)) + k.healthcareReservationPercent * corpusAt(yearly);
   const usable = input.planToAge > input.retireAge && safeRate > 0 && total > 0;
-  // The tax does not rise in a straight line with spending, so page 1 is inverted by halving.
-  let low = 0;
-  let high = usable ? total * safeRate : 0;
-  for (let i = 0; i < 60 && usable; i++) {
-    const mid = (low + high) / 2;
-    if (needFor(mid) > total) high = mid;
-    else low = mid;
-  }
+  // Page 1 (corpus, family buffer and medical buffer) read backwards.
+  const low = usable
+    ? spendSupportedBy(total, {
+        rate: safeRate,
+        profile: k.taxProfile,
+        contingency,
+        healthcarePercent: k.healthcareReservationPercent,
+      })
+    : 0;
   const corpus = usable ? corpusAt(low) : 0;
   const yearlyBeforeTax = corpus * safeRate;
   const taxTotal = Math.max(0, yearlyBeforeTax - low);
