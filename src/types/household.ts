@@ -566,6 +566,8 @@ export const householdSchema = z.object({
   healthcareCorpusReservationPercent: z.number().min(0).max(0.5).optional(),
   // F10: yearly family health premium if bought yourself, today's ₹. Absent = not counted.
   healthPremiumAfterJob: z.number().min(0).optional(),
+  // F10: yearly premium rise (fraction). Absent = the sourced default in health-after-job.ts.
+  healthPremiumRise: z.number().min(0).max(0.3).optional(),
   // Phase 1 Stage B audit Entry #7 A7.1 — glide path configuration.
   glidePath: glidePathConfigSchema.optional(),
   // Phase 1 Stage B audit Entry #35 A35.2 — estate-planning checklist.

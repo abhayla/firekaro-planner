@@ -296,6 +296,7 @@ export async function readHousehold(
     extendedFamilyContingencyPercent: config.extendedFamilyContingencyPercent ?? undefined,
     healthcareCorpusReservationPercent: config.healthcareCorpusReservationPercent ?? undefined,
     healthPremiumAfterJob: config.healthPremiumAfterJob ?? undefined,
+    healthPremiumRise: config.healthPremiumRise ?? undefined,
     glidePath: (config.glidePath ?? undefined) as GlidePathConfig | undefined,
     estateChecklist: estate.map(
       (e): EstateChecklistItem => ({
@@ -320,6 +321,7 @@ function configData(config: HouseholdConfigScalars) {
     extendedFamilyContingencyPercent: config.extendedFamilyContingencyPercent ?? null,
     healthcareCorpusReservationPercent: config.healthcareCorpusReservationPercent ?? null,
     healthPremiumAfterJob: config.healthPremiumAfterJob ?? null,
+    healthPremiumRise: config.healthPremiumRise ?? null,
     glidePath: config.glidePath
       ? (config.glidePath as unknown as Prisma.InputJsonValue)
       : Prisma.JsonNull,

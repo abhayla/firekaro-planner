@@ -66,6 +66,7 @@ import {
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
 import {
+  DEFAULT_PREMIUM_RISE,
   eldestAdultAge,
   extraPremiumAt,
   impliedRealRate,
@@ -1142,7 +1143,7 @@ function deriveWithNpsExit(
     premiumToday: household.healthPremiumAfterJob ?? 0,
     ownPremiums: ownHealthPremiums(household),
     eldestAge: eldestAdultAge(household, currentCalendarYear),
-    medicalInflation: assumptions.healthcareInflation,
+    premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
     generalInflation: assumptions.inflation,
     householdInflation: resolveHouseholdBasket(assumptions),
   };

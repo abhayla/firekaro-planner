@@ -128,6 +128,7 @@ model HouseholdConfig {
   extendedFamilyContingencyPercent   Float?
   healthcareCorpusReservationPercent Float?
   healthPremiumAfterJob              Float?
+  healthPremiumRise                  Float?
 
   // glidePathConfigSchema — nested object, server never queries inside -> JSON.
   glidePath Json?

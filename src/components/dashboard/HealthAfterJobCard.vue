@@ -5,7 +5,11 @@ import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { derive } from "@/lib/derive";
-import { MEDICAL_EXCESS_YEARS, ownHealthPremiums } from "@/lib/health-after-job";
+import {
+  DEFAULT_PREMIUM_RISE,
+  MEDICAL_EXCESS_YEARS,
+  ownHealthPremiums,
+} from "@/lib/health-after-job";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -15,6 +19,9 @@ const ui = useUiStore();
 
 const premium = computed(() => household.data.healthPremiumAfterJob ?? 0);
 const own = computed(() => ownHealthPremiums(household.data));
+const risePercent = computed(
+  () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
+);
 
 const kernel = (healthPremiumAfterJob: number | undefined) =>
   derive(
@@ -34,8 +41,14 @@ const effect = computed(() => {
   const withIt = kernel(premium.value);
   const without = kernel(undefined);
   const years = withIt.yearsToRegular - without.yearsToRegular;
+  // The sum needed on the day work stops, not if it stopped today.
+  const stopIn = Number.isFinite(withIt.yearsToRegular)
+    ? withIt.yearsToRegular
+    : Math.max(0, withIt.targetRetirementAge - withIt.anchorAge);
   return {
-    extra: withIt.fireNumber - without.fireNumber,
+    extra: withIt.healthPremiumReserveAt(stopIn),
+    // Rounded up like the headline age.
+    stopAge: withIt.anchorAge + Math.ceil(stopIn),
     months: Number.isFinite(years) ? Math.max(0, Math.round(years * 12)) : null,
     unreachable: !Number.isFinite(withIt.yearsToRegular),
     alreadyUnreachable: !Number.isFinite(without.yearsToRegular),
@@ -45,6 +58,13 @@ const effect = computed(() => {
 function save(value: string | null) {
   const n = Number(value);
   household.data.healthPremiumAfterJob = value && n > 0 ? n : undefined;
+}
+function saveRise(input: HTMLInputElement) {
+  const n = Number(input.value);
+  household.data.healthPremiumRise =
+    input.value !== "" && Number.isFinite(n) ? Math.round(Math.min(30, Math.max(0, n)) * 10) / 1000 : undefined;
+  // Show the figure that is actually used.
+  input.value = String(risePercent.value);
 }
 </script>
 
@@ -66,19 +86,36 @@ function save(value: string | null) {
       data-testid="health-premium"
       @change="save(($event.target as HTMLInputElement).value)"
     />
+    <v-text-field
+      :model-value="risePercent"
+      type="number"
+      min="0"
+      max="30"
+      suffix="%"
+      label="Premiums rise each year (assumption)"
+      density="compact"
+      hide-details
+      class="mt-2"
+      data-testid="health-premium-rise"
+      @change="saveRise($event.target as HTMLInputElement)"
+    />
     <p v-if="!effect" class="text-body-2 mt-2" data-testid="health-effect">
       Not counted yet. Your FIRE number and date leave it out.
     </p>
     <p v-else class="text-body-2 mt-2" data-testid="health-effect">
-      Adds {{ formatINRCompact(effect.extra) }} to your FIRE number.
+      Stopping at about age {{ effect.stopAge }}, you need about
+      {{ formatINRCompact(effect.extra) }} more for this, in today's rupees.
       <template v-if="effect.alreadyUnreachable">The plan does not reach FIRE yet, with or without it.</template>
       <template v-else-if="effect.unreachable">With it, the plan does not reach FIRE yet.</template>
       <template v-else-if="effect.months === 0">Your date does not change.</template>
       <template v-else>Your date moves about {{ effect.months }} months later.</template>
     </p>
     <p class="text-caption text-medium-emphasis mt-2">
-      Counted from the year work stops until your plan-to age. Rises with age (an insurer's age
-      chart) and medical inflation for {{ MEDICAL_EXCESS_YEARS }} years, then with prices.
+      Counted from the year work stops until your plan-to age. The default 11.5% is Aon's
+      projected 2026 medical cost rise for India (11 December 2025), measured on employer plans, so
+      treat it as an assumption and change it if you know better. Our own assumptions: that rise
+      lasts {{ MEDICAL_EXCESS_YEARS }} years and then follows prices, and premiums climb with age as
+      on New India Assurance's family floater chart.
       <template v-if="own > 0">
         Less the {{ formatINRCompact(own) }} a year of health premiums already in your spending.
       </template>

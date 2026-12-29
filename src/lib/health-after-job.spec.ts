@@ -20,7 +20,7 @@ const input: PremiumInput = {
   premiumToday: 30_000,
   ownPremiums: 0,
   eldestAge: 35,
-  medicalInflation: 0.09,
+  premiumRise: 0.09,
   generalInflation: 0.06,
   householdInflation: 0.0624,
 };

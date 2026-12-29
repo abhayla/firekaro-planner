@@ -15,8 +15,14 @@ const AGE_CURVE: ReadonlyArray<readonly [number, number]> = [
 ];
 
 /**
- * Years for which premiums rise at medical inflation. After that they rise with prices only:
- * the medical figure already includes the cost of an ageing pool, which the age curve adds too.
+ * Default yearly premium rise, editable by the user. Aon's projected 2026 medical trend for India
+ * (11 Dec 2025). It measures employer plan cost per employee, so using it here is an assumption.
+ */
+export const DEFAULT_PREMIUM_RISE = 0.115;
+
+/**
+ * Years for which premiums rise at that rate. After that they rise with prices only (our own
+ * assumption: a medical cost figure includes some ageing, which the age curve adds too).
  */
 export const MEDICAL_EXCESS_YEARS = 20;
 
@@ -71,7 +77,7 @@ export interface PremiumInput {
   premiumToday: number;
   ownPremiums: number;
   eldestAge: number;
-  medicalInflation: number;
+  premiumRise: number;
   generalInflation: number;
   /** The household's price rise, which premiums already in spending follow. */
   householdInflation: number;
@@ -83,7 +89,7 @@ export function extraPremiumAt(input: PremiumInput, t: number): number {
   if (!(premiumToday > 0) || !(eldestAge > 0)) return 0;
   const years = Math.max(0, t);
   const excess = Math.pow(
-    (1 + input.medicalInflation) / (1 + input.generalInflation),
+    (1 + input.premiumRise) / (1 + input.generalInflation),
     Math.min(years, MEDICAL_EXCESS_YEARS),
   );
   const ageing = premiumAgeFactor(eldestAge + years) / premiumAgeFactor(eldestAge);
