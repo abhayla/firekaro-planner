@@ -35,4 +35,23 @@ describe("plan horizon with an age gap between spouses", () => {
   it("an older spouse does not shorten the main earner's horizon", () => {
     expect(withSpouseYoungerBy(-10).planToAge).toBe(90);
   });
+
+  it("a grown child entered as an adult does not stretch the plan", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadMehtasSeed(h, a);
+    const before = derive(h.data, a.values, LENS).planToAge;
+    h.addMember({
+      name: "Grown child",
+      dateOfBirth: "2004-01-01",
+      role: "ADULT",
+      relation: "Son",
+      planToAge: 90,
+      city: "Metro",
+      health: "Healthy",
+      riskAppetite: "Moderate",
+      marital: "Single",
+    });
+    expect(derive(h.data, a.values, LENS).planToAge).toBe(before);
+  });
 });

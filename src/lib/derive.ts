@@ -327,13 +327,16 @@ function deriveWithNpsExit(
     // non-earning (homemaker) spouse, who has no income but whose longevity still has to be
     // funded. Keying off earners[0] alone under-provisioned a surviving non-earning spouse.
     // Issue 260: each adult's end age is restated as the main earner's age in that same year, so a
-    // younger spouse lengthens the horizon by the age gap as well.
+    // younger spouse lengthens the horizon by the age gap as well. Only a spouse or partner (or an
+    // adult with no relation entered) is restated: a grown child or sibling is not someone the
+    // money is planned to outlive by decades.
     const anchorNow = anchorAgeFor(false);
     const adultPlanTos = members
       .filter((m) => isAdultRole(m.role))
       .flatMap((m) => {
         if (!(typeof m.planToAge === "number" && m.planToAge > 0)) return [];
-        const age = ageFromDOB(m.dateOfBirth, pinnedAsOf);
+        const partner = !m.relation || /spouse|partner|wife|husband|self/i.test(m.relation);
+        const age = partner ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
         return [age > 0 && anchorNow > 0 ? m.planToAge - age + anchorNow : m.planToAge];
       });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;

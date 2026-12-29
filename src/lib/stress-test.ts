@@ -79,7 +79,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
   },
   {
     id: "longevity-shock",
-    name: "Living to 100 instead of 90",
+    name: "Living 10 years longer",
     description: "Plan-to age extended by 10 years.",
     apply: (b) => ({ ...b, swr: b.swr - 0.005 }),
     remediation: "Set per-member Plan-to age on Profile; revise SWR via the horizon-driven resolver on /preferences#core.",
