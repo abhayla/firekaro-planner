@@ -9,7 +9,7 @@ import { loadIyersSeed } from "@/seeds/iyers";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
 import { monthlyWithdrawal } from "@/lib/question-pages";
-import { incomeIfYouStopToday } from "./income-today";
+import { howLongItLasts, incomeIfYouStopToday } from "./income-today";
 
 const CLOCK = { today: "2026-12-29", year: 2026, fy: "2026-27" };
 
@@ -143,5 +143,46 @@ describe("income if you stop today (F4)", () => {
       expect(r.monthlyAfterTax).toBeGreaterThanOrEqual(0);
       expect(r.monthlyAfterTax).toBeLessThanOrEqual((r.moneyUsed * 0.05) / 12);
     }
+  });
+});
+
+describe("how long the money lasts (F2)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  const basis = () =>
+    run(household([hold("MutualFunds", 30_000_000), hold("FD", 20_000_000)])).basis;
+
+  it("keeps money at the card's own monthly figure, in steady markets", () => {
+    const r = run(household([hold("MutualFunds", 30_000_000), hold("FD", 20_000_000)]));
+    expect(howLongItLasts(r.basis, r.monthlyAfterTax).steadyUntil).toBeNull();
+  });
+
+  it("never lasts longer by spending more, or after a bad start", () => {
+    const b = basis();
+    let previous = Infinity;
+    for (const spend of [0, 50_000, 100_000, 200_000, 400_000, 800_000, 2_000_000]) {
+      const r = howLongItLasts(b, spend);
+      const steady = r.steadyUntil ?? Infinity;
+      expect(steady).toBeLessThanOrEqual(previous);
+      expect(r.badStartUntil ?? Infinity).toBeLessThanOrEqual(steady);
+      previous = steady;
+    }
+  });
+
+  it("handles nothing and far too much", () => {
+    const b = basis();
+    expect(howLongItLasts(b, 0).badStartUntil).toBeNull();
+    expect(howLongItLasts(b, 100_000_000).steadyUntil).toBe(45);
+    expect(howLongItLasts(b, Number.NaN).steadyUntil).toBeNull();
+  });
+
+  it("runs out sooner when spending creeps above price rises", () => {
+    const h = household([hold("MutualFunds", 30_000_000)]);
+    const plain = run(h).basis;
+    const creeping = incomeIfYouStopToday(
+      h,
+      { ...DEFAULT_ASSUMPTIONS, expenseGrowthAboveInflationPercent: 3 },
+      CLOCK,
+    ).basis;
+    expect(creeping.realReturn(0)).toBeLessThan(plain.realReturn(0));
   });
 });

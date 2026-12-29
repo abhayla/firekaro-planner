@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** F4: monthly income after tax if work stopped today. */
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { incomeIfYouStopToday } from "@/lib/income-today";
+import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import { formatINRCompact } from "@/lib/formatters";
@@ -18,6 +18,20 @@ const result = computed(() =>
     fy: getCurrentFinancialYear(),
   }),
 );
+
+// F2: starts at today's spending until the person types their own.
+const typed = ref<string | null>(null);
+const spend = computed(() =>
+  typed.value == null ? Math.round(result.value.monthlySpendToday) : Number(typed.value) || 0,
+);
+const runway = computed(() => howLongItLasts(result.value.basis, spend.value));
+// Another household's spending replaces anything typed for the last one.
+watch(
+  () => `${result.value.monthlySpendToday}|${result.value.basis.money}`,
+  () => (typed.value = null),
+);
+const lasts = (age: number | null) =>
+  age == null ? `some is left at age ${result.value.lastsToAge}` : `it runs out at about age ${age}`;
 
 const list = (rows: [string, number][]) =>
   rows
@@ -71,6 +85,35 @@ const leftOut = computed(() =>
         {{ result.lastsToAge }}.
       </p>
     </template>
+    <div v-if="result.status === 'ok'" class="mt-3" data-testid="runway">
+      <v-text-field
+        :model-value="typed ?? String(spend)"
+        type="number"
+        min="0"
+        prefix="₹"
+        label="Monthly spending to try"
+        density="compact"
+        hide-details
+        data-testid="runway-spend"
+        @update:model-value="typed = String($event ?? '')"
+      />
+      <template v-if="spend > 0">
+        <p class="text-body-2 mt-2" data-testid="runway-steady">
+          Steady markets: {{ lasts(runway.steadyUntil) }}.
+        </p>
+        <p class="text-body-2" data-testid="runway-bad">
+          Bad first few years: {{ lasts(runway.badStartUntil) }}.
+        </p>
+      </template>
+      <p v-else class="text-body-2 mt-2">Enter a monthly spending figure.</p>
+      <p class="text-caption text-medium-emphasis">
+        Uses the same money as above, after keeping a medical buffer aside (smaller if you spend less){{
+          result.basis.contingency > 0 ? " and adding your family contingency to the spending" : ""
+        }}. In today's rupees, with spending rising with your household's prices and tax on what you
+        draw included. The bad start assumes shares fall 30% in the first year and nothing grows for
+        two more. An estimate.
+      </p>
+    </div>
     <p v-if="setAside" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
     <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
     <p class="text-caption text-medium-emphasis">

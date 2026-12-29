@@ -11,12 +11,38 @@ import type { Household, Investment } from "@/types/household";
 import { derive } from "@/lib/derive";
 import { ageFromDOB } from "@/lib/age";
 import { isAdultRole } from "@/types/household";
-import { saleTaxGrossUp, spendSupportedBy } from "@/lib/withdrawal-tax";
+import {
+  corpusFor,
+  saleTaxGrossUp,
+  spendSupportedBy,
+  taxOnDraw,
+  type WithdrawalTaxProfile,
+} from "@/lib/withdrawal-tax";
+import {
+  DECUMULATION_EARLY_SHOCK,
+  DECUMULATION_SHOCK_YEARS,
+  simulateDrawdown,
+} from "@/lib/decumulation";
+import { resolveHouseholdBasket } from "@/lib/assumption-math";
 
 export interface IncomeTodayClock {
   today: string;
   year: number;
   fy: string;
+}
+
+export interface RunwayBasis {
+  age: number;
+  planToAge: number;
+  money: number;
+  rate: number;
+  contingency: number;
+  healthcarePercent: number;
+  profile: WithdrawalTaxProfile;
+  /** Share of the money that falls with the share market. */
+  sharesShare: number;
+  /** Real return in year `y`, against the household's own price rise. */
+  realReturn: (year: number) => number;
 }
 
 export interface IncomeToday {
@@ -29,6 +55,10 @@ export interface IncomeToday {
   setAside: { loans: number; goals: number; emergency: number };
   /** The figure if the planned goals were given up; 0 when there are none. */
   monthlyWithoutGoals: number;
+  /** Today's monthly spending, the starting figure for `howLongItLasts`. */
+  monthlySpendToday: number;
+  /** What `howLongItLasts` runs on: the same money, tax and returns as the figure above. */
+  basis: RunwayBasis;
   /** Held but not counted. */
   leftOut: {
     property: number;
@@ -126,7 +156,28 @@ export function incomeIfYouStopToday(
     }) / 12;
   const monthly = monthlyFrom(money);
 
+  const SHARE_TYPES = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
+  // The kernel's real return is against general prices; spending here rises with the household's.
+  const priceGap =
+    (1 + assumptions.inflation) / (1 + resolveHouseholdBasket(assumptions));
+  const basis: RunwayBasis = {
+    age,
+    planToAge: k.planToAge,
+    money,
+    rate: k.effectiveSWR,
+    contingency,
+    healthcarePercent: k.healthcareReservationPercent,
+    profile: k.taxProfile,
+    sharesShare: held > 0 ? sum(drawable.filter((i) => SHARE_TYPES.has(i.type))) / held : 0,
+    realReturn: (year) => {
+      const s = k.realReturnSchedule;
+      return (1 + (typeof s === "function" ? s(year) : s)) * priceGap - 1;
+    },
+  };
+
   return {
+    monthlySpendToday: actual.annualExpensesToday / 12,
+    basis,
     status:
       k.planToAge <= age
         ? "past-plan"
@@ -143,3 +194,45 @@ export function incomeIfYouStopToday(
     leftOut,
   };
 }
+
+export interface Runway {
+  /** Age the money runs out, or null when it lasts to the plan-to age. */
+  steadyUntil: number | null;
+  badStartUntil: number | null;
+}
+
+/** F2: how long the money lasts if this much is spent each month, in today's rupees. */
+export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway {
+  const spend = Math.max(0, Number.isFinite(monthlySpend) ? monthlySpend : 0) * 12;
+  const { money, profile } = basis;
+  const years = Math.max(0, Math.round(basis.planToAge - basis.age));
+
+  // The medical buffer is held back as the card above holds it, and never more than its share.
+  const share = basis.healthcarePercent / (1 + basis.healthcarePercent);
+  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, profile));
+  const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
+
+  // The draw pays the spending, the family buffer and its own tax, worked out on the full money.
+  const need = spend * (1 + basis.contingency);
+  let draw = need;
+  for (let i = 0; i < 30; i++) {
+    draw = need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile)));
+  }
+
+  const until = (returnFor: (year: number) => number): number | null => {
+    if (!(draw > 0)) return null;
+    const { depletionYear } = simulateDrawdown(pot, draw, years, returnFor);
+    return depletionYear == null ? null : basis.age + depletionYear;
+  };
+  const fall = DECUMULATION_EARLY_SHOCK * basis.sharesShare;
+  const steadyUntil = until(basis.realReturn);
+  const badStartUntil = until((y) =>
+    y === 0
+      ? Math.min(-fall, basis.realReturn(y))
+      : y < DECUMULATION_SHOCK_YEARS
+        ? Math.min(0, basis.realReturn(y))
+        : basis.realReturn(y),
+  );
+  return { steadyUntil, badStartUntil };
+}
+
