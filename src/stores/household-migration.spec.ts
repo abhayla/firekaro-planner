@@ -78,7 +78,7 @@ describe("migration FIRE byte-identical lock (gh #67)", () => {
     // The migration preserves the earner set + every projection input, so the headline is identical.
     expect(kMigrated.fireNumber).toBe(kNative.fireNumber);
     expect(kMigrated.yearsToRegular).toBe(kNative.yearsToRegular);
-    expect(kMigrated.planToAge).toBe(95); // the non-earning spouse's longevity drives the horizon
+    expect(kMigrated.planToAge).toBe(97); // the non-earning spouse, 2 years younger, drives the horizon
     expect(kMigrated.lensedEarners.length).toBe(1); // only the salaried adult derives as an earner
   });
 });

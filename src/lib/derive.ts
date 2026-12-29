@@ -326,10 +326,16 @@ function deriveWithNpsExit(
     // gh #34: the household plan horizon must cover the LONGEST-LIVED adult — including a
     // non-earning (homemaker) spouse, who has no income but whose longevity still has to be
     // funded. Keying off earners[0] alone under-provisioned a surviving non-earning spouse.
+    // Issue 260: each adult's end age is restated as the main earner's age in that same year, so a
+    // younger spouse lengthens the horizon by the age gap as well.
+    const anchorNow = anchorAgeFor(false);
     const adultPlanTos = members
       .filter((m) => isAdultRole(m.role))
-      .map((m) => m.planToAge)
-      .filter((p): p is number => typeof p === "number" && p > 0);
+      .flatMap((m) => {
+        if (!(typeof m.planToAge === "number" && m.planToAge > 0)) return [];
+        const age = ageFromDOB(m.dateOfBirth, pinnedAsOf);
+        return [age > 0 && anchorNow > 0 ? m.planToAge - age + anchorNow : m.planToAge];
+      });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;
   }
 
