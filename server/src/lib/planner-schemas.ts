@@ -77,6 +77,7 @@ export const uiBodySchema = z.object({
   // #44 — the counters' random browser ID. Declared so strip mode keeps it: without it a signed-in
   // visitor got a new ID on every load and was counted as a new visitor each time.
   anonId: z.string().max(64).optional(),
+  taxNote: z.enum(["show", "dismissed"]).optional(),
 });
 
 export const expenseSnapshotSchema = z.object({
@@ -88,6 +89,7 @@ export const expenseSnapshotSchema = z.object({
   fireTargetYear: z.number().optional(),
   fireNumber: z.number().optional(),
   netWorth: z.number().optional(),
+  method: z.string().max(32).optional(),
 });
 export const expenseHistoryBodySchema = z.array(expenseSnapshotSchema);
 

@@ -137,7 +137,8 @@ const presentation = computed(() => {
         <span class="text-body-2 text-medium-emphasis">
           We stress your plan against a 30% market drop in your first three retirement years — the order
           of returns, not just the average, decides whether an early crash plus withdrawals depletes the
-          corpus. We never assume a smooth average, which can't fail.
+          corpus. The withdrawal tested is before tax. We never assume a smooth average, which can't
+          fail.
         </span>
       </div>
     </template>

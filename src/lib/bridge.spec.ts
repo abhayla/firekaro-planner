@@ -773,7 +773,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.corpusOnlyFireAge).toBe(59);
     expect(b.unlockTimeline).toHaveLength(1);
     expect(b.unlockTimeline[0]?.age).toBe(60);
-    expect(b.reachableCorpus).toBe(3_799_513);
+    // ADR-0009 (2026-12-29): 37,99,513 -> 35,02,370. The target is bigger with tax in it.
+    expect(b.reachableCorpus).toBe(3_502_370);
     expect(b.lockedCorpus).toBeCloseTo(18_847_205, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -796,7 +797,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(3_213_378.04, 0);
+    expect(margin).toBeCloseTo(2_916_235.04, 0); // ADR-0009: was 32,13,378.04
   });
 });
 
@@ -984,9 +985,10 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     sharmas: { propertyLabel: null, saleAge: null },
     // #87: per-assessee household tax (₹19,99,140 → ₹13,57,200) moves the Mehtas golden-master
     // fireAge 50.83 → 50.08, so the corpus-only retirement age is 50 and the sale lands at 50 + 3.
-    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 53 },
+    // ADR-0009 (2026-12-29): the corpus is adequate later with tax on withdrawals: 53 -> 55, 69 -> 72.
+    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
     iyers: { propertyLabel: null, saleAge: null },
-    mauryas: { propertyLabel: "2BHK (let out)", saleAge: 69 },
+    mauryas: { propertyLabel: "2BHK (let out)", saleAge: 72 },
     ravi: { propertyLabel: null, saleAge: null },
   };
 

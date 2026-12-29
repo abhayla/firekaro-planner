@@ -23,18 +23,25 @@ import { expenseOwnerMatches, EXPENSE_OWNER_HOUSEHOLD } from "@/lib/expense-attr
 import { computeIndividualFire } from "@/lib/individual-fire";
 import type { Assumptions } from "@/types/assumptions";
 import {
-  calculateFIRENumber,
-  calculateFIREVariants,
   calculateSavingsRate,
   calculateYearsToTarget,
   projectCorpus,
   findCrossovers,
-  calculateFamilyLayerCorpus,
   calculateFireTarget,
   type TargetSchedule,
 } from "@/lib/fire-math";
 import { derivedFamilyLayer, plannedGoalInflationBucket } from "@/lib/derived-records";
 import { marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
+import { JOINT_DEDUCTION_OWNER, jointShareFor } from "@/lib/tax-deductions";
+import {
+  corpusFor,
+  drawFor,
+  profileMoney,
+  saleTaxGrossUp,
+  withdrawalBucket,
+  type RetirementHolding,
+  type WithdrawalTaxProfile,
+} from "@/lib/withdrawal-tax";
 import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
 import { netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { ageFromDOB } from "@/lib/age";
@@ -965,13 +972,11 @@ function deriveWithNpsExit(
     householdMarginalRate,
   );
   const npsRetirementAge = npsYears > 0 ? anchorAge + npsYears : targetRetirementAge;
+  // ADR-0009: the pension is netted BEFORE tax; its tax is part of the draw the corpus must give.
   const npsAnnuityIncome = Math.round(
-    (npsAnnuityLevel / (1 + npsInflation) ** npsYears) *
+    (npsSplit.annuityIncomeAnnual / (1 + npsInflation) ** npsYears) *
       levelPensionRealFactor(npsInflation, planToAge - npsRetirementAge),
   );
-  // #176: the SWR base is the RETIREMENT bill, not today's — a terminating EMI is accumulation
-  // spending, never something the corpus perpetually funds.
-  const netAnnualExpenses = Math.max(0, retirementAnnualExpensesToday - npsAnnuityIncome);
   // Corpus available for withdrawal excludes the locked annuitised portion, and the
   // tax on any NPS lump above the 60% exemption.
   const fireWithdrawableCorpus = Math.max(
@@ -979,7 +984,67 @@ function deriveWithNpsExit(
     totalCorpus - npsAnnuityCorpus - Math.round(npsTodayValue * npsShare(npsTax)),
   );
 
-  const baseFireNumber = calculateFIRENumber(netAnnualExpenses, effectiveSWR, anchorAge);
+  // ADR-0009 — tax on living off the corpus. The holdings as they will stand when work stops.
+  const yearsToStop = Math.max(0, targetRetirementAge - anchorAge);
+  const adultIds = members.filter((m) => isAdultRole(m.role)).map((m) => m.id);
+  const anchorOwnerId = householdEarners[0]?.id ?? adultIds[0] ?? "self";
+  // #87: a non-earning adult's money is taxed on an earner's return.
+  const taxpayerFor = (id: string): string =>
+    adultIds.includes(id) && (householdEarners.length === 0 || householdEarners.some((e) => e.id === id))
+      ? id
+      : anchorOwnerId;
+  const retirementHoldings: RetirementHolding[] = fireCorpusInvestments.map((inv) => {
+    const annualReturn = expectedReturn(inv, assumptions);
+    let value = inv.value;
+    for (let y = 0; y < yearsToStop; y++) {
+      value = value * (1 + annualReturn) + (inv.monthlyContribution ?? 0) * 12;
+    }
+    // Only the NPS lump stays in the corpus, and it is reinvested.
+    if (inv.type === "NPS") value *= npsShare(npsSplit.totalCorpus - npsSplit.annuityCorpus - npsTax);
+    const owners =
+      inv.ownerId === JOINT_DEDUCTION_OWNER
+        ? adultIds.map((id) => ({
+            id: taxpayerFor(id),
+            share: jointShareFor(household, id, assumptions.householdSplitPercent ?? 50),
+          }))
+        : [{ id: taxpayerFor(inv.ownerId), share: 1 }];
+    return {
+      bucket: withdrawalBucket(inv),
+      value,
+      lockedTo60: inv.type === "PPF" || inv.type === "EPF_VPF" || inv.type === "NPS",
+      owners,
+    };
+  });
+  const rentTaxable = householdOtherIncome
+    .filter((o) => o.type === "Rental" && !o.isTaxExempt)
+    .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }), 0);
+  const epsTaxable = householdEarners.reduce(
+    (s, m) => s + (deriveEpsPensionForMember(m, pinnedAsOf, yearsToStop)?.annualPension ?? 0),
+    0,
+  );
+  const glideShift =
+    glide?.enabled && glide.startEquityPercent > 0
+      ? Math.max(0, 1 - glide.endEquityPercent / glide.startEquityPercent)
+      : 0;
+  const taxProfile: WithdrawalTaxProfile = {
+    ...profileMoney({
+      holdings: retirementHoldings,
+      retirementAge: targetRetirementAge,
+      equityShiftedToDeposits: glideShift,
+    }),
+    pensionAnnual: npsAnnuityIncome,
+    otherTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
+    depositReturn: assumptions.debtReturn,
+    fy: lens.currentFY,
+  };
+  /**
+   * Corpus needed for `spending` a year, in today's rupees. Tax limits are assumed to rise with
+   * prices (ADR-0009), so the answer scales with the household basket like the spending does.
+   */
+  const corpusNeeded = (spending: number, profile: WithdrawalTaxProfile = taxProfile) =>
+    corpusFor(spending, effectiveSWR, profile);
+
+  const baseFireNumber = corpusNeeded(retirementAnnualExpensesToday);
 
   // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
   // (general/education/marriage/medical/undefined kind) enters the lump — not just
@@ -993,20 +1058,24 @@ function deriveWithNpsExit(
   const extendedContingencyAnnual = familyLayer.extendedContingency
     ? familyLayer.extendedContingency.amount * 12
     : 0;
-  const familyLayerCorpus = calculateFamilyLayerCorpus({
-    plannedGoalsLumpToday,
-    extendedContingencyAnnual,
-    swr: effectiveSWR,
-  });
+  // Selling to pay for a goal is taxed too, and the contingency is part of the taxed spending.
+  const goalGrossUp = saleTaxGrossUp(taxProfile.mixes[taxProfile.mixes.length - 1]!);
+  const perpetualToday = corpusNeeded(retirementAnnualExpensesToday + extendedContingencyAnnual);
   // ADR-0006 Phase 1c — the two HALVES of the family layer drift differently, so they are kept
   // apart here (their sum is `familyLayerCorpus` by construction — same clamps, same order as
   // `calculateFamilyLayerCorpus`). The extended-family contingency is a PERPETUAL expense
   // capitalised at SWR, so it rises with the household basket like the base. The planned goals are
   // DATED lumps, so each one rises at its OWN bucket rate and stops on its due year (below).
-  const extendedContingencyCorpusToday = Math.max(
-    0,
-    effectiveSWR > 0 ? extendedContingencyAnnual / effectiveSWR : 0,
-  );
+  const extendedContingencyCorpusToday = Number.isFinite(perpetualToday)
+    ? Math.max(0, perpetualToday - baseFireNumber)
+    : 0;
+  const familyLayerCorpus =
+    Math.max(0, plannedGoalsLumpToday) * goalGrossUp + extendedContingencyCorpusToday;
+  const withdrawalTaxAnnual = drawFor(
+    retirementAnnualExpensesToday + extendedContingencyAnnual,
+    effectiveSWR,
+    taxProfile,
+  ).tax;
 
   // Healthcare corpus reservation (A10.5).
   const healthcareReservationPercent = household.healthcareCorpusReservationPercent ?? 0.2;
@@ -1033,10 +1102,18 @@ function deriveWithNpsExit(
 
   // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
   // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
-  const variants = calculateFIREVariants(annualExpensesToday, effectiveSWR, {
-    lean: assumptions.leanMultiplier,
-    fat: assumptions.fatMultiplier,
-  });
+  // Lean and Fat are other spending levels, so their tax is worked out on their own figures. They
+  // do not net the pension, which only fills slabs here.
+  const variantProfile: WithdrawalTaxProfile = {
+    ...taxProfile,
+    pensionAnnual: 0,
+    otherTaxableAnnual: taxProfile.otherTaxableAnnual + taxProfile.pensionAnnual,
+  };
+  const variants = {
+    leanFIRE: corpusNeeded(annualExpensesToday * assumptions.leanMultiplier, variantProfile),
+    regularFIRE: corpusNeeded(annualExpensesToday, variantProfile),
+    fatFIRE: corpusNeeded(annualExpensesToday * assumptions.fatMultiplier, variantProfile),
+  };
 
   // ===== ADR-0006 — ONE FRAME (supersedes the #20 "collapse both sides to CPI" decision) =====
   //
@@ -1326,7 +1403,7 @@ function deriveWithNpsExit(
   const regularTargetSchedule: TargetSchedule = (t: number) =>
     perpetualTargetToday * basketFactor(t) +
     healthcareReservationNominalAt(t) +
-    plannedGoalsNominalAt(t);
+    plannedGoalsNominalAt(t) * goalGrossUp;
   /**
    * The same target split into the three components the QN-4 explainer narrates, in TODAY's rupees
    * at year `t` (nominal ÷ CPI^t). They sum to `total` exactly — "the steps add up" is an e2e
@@ -1337,7 +1414,8 @@ function deriveWithNpsExit(
     const basket = basketFactor(Math.max(0, t)) / deflator;
     const base = baseFireNumber * basket;
     const healthcareReservationReal = healthcareReservationNominalAt(Math.max(0, t)) / deflator;
-    const plannedGoals = extendedContingencyCorpusToday * basket + plannedGoalsNominalAt(t) / deflator;
+    const plannedGoals =
+      extendedContingencyCorpusToday * basket + (plannedGoalsNominalAt(t) * goalGrossUp) / deflator;
     return {
       base,
       plannedGoals,
@@ -1501,11 +1579,11 @@ function deriveWithNpsExit(
       anchorAge,
       planToAge,
       // #17 cross-leg "annuity-once" CONTRACT: this MUST be GROSS annualExpensesToday,
-      // NOT netAnnualExpenses. The NPS annuity is credited to the bridge exactly once —
+      // NOT the spending net of pension. The NPS annuity is credited to the bridge exactly once —
       // via the NPS holding's own income stream inside computeBridgeCoverage. Feeding net
       // (gross − annuity) here would subtract the annuity a SECOND time → optimistic
       // over-coverage (the bridge looks more covered than it is → retire-too-early, a
-      // Tier-0 honesty error). The adequacy leg separately uses netAnnualExpenses for the
+      // Tier-0 honesty error). The adequacy leg separately nets the pension off for the
       // FIRE number — locked by derive.spec's "annuity-once" magnitude test.
       //
       // #176 follow-up (deliberately deferred, see gh good-to-have issue): the bridge runway
@@ -1522,8 +1600,7 @@ function deriveWithNpsExit(
       // is bridge spending, and folding either in would inflate the retiree's grocery bill at
       // education or medical inflation.
       annualExpensesAt: (t: number) =>
-        annualExpensesToday *
-        (baseFireNumber > 0 ? regularTargetComponentsRealAt(t).base / baseFireNumber : 1),
+        annualExpensesToday * (basketFactor(t) / Math.pow(1 + generalInflation, Math.max(0, t))),
       income: {
         rentalAnnualPostTax: Math.round(rentalAnnualPostTax),
         // EPS pension is fully taxable (no Sec 24a) — postTax() taxes the full gross, correct here.
@@ -1649,6 +1726,8 @@ function deriveWithNpsExit(
     // ADR-0006 Phase 1c: and its per-year COMPONENT curve, so the chart's target line kinks
     // where the goal legs stop rising instead of riding one basket rate forever.
     regularTargetSchedule,
+    leanTargetSchedule: toNominalTarget(variants.leanFIRE),
+    fatTargetSchedule: toNominalTarget(variants.fatFIRE),
     // #176 follow-up (deliberately deferred, see gh good-to-have issue): the chart's Lean/Fat
     // target lines still use the accumulation total, unchanged by #176's fix (kept narrow).
     annualExpensesToday: annualExpensesToday,
@@ -1710,6 +1789,7 @@ function deriveWithNpsExit(
           householdScope.realMonthlySurplusAt(t, householdScope.conservativePaths),
         householdAnnualSavings: householdScope.annualSavings,
         householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
+        taxProfile,
       }),
     )
     .filter((r): r is NonNullable<ReturnType<typeof computeIndividualFire>> => r != null);
@@ -1752,6 +1832,8 @@ function deriveWithNpsExit(
     planToAge,
     fireNumber,
     baseFireNumber,
+    withdrawalTaxAnnual,
+    taxProfile,
     familyLayer,
     familyLayerCorpus,
     healthcareReservation,

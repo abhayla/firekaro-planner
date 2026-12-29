@@ -6,7 +6,7 @@
 import { DEFAULT_ASSUMPTIONS as A } from "@/types/assumptions";
 import { SWR_HORIZON_TABLE } from "@/lib/fire-math";
 import { resolveHouseholdInflation } from "@/lib/assumption-math";
-import { ASSUMED_GAIN_FRACTION } from "@/lib/liquidation-tax";
+import { WITHDRAWAL_GAIN_FRACTION } from "@/lib/withdrawal-tax";
 import { LTCG_LISTED_EXEMPTION, LTCG_LISTED_RATE } from "@/lib/esop-tax";
 import { DECUMULATION_EARLY_SHOCK, DECUMULATION_SHOCK_YEARS } from "@/lib/decumulation";
 import {
@@ -85,7 +85,7 @@ export const SLAB_TAX: SourceRow = {
 
 export const GAIN_SHARE: SourceRow = {
   what: "Share of each equity sale that is taxable gain",
-  value: pct(ASSUMED_GAIN_FRACTION),
+  value: pct(WITHDRAWAL_GAIN_FRACTION),
   source: `${OURS}. Assumes investments held for many years`,
   date: "In the planner on 24 Dec 2026",
 };

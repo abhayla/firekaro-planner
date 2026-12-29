@@ -144,6 +144,7 @@ export function useAcceleration() {
       monthlyExpenses: trimmableMonthlyExpenses(h.data.expenses),
       realisticExpenseTrimPct: PLAN_TRIM_FRACTION,
       swr: fire.effectiveSWR.value,
+      taxProfile: fire.taxProfile.value,
       currentEquityPct: currentEquityPct.value,
       maxEquityPct: DEFAULT_MAX_EQUITY_PCT,
       nominalReturnPerEquityPoint,

@@ -38,6 +38,7 @@ const plannedGoalsLumpToday = computed(() =>
 const input = computed<ExplainerInput>(() => ({
   // NET of post-tax NPS annuity income — the base the kernel actually capitalises.
   annualExpensesToday: req.value.netAnnualExpensesReal,
+  withdrawalTaxAnnual: req.value.withdrawalTaxAnnualReal,
   baseCorpus: req.value.needBaseReal,
   swrUsed: req.value.swrUsed,
   targetAge: fire.heroTargetAge.value,

@@ -172,7 +172,9 @@ export const SO_FAR_PLACEHOLDER = "Answer a few more and your number appears her
 
 /** Everything QN-4's explainers need. Every field is a LIVE derive()/solver output. */
 export interface ExplainerInput {
+  /** The yearly draw behind `baseCorpus`: spending after pension, plus `withdrawalTaxAnnual`. */
   annualExpensesToday: number;
+  withdrawalTaxAnnual?: number;
   swrUsed: number;
   targetAge: number;
   planToAge: number;
@@ -221,8 +223,8 @@ export function whySoBigBullets(input: ExplainerInput): string[] {
     "Healthcare and help cost more with age — and rise faster than everything else. We inflate the " +
       "medical slice of your spending at 9% a year (CPI-Health plus a private-tariff margin), and on " +
       "top of that set aside an extra 20% of the corpus purely for medical shocks no premium pays.",
-    "Taxes don't retire. Withdrawals get taxed, so we hold the safe withdrawal rate well below the American 4% " +
-      "to leave room for it.",
+    "Taxes don't retire. Withdrawals get taxed, so your number is big enough to pay that tax as well as " +
+      "your spending.",
     "Every withdrawal restarts the clock. Pulling money out for a wedding or a house every few years quietly kills the compounding you were counting on.",
     `Every generation under-estimates by 4–6×. In 2006, people spending ₹30,000 a month said "₹1 Cr is enough"; the honest number was ₹4–6 Cr.${guessEcho}`,
   ];
@@ -238,11 +240,14 @@ export function whySoBigBullets(input: ExplainerInput): string[] {
  */
 export function howWeGotThis(input: ExplainerInput): string[] {
   const drawdown = Math.max(0, Math.round(input.planToAge - input.targetAge));
+  // The corpus covers the spending AND the tax on drawing it (ADR-0009).
+  const tax = input.withdrawalTaxAnnual ?? 0;
+  const taxClause = tax >= 1000 ? `, plus about ${formatINRCompact(tax)} a year of tax on those withdrawals` : "";
   return [
-    `You spend ${formatINRCompact(input.annualExpensesToday)} a year today. To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
+    `You spend ${formatINRCompact(input.annualExpensesToday - tax)} a year today. To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
       input.swrUsed,
       2,
-    )} of the corpus, which needs ${formatINRCompact(input.baseCorpus)}.`,
+    )} of the corpus${taxClause}, which needs ${formatINRCompact(input.baseCorpus)}.`,
     `Plus your one-off goals in today's money — education, post-grad, weddings, any big purchase — ${formatINRCompact(
       input.plannedGoalsLumpToday,
     )}. With the buffer we keep for extended family, that layer adds ${formatINRCompact(

@@ -43,6 +43,7 @@
  * and `paceFireAge` is `null` when the current pace never reaches the number within the horizon.
  * No field is ever NaN.
  */
+import { drawFor } from "./withdrawal-tax";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -80,6 +81,12 @@ export const PRESCRIPTION_GROWTH_SENTENCE =
   "This is what you start with — it rises with your income (~2%/yr real), so later years ask for more.";
 
 export const REQUIRED_CONTRIBUTION_TOLERANCE = 100;
+/** Fraction of the yearly draw behind the base corpus that goes in tax. */
+function baseTaxShare(k: ReturnType<typeof derive>): number {
+  const { draw, tax } = drawFor(k.retirementAnnualExpensesToday, k.effectiveSWR, k.taxProfile);
+  return draw > 0 && Number.isFinite(draw) ? tax / draw : 0;
+}
+
 /** Hard iteration cap — bisection over the bracket converges long before this. */
 export const REQUIRED_CONTRIBUTION_MAX_ITERATIONS = 60;
 
@@ -149,6 +156,8 @@ export interface RequiredContributionResult {
    * (blind verification finding 3).
    */
   netAnnualExpensesReal: number;
+  /** The part of `netAnnualExpensesReal` that is tax on the withdrawals. */
+  withdrawalTaxAnnualReal: number;
   /**
    * gh #218 round 2 — the INVESTABLE CEILING the solver itself used, ₹/month in today's money:
    * `cash take-home + PF/12 − livingFloor`. Exported because every "can they actually afford
@@ -215,6 +224,7 @@ export function requiredMonthlyContributionFor(
       needPlannedGoalsReal: 0,
       needHealthcareReservationReal: 0,
       netAnnualExpensesReal: 0,
+      withdrawalTaxAnnualReal: 0,
       feasibleMonthlyCeilingReal: 0,
     };
   }
@@ -484,9 +494,22 @@ export function requiredMonthlyContributionFor(
       0,
       Math.round(safe(atTargetComponents.healthcareReservation)),
     ),
+    // The draw the base corpus pays for: spending after pension, PLUS the tax on drawing it.
     netAnnualExpensesReal: Math.max(
       0,
       Math.round(safe(atTargetComponents.base * safe(atTarget.effectiveSWR, 0.035))),
+    ),
+    // The tax share of that draw, at the same date. The base grows with the spending basket, so the
+    // share worked out in today's rupees is applied to it (ADR-0009).
+    withdrawalTaxAnnualReal: Math.max(
+      0,
+      Math.round(
+        safe(
+          atTargetComponents.base *
+            safe(atTarget.effectiveSWR, 0.035) *
+            baseTaxShare(atTarget),
+        ),
+      ),
     ),
     // gh #218 round 2 — the very `hi` the bisection used, so a consumer's affordability check and
     // the prescription share one basis (see the interface doc).

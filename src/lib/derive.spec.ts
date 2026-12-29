@@ -5,6 +5,7 @@
  * (useFireDerive) and the kernel agree byte-for-byte on the Sharmas headline —
  * the behaviour lock for the extraction.
  */
+import { corpusFor, saleTaxGrossUp } from "@/lib/withdrawal-tax";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
@@ -723,10 +724,12 @@ describe("derive() — pure kernel", () => {
     // lines excluded), not the accumulation total — reconstruct from the same base the kernel
     // exposes as `retirementAnnualExpensesToday`, or this lock would false-fail on any seed with
     // an EMI/lease that ends before retirement (the Sharmas' home loan does).
-    const expectedBase = calculateFIRENumber(
-      withNps.retirementAnnualExpensesToday - withNps.npsAnnuityIncome,
+    // ADR-0009: the pension is netted gross, and the tax on it is part of what the corpus pays.
+    expect(withNps.taxProfile.pensionAnnual).toBe(withNps.npsAnnuityIncome);
+    const expectedBase = corpusFor(
+      withNps.retirementAnnualExpensesToday,
       withNps.effectiveSWR,
-      withNps.anchorAge,
+      withNps.taxProfile,
     );
     expect(withNps.baseFireNumber).toBe(expectedBase);
     // The drop vs no-NPS is one annuity PV, never two (a second offset would drop further).
@@ -912,7 +915,12 @@ describe("derive() — pure kernel", () => {
     // gross. This is the lock that would FAIL if derive regressed to the old
     // optimistic gross-annuity offset.
     // Then restated at its average purchasing power over retirement: it is level in rupees.
-    expect(k.npsAnnuityIncome).toBeLessThan(postTaxAnnuityIncome(gross, k.householdMarginalRate));
+    // ADR-0009: the pension is netted before tax, and its tax is charged inside the draw, so the
+    // corpus must still pay out more than spending minus the pension.
+    expect(k.taxProfile.pensionAnnual).toBe(k.npsAnnuityIncome);
+    expect(k.baseFireNumber * k.effectiveSWR).toBeGreaterThan(
+      k.retirementAnnualExpensesToday - k.npsAnnuityIncome,
+    );
     expect(k.npsAnnuityIncome).toBeGreaterThan(0);
     expect(k.npsAnnuityIncome).toBeLessThan(gross);
   });
@@ -1020,8 +1028,12 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // LATER, `fireNumber` again unchanged. The EPF auto-flow now uses basic = 50% of CTC (was a local
     // 40%), so both EPF rows rise 25% (Rs 4,12,800 -> Rs 5,16,000/yr). The savings residual is the
     // same, but more of it now sits in the EPF row's lower return - the conservative direction.
-    expect(k.yearsToRegular).toBeCloseTo(19.3333, 2);
-    expect(Math.round(k.fireNumber)).toBe(87_100_788);
+    //
+    // RE-ANCHORED 2026-12-29 (ADR-0009, tax on withdrawals in the FIRE number): 19.3333y -> 20.25y,
+    // FIRE eleven months LATER. The corpus must now pay the tax on what is drawn and on selling for
+    // goals, on top of the spending: fireNumber Rs 8,71,00,788 -> Rs 9,37,25,832 (+7.6%).
+    expect(k.yearsToRegular).toBeCloseTo(20.25, 2);
+    expect(Math.round(k.fireNumber)).toBe(93_725_832);
   });
 });
 
@@ -1121,7 +1133,7 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
     const after = derive(h.data, a.values, lens);
 
     // The lump is a one-shot addition to the family-layer corpus — not divided by SWR.
-    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(10_000_000, 0);
+    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(10_000_000 * saleTaxGrossUp(after.taxProfile.mixes.at(-1)!), 0);
     expect(after.fireNumber).toBeGreaterThan(before.fireNumber);
     expect(after.corpusOnlyYearsToRegular).toBeGreaterThan(before.corpusOnlyYearsToRegular);
     expect(after.yearsToRegular).toBeGreaterThan(before.yearsToRegular);
@@ -1173,7 +1185,7 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
     });
 
     const after = derive(h.data, a.values, lens);
-    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(3_000_000, 0);
+    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(3_000_000 * saleTaxGrossUp(after.taxProfile.mixes.at(-1)!), 0);
     expect(after.fireNumber).toBeGreaterThan(before.fireNumber);
   });
 });
@@ -1277,7 +1289,10 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
       // The EMI clears at 45, five years before the age-50 retirement the plan funds.
       expect(ends.fireNumber).toBeLessThan(forever.fireNumber);
       // Magnitude: the base leg must drop by almost exactly the capitalised annual EMI.
-      const expectedBaseDrop = (100_000 * 12) / ends.effectiveSWR;
+      // ADR-0009: both bases include the tax on drawing them.
+      const expectedBaseDrop =
+        corpusFor(forever.retirementAnnualExpensesToday, forever.effectiveSWR, forever.taxProfile) -
+        corpusFor(forever.retirementAnnualExpensesToday - 100_000 * 12, ends.effectiveSWR, ends.taxProfile);
       expect(forever.baseFireNumber - ends.baseFireNumber).toBeCloseTo(expectedBaseDrop, -2);
     });
 
@@ -1319,7 +1334,7 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
       // ₹60k lump + ₹1 L EMI = ₹1.6 L/mo, and with no endYear the retirement base still
       // capitalises the WHOLE bill — the pre-fix behaviour, preserved exactly for these lines.
       expect(k.annualExpensesToday).toBe(160_000 * 12);
-      expect(k.baseFireNumber).toBeCloseTo((160_000 * 12) / k.effectiveSWR, -2);
+      expect(k.baseFireNumber).toBeCloseTo(corpusFor(160_000 * 12, k.effectiveSWR, k.taxProfile), -2);
     });
   });
 

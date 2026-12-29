@@ -5,7 +5,6 @@ import {
   isItEnough,
   monthlyWithdrawal,
   testRate,
-  yearlyWithdrawalTax,
   type Clock,
   type Savings,
   inputProblem,
@@ -21,9 +20,14 @@ describe("is it enough", () => {
   it("uses the planner's safe rate and buffers, and the parts add up", () => {
     const r = isItEnough(base, input, clock);
     expect(r.safeRate).toBe(0.0325); // 45-year horizon
-    expect(r.parts.spending).toBeCloseTo((70_000 * 12) / 0.0325, 0);
+    // ADR-0009: the spending part covers the tax on drawing it, so it is above spending ÷ rate.
+    expect(r.parts.spending).toBeGreaterThan((70_000 * 12) / 0.0325);
+    expect(r.parts.spending).toBeLessThan(((70_000 * 12) / 0.0325) * 1.3);
     expect(r.parts.spending + r.parts.familyBuffer + r.parts.medicalBuffer).toBeCloseTo(r.need, 0);
-    expect(r.need / r.parts.spending).toBeCloseTo(1.275, 3);
+    expect(r.parts.medicalBuffer).toBeCloseTo(r.parts.spending * 0.2, 0);
+    // The family buffer is 7.5% more spending, plus the slightly higher tax on it.
+    expect(r.need / r.parts.spending).toBeGreaterThanOrEqual(1.275);
+    expect(r.need / r.parts.spending).toBeLessThan(1.3);
     expect(r.have).toBe(4e7);
     expect(r.verdict).toBe("enough");
   });
@@ -56,14 +60,12 @@ describe("is it enough", () => {
     expect(r.verdict).toBe("enough");
   });
 
-  it("does not say yes when tax leaves less than the spending", () => {
-    const r = isItEnough(
-      base,
-      { age: 40, planToAge: 90, monthlySpend: 100_000, savings: { equity: 0, deposits: 5.2e7, locked: 0 } },
-      clock,
+  it("asks more of a deposit holder, because the interest is taxed", () => {
+    const need = (savings: { equity: number; deposits: number; locked: number }) =>
+      isItEnough(base, { age: 40, planToAge: 90, monthlySpend: 100_000, savings }, clock).need;
+    expect(need({ equity: 0, deposits: 5.2e7, locked: 0 })).toBeGreaterThan(
+      need({ equity: 5.2e7, deposits: 0, locked: 0 }),
     );
-    expect(r.have).toBeGreaterThan(r.need);
-    expect(r.verdict).toBe("short-after-tax");
   });
 
   it("refuses impossible inputs instead of altering them", () => {
@@ -79,36 +81,13 @@ describe("is it enough", () => {
   });
 });
 
-describe("yearly withdrawal tax (new regime, FY 2026-27)", () => {
-  it("is nil while the gain fits inside the basic exemption plus ₹1.25L", () => {
-    // sale 7.5L → gain 5.25L = 4L + 1.25L
-    expect(yearlyWithdrawalTax(750_000, 0).total).toBe(0);
-  });
-
-  it("taxes the gain above that at 12.5% plus cess", () => {
-    // gain 14L − 4L − 1.25L = 8.75L
-    expect(yearlyWithdrawalTax(2_000_000, 0).total).toBe(Math.round(875_000 * 0.125 * 1.04));
-  });
-
-  it("keeps the rebate on interest up to ₹12L when there is no sale", () => {
-    expect(yearlyWithdrawalTax(0, 1_100_000).total).toBe(0);
-  });
-
-  it("loses the rebate when interest plus gain passes ₹12L", () => {
-    // interest 8L → slab tax 20k; gain 7L → (7L − 1.25L) × 12.5%
-    const t = yearlyWithdrawalTax(1_000_000, 800_000);
-    expect(t.interest).toBe(Math.round(20_000 * 1.04));
-    expect(t.equity).toBe(Math.round(575_000 * 0.125 * 1.04));
-  });
-});
-
 describe("monthly withdrawal", () => {
   const r = monthlyWithdrawal(base, { retireAge: 45, planToAge: 90, savings: liquid }, clock);
 
   it("is the exact inverse of page 1", () => {
     const back = isItEnough(
       base,
-      { age: 45, planToAge: 90, monthlySpend: r.monthlyBeforeTax, savings: liquid },
+      { age: 45, planToAge: 90, monthlySpend: r.monthlyAfterTax, savings: liquid },
       clock,
     );
     expect(Math.abs(back.need - 4e7)).toBeLessThan(500); // rupee rounding inside the kernel

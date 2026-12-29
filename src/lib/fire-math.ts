@@ -3,10 +3,8 @@
 
 import { floorCeilingWithdrawal, type FloorCeilingWithdrawalConfig } from "@/lib/withdrawal-strategy";
 
-// India SWR — deliberately conservative (3.5% vs the US 4% rule). Per ADR-0003, realized
-// capital-gains / withdrawal taxation is NOT modelled per-transaction (that is tax-tracker
-// scope, not FIRE-planner scope); the post-tax sustainability headroom is absorbed into this
-// SWR. Keep this in mind before treating the FIRE number as a strictly pre-tax target.
+// India SWR — deliberately conservative (3.5% vs the US 4% rule). It is NOT relied on to cover
+// tax: the tax on withdrawals is worked out separately (withdrawal-tax.ts, ADR-0009).
 export const INDIA_SWR = 0.035;
 export const INDIA_INFLATION = 0.06;
 // NB: the LIVE healthcare-inflation default is 9% (`DEFAULT_ASSUMPTIONS.healthcareInflation`
@@ -412,6 +410,9 @@ export function projectCorpus(args: {
    * precedence over `regularTargetToday`; omit both for the legacy expenses ÷ SWR basis.
    */
   regularTargetSchedule?: TargetSchedule;
+  /** Lean and Fat target lines with their own tax (ADR-0009); omit for the multiplier basis. */
+  leanTargetSchedule?: TargetSchedule;
+  fatTargetSchedule?: TargetSchedule;
 }): ProjectionPoint[] {
   const {
     currentCorpus,
@@ -425,6 +426,8 @@ export function projectCorpus(args: {
     decumulation,
     regularTargetToday,
     regularTargetSchedule,
+    leanTargetSchedule,
+    fatTargetSchedule,
   } = args;
 
   const points: ProjectionPoint[] = [];
@@ -455,8 +458,8 @@ export function projectCorpus(args: {
       corpus: Math.max(0, Math.round(corpus)),
       inflatedAnnualExpenses: Math.round(inflated),
       targetForRegular: Math.round(regularTarget),
-      targetForLean: Math.round(target * 0.6),
-      targetForFat: Math.round(target * 1.5),
+      targetForLean: Math.round(leanTargetSchedule ? resolveTarget(leanTargetSchedule, y) : target * 0.6),
+      targetForFat: Math.round(fatTargetSchedule ? resolveTarget(fatTargetSchedule, y) : target * 1.5),
       ...(inDecumulation ? { withdrawal: Math.round(prevWithdrawal) } : {}),
     });
 

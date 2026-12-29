@@ -1,3 +1,4 @@
+import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 /**
  * Coast FIRE — the corpus point where you can stop saving and the
  * existing corpus alone grows to your full FIRE number by retirement.
@@ -155,6 +156,8 @@ export interface BaristaFireInput {
   baristaIncome: number;
   /** Safe Withdrawal Rate as decimal (e.g. 0.035). */
   swr: number;
+  /** `derive().taxProfile`. Given it, the corpus also covers the tax on what is drawn from it. */
+  taxProfile?: WithdrawalTaxProfile;
 }
 
 export interface BaristaFireResult {
@@ -168,7 +171,13 @@ export function calculateBaristaFire(input: BaristaFireInput): BaristaFireResult
   const { annualExpenses, baristaIncome, swr } = input;
   // If barista income covers all expenses, you don't need any corpus.
   const gap = Math.max(0, annualExpenses - baristaIncome);
-  const baristaCorpus = swr > 0 ? gap / swr : Infinity;
+  const profile = input.taxProfile;
+  // The part-time income uses up the low tax bands first, so it is counted as other taxable income.
+  const baristaCorpus = profile
+    ? corpusFor(gap, swr, { ...profile, otherTaxableAnnual: profile.otherTaxableAnnual + baristaIncome })
+    : swr > 0
+      ? gap / swr
+      : Infinity;
 
   return {
     baristaCorpus,

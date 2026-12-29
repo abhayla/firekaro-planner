@@ -25,7 +25,7 @@ import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
  * fallen behind. The honest answer is to say so and offer a re-lock — never to fabricate a number,
  * and never to silently re-lock (that would erase the user's chosen starting point without asking).
  */
-export const FRAME_VERSION = "adr-0006";
+export const FRAME_VERSION = "adr-0009";
 
 /** The locked plan snapshot — a dedicated entity (NOT an extension of ExpenseSnapshot; SRP). */
 export interface PlanBaseline {

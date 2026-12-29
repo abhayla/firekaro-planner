@@ -98,7 +98,7 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         </div>
         <div class="text-body-2 mt-1">
           Suggested draw <strong>{{ formatINRCompact(bands.suggested) }}</strong> ·
-          {{ Math.round(swr * 1000) / 10 }}% of corpus.
+          {{ Math.round(swr * 1000) / 10 }}% of corpus. These amounts are before tax.
         </div>
       </v-alert>
 

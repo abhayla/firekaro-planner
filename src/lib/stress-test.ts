@@ -9,6 +9,7 @@
  * expected return) and the runner re-computes years-to-FIRE. A scenario passes
  * when it adds ≤ 5 years to the baseline FIRE date (A27.3 tolerance).
  */
+import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import {
   calculateFIRENumber,
   calculateYearsToTarget,
@@ -134,6 +135,8 @@ export interface StressRunArgs extends StressBaseline {
    * baseline FIRE date years apart from the one the dashboard prints for the same household. The
    * per-scenario DELTA (what this page is really about) survived either way; the absolutes did not.
    */
+  /** `derive().taxProfile`, so a scenario re-works the tax as well as the spending. */
+  taxProfile?: WithdrawalTaxProfile;
   /** `derive().fireNumber` — the headline target in today's rupees (base + family layer + reservation). */
   fireNumberToday?: number;
   /**
@@ -154,6 +157,23 @@ export interface StressRunArgs extends StressBaseline {
   expectedReturnSchedule?: ReturnSchedule;
 }
 
+/** The corpus for a scenario's spending and rate, with the withdrawal tax when a profile is given. */
+function standaloneTarget(args: StressRunArgs, b: StressBaseline): number {
+  return args.taxProfile
+    ? corpusFor(b.annualExpenses, b.swr, args.taxProfile)
+    : calculateFIRENumber(b.annualExpenses, b.swr);
+}
+
+/** How much the scenario moves the headline target, as a multiple of it. */
+function targetScale(args: StressRunArgs, shifted: StressBaseline): number {
+  const base = standaloneTarget(args, {
+    annualExpenses: args.annualExpenses,
+    swr: args.swr,
+    expectedReturn: args.expectedReturn,
+  });
+  return base > 0 && Number.isFinite(base) ? standaloneTarget(args, shifted) / base : 1;
+}
+
 /**
  * Years-to-FIRE for one (possibly shifted) baseline. Uses the kernel triple when the caller
  * supplies it, else the legacy scalar model.
@@ -172,16 +192,14 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
     args.expectedReturnSchedule != null;
 
   if (!kernelMode) {
-    const target = calculateFIRENumber(shifted.annualExpenses, shifted.swr);
+    const target = standaloneTarget(args, shifted);
     return calculateYearsToTarget(args.totalCorpus, target, monthlyReal, shifted.expectedReturn);
   }
 
   // Proportional expense/SWR shock on the headline target, then grown at the rate the headline
   // itself was solved at (`effectiveTargetGrowthNominal`) — not at the raw spending basket, which
   // is only one of the target's three legs.
-  const expenseScale = args.annualExpenses > 0 ? shifted.annualExpenses / args.annualExpenses : 1;
-  const swrScale = shifted.swr > 0 ? args.swr / shifted.swr : 1;
-  const targetToday = (args.fireNumberToday as number) * expenseScale * swrScale;
+  const targetToday = (args.fireNumberToday as number) * targetScale(args, shifted);
   const growth = Number.isFinite(args.targetGrowthNominal) ? (args.targetGrowthNominal as number) : 0;
   const target = (yearIndex: number) => targetToday * Math.pow(1 + growth, yearIndex);
 
@@ -230,12 +248,10 @@ export function runStressScenarios(args: StressRunArgs): {
   const results: StressResult[] = STRESS_SCENARIOS.map((s) => {
     const shifted = s.apply(base);
     const years = yearsToFireFor(args, shifted);
-    const expenseScale = args.annualExpenses > 0 ? shifted.annualExpenses / args.annualExpenses : 1;
-    const swrScale = shifted.swr > 0 ? args.swr / shifted.swr : 1;
     const target =
       args.fireNumberToday != null && Number.isFinite(args.fireNumberToday)
-        ? (args.fireNumberToday as number) * expenseScale * swrScale
-        : calculateFIRENumber(shifted.annualExpenses, shifted.swr);
+        ? (args.fireNumberToday as number) * targetScale(args, shifted)
+        : standaloneTarget(args, shifted);
     const delta = years - baselineYears;
     return {
       scenario: s,

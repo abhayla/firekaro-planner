@@ -15,6 +15,7 @@
  *
  * These assert the EXACT arithmetic through the real `derive()` + solver path, not a band.
  */
+import { saleTaxGrossUp } from "./withdrawal-tax";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -65,6 +66,8 @@ function oneEducationGoal(dueInYears: number, bucket: "education" | null = "educ
   return { h, a };
 }
 
+const grossUp = (k: ReturnType<typeof derive>) => saleTaxGrossUp(k.taxProfile.mixes.at(-1)!);
+
 describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and then stops", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
@@ -94,12 +97,15 @@ describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and th
     // at 6%, its REAL value FALLS after the due year. That is the correct statement — a bill paid
     // in year 8 does not get more expensive in year 12 — and it is exactly what the pre-1c model
     // could not express.
-    const expected = Math.round(
+    const goalCost = Math.round(
       5_000_000 * Math.pow(1 + a.values.educationInflation, 8) / Math.pow(1 + a.values.inflation, 17),
     );
-    expect(r.needPlannedGoalsReal).toBe(expected);
     // ₹50 L → ₹99.63 L nominal by year 8, worth ₹36.998 L in today's money at year 17.
-    expect(expected).toBe(3_699_834);
+    expect(goalCost).toBe(3_699_834);
+    // ADR-0009: selling investments to pay it is taxed, so more than its price is set aside.
+    const expected = goalCost * grossUp(k);
+    expect(expected).toBeGreaterThan(goalCost);
+    expect(Math.abs(r.needPlannedGoalsReal - expected)).toBeLessThanOrEqual(1);
 
     // The uncapped model would have compounded all 17 years — materially bigger, and wrong.
     const uncapped =
@@ -135,10 +141,10 @@ describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and th
       currentYear: PINNED_CURRENT_YEAR,
     });
 
-    const expected = Math.round(
-      5_000_000 * Math.pow(1 + a.values.educationInflation, 17) / Math.pow(1 + a.values.inflation, 17),
-    );
-    expect(r.needPlannedGoalsReal).toBe(expected);
+    const expected =
+      (5_000_000 * Math.pow(1 + a.values.educationInflation, 17) / Math.pow(1 + a.values.inflation, 17)) *
+      grossUp(k);
+    expect(Math.abs(r.needPlannedGoalsReal - expected)).toBeLessThanOrEqual(1);
     // #176 note (2026-09-29): same ±1 rupee independent-rounding tolerance as above.
     expect(
       Math.abs(
@@ -176,13 +182,16 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
   /** The goal leg at a 17-year target, in today's rupees, for the current fixture. */
   function plannedGoalsRealAt17(h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) {
     const k = derive(h.data, a.values, LENS, PINNED);
-    return requiredMonthlyContributionFor({
-      snapshot: h.data,
-      assumptions: a.values,
-      lens: LENS,
-      targetAge: k.anchorAge + 17,
-      currentYear: PINNED_CURRENT_YEAR,
-    }).needPlannedGoalsReal;
+    // Returns the goal's own price: the tax on selling to pay for it is divided back out.
+    return Math.round(
+      requiredMonthlyContributionFor({
+        snapshot: h.data,
+        assumptions: a.values,
+        lens: LENS,
+        targetAge: k.anchorAge + 17,
+        currentYear: PINNED_CURRENT_YEAR,
+      }).needPlannedGoalsReal / grossUp(k),
+    );
   }
 
   /** 9% to the due year, then flat, deflated at 6% over 17 years — the bucketed answer. */
@@ -195,7 +204,7 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
 
   it("an EXPLICIT education bucket prices the goal at education inflation", () => {
     const { h, a } = oneEducationGoal(8, "education");
-    expect(plannedGoalsRealAt17(h, a)).toBe(EDUCATION_ANSWER);
+    expect(plannedGoalsRealAt17(h, a)).toBeCloseTo(EDUCATION_ANSWER, -1);
   });
 
   it("kind: 'education' with NO bucket prices IDENTICALLY — it does not fall through to CPI", () => {
@@ -207,9 +216,7 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
     expect(goal.kind).toBe("education");
 
     const got = plannedGoalsRealAt17(h, a);
-    expect(got, "a bucket-less education goal must cost the same as a bucketed one").toBe(
-      EDUCATION_ANSWER,
-    );
+    expect(got, "a bucket-less education goal must cost the same as a bucketed one").toBeCloseTo(EDUCATION_ANSWER, -1);
 
     // …and strictly more than the all-items-CPI answer the pre-1d routing gave it.
     const atGeneralCpi = Math.round(

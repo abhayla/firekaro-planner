@@ -96,7 +96,9 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   //   owe. That phantom tax came straight out of `annualSavings` (19,27,164 -> 23,76,444), which
   //   is why the solver previously could not reach the target at all. The new figure is not the
   //   kernel inventing reachability - it is the kernel no longer inventing a tax bill.
-  sharmas: 268_414,
+  // ADR-0009 (2026-12-29): tax on withdrawals raises the need past what this household can invest
+  // by age 47 (ceiling about 2.80 L/month), so the honest answer is now "unreachable".
+  sharmas: Number.POSITIVE_INFINITY,
   mehtas: Number.POSITIVE_INFINITY,
   // RE-RECORDED at ADR-0006 Phase 1c: 146,273 → 158,421 (+8.3%, just outside the ±8% band).
   // The move is UPWARD — the conservative direction — and the cause is named: the healthcare
@@ -143,7 +145,8 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   //   STARTING amount of a plan that rises with income, which is both smaller at the start and
   //   strictly larger in later years. It is not a smaller total commitment; it is the same
   //   commitment, honestly phased. Re-recorded, not widened: the +/-8% allowance below is unchanged.
-  iyers: 160_512,
+  // ADR-0009: 1,44,460 -> 2,04,343. About half the money is in deposits, whose interest is taxed.
+  iyers: 204_343,
   mauryas: Number.POSITIVE_INFINITY,
 } as const;
 /**

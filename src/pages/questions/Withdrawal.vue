@@ -81,10 +81,10 @@ watch(
         </tbody>
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">
-        Tax is worked out for one resident on the new regime with no other income, on today's rules.
+        Tax is worked out for one resident on the new regime with no other income, with tax limits
+        rising with prices. All deposit interest is taxed, whether you draw it or not.
         Money split between two people is usually taxed less.
         EPF and PPF are treated as out of reach until 60 (EPF can often be taken out earlier).
-        <template v-if="result.surchargeNotIncluded">Surcharge applies at your size and is not included.</template>
       </p>
     </template>
   </QuestionShell>

@@ -32,14 +32,6 @@ const result = computed(() =>
 const headline = computed(() => {
   const r = result.value;
   if (r.verdict === "enough") return "Yes, on these assumptions it is enough.";
-  const afterTaxShort = r.monthlyAfterTax < spend.value;
-  const gives = `after tax your money gives about ${formatINRCompact(r.monthlyAfterTax)} a month`;
-  if (r.verdict === "short-after-tax")
-    return `Not quite. After tax this gives about ${formatINRCompact(r.monthlyAfterTax)} a month, less than you spend.`;
-  if (r.verdict === "short" && afterTaxShort)
-    return `Not yet. You are at least ${formatINRCompact(r.gap)} short, and more once tax is counted: ${gives}.`;
-  if (r.verdict === "locked-money" && afterTaxShort)
-    return `Not yet. Too much is locked until 60, and ${gives}.`;
   if (r.verdict === "short") return `Not yet. You are about ${formatINRCompact(r.gap)} short.`;
   const from = r.workableFromAge;
   const when = from != null && from > age.value && from < planToAge.value ? ` It works from about age ${from}.` : "";
@@ -88,7 +80,8 @@ watch(
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">
         Not counted: children's education or weddings, a house purchase, pensions, rent or other
-        income. The "need" figure and any shortfall are before tax. EPF and PPF are treated
+        income. The "need" figure includes the tax on living off the money, for one resident on the new regime
+        with tax limits rising with prices. EPF and PPF are treated
         as out of reach until 60 (EPF can often be taken out earlier, so this errs cautious).
       </p>
     </template>

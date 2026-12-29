@@ -448,6 +448,15 @@ function yearsLabel(years: number): string {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p
+        v-if="req.hasTarget && !hh.isMember && req.withdrawalTaxAnnualReal >= 1000"
+        class="fire-hero__frame-note"
+        data-testid="fire-hero-tax-note"
+      >
+        includes about {{ formatINRCompact(req.withdrawalTaxAnnualReal) }} a year of tax on what you
+        withdraw, under today's tax rules with the limits rising with prices.
+      </p>
+
       <!-- ADR-0006: the today's-rupee figure is the target AT {{ targetAge }}, not today's target.
            It is larger than today's number because your spending basket grows a little faster than
            general inflation, so the target creeps up even after deflating. Saying "today's money"

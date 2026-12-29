@@ -34,6 +34,7 @@
  * figure; this is a clearly-caveated secondary view. This helper NEVER feeds the household number
  * (derive only ADDS it alongside).
  */
+import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
 import { isAdultRole, type Household } from "@/types/household";
@@ -285,6 +286,8 @@ export function computeIndividualFire(
     /** Household cash savings and total EPS share, per year — used when nothing reaches the corpus. */
     householdAnnualSavings?: number;
     householdAnnualEps?: number;
+    /** The household's withdrawal tax profile; its money mix is used for each member (ADR-0009). */
+    taxProfile?: WithdrawalTaxProfile;
   },
 ): IndividualFireResult | null {
   const member = household.members.find((m) => m.id === memberId);
@@ -439,7 +442,17 @@ export function computeIndividualFire(
   const householdBasket = resolveHouseholdBasket(assumptions);
 
   const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  const individualBaseFireNumber = calculateFIRENumber(attributableAnnualExpenses, effectiveSWR, anchorAge);
+  // One taxpayer, on the household's mix of money. Pension, rent and EPS are left out: the member
+  // view never netted them off the spending either.
+  const householdTax = conservation?.taxProfile;
+  const individualBaseFireNumber = householdTax
+    ? corpusFor(attributableAnnualExpenses, effectiveSWR, {
+        ...householdTax,
+        ownerShares: [1],
+        pensionAnnual: 0,
+        otherTaxableAnnual: 0,
+      })
+    : calculateFIRENumber(attributableAnnualExpenses, effectiveSWR, anchorAge);
   // gh #162 part 1 — the individual target must carry the SAME healthcare corpus reservation the
   // household path adds (derive.ts, `healthcareCorpusReservationPercent`, default 20%), through the
   // SAME shared `calculateFireTarget` helper — one formula, not a second one drifting from it.

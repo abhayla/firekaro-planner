@@ -361,6 +361,7 @@ app.get("/expense-history", async (c) => {
       fireTargetYear: s.fireTargetYear ?? undefined,
       fireNumber: s.fireNumber ?? undefined,
       netWorth: s.netWorth ?? undefined,
+      method: s.method ?? undefined,
     }));
     return apiSuccess(c, snapshots);
   } catch (err) {
@@ -402,6 +403,7 @@ app.put("/expense-history", async (c) => {
           fireTargetYear: s.fireTargetYear ?? null,
           fireNumber: s.fireNumber ?? null,
           netWorth: s.netWorth ?? null,
+          method: s.method ?? null,
         };
         await tx.expenseSnapshot.upsert({
           where: { userId_period: { userId, period: s.period } },

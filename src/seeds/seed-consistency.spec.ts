@@ -53,7 +53,7 @@ const PERSONAS: Array<{
   // healthcare inflation (9%) rather than the household basket (6.24%), so the target this persona
   // is racing rises faster. Over a horizon this short the effect is small (+0.3y); the band is
   // re-tightened just above the new value, not widened to hide it.
-  { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a), savingsRate: [40, 60], maxYearsToFire: 6.1 },
+  { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a), savingsRate: [40, 60], maxYearsToFire: 7 }, // ADR-0009 tax on withdrawals: 6.1 -> 6.92
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a), savingsRate: [40, 50], maxYearsToFire: 20 }, // ~19y, ≈2y past retire-goal 55
   // Single-income (₹42L CTC) + homemaker spouse + big education goals → honestly
   // behind the age-50 aspiration: ~23y to FIRE (age ~67), ~38% pre-EMI savings rate.

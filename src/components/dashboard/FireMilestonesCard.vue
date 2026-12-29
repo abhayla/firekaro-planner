@@ -11,6 +11,7 @@
  *  - Barista section: fire.barista
  *  - Variant chips always shown (core FIRE concept).
  */
+import { corpusFor } from "@/lib/withdrawal-tax";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -38,10 +39,17 @@ const fatMult = computed(() => assumptions.values.fatMultiplier);
 const variants = computed(() => {
   const base = fire.baseFireNumber.value;
   const fixed = fire.familyLayerCorpus.value + fire.healthcareReservation.value;
+  // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
+  const lifestyle = (mult: number) =>
+    corpusFor(
+      fire.retirementAnnualExpensesToday.value * mult,
+      fire.effectiveSWR.value,
+      fire.taxProfile.value,
+    );
   return {
-    lean: base * leanMult.value + fixed,
+    lean: lifestyle(leanMult.value) + fixed,
     regular: base + fixed, // === fire.fireNumber (the headline target)
-    fat: base * fatMult.value + fixed,
+    fat: lifestyle(fatMult.value) + fixed,
   };
 });
 const leanPctLabel = computed(() => `${Math.round(leanMult.value * 100)}% lifestyle + buffers`);
@@ -108,6 +116,7 @@ const barista = computed(() =>
     annualExpenses: fire.annualExpensesToday.value,
     baristaIncome: baristaIncome.value,
     swr: fire.effectiveSWR.value,
+    taxProfile: fire.taxProfile.value,
   }),
 );
 

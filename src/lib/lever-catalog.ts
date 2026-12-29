@@ -12,6 +12,7 @@
  * an extra investable contribution; they are the next increment and attach as more entries here once
  * their modelling is validated. Keep this module pure (`.claude/rules/calculation-modules.md`).
  */
+import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import type { FireBaseline, Lever } from "./lever-impact";
 import { formatINRCompact } from "@/lib/formatters";
 import { LIMIT_80CCD_1B } from "./tax-deductions";
@@ -32,6 +33,8 @@ export interface AccelerationContext {
   realisticExpenseTrimPct: number;
   /** Effective SWR used for the FIRE number — translates a recurring expense cut into a target-corpus reduction. */
   swr: number;
+  /** `derive().taxProfile`. Given it, a spending cut also saves the tax on the money not drawn. */
+  taxProfile?: WithdrawalTaxProfile;
   /** Current equity allocation % (0..100). */
   currentEquityPct: number;
   /** The household's realistic equity ceiling (0..100). At/above ⇒ the risk-notch lever is locked. */
@@ -88,7 +91,10 @@ export function buildAccelerationLevers(ctx: AccelerationContext): Lever[] {
   //    saved amount to monthly savings; both pull FIRE earlier.
   if (ctx.monthlyExpenses > 0 && ctx.realisticExpenseTrimPct > 0 && ctx.swr > 0) {
     const monthlyCut = Math.round(ctx.realisticExpenseTrimPct * ctx.monthlyExpenses);
-    const freedTarget = (monthlyCut * 12) / ctx.swr;
+    const annual = ctx.monthlyExpenses * 12;
+    const freedTarget = ctx.taxProfile
+      ? corpusFor(annual, ctx.swr, ctx.taxProfile) - corpusFor(annual - monthlyCut * 12, ctx.swr, ctx.taxProfile)
+      : (monthlyCut * 12) / ctx.swr;
     const pct = Math.round(ctx.realisticExpenseTrimPct * 100);
     levers.push({
       key: "trim-expenses",
