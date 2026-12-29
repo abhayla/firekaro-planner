@@ -272,6 +272,10 @@ function effectLabel(
   .lever__fx {
     max-width: 42%;
   }
+  /* "makes it reachable" is wider than the column on a phone and printed over the move's name. */
+  .lever__fx b {
+    white-space: normal;
+  }
 }
 .plan-sum {
   margin-top: 12px;
