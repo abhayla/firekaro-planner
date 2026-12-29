@@ -43,6 +43,7 @@ const setAside = computed(() =>
     ["loans", result.value.setAside.loans],
     ["planned goals", result.value.setAside.goals],
     ["six months of spending", result.value.setAside.emergency],
+    ["health premiums up to your plan-to age", result.value.setAside.health],
   ]),
 );
 const leftOut = computed(() =>

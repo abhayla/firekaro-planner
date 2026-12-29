@@ -52,7 +52,7 @@ export interface IncomeToday {
   lastsToAge: number;
   /** Money drawn on, after the amounts set aside. */
   moneyUsed: number;
-  setAside: { loans: number; goals: number; emergency: number };
+  setAside: { loans: number; goals: number; emergency: number; health: number };
   /** The figure if the planned goals were given up; 0 when there are none. */
   monthlyWithoutGoals: number;
   /** Today's monthly spending, the starting figure for `howLongItLasts`. */
@@ -141,8 +141,10 @@ export function incomeIfYouStopToday(
     loans: household.liabilities.reduce((s, l) => s + Math.max(0, l.outstandingBalance || 0), 0),
     goals,
     emergency: (actual.annualExpensesToday / 12) * EMERGENCY_MONTHS,
+    // F10: premiums that start now that the employer's cover has ended.
+    health: actual.healthPremiumReserveAt(0),
   };
-  const spare = held - setAside.loans - setAside.emergency;
+  const spare = held - setAside.loans - setAside.emergency - setAside.health;
   const money = Math.max(0, spare - setAside.goals);
 
   const contingency =

@@ -564,6 +564,8 @@ export const householdSchema = z.object({
   // Phase 1 Stage B audit Entry #10 A10.1 — healthcare corpus reservation.
   // Optional (defaults to 0.20 in emptyHousehold + hydrate).
   healthcareCorpusReservationPercent: z.number().min(0).max(0.5).optional(),
+  // F10: yearly family health premium if bought yourself, today's ₹. Absent = not counted.
+  healthPremiumAfterJob: z.number().min(0).optional(),
   // Phase 1 Stage B audit Entry #7 A7.1 — glide path configuration.
   glidePath: glidePathConfigSchema.optional(),
   // Phase 1 Stage B audit Entry #35 A35.2 — estate-planning checklist.

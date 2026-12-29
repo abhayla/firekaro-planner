@@ -12,6 +12,7 @@ import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
+import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
 import RunwayCard from "@/components/dashboard/RunwayCard.vue";
 import PlanVarianceCard from "@/components/dashboard/PlanVarianceCard.vue";
@@ -239,6 +240,7 @@ onMounted(() => {
       <FireHero />
 
       <IncomeTodayCard class="mb-4" />
+      <HealthAfterJobCard class="mb-4" />
 
       <!-- Honesty pair: is my money actually reachable when I need it? -->
       <v-row dense>

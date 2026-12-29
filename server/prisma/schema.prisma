@@ -127,6 +127,7 @@ model HouseholdConfig {
   // householdSchema optionals (nullable; consumer-side fallbacks in the store).
   extendedFamilyContingencyPercent   Float?
   healthcareCorpusReservationPercent Float?
+  healthPremiumAfterJob              Float?
 
   // glidePathConfigSchema — nested object, server never queries inside -> JSON.
   glidePath Json?
