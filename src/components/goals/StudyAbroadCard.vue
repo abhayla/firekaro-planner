@@ -133,7 +133,9 @@ const assumed = computed<Array<[Key, string]>>(() => [
     </v-row>
     <p v-if="ready" class="text-body-2 mt-3" data-testid="abroad-result">
       You will need about {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} in
-      {{ form.startYear }} for the whole course.
+      {{ form.startYear }} for the whole course. Each year of study is counted at the fee and exchange rate
+      expected in that year, so this is future money, not today's. The same course starting today would be about
+      {{ formatINRCompact(foreignTodayAmount(cost, year)) }}.
     </p>
     <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
       Add to my goals
