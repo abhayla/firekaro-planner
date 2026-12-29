@@ -2,15 +2,12 @@
 /** Shared frame of the public question pages: question, inputs, answer, assumptions. */
 import { RouterLink } from "vue-router";
 import PublicFooter from "@/components/public/PublicFooter.vue";
+import { FREE_TOOLS } from "@/lib/public-pages";
 import type { SourceRow } from "@/lib/question-sources";
 
 const props = defineProps<{ current: string; title: string; intro: string; sources: SourceRow[] }>();
 
-const QUESTIONS = [
-  { name: "q-enough", title: "Is my money enough to retire?" },
-  { name: "q-withdrawal", title: "How much can I withdraw each month?" },
-  { name: "q-four-percent", title: "Is 4% safe if I retire at 40?" },
-];
+const QUESTIONS = FREE_TOOLS.filter((p) => p.name !== "quick");
 </script>
 
 <template>
@@ -52,7 +49,7 @@ const QUESTIONS = [
             :key="q.name"
             :to="{ name: q.name }"
           >
-            {{ q.title }}
+            {{ q.label }}
           </RouterLink>
         </nav>
         <PublicFooter />

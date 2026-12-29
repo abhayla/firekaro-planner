@@ -68,6 +68,16 @@ describe("POST /api/events — body validation (#44)", () => {
   });
 });
 
+describe("POST /api/events — sign-in tool clicks", () => {
+  const body = { event: "signin_tool_clicked", anonId: "anon-12345678" };
+
+  it("accepts a free tool and refuses any other page", () => {
+    expect(activationEventSchema.safeParse({ ...body, page: "q-enough" }).success).toBe(true);
+    expect(activationEventSchema.safeParse({ ...body, page: "privacy" }).success).toBe(false);
+    expect(activationEventSchema.safeParse(body).success).toBe(false);
+  });
+});
+
 describe("POST /api/events — per-IP rate limit (#44 review MAJOR 2)", () => {
   beforeEach(() => vi.useRealTimers());
 

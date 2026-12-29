@@ -49,7 +49,7 @@ async function main(): Promise<void> {
 
     // Public pages: visits, distinct visitors and completed calculations.
     const createdAt = since ? { createdAt: { gte: since } } : {};
-    console.log("  Public pages (views / visitors / calculations)");
+    console.log("  Public pages (views / visitors / calculations / clicks from sign-in)");
     for (const { name } of PUBLIC_PAGES) {
       const views = await prisma.activationEvent.count({ where: { event: "page_viewed", page: name, ...createdAt } });
       const visitors = await prisma.activationEvent.findMany({
@@ -64,7 +64,10 @@ async function main(): Promise<void> {
           ...createdAt,
         },
       });
-      console.log(`    ${name.padEnd(20)} ${views} / ${visitors.length} / ${done}`);
+      const fromSignin = await prisma.activationEvent.count({
+        where: { event: "signin_tool_clicked", page: name, ...createdAt },
+      });
+      console.log(`    ${name.padEnd(20)} ${views} / ${visitors.length} / ${done} / ${fromSignin}`);
     }
     console.log("");
   } finally {

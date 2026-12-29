@@ -624,6 +624,7 @@ enum ActivationEventType {
   data_refreshed
   page_viewed
   calculation_completed
+  signin_tool_clicked
 }
 
 model ActivationEvent {

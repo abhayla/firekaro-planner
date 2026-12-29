@@ -1,8 +1,8 @@
 import { useUiStore } from "@/stores/ui";
 
 /**
- * #44 — the CLIENT-side counters: the two /quick funnel steps, plus visits and completed
- * calculations on the listed public pages. The other three are derived server-side
+ * #44 — the CLIENT-side counters: the two /quick funnel steps, visits and completed calculations
+ * on the listed public pages, and free-tool clicks on the sign-in screen. The other three are derived server-side
  * (server/src/lib/activation-triggers.ts) because only the server can tell a first /me from a
  * tenth, or a first write from a refresh.
  *
@@ -11,7 +11,12 @@ import { useUiStore } from "@/stores/ui";
  * often follows the event.
  */
 
-export type ClientActivationEvent = "quick_opened" | "quick_completed" | "page_viewed" | "calculation_completed";
+export type ClientActivationEvent =
+  | "quick_opened"
+  | "quick_completed"
+  | "page_viewed"
+  | "calculation_completed"
+  | "signin_tool_clicked";
 
 function apiBase(): string {
   return import.meta.env.VITE_API_BASE_URL ?? "";
@@ -69,7 +74,10 @@ export function isCrawler(userAgent: string): boolean {
 /** The page the visitor is on has already had its calculation counted. */
 let calculationCounted = false;
 
-function reportPageEvent(event: "page_viewed" | "calculation_completed", page: string): void {
+function reportPageEvent(
+  event: "page_viewed" | "calculation_completed" | "signin_tool_clicked",
+  page: string,
+): void {
   if (!countersEnabled()) return;
   const ui = useUiStore();
   ui.hydrate();
@@ -90,4 +98,9 @@ export function reportCalculation(page: string): void {
   if (calculationCounted) return;
   calculationCounted = true;
   reportPageEvent("calculation_completed", page);
+}
+
+/** Call when a free tool is opened from the sign-in screen; `page` is the tool clicked. */
+export function reportSigninToolClick(page: string): void {
+  reportPageEvent("signin_tool_clicked", page);
 }

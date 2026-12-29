@@ -79,3 +79,33 @@ test("a signed-out visitor completes /quick and sees a FIRE age (server mode)", 
 
   await context.close();
 });
+
+test("the sign-in screen opens every free tool without signing in, and counts the click", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    // A headless browser must not look like a crawler, or nothing is counted.
+    userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile",
+  });
+  const page = await context.newPage();
+  const tools = [
+    ["quick", "Get your FIRE number", "/quick"],
+    ["q-enough", "Is my money enough to retire?", "/questions/enough-to-retire"],
+    ["q-withdrawal", "How much can I withdraw each month?", "/questions/monthly-withdrawal"],
+    ["q-four-percent", "Is 4% safe if I retire at 40?", "/questions/4-percent-rule-at-40"],
+  ] as const;
+
+  for (const [name, label, path] of tools) {
+    await page.goto("http://localhost:5175/login", { waitUntil: "networkidle" });
+    const counted = page.waitForResponse(
+      (r) => r.url().endsWith("/api/events") && (r.request().postData() ?? "").includes("signin_tool_clicked"),
+    );
+    await page.getByTestId("free-tools").getByRole("link", { name: label }).click();
+    const res = await counted;
+    expect(res.status()).toBe(201);
+    expect(res.request().postDataJSON()).toMatchObject({ event: "signin_tool_clicked", page: name });
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+  await context.close();
+});
