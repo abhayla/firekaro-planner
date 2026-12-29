@@ -373,7 +373,8 @@ const guessLine = computed(() => {
 const paceLine = computed(() => {
   const pace = req.value.paceFireAge;
   if (pace == null) {
-    return `At today's pace you would <b>not</b> reach this number within your plan horizon — the "do this" amount is what closes it.`;
+    const close = requiredFinite.value ? ` — the "do this" amount is what closes it` : "";
+    return `At today's pace you would <b>not</b> reach this number within your plan horizon${close}.`;
   }
   if (pace <= targetAge.value) {
     const early = targetAge.value - pace;
@@ -382,7 +383,9 @@ const paceLine = computed(() => {
       : `At today's pace you'd get there at <b>${pace}</b> — ${early} year${early === 1 ? "" : "s"} early.`;
   }
   const late = pace - targetAge.value;
-  return `At today's pace you'd get there at <b>${pace}</b> — <b>${late} year${late === 1 ? "" : "s"} later</b> than you'd like. The "do this" amount closes that gap.`;
+  // With no monthly amount on the "do this" tile, there is nothing to point at.
+  const close = requiredFinite.value ? ` The "do this" amount closes that gap.` : "";
+  return `At today's pace you'd get there at <b>${pace}</b> — <b>${late} year${late === 1 ? "" : "s"} later</b> than you'd like.${close}`;
 });
 
 /**
