@@ -34,8 +34,8 @@ import PublicFooter from "@/components/public/PublicFooter.vue";
 
         <h2 class="text-h6 mb-2">Visit counts</h2>
         <p class="mb-4">
-          We count visits to our public pages, completed calculations, sign-ups, returns and plan
-          updates. Visits and calculations carry a random ID made in your browser, which stays with
+          We count visits to our public pages, clicks on the free tools on the sign-in screen,
+          completed calculations, sign-ups, returns and plan updates. Visits, clicks and calculations carry a random ID made in your browser, which stays with
           your account if you sign in, and your account ID while you are signed in. The other counts
           carry your account ID. None of them carries your name or the figures you entered. We do
           not use advertising cookies.

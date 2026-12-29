@@ -5,7 +5,7 @@ import { apiSuccess, apiError, ErrorCode } from "../lib/api-utils";
 import { logger } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { rateLimit } from "../middleware/rate-limit";
-import { PUBLIC_PAGES } from "../../../src/lib/public-pages";
+import { PUBLIC_PAGES, FREE_TOOLS } from "../../../src/lib/public-pages";
 
 /**
  * POST /api/events — #44, the funnel counters, plus visits and calculations per public page.
@@ -23,12 +23,12 @@ import { PUBLIC_PAGES } from "../../../src/lib/public-pages";
  */
 
 /** Events a visitor with no session may report. */
-const ANONYMOUS_EVENTS = ["quick_opened", "quick_completed", "page_viewed", "calculation_completed"] as const;
+const ANONYMOUS_EVENTS = ["quick_opened", "quick_completed", "page_viewed", "calculation_completed", "signin_tool_clicked"] as const;
 /** Events that REQUIRE a session — the row carries the session's userId. */
 const AUTHED_EVENTS = ["signed_up", "returned_7d", "data_refreshed"] as const;
 
 /** Events that say which public page they happened on. */
-const PAGE_EVENTS: readonly string[] = ["page_viewed", "calculation_completed"];
+const PAGE_EVENTS: readonly string[] = ["page_viewed", "calculation_completed", "signin_tool_clicked"];
 
 export const activationEventSchema = z.object({
   event: z.enum([...ANONYMOUS_EVENTS, ...AUTHED_EVENTS]),
@@ -38,6 +38,9 @@ export const activationEventSchema = z.object({
   page: z.enum(PUBLIC_PAGES.map((p) => p.name) as [string, ...string[]]).optional(),
 }).refine((b) => PAGE_EVENTS.includes(b.event) === (b.page !== undefined), {
   message: "page is required for page events and not allowed for others",
+  path: ["page"],
+}).refine((b) => b.event !== "signin_tool_clicked" || FREE_TOOLS.some((p) => p.name === b.page), {
+  message: "signin_tool_clicked takes a free tool page",
   path: ["page"],
 });
 

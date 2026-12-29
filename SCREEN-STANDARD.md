@@ -152,6 +152,9 @@ This standard's **hero + PanelCard + MetricCard** patterns target **dashboard-ov
 - **Score/diagnostic** (`/financial-health` score): a unique score visualization — header conformed, viz kept custom.
 - **Data-table / form** child pages (loans, policies, holdings, salary grid, recurring, etc.): a future **table/form sub-standard** (not yet defined).
 - **Wizard** (`/wizard/*`): its own onboarding flow.
+- **Sign-in** (`/login`): centred sign-in card first, then the "Try it first, no sign-in" block: one
+  tonal button (the FIRE number tool) and text links to the other free tools, all read from
+  `FREE_TOOLS` in `lib/public-pages.ts`. No hero or metric cards.
 - **Express intake** (`/quick`, T-378): the ten-card front door. Layout-less like Splash/Login, one
   question per card, a lakh-denominated money input with a live ₹ preview, progress dots, and a
   Back/Next pair — deliberately NOT the hero/MetricCard language, because a question is not a

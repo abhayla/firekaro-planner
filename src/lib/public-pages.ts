@@ -17,11 +17,14 @@ export interface PublicPage {
   title: string;
   /** Plain text for the meta description. */
   description: string;
+  /** Link text for a free tool; a page with a label is offered on the sign-in screen. */
+  label?: string;
 }
 
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     name: "quick",
+    label: "Get your FIRE number",
     path: "/quick",
     title: "Your FIRE number in ten questions (India) · FireKaro",
     description:
@@ -41,6 +44,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     name: "q-enough",
+    label: "Is my money enough to retire?",
     path: "/questions/enough-to-retire",
     title: "Is my money enough to retire? (India) · FireKaro",
     description:
@@ -48,6 +52,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     name: "q-withdrawal",
+    label: "How much can I withdraw each month?",
     path: "/questions/monthly-withdrawal",
     title: "Monthly withdrawal after tax and inflation (India) · FireKaro",
     description:
@@ -55,12 +60,16 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     name: "q-four-percent",
+    label: "Is 4% safe if I retire at 40?",
     path: "/questions/4-percent-rule-at-40",
     title: "Is the 4% rule safe if I retire at 40 in India? · FireKaro",
     description:
       "Test a 4% withdrawal rate over 50 years, in steady markets and after a bad start.",
   },
 ];
+
+/** The pages that answer a question without an account, in display order. */
+export const FREE_TOOLS = PUBLIC_PAGES.filter((p): p is PublicPage & { label: string } => !!p.label);
 
 export function findPublicPage(name: unknown): PublicPage | undefined {
   return PUBLIC_PAGES.find((p) => p.name === name);

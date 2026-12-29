@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { PUBLIC_PAGES, pageHtml, sitemapXml } from "./public-pages";
+import { PUBLIC_PAGES, FREE_TOOLS, pageHtml, sitemapXml } from "./public-pages";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const shell = read("../../index.html");
@@ -17,6 +17,10 @@ describe("public pages — what a search engine may list", () => {
     expect(html).toContain(`<link rel="canonical" href="https://firekaro.com${page.path}/" />`);
     expect(html).toContain("<title>");
     expect(html).not.toContain("<title>FireKaro · Plan your path to FIRE</title>");
+  });
+
+  it("offers the quick tool first, then the three questions, on the sign-in screen", () => {
+    expect(FREE_TOOLS.map((p) => p.name)).toEqual(["quick", "q-enough", "q-withdrawal", "q-four-percent"]);
   });
 
   it.each(PUBLIC_PAGES)("$name has a route with the same name and path", (page) => {
