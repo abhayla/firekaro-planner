@@ -36,13 +36,16 @@ const leftOut = computed(() =>
     ["property", result.value.leftOut.property],
     ["NPS", result.value.leftOut.nps],
     ["PPF and EPF (locked until 60)", result.value.leftOut.lockedPf],
+    ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
   ]),
 );
 </script>
 
 <template>
   <v-card variant="outlined" class="pa-4" data-testid="income-today">
-    <h3 class="text-subtitle-1 mb-1">If you stopped working today</h3>
+    <h3 class="text-subtitle-1 mb-1">
+      {{ household.data.members.length > 1 ? "If your household" : "If you" }} stopped working today
+    </h3>
     <template v-if="result.status === 'ok'">
       <p class="text-h6" data-testid="income-today-amount">
         About {{ formatINRCompact(result.monthlyAfterTax) }} a month after tax
@@ -52,6 +55,9 @@ const leftOut = computed(() =>
         {{ result.lastsToAge }}.
       </p>
     </template>
+    <p v-else-if="result.status === 'past-plan'" class="text-body-2">
+      You are past the age your plan runs to. Raise it to see a monthly figure.
+    </p>
     <p v-else-if="result.status === 'no-money'" class="text-body-2">
       You have no money entered that can be drawn today.
     </p>
@@ -70,6 +76,9 @@ const leftOut = computed(() =>
     <p class="text-caption text-medium-emphasis">
       Rent, insurance premiums and all living costs come out of this figure. Employer health cover
       ends with the job. An estimate, not advice.
+      <template v-if="result.leftOut.lockedMixed >= 1">
+        List your deposits separately in the full planner to have them counted.
+      </template>
     </p>
   </v-card>
 </template>

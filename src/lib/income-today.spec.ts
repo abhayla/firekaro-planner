@@ -69,12 +69,26 @@ describe("income if you stop today (F4)", () => {
       ]),
     );
     expect(more.monthlyAfterTax).toBeCloseTo(base.monthlyAfterTax, 0);
-    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000 });
+    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000, lockedMixed: 0 });
   });
 
   it("counts PF from 60", () => {
     expect(run(household([hold("EPF_VPF", 10_000_000)], 60)).status).toBe("ok");
     expect(run(household([hold("EPF_VPF", 10_000_000)], 45)).status).toBe("no-money");
+  });
+
+  it("locks PF by its owner's age, not the main earner's", () => {
+    const h = household([hold("MutualFunds", 1_000_000)], 61);
+    h.members.push({ ...h.members[0]!, id: "sp", name: "Spouse", dateOfBirth: "1986-01-01" });
+    h.investments.push({ ...hold("EPF_VPF", 10_000_000), id: "sp-pf", ownerId: "sp" });
+    expect(run(h).leftOut.lockedPf).toBe(10_000_000);
+  });
+
+  it("does not call the quick form's mixed figure PPF", () => {
+    const h = household([{ ...hold("PPF", 5_000_000), quickSource: true }]);
+    const r = run(h);
+    expect(r.status).toBe("no-money");
+    expect(r.leftOut).toMatchObject({ lockedPf: 0, lockedMixed: 5_000_000 });
   });
 
   it("sets a loan aside before anything is spent", () => {
