@@ -1357,10 +1357,18 @@ function deriveWithNpsExit(
           // top (the solver answers "what must I start at, given my plan", and the plan includes
           // stepping up); dropping it made the `step-up-10` lever INERT in
           // `requiredMonthlyContributionFor` (its own no-inert-lever guard caught it).
-          (yearIndex: number) =>
-            monthlyContribution *
-            conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths) *
-            stepUpFactor(yearIndex)
+          (yearIndex: number) => {
+            const scale = conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths);
+            // With the only salary stopped, rent and business profit can still be invested.
+            const amount =
+              scale > 0
+                ? monthlyContribution * scale
+                : Math.min(
+                    monthlyContribution,
+                    Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift),
+                  );
+            return amount * stepUpFactor(yearIndex);
+          }
         : (yearIndex: number) =>
             Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift) *
             stepUpFactor(yearIndex);

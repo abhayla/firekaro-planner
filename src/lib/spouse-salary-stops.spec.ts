@@ -87,3 +87,25 @@ describe("which salaries stop", () => {
     expect(at(5)).toBeCloseTo(3_200_000);
   });
 });
+
+describe("after the only salary stops", () => {
+  it("still invests what the other income leaves over when a monthly amount is tried", () => {
+    const base = seeded.members.find((m) => m.id === "rohit")!;
+    const partner = seeded.members.find((m) => m.id === "priya")!;
+    const household = {
+      ...seeded,
+      members: [
+        { ...base, dateOfBirth: "1967-04-01", targetRetirementAge: 60 },
+        { ...partner, salary: undefined },
+      ],
+      investments: [],
+      businesses: [{ ...seeded.businesses[0], ownerId: "priya", annualProfit: 100, isOperated: true }],
+      otherIncome: [
+        { id: "r", ownerId: "priya", type: "Rental" as const, label: "Flats", amount: 10_000_000, frequency: "yearly" as const },
+      ],
+    };
+    const run = derive(household as unknown as typeof seeded, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026, monthlyContributionReal: 400_000 });
+    const schedule = run.nominalContributionSchedule as (year: number) => number;
+    expect(schedule(5)).toBeGreaterThan(0);
+  });
+});
