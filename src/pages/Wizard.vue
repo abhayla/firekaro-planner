@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveStatus } from "@/lib/save-status";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
@@ -142,8 +143,13 @@ const savedLabel = computed(() => {
             <h1 class="text-h4 font-weight-bold font-display mb-0">{{ currentStep.label }}</h1>
           </div>
           <div class="d-flex align-center ga-2">
+            <span v-if="saveStatus === 'conflict'" class="text-caption text-error">Not saved. Reload</span>
+            <span v-else-if="saveStatus === 'error'" class="text-caption text-error">
+              Not saved. Trying again
+            </span>
+            <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis">Saving…</span>
             <span
-              v-if="household.lastSavedAt"
+              v-else-if="household.lastSavedAt"
               class="text-caption text-success"
             >
               <v-icon icon="mdi-check-circle" size="x-small" class="mr-1" />

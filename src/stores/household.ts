@@ -187,6 +187,8 @@ export const useHouseholdStore = defineStore("household", () => {
     // Loading is not an edit: saving it back would send the whole household to the server on
     // every page load, and could undo another device's change.
     stopPersisting();
+    // A few migrations depend on today's date or replace stored rows; those alone are saved.
+    let migrated = false;
     try {
       const parsed = adapter.get<Household & { ownerEntities?: unknown[] }>(ENTITY_KEY);
       if (parsed) {
@@ -205,6 +207,7 @@ export const useHouseholdStore = defineStore("household", () => {
         };
         // v2→v3 (Q2 + Q2.1): backfill DOB + 6 fields for legacy members that lack them.
         if (Array.isArray(parsed.members)) {
+          migrated ||= parsed.members.some((m: LegacyMember) => !m.dateOfBirth);
           data.value.members = parsed.members.map((m: LegacyMember) => migrateMember(m));
         }
         // v2→v3 (Q3): collapse ownerEntities[] into businesses[] as passive entities,
@@ -291,7 +294,9 @@ export const useHouseholdStore = defineStore("household", () => {
         }
         // gh #218 PR B — EPF rows the auto-flow wrote under the retired 40%-of-CTC basic are
         // re-derived on the ONE basic base; a row whose amount the user changed is left alone.
+        const beforeRederive = JSON.stringify(data.value.investments);
         reDeriveRetiredAutoEpfRows(data.value.members, data.value.investments);
+        migrated ||= JSON.stringify(data.value.investments) !== beforeRederive;
       }
     } catch {
       // ignore — start fresh
@@ -300,6 +305,7 @@ export const useHouseholdStore = defineStore("household", () => {
     maybeCaptureSnapshot(new Date());
     hydrated.value = true;
     stopPersisting = watch(data, persist, { deep: true });
+    if (migrated) persist();
   }
 
   /**

@@ -13,6 +13,8 @@ import { ServerAdapter } from "@/lib/server-adapter";
 import { saveStatus } from "@/lib/save-status";
 
 function reloadPage() {
+  const adapter = getAdapter();
+  if (adapter instanceof ServerAdapter) adapter.abandon();
   window.location.reload();
 }
 
@@ -34,7 +36,8 @@ async function signOut() {
   // Send what is still waiting while the session can save it; never hold sign-out up for long.
   if (adapter instanceof ServerAdapter) {
     await Promise.race([adapter.flushAllPending(), new Promise((r) => setTimeout(r, 5000))]);
-    if (adapter.hasUnsaved() && !window.confirm("Your last change is not saved. Sign out anyway?")) return;
+    if (adapter.needsLeaveWarning() && !window.confirm("Your last change is not saved. Sign out anyway?")) return;
+    adapter.abandon();
   }
   await authClient.signOut();
   // Full reload so the main.ts boot seam re-resolves /me (now 401) → router → /login.
@@ -78,7 +81,7 @@ const memberOptions = computed(() => {
     { value: "all", label: "Whole household" },
     ...adultMembers.value.map((m) => ({
       value: m.id,
-      label: (m.name || "Adult") + (m.id === "you" ? " (you)" : ""),
+      label: (m.name || "Adult") + (m.id === "you" || m.id === "quick-self" ? " (you)" : ""),
     })),
   ];
 });

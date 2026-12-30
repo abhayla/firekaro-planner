@@ -166,3 +166,19 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
     );
   });
 });
+
+describe("the saving a scenario eats into is what is left after tax", () => {
+  const args = {
+    annualExpenses: 900_000,
+    swr: 0.035,
+    expectedReturn: 0.05,
+    totalCorpus: 1_000_000,
+    annualIncomeTotal: 1_800_000,
+  };
+  const delta = (annualTaxTotal: number) =>
+    runStressScenarios({ ...args, annualTaxTotal }).results.find((r) => r.scenario.id === "high-inflation")!.delta;
+
+  it("tax paid makes the same spending shock cost more years", () => {
+    expect(delta(300_000)).toBeGreaterThan(delta(0));
+  });
+});

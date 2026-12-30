@@ -374,3 +374,77 @@ describe("ServerAdapter — a save from an out-of-date copy is refused, not over
     expect(statuses.at(-1)).toBe("saved");
   });
 });
+
+describe("ServerAdapter — save edge cases", () => {
+  const got = () =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": "r0" }), json: async () => ({ data: null }) }) as unknown as Response;
+  const rev = (init?: RequestInit) =>
+    (init?.headers as Record<string, string>)?.["x-expected-revision"];
+
+  it("recovers when a save was stored but its answer was lost, then a newer edit was made", async () => {
+    // The server: stores the first body, loses the answer; after that it checks the revision.
+    let stored = "";
+    let revision = "r0";
+    let lose = true;
+    const fetchImpl = async (_u: unknown, init?: RequestInit) => {
+      if (init?.method !== "PUT") return got();
+      const body = init.body as string;
+      if (body === stored) return okJson({ updatedAt: revision });
+      if (rev(init) !== revision) return httpError(409);
+      stored = body;
+      revision = `${revision}+`;
+      if (lose) {
+        lose = false;
+        a.set("household", { v: 2 });
+        throw new Error("network");
+      }
+      return okJson({ updatedAt: revision });
+    };
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await a.flushAllPending();
+    await a.flushAllPending();
+    expect(stored).toBe(JSON.stringify({ v: 2 }));
+    expect(statuses).not.toContain("conflict");
+  });
+
+  it("a reset while a save is on its way does not leave a false conflict", async () => {
+    let answer: (r: Response) => void = () => {};
+    const sentRevisions: string[] = [];
+    let first = true;
+    const fetchImpl = (_u: unknown, init?: RequestInit) => {
+      if (init?.method === "DELETE") return Promise.resolve(okJson(null));
+      if (init?.method !== "PUT") return Promise.resolve(got());
+      sentRevisions.push(rev(init));
+      if (!first) return Promise.resolve(okJson({ updatedAt: "r2" }));
+      first = false;
+      return new Promise<Response>((r) => (answer = r));
+    };
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    const inFlight = a.flush("household");
+    a.clearForCurrentUser();
+    a.set("household", { v: 2 });
+    answer(okJson({ updatedAt: "r1" }));
+    await inFlight;
+    await a.flushAllPending();
+    expect(sentRevisions).toEqual(["r0", "none"]);
+  });
+
+  it("warns on leaving only for the user's own data, and not after they chose to leave", async () => {
+    const a = new ServerAdapter("u1", { fetchImpl: (async () => okJson(null)) as unknown as typeof fetch });
+    a.set("ui", { theme: "light" });
+    expect(a.needsLeaveWarning()).toBe(false);
+    a.set("household", { v: 1 });
+    expect(a.needsLeaveWarning()).toBe(true);
+    a.abandon();
+    expect(a.needsLeaveWarning()).toBe(false);
+    await a.flushAllPending();
+  });
+});

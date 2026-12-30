@@ -199,7 +199,7 @@ export async function readHousehold(
       prisma.business.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
       prisma.otherIncomeLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
       prisma.investment.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
-      prisma.liability.findMany({ where: { userId }, include: { coBorrowers: true }, orderBy: SAVED_ORDER }),
+      prisma.liability.findMany({ where: { userId }, include: { coBorrowers: { orderBy: SAVED_ORDER } }, orderBy: SAVED_ORDER }),
       prisma.insurancePolicy.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
       prisma.recurringExpenseLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
       prisma.plannedFutureLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
@@ -367,7 +367,13 @@ export async function applyHouseholdPlan(
       });
     } else if (expectedRevision === "none") {
       if (await tx.householdConfig.findUnique({ where: { userId } })) throw new HouseholdConflictError();
-      saved = await tx.householdConfig.create({ data: { userId, ...cfg } });
+      saved = await tx.householdConfig.create({ data: { userId, ...cfg } }).catch((err: unknown) => {
+        // Two first saves at once: the second one lost.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          throw new HouseholdConflictError();
+        }
+        throw err;
+      });
     } else {
       const { count } = await tx.householdConfig.updateMany({
         where: { userId, updatedAt: new Date(expectedRevision) },

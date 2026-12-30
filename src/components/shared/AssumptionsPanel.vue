@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { getAdapter } from "@/lib/storage-adapter";
+import { ServerAdapter } from "@/lib/server-adapter";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
 
@@ -37,11 +39,16 @@ function resetAllDefaults() {
   assumptions.reset();
 }
 
-function resetEmpty() {
+async function resetEmpty() {
   if (!confirm("This wipes ALL demo data and returns to the splash screen. Continue?")) return;
   household.resetAll();
   assumptions.reset();
   dialogOpen.value = false;
+  // The server copy must be erased before the page goes; never wait for long.
+  const adapter = getAdapter();
+  if (adapter instanceof ServerAdapter) {
+    await Promise.race([adapter.flushAllPending(), new Promise((r) => setTimeout(r, 5000))]);
+  }
   // Hard reload routes to splash via history
   window.location.href = "/";
 }

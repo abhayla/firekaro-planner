@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { saveStatus } from "@/lib/save-status";
+import { getAdapter } from "@/lib/storage-adapter";
+import { ServerAdapter } from "@/lib/server-adapter";
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useUiStore } from "@/stores/ui";
 import SidebarLayout from "@/layouts/SidebarLayout.vue";
@@ -42,6 +44,9 @@ const isDemo = computed(
 );
 
 function reloadPage() {
+  // The user chose the other device's copy, so the browser must not warn about leaving.
+  const adapter = getAdapter();
+  if (adapter instanceof ServerAdapter) adapter.abandon();
   window.location.reload();
 }
 </script>

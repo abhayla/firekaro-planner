@@ -88,7 +88,7 @@ async function installServerAdapter(): Promise<void> {
     });
     window.addEventListener("pagehide", () => adapter.flushOnHide());
     window.addEventListener("beforeunload", (e) => {
-      if (adapter.hasUnsaved()) e.preventDefault();
+      if (adapter.needsLeaveWarning()) e.preventDefault();
     });
   } catch (err) {
     console.warn("[boot] server adapter unavailable — falling back to localStorage", err);

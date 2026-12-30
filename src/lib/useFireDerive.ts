@@ -417,6 +417,8 @@ export function useFireDerive() {
   });
 
   return {
+    /** Household corpus against the same need the hero quotes. */
+    householdProgressPercent: computed(() => householdProgressTarget.value.percent),
     reachableTargetAge,
     // T-377 (QN-2) — the gap hero's solver + the shared slider age.
     heroTargetAge,

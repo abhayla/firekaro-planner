@@ -15,9 +15,9 @@ import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { derivedFamilyLayer } from "@/lib/derived-records";
+import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
 import { educationAdequacy } from "@/lib/adequacy";
-import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
+import { withPricedForeignGoals } from "@/lib/study-abroad";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
@@ -36,7 +36,7 @@ const eduAdequacy = computed(() =>
       label: g.label,
       todayAmount: g.todayAmount,
       targetYear: g.targetYear,
-      rise: g.foreign ? foreignRise(g.foreign) : undefined,
+      rise: plannedGoalRise(g, assumptions.values),
     })),
     educationInflation: assumptions.values.educationInflation,
     expectedReturn: assumptions.values.equityReturn,

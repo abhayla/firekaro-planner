@@ -1,42 +1,70 @@
 import { describe, it, expect } from "vitest";
-import { whatIf, type WhatIfLevers } from "./what-if";
-import { mixFromValues, type WithdrawalTaxProfile } from "./withdrawal-tax";
+import { whatIf, type WhatIfChanges } from "./what-if";
+import { derive } from "./derive";
+import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
+import { setActivePinia, createPinia } from "pinia";
+import { useHouseholdStore } from "@/stores/household";
+import { useAssumptionsStore } from "@/stores/assumptions";
+import { loadSeedPersona } from "@/lib/seed-persona";
 
-const base: WhatIfLevers = {
-  annualExpenses: 600_000,
-  monthlyContribution: 50_000,
-  expectedReturn: 0.1,
-  inflation: 0.06,
-  swr: 0.035,
-  lumpSum: 0,
+setActivePinia(createPinia());
+loadSeedPersona(useHouseholdStore(), useAssumptionsStore(), "2026-27");
+const household = useHouseholdStore().data;
+const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-30" };
+const currentYear = 2026;
+const plan = derive(household, DEFAULT_ASSUMPTIONS, lens, { currentYear });
+const baseline = {
+  annualExpenses: plan.annualExpensesToday,
+  expectedReturn: plan.blendedReturn,
+  inflation: DEFAULT_ASSUMPTIONS.inflation,
 };
-const TAX: WithdrawalTaxProfile = {
-  mixes: [mixFromValues({})],
-  ownerShares: [1],
-  pensionAnnual: 0,
-  otherTaxableAnnual: 0,
-  depositReturn: 0.07,
-  fy: "2026-27",
-};
-const run = (levers: Partial<WhatIfLevers>) =>
-  whatIf({
-    planTarget: 30_000_000,
-    planYears: 18,
-    corpus: 3_000_000,
-    taxProfile: TAX,
-    baseline: base,
-    levers: { ...base, ...levers },
+const run = (changes: WhatIfChanges) =>
+  whatIf({ household, assumptions: DEFAULT_ASSUMPTIONS, lens, currentYear, baseline, changes });
+
+describe("What-If runs the planner on a changed plan", () => {
+  it("gives the plan's own answer when nothing is changed", () => {
+    const r = run({
+      annualExpenses: baseline.annualExpenses,
+      expectedReturn: baseline.expectedReturn,
+      inflation: baseline.inflation,
+      lumpSum: 0,
+    });
+    expect(r.fireNumber).toBe(plan.fireNumber);
+    expect(r.yearsToRegular).toBe(plan.yearsToRegular);
   });
 
-describe("What-If starts from the plan", () => {
-  it("gives the plan's own target and date when nothing is touched", () => {
-    expect(run({})).toEqual({ target: 30_000_000, years: 18 });
+  it("spending more raises the target AND lowers what is saved", () => {
+    const r = run({ annualExpenses: baseline.annualExpenses + 120_000 });
+    expect(r.annualExpensesToday).toBeCloseTo(plan.annualExpensesToday + 120_000, 0);
+    expect(r.fireNumber).toBeGreaterThan(plan.fireNumber);
+    expect(r.monthlyContribution).toBeLessThan(plan.monthlyContribution);
+    expect(r.yearsToRegular).toBeGreaterThan(plan.yearsToRegular);
   });
-  it("moves the date the right way", () => {
-    expect(run({ monthlyContribution: 80_000 }).years).toBeLessThan(18);
-    expect(run({ annualExpenses: 900_000 }).years).toBeGreaterThan(18);
-    expect(run({ inflation: 0.08 }).years).toBeGreaterThan(18);
-    expect(run({ lumpSum: 2_000_000 }).years).toBeLessThan(18);
-    expect(run({ annualExpenses: 900_000 }).target).toBeGreaterThan(30_000_000);
+
+  it("moves the date the right way for each lever", () => {
+    const years = plan.yearsToRegular;
+    expect(run({ monthlyContribution: plan.monthlyContribution + 50_000 }).yearsToRegular).toBeLessThan(years);
+    expect(run({ lumpSum: 5_000_000 }).yearsToRegular).toBeLessThan(years);
+    expect(run({ stepUpPercent: 10 }).yearsToRegular).toBeLessThan(years);
+    expect(run({ inflation: baseline.inflation + 0.02 }).yearsToRegular).toBeGreaterThan(years);
+    expect(run({ expectedReturn: baseline.expectedReturn - 0.02 }).yearsToRegular).toBeGreaterThan(years);
+    expect(run({ swr: 0.025 }).fireNumber).toBeGreaterThan(plan.fireNumber);
+  });
+
+  it("never says 'now' while the money is short of the target", () => {
+    const r = run({ monthlyContribution: plan.monthlyContribution * 20 });
+    expect(r.yearsToRegular).toBeGreaterThan(0);
+  });
+
+  it("can turn a plan that never gets there into one that does", () => {
+    const stuck = run({ monthlyContribution: 0 });
+    expect(Number.isFinite(stuck.yearsToRegular)).toBe(false);
+    expect(Number.isFinite(run({ monthlyContribution: 100_000 }).yearsToRegular)).toBe(true);
+  });
+
+  it("does not change the household it was given", () => {
+    const before = JSON.stringify(household);
+    run({ annualExpenses: 2_000_000, lumpSum: 1_000_000 });
+    expect(JSON.stringify(household)).toBe(before);
   });
 });

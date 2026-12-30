@@ -126,7 +126,9 @@ export interface StressSummary {
 
 export interface StressRunArgs extends StressBaseline {
   totalCorpus: number;
+  /** Whole-household income and the tax on it: what a scenario's spending comes out of. */
   annualIncomeTotal: number;
+  annualTaxTotal?: number;
   /**
    * ADR-0006 Phase 1b — the KERNEL TRIPLE. Supply all four and this module runs the SAME nominal
    * model the headline does, so its absolute `yearsToFire` agrees with the FIRE age on the hero
@@ -187,7 +189,8 @@ function targetScale(args: StressRunArgs, shifted: StressBaseline): number {
  * the nominal return schedule — so a scenario means the same thing in both modes.
  */
 function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
-  const monthlyReal = Math.max(0, (args.annualIncomeTotal - shifted.annualExpenses) / 12);
+  const takeHome = args.annualIncomeTotal - (args.annualTaxTotal ?? 0);
+  const monthlyReal = Math.max(0, (takeHome - shifted.annualExpenses) / 12);
   const kernelMode =
     args.fireNumberToday != null &&
     Number.isFinite(args.fireNumberToday) &&
@@ -216,7 +219,7 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
 
   // The kernel's inflow already carries CPI + the step-up. A scenario that lifts expenses eats
   // into the savings residual, so scale the schedule by the residual's own shift.
-  const baseMonthlyReal = Math.max(0, (args.annualIncomeTotal - args.annualExpenses) / 12);
+  const baseMonthlyReal = Math.max(0, (takeHome - args.annualExpenses) / 12);
   const inflowScale = baseMonthlyReal > 0 ? monthlyReal / baseMonthlyReal : 0;
   const baseInflow = args.contributionSchedule as ContributionSchedule;
   const inflow: ContributionSchedule =

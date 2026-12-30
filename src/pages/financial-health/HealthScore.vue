@@ -6,8 +6,7 @@
 import { useFreedomScore } from "@/composables/useFreedomScore";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { computeFreedomScore, statusColor } from "@/lib/freedom-score";
-import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { statusColor } from "@/lib/freedom-score";
 import InfoTip from "@/components/shared/InfoTip.vue";
 import MemberLensBadge from "@/components/shared/MemberLensBadge.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
