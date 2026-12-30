@@ -27,6 +27,8 @@ const TENANT_B_EMAIL = "tenant-b-isolation@firekaro-test.local";
 const TENANT_B_MARKER = "TenantB-Only-Member";
 
 const sampleHousehold = {
+  healthPremiumAfterJob: 42000,
+  healthPremiumRise: 0.1,
   name: "Integration",
   setupMode: "Couple",
   profileComplete: true,
@@ -43,7 +45,25 @@ const sampleHousehold = {
   expenses: {
     avgMonthly: 60000,
     recurring: [{ id: "r1", label: "EMI", amount: 45000, frequency: "M", source: "auto-loan", sourceRefId: "loan-j" }],
-    plannedFuture: [],
+    plannedFuture: [
+      {
+        id: "abroad",
+        label: "Study abroad",
+        todayAmount: 9_000_000,
+        targetYear: 2040,
+        isMultiYear: true,
+        foreign: {
+          currency: "USD",
+          yearlyCost: 50000,
+          years: 2,
+          exchangeRate: 90,
+          markup: 0.02,
+          feeRise: 0.04,
+          rupeeFall: 0.03,
+          asOfYear: 2026,
+        },
+      },
+    ],
   },
 };
 
@@ -102,6 +122,9 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     const get = await app.request("/api/planner/household", { headers: H });
     const body: any = await get.json();
     expect(body.data.members).toHaveLength(2);
+    expect(body.data.healthPremiumAfterJob).toBe(42000);
+    expect(body.data.healthPremiumRise).toBe(0.1);
+    expect(body.data.expenses.plannedFuture[0].foreign).toEqual(sampleHousehold.expenses.plannedFuture[0]!.foreign);
     expect(body.data.liabilities[0].ownerId).toBe("Joint");
     expect(body.data.expenses.recurring[0].sourceRefId).toBe("loan-j");
   });

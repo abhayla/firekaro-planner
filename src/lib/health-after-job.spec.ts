@@ -1,0 +1,120 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { setActivePinia, createPinia } from "pinia";
+import { emptyHousehold, useHouseholdStore } from "@/stores/household";
+import { useAssumptionsStore } from "@/stores/assumptions";
+import { loadSeedPersona } from "@/lib/seed-persona";
+import { derive } from "@/lib/derive";
+import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
+import type { Household } from "@/types/household";
+import {
+  eldestAdultAge,
+  extraPremiumAt,
+  impliedRealRate,
+  ownHealthPremiums,
+  premiumAgeFactor,
+  premiumPriceFactor,
+  premiumReserve,
+  type PremiumInput,
+} from "./health-after-job";
+
+const input: PremiumInput = {
+  premiumToday: 30_000,
+  ownPremiums: 0,
+  eldestAge: 35,
+  premiumRise: 0.09,
+  generalInflation: 0.06,
+  householdInflation: 0.0624,
+};
+const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-29" };
+const run = (h: Household) => derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026 });
+
+describe("health premium after the job ends (F10)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("follows the insurer's age chart and stops at its ends", () => {
+    expect(premiumAgeFactor(35)).toBe(8729);
+    expect(premiumAgeFactor(10)).toBe(6380);
+    expect(premiumAgeFactor(120)).toBe(72127);
+  });
+
+  it("starts at the typed figure, then rises with price and age", () => {
+    expect(extraPremiumAt(input, 0)).toBeCloseTo(30_000);
+    expect(extraPremiumAt(input, 45)).toBeCloseTo(
+      (30_000 * premiumPriceFactor(0.09, 0.06, 45) * premiumAgeFactor(80)) / 8729,
+    );
+  });
+
+  it("holds the rise for five years, then eases to 1% above inflation", () => {
+    const year = (y: number) => premiumPriceFactor(0.101, 0.06, y + 1) / premiumPriceFactor(0.101, 0.06, y);
+    expect(year(0)).toBeCloseTo(1.101 / 1.06);
+    expect(year(4)).toBeCloseTo(1.101 / 1.06);
+    expect(year(10)).toBeLessThan(year(4));
+    expect(year(19)).toBeCloseTo(1.07 / 1.06);
+    expect(year(40)).toBeCloseTo(1.07 / 1.06);
+    // A rise the user sets below the long-run figure is left as it is.
+    expect(premiumPriceFactor(0.05, 0.06, 30)).toBeCloseTo(Math.pow(1.05 / 1.06, 30));
+  });
+
+  it("subtracts premiums already in spending and never goes below zero", () => {
+    expect(extraPremiumAt({ ...input, ownPremiums: 12_000 }, 0)).toBeCloseTo(18_000);
+    expect(extraPremiumAt({ ...input, ownPremiums: 90_000 }, 0)).toBe(0);
+  });
+
+  it("values a flat premium like any other spending", () => {
+    const rate = impliedRealRate(0.0325, 45);
+    let value = 0;
+    for (let k = 0; k < 45; k++) value += Math.pow(1 + rate, -k);
+    expect(value).toBeCloseTo(1 / 0.0325, 4);
+    expect(premiumReserve({ ...input, premiumToday: 0 }, 10, 40, rate)).toBe(0);
+  });
+
+  it("counts the family's own policies, not a parent's", () => {
+    const h: Household = {
+      ...emptyHousehold(),
+      members: [
+        { id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT" },
+        { id: "p", name: "P", dateOfBirth: "1960-01-01", role: "ADULT", relation: "Father" },
+      ] as Household["members"],
+      insurance: [
+        { id: "1", type: "Health", provider: "X", sumAssured: 1, annualPremium: 10_000, insuredPersonId: "a" },
+        { id: "2", type: "Health", provider: "X", sumAssured: 1, annualPremium: 40_000, insuredPersonId: "p" },
+        { id: "3", type: "Life", provider: "X", sumAssured: 1, annualPremium: 5_000, insuredPersonId: "a" },
+      ],
+    };
+    expect(ownHealthPremiums(h)).toBe(10_000);
+    expect(eldestAdultAge(h, 2026)).toBe(35);
+  });
+
+  it("leaves every figure unchanged when blank, and never brings the date earlier", () => {
+    const store = useHouseholdStore();
+    store.hydrate();
+    loadSeedPersona(store, useAssumptionsStore());
+    const base = run(store.data);
+    expect(run({ ...store.data, healthPremiumAfterJob: 0 }).fireNumber).toBe(base.fireNumber);
+    const withPremium = run({ ...store.data, healthPremiumAfterJob: 60_000 });
+    expect(withPremium.fireNumber).toBeGreaterThan(base.fireNumber);
+    expect(withPremium.yearsToRegular).toBeGreaterThanOrEqual(base.yearsToRegular);
+    expect(withPremium.variants.leanFIRE).toBeGreaterThan(base.variants.leanFIRE);
+    const parts = withPremium.regularTargetComponentsRealAt(0);
+    expect(parts.total).toBeCloseTo(withPremium.fireNumber, 0);
+  });
+
+  it("knows a parent from a user who is one, and gives members their share", () => {
+    const member = (id: string, year: number, relation: string) => ({
+      id, name: id, dateOfBirth: `${year}-01-01`, role: "ADULT", relation,
+    });
+    const h = {
+      ...emptyHousehold(),
+      members: [member("you", 1991, "Father"), member("wife", 1992, "Mother"), member("mom", 1960, "Mom")],
+    } as unknown as Household;
+    expect(eldestAdultAge(h, 2026)).toBe(35);
+
+    const store = useHouseholdStore();
+    store.hydrate();
+    loadSeedPersona(store, useAssumptionsStore());
+    const before = run(store.data).individualFireByMember;
+    const after = run({ ...store.data, healthPremiumAfterJob: 60_000 }).individualFireByMember;
+    after.forEach((m, i) => expect(m.individualFireNumber).toBeGreaterThan(before[i]!.individualFireNumber));
+  });
+});
+

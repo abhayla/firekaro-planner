@@ -22,6 +22,7 @@ import { isEarningMember } from "@/lib/member-earning";
 import { autoFlowOwnerId, EXPENSE_OWNER_HOUSEHOLD } from "@/lib/expense-attribution";
 import { toMonthly, toAnnual, legacyFreqToPeriod } from "@/lib/cashflow";
 import { plannedGoalInflationBucket } from "@/lib/derived-records";
+import { withPricedForeignGoals } from "@/lib/study-abroad";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
 import {
@@ -260,6 +261,8 @@ export const useHouseholdStore = defineStore("household", () => {
           // #81 Phase 1 — planned-future lines default to Household (no auto-flow source).
           ownerId: p.ownerId ?? EXPENSE_OWNER_HOUSEHOLD,
         }));
+        // F9: goals priced abroad show this year's rupees on every screen.
+        data.value = withPricedForeignGoals(data.value, new Date().getFullYear());
         // Phase 1 Stage B — backfill liability coBorrowers (audit Entry #23 A23.1).
         data.value.liabilities = data.value.liabilities.map((l) => ({
           ...l,

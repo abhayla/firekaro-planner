@@ -65,6 +65,16 @@ import {
 } from "@/lib/nps-withdrawal";
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
+import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
+import {
+  DEFAULT_PREMIUM_RISE,
+  eldestAdultAge,
+  extraPremiumAt,
+  impliedRealRate,
+  ownHealthPremiums,
+  premiumReserve,
+  type PremiumInput,
+} from "@/lib/health-after-job";
 import {
   deriveEpsPensionForMember,
   epsShareAnnualFor,
@@ -167,11 +177,16 @@ export function cpiWithinYearReindexFactor(inflation: number): number {
 }
 
 export function derive(
-  household: Household,
+  entered: Household,
   assumptions: Assumptions,
   lens: DeriveLens,
   overrides?: DeriveOverrides,
 ) {
+  // F9: goals priced abroad are brought up to this year's rupees first.
+  const household = withPricedForeignGoals(
+    entered,
+    overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)),
+  );
   const solve = (npsExitYears: number, taxStopYears?: number) =>
     deriveWithNpsExit(household, assumptions, lens, overrides, npsExitYears, taxStopYears);
   const today = solve(0);
@@ -1139,14 +1154,40 @@ function deriveWithNpsExit(
   // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
   // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
   // path, because both legs are explicit schedules rather than one blended rate.
-  const healthcareReservation = baseFireNumber * healthcareReservationPercent;
+  const shockBuffer = baseFireNumber * healthcareReservationPercent;
+
+  // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
+  const premiumInput: PremiumInput = {
+    premiumToday: household.healthPremiumAfterJob ?? 0,
+    ownPremiums: ownHealthPremiums(household),
+    eldestAge: eldestAdultAge(household, currentCalendarYear),
+    premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
+    generalInflation: assumptions.inflation,
+    householdInflation: resolveHouseholdBasket(assumptions),
+  };
+  const premiumRate = impliedRealRate(effectiveSWR, planToAge - targetRetirementAge);
+  // Tax on drawing the premium, at the margin above the household's spending.
+  const premiumGrossUp = (() => {
+    const p = premiumInput.premiumToday;
+    if (!(p > 0) || !(effectiveSWR > 0)) return 1;
+    // Premiums grow with age, so tax is taken at the margin of the largest one (the cautious end).
+    const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge));
+    const ratio =
+      (corpusNeeded(retirementAnnualExpensesToday + largest) - baseFireNumber) /
+      (largest / effectiveSWR);
+    return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
+  })();
+  /** Today's-₹ money needed for the premium if work stops `t` years from now. */
+  const healthPremiumReserveAt = (t: number): number =>
+    premiumGrossUp *
+    premiumReserve(premiumInput, Math.max(0, t), planToAge - anchorAge - Math.max(0, t), premiumRate);
+  const healthPremiumReserve = healthPremiumReserveAt(0);
+  const healthcareReservation = shockBuffer + healthPremiumReserve;
 
   // Headline FIRE target = base + family layer + healthcare reservation.
-  const fireNumber = calculateFireTarget({
-    baseFireNumber,
-    familyLayerCorpus,
-    healthcareReservationPercent,
-  });
+  const fireNumber =
+    calculateFireTarget({ baseFireNumber, familyLayerCorpus, healthcareReservationPercent }) +
+    healthPremiumReserve;
 
   // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
   // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
@@ -1413,6 +1454,7 @@ function deriveWithNpsExit(
    * store's legacy backfill and the goal form cannot answer this differently.
    */
   const goalInflationRate = (goal: PlannedFutureLine): number => {
+    if (goal.foreign) return foreignRise(goal.foreign);
     const bucket = goal.inflationBucket ?? plannedGoalInflationBucket(goal.kind);
     switch (bucket) {
       case "healthcare":
@@ -1436,8 +1478,13 @@ function deriveWithNpsExit(
   /** The perpetual ONGOING-SPEND legs, which ride the household basket. */
   const perpetualTargetToday = baseFireNumber + extendedContingencyCorpusToday;
   /** Nominal ₹ in the healthcare-shock reservation at `t` — its own medical price path. */
+  const premiumReserveNominalAt = (t: number): number =>
+    premiumInput.premiumToday > 0
+      ? healthPremiumReserveAt(t) * Math.pow(1 + assumptions.inflation, Math.max(0, t))
+      : 0;
   const healthcareReservationNominalAt = (t: number): number =>
-    healthcareReservation * Math.pow(1 + assumptions.healthcareInflation, Math.max(0, t));
+    shockBuffer * Math.pow(1 + assumptions.healthcareInflation, Math.max(0, t)) +
+    premiumReserveNominalAt(t);
   /** Nominal ₹ in the planned-goal leg at fractional year `t`. */
   const plannedGoalsNominalAt = (t: number): number =>
     plannedGoalComponents.reduce(
@@ -1472,6 +1519,14 @@ function deriveWithNpsExit(
     };
   };
 
+  // Lean and Fat carry the same premium on top of their own spending.
+  const withPremium = (schedule: (t: number) => number) =>
+    premiumInput.premiumToday > 0
+      ? (t: number) => schedule(t) + premiumReserveNominalAt(t)
+      : schedule;
+  const leanTargetSchedule = withPremium(toNominalTarget(variants.leanFIRE));
+  const fatTargetSchedule = withPremium(toNominalTarget(variants.fatFIRE));
+
   const corpusOnlyYearsToRegular = hasFireTarget
     ? calculateYearsToTarget(
         fireWithdrawableCorpus,
@@ -1499,7 +1554,7 @@ function deriveWithNpsExit(
   const yearsToLean = hasFireTarget
     ? calculateYearsToTarget(
         fireWithdrawableCorpus,
-        toNominalTarget(variants.leanFIRE),
+        leanTargetSchedule,
         nominalContributionSchedule,
         expectedReturnSchedule,
       )
@@ -1507,7 +1562,7 @@ function deriveWithNpsExit(
   const yearsToFat = hasFireTarget
     ? calculateYearsToTarget(
         fireWithdrawableCorpus,
-        toNominalTarget(variants.fatFIRE),
+        fatTargetSchedule,
         nominalContributionSchedule,
         expectedReturnSchedule,
       )
@@ -1648,7 +1703,8 @@ function deriveWithNpsExit(
       // is bridge spending, and folding either in would inflate the retiree's grocery bill at
       // education or medical inflation.
       annualExpensesAt: (t: number) =>
-        annualExpensesToday * (basketFactor(t) / Math.pow(1 + generalInflation, Math.max(0, t))),
+        annualExpensesToday * (basketFactor(t) / Math.pow(1 + generalInflation, Math.max(0, t))) +
+        extraPremiumAt(premiumInput, t),
       income: {
         rentalAnnualPostTax: Math.round(rentalAnnualPostTax),
         // EPS pension is fully taxable (no Sec 24a) — postTax() taxes the full gross, correct here.
@@ -1774,8 +1830,8 @@ function deriveWithNpsExit(
     // ADR-0006 Phase 1c: and its per-year COMPONENT curve, so the chart's target line kinks
     // where the goal legs stop rising instead of riding one basket rate forever.
     regularTargetSchedule,
-    leanTargetSchedule: toNominalTarget(variants.leanFIRE),
-    fatTargetSchedule: toNominalTarget(variants.fatFIRE),
+    leanTargetSchedule: leanTargetSchedule,
+    fatTargetSchedule: fatTargetSchedule,
     // #176 follow-up (deliberately deferred, see gh good-to-have issue): the chart's Lean/Fat
     // target lines still use the accumulation total, unchanged by #176's fix (kept narrow).
     annualExpensesToday: annualExpensesToday,
@@ -1836,6 +1892,7 @@ function deriveWithNpsExit(
       householdAnnualSavings: householdScope.annualSavings,
       householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
       taxProfile: profile,
+      premiumReserveNominalAt,
     });
   const individualFireByMember = members
     .filter((m) => isAdultRole(m.role))
@@ -1891,7 +1948,17 @@ function deriveWithNpsExit(
     familyLayerCorpus,
     healthcareReservation,
     healthcareReservationPercent,
-    variants,
+    variants: {
+      leanFIRE: variants.leanFIRE + healthPremiumReserve,
+      regularFIRE: variants.regularFIRE + healthPremiumReserve,
+      fatFIRE: variants.fatFIRE + healthPremiumReserve,
+    },
+    /** F10: the part of the FIRE number that pays health premiums after the job ends. */
+    healthPremiumReserve,
+    /** F10: the same money if work stops `t` years from now. */
+    healthPremiumReserveAt,
+    /** F10: yearly premium beyond what spending already holds, `t` years from now. */
+    extraHealthPremiumAt: (t: number) => extraPremiumAt(premiumInput, t),
     blendedReturn,
     // ADR-0006: the glide-tapered NOMINAL per-year return the headline solver + the projection
     // both compound at. Exposed so the QN-2 solver's "what you'll have by N" grows the corpus on

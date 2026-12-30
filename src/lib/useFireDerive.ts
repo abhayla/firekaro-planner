@@ -448,6 +448,7 @@ export function useFireDerive() {
     familyLayer: computed(() => d.value.familyLayer),
     familyLayerCorpus: computed(() => d.value.familyLayerCorpus),
     healthcareReservation: computed(() => d.value.healthcareReservation),
+    healthPremiumReserve: computed(() => d.value.healthPremiumReserve),
     healthcareReservationPercent: computed(() => d.value.healthcareReservationPercent),
     variants: computed(() => d.value.variants),
     blendedReturn: computed(() => d.value.blendedReturn),

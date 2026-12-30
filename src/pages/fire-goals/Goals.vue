@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StudyAbroadCard from "@/components/goals/StudyAbroadCard.vue";
+import { goalRise } from "@/lib/study-abroad";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -18,6 +20,7 @@ interface GoalCard {
   label: string;
   targetYear: number;
   todayAmount: number;
+  abroad?: boolean;
   inflatedAmount: number;
   progressPercent: number; // 0-100; for life-event goals it's "years elapsed of total runway"
   category: "retirement" | "life-event";
@@ -28,9 +31,9 @@ interface GoalCard {
   unreachable?: boolean;
 }
 
-function inflatedAt(amount: number, year: number): number {
+function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
-  return Math.round(amount * Math.pow(1 + assumptions.values.inflation, yrs));
+  return Math.round(amount * Math.pow(1 + rise, yrs));
 }
 
 // D-2026-06-13-03: the Retirement/FIRE card lenses to the selected "View as <member>" adult,
@@ -116,7 +119,8 @@ const lifeEventCards = computed<GoalCard[]>(() => {
       label: p.label,
       targetYear: p.targetYear,
       todayAmount: p.todayAmount,
-      inflatedAmount: inflatedAt(p.todayAmount, p.targetYear),
+      abroad: !!p.foreign,
+      inflatedAmount: inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation)),
       progressPercent: progress,
       category: "life-event",
       icon: "mdi-target",
@@ -162,12 +166,14 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       Switch to <b>Whole household</b> above for the family goal.
     </v-alert>
 
+    <StudyAbroadCard />
+
     <v-row dense>
       <v-col v-for="g in allGoals" :key="g.id" cols="12" sm="6" md="4">
         <PanelCard :title="g.label" :icon="g.icon" :icon-color="g.color" class="h-100">
           <div class="text-caption text-medium-emphasis mb-3 font-mono">Target · {{ g.unreachable ? '—' : g.targetYear }}</div>
           <div class="d-flex justify-space-between mb-1">
-            <span class="text-caption text-medium-emphasis">Today's ₹</span>
+            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : "Today's ₹" }}</span>
             <span class="font-weight-medium text-currency">{{ formatINRCompact(g.todayAmount) }}</span>
           </div>
           <div class="d-flex justify-space-between mb-3">

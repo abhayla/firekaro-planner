@@ -38,6 +38,10 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `coast-fire.ts` | Coast / Barista FIRE crossover |
 | `glide-path.ts` | Equity→debt glide path over the horizon |
 | `withdrawal-tax.ts` | Tax on living off the corpus; what the FIRE number must cover on top of spending (ADR-0009) |
+| `income-today.ts` | F4: monthly after-tax income if work stopped today, from drawable money only (no property, NPS, or PF before 60; loans, goals and 6 months set aside) |
+| `health-after-job.ts` | F10: health premium after the job ends (age chart, medical then general inflation), as money needed when work stops |
+| `own-or-rent.ts` | F8: FIRE number and date if you rent or buy, both laid on the planner's own savings and target |
+| `study-abroad.ts` | F9: a goal priced in another currency (fee rise and rupee fall), brought to this year's rupees |
 | `withdrawal-strategy.ts` | SWR-based + Floor/Ceiling withdrawal planning |
 | `question-pages.ts` | Maths behind the public `/questions/*` pages; composes derive, readiness, tax and drawdown (no model of its own) |
 | `adequacy.ts` | Corpus adequacy vs target |

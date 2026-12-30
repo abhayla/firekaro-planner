@@ -127,6 +127,8 @@ model HouseholdConfig {
   // householdSchema optionals (nullable; consumer-side fallbacks in the store).
   extendedFamilyContingencyPercent   Float?
   healthcareCorpusReservationPercent Float?
+  healthPremiumAfterJob              Float?
+  healthPremiumRise                  Float?
 
   // glidePathConfigSchema — nested object, server never queries inside -> JSON.
   glidePath Json?
@@ -367,6 +369,7 @@ model PlannedFutureLine {
   inflationBucket String? // general | healthcare | education | housing
   kind            String? // general | education | marriage | medical
   ownerId         String? // #81 member-attribution: member id | "Household" | "Dependents"
+  foreign         Json? // F9: foreignCostSchema
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

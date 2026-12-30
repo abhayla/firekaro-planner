@@ -482,6 +482,20 @@ export const plannedFutureKindSchema = z.enum([
 ]);
 export type PlannedFutureKind = z.infer<typeof plannedFutureKindSchema>;
 
+// F9: a goal priced in another currency (see lib/study-abroad.ts). Rates are fractions.
+export const foreignCostSchema = z.object({
+  currency: z.enum(["USD", "GBP", "EUR", "CAD", "AUD"]),
+  yearlyCost: z.number().min(0),
+  oneOff: z.number().min(0).optional(),
+  years: z.number().int().min(1).max(10),
+  exchangeRate: z.number().min(0),
+  markup: z.number().min(0).max(1),
+  feeRise: z.number().min(0).max(1),
+  rupeeFall: z.number().min(0).max(1),
+  asOfYear: z.number().int(),
+});
+export type ForeignCost = z.infer<typeof foreignCostSchema>;
+
 export const plannedFutureLineSchema = z.object({
   id: z.string(),
   label: z.string().min(1).max(80),
@@ -496,6 +510,7 @@ export const plannedFutureLineSchema = z.object({
   // #81 Phase 1 — member attribution (same contract as recurring lines). A member id |
   // "Household" (shared, default) | "Dependents". Optional + "Household" fallback. DISPLAY-only.
   ownerId: z.string().optional(),
+  foreign: foreignCostSchema.optional(),
 });
 export type PlannedFutureLine = z.infer<typeof plannedFutureLineSchema>;
 
@@ -564,6 +579,10 @@ export const householdSchema = z.object({
   // Phase 1 Stage B audit Entry #10 A10.1 — healthcare corpus reservation.
   // Optional (defaults to 0.20 in emptyHousehold + hydrate).
   healthcareCorpusReservationPercent: z.number().min(0).max(0.5).optional(),
+  // F10: yearly family health premium if bought yourself, today's ₹. Absent = not counted.
+  healthPremiumAfterJob: z.number().min(0).optional(),
+  // F10: yearly premium rise (fraction). Absent = the sourced default in health-after-job.ts.
+  healthPremiumRise: z.number().min(0).max(0.3).optional(),
   // Phase 1 Stage B audit Entry #7 A7.1 — glide path configuration.
   glidePath: glidePathConfigSchema.optional(),
   // Phase 1 Stage B audit Entry #35 A35.2 — estate-planning checklist.

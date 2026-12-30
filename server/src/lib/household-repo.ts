@@ -290,11 +290,14 @@ export async function readHousehold(
           inflationBucket: (p.inflationBucket ?? undefined) as PlannedFutureLine["inflationBucket"],
           kind: (p.kind ?? undefined) as PlannedFutureLine["kind"],
           ownerId: p.ownerId ?? undefined, // #81 member-attribution
+          foreign: (p.foreign ?? undefined) as PlannedFutureLine["foreign"],
         }),
       ),
     },
     extendedFamilyContingencyPercent: config.extendedFamilyContingencyPercent ?? undefined,
     healthcareCorpusReservationPercent: config.healthcareCorpusReservationPercent ?? undefined,
+    healthPremiumAfterJob: config.healthPremiumAfterJob ?? undefined,
+    healthPremiumRise: config.healthPremiumRise ?? undefined,
     glidePath: (config.glidePath ?? undefined) as GlidePathConfig | undefined,
     estateChecklist: estate.map(
       (e): EstateChecklistItem => ({
@@ -318,6 +321,8 @@ function configData(config: HouseholdConfigScalars) {
     expensesAvgMonthly: config.expensesAvgMonthly,
     extendedFamilyContingencyPercent: config.extendedFamilyContingencyPercent ?? null,
     healthcareCorpusReservationPercent: config.healthcareCorpusReservationPercent ?? null,
+    healthPremiumAfterJob: config.healthPremiumAfterJob ?? null,
+    healthPremiumRise: config.healthPremiumRise ?? null,
     glidePath: config.glidePath
       ? (config.glidePath as unknown as Prisma.InputJsonValue)
       : Prisma.JsonNull,
@@ -587,6 +592,7 @@ export async function applyHouseholdPlan(
         inflationBucket: p.inflationBucket ?? null,
         kind: p.kind ?? null,
         ownerId: p.ownerId ?? null, // #81 member-attribution
+        foreign: p.foreign ?? Prisma.DbNull,
       };
       await tx.plannedFutureLine.upsert({
         where: { userId_entityId: { userId, entityId: p.id } },
