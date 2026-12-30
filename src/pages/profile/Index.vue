@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import type { MemberDraft, SetupMode } from "@/types/household";
 import { ageAsOf, todayIsoLocal } from "@/lib/as-of-date";
@@ -69,6 +69,7 @@ function persistDraft() {
   household.markProfileComplete();
   household.autoFlowSalaryToEPF();
   lastSavedTick.value = Date.now();
+  saveTimer = null;
 }
 
 function scheduleSave() {
@@ -78,6 +79,21 @@ function scheduleSave() {
 }
 
 watch([setupMode, householdName, draftMembers], scheduleSave, { deep: true });
+
+/** Leaving within the pause must not drop the edit. */
+function savePendingNow() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  persistDraft();
+}
+// Capture, so the edit is in the store before the server adapter sends what is waiting.
+const LEAVING = ["beforeunload", "pagehide", "visibilitychange"] as const;
+onMounted(() => LEAVING.forEach((e) => window.addEventListener(e, savePendingNow, true)));
+onBeforeUnmount(() => {
+  LEAVING.forEach((e) => window.removeEventListener(e, savePendingNow, true));
+  savePendingNow();
+});
 
 // Reflect store edits made elsewhere (e.g. Salary's "+ Add earner" shortcut) back into the draft.
 watch(
