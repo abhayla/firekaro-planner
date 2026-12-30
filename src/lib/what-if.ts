@@ -84,8 +84,11 @@ function withMoneyReceived(investments: Investment[], amount: number): Investmen
   return investments.map((i) => (SPREAD_OVER.has(i.type) ? { ...i, value: i.value * factor } : i));
 }
 
-/** Takes money out: savings that can be sold first, then everything else except property. */
-function withMoneyPaidOut(investments: Investment[], amount: number): Investment[] {
+/**
+ * Takes money out: savings that can be sold first, then everything else except property.
+ * What is still unpaid after that is returned, so it cannot silently vanish.
+ */
+function withMoneyPaidOut(investments: Investment[], amount: number) {
   let left = amount;
   let rows = investments;
   for (const from of [
@@ -98,7 +101,33 @@ function withMoneyPaidOut(investments: Investment[], amount: number): Investment
     rows = rows.map((i) => (from(i) ? { ...i, value: i.value * (1 - taken / held) } : i));
     left -= taken;
   }
-  return rows;
+  return { investments: rows, unpaid: Math.max(0, left) };
+}
+
+/** A one-time bill on a copy of the household; the part savings cannot cover is still owed. */
+function withBill(household: Household, investments: Investment[], amount: number, year: number): Household {
+  const paid = withMoneyPaidOut(investments, amount);
+  if (paid.unpaid <= 0) return { ...household, investments: paid.investments };
+  return {
+    ...household,
+    investments: paid.investments,
+    expenses: {
+      ...household.expenses,
+      plannedFuture: [
+        ...household.expenses.plannedFuture,
+        {
+          id: "what-if-unpaid-bill",
+          label: "Unpaid part of a one-time bill",
+          todayAmount: paid.unpaid,
+          targetYear: year,
+          isMultiYear: false,
+          kind: "general",
+          inflationBucket: "general",
+          ownerId: "Household",
+        },
+      ],
+    },
+  };
 }
 
 /** Changes today's spending; a cut deeper than the everyday figure comes out of the regular bills. */
@@ -143,15 +172,12 @@ export function whatIf(input: WhatIfInput) {
   const extraSpend = moved(changes.annualExpenses, baseline.annualExpenses);
   const spent = extraSpend ? withSpending(household, extraSpend) : household;
   const lump = changes.lumpSum ?? 0;
-  const changed: Household = lump
-    ? {
-        ...spent,
-        investments:
-          lump > 0
-            ? withMoneyReceived(household.investments, lump)
-            : withMoneyPaidOut(household.investments, -lump),
-      }
-    : spent;
+  const changed: Household =
+    lump > 0
+      ? { ...spent, investments: withMoneyReceived(household.investments, lump) }
+      : lump < 0
+        ? withBill(spent, household.investments, -lump, currentYear)
+        : spent;
 
   const saving = changes.monthlyContribution;
   const solve = (h: Household, a: Assumptions) => {
@@ -162,8 +188,8 @@ export function whatIf(input: WhatIfInput) {
   };
 
   let result = solve(changed, next);
-  if (lump <= 0) return result;
-  // A windfall must not make the whole plan earn more just because of where it was put. The
+  if (!lump) return result;
+  // Money in or out must not make the whole plan earn more just because of where it sat. The
   // blend is not quite linear in the rates (EPF is taxed), so the correction is repeated.
   const before = solve(spent, next).blendedReturn;
   for (let round = 0; round < 4 && result.blendedReturn - before > 1e-9; round++) {

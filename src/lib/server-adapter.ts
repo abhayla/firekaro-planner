@@ -104,6 +104,7 @@ export class ServerAdapter implements StorageAdapter {
   private abandoned = false;
   /** A reset the server has not confirmed; no household save may go ahead of it. */
   private resetPending = false;
+  private resetting?: Promise<void>;
 
   constructor(userId: string, opts: ServerAdapterOptions = {}) {
     this.localFallback = new LocalStorageAdapter(userId);
@@ -162,7 +163,7 @@ export class ServerAdapter implements StorageAdapter {
     this.localFallback.clearForCurrentUser();
     if (this.revision !== undefined) this.revision = "none";
     // Held in the household queue so the save that follows a reset cannot overtake the delete.
-    this.enqueue(REVISIONED_KEY, () => this.deleteAll());
+    this.enqueue(REVISIONED_KEY, () => this.runReset());
   }
 
   // ---------- Async boot seam ----------
@@ -291,9 +292,13 @@ export class ServerAdapter implements StorageAdapter {
   }
 
   private async send(key: string, attempt = 0): Promise<void> {
-    if (key === REVISIONED_KEY && this.resetPending) {
-      await this.deleteAll();
-      if (this.resetPending) return;
+    // Nothing is saved ahead of an unconfirmed reset: the reset would erase it afterwards.
+    if (this.resetPending) {
+      await this.runReset();
+      if (this.resetPending) {
+        if (this.cache.has(key)) this.scheduleRequeue(key);
+        return;
+      }
     }
     if (!this.cache.has(key)) return;
     if (key === REVISIONED_KEY && this.conflicted) return;
@@ -364,6 +369,12 @@ export class ServerAdapter implements StorageAdapter {
       return true;
     }
     return false;
+  }
+
+  /** One reset request at a time, however many saves are waiting on it. */
+  private runReset(): Promise<void> {
+    this.resetting ??= this.deleteAll().finally(() => (this.resetting = undefined));
+    return this.resetting;
   }
 
   /** Reset: erase the server copy. Until it succeeds it shows as "not saved" and is retried. */

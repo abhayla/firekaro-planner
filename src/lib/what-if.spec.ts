@@ -65,6 +65,17 @@ describe("What-If runs the planner on a changed plan", () => {
     expect(run({ lumpSum: 10_000_000 }).blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
   });
 
+  it("counts a bill bigger than the savings, and never brings the date nearer", () => {
+    const big = run({ lumpSum: -20_000_000 });
+    const bigger = run({ lumpSum: -50_000_000 });
+    expect(bigger.fireNumber).toBeGreaterThan(big.fireNumber);
+    for (const r of [big, bigger]) {
+      expect(r.blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
+      expect(r.yearsToRegular).toBeGreaterThan(plan.yearsToRegular);
+    }
+    expect(bigger.yearsToRegular).toBeGreaterThanOrEqual(big.yearsToRegular);
+  });
+
   it("applies a spending cut deeper than the everyday figure", () => {
     const r = run({ annualExpenses: household.expenses.avgMonthly > 0 ? 100_000 : 0 });
     expect(r.annualExpensesToday).toBeCloseTo(100_000, -2);

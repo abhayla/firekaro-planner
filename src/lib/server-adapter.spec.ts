@@ -465,9 +465,10 @@ describe("ServerAdapter — a reset the server did not confirm", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(a.isResetPending()).toBe(true);
     a.set("household", { v: 1 });
+    a.set("assumptions", { v: 1 });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(a.isResetPending()).toBe(false);
-    expect(calls).toEqual(["DELETE", "DELETE", "DELETE", "DELETE", "PUT"]);
+    expect(calls).toEqual(["DELETE", "DELETE", "DELETE", "DELETE", "PUT", "PUT"]);
     vi.useRealTimers();
   });
 });
