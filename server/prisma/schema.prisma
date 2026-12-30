@@ -369,6 +369,7 @@ model PlannedFutureLine {
   inflationBucket String? // general | healthcare | education | housing
   kind            String? // general | education | marriage | medical
   ownerId         String? // #81 member-attribution: member id | "Household" | "Dependents"
+  foreign         Json? // F9: foreignCostSchema
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -275,7 +275,7 @@ export const TERM_GLOSSARY = {
   "lrs-tcs": {
     label: "LRS + TCS",
     explanation:
-      "Liberalised Remittance Scheme — up to $250k/yr foreign remittance per person. TCS (Tax Collected at Source) at 20% above ₹7L threshold from FY 2023-24. Adjustable against income tax.",
+      "Liberalised Remittance Scheme — up to $250k/yr foreign remittance per person. TCS (Tax Collected at Source) on money sent for education is 2% above ₹10L a year from April 2026 if self-funded, and nil from a bank education loan. Adjustable against income tax.",
   },
   "reit": {
     label: "REIT",

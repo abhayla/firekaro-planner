@@ -290,6 +290,7 @@ export async function readHousehold(
           inflationBucket: (p.inflationBucket ?? undefined) as PlannedFutureLine["inflationBucket"],
           kind: (p.kind ?? undefined) as PlannedFutureLine["kind"],
           ownerId: p.ownerId ?? undefined, // #81 member-attribution
+          foreign: (p.foreign ?? undefined) as PlannedFutureLine["foreign"],
         }),
       ),
     },
@@ -591,6 +592,7 @@ export async function applyHouseholdPlan(
         inflationBucket: p.inflationBucket ?? null,
         kind: p.kind ?? null,
         ownerId: p.ownerId ?? null, // #81 member-attribution
+        foreign: p.foreign ?? Prisma.DbNull,
       };
       await tx.plannedFutureLine.upsert({
         where: { userId_entityId: { userId, entityId: p.id } },

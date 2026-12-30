@@ -17,6 +17,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { derivedFamilyLayer } from "@/lib/derived-records";
 import { educationAdequacy } from "@/lib/adequacy";
+import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
@@ -24,7 +25,7 @@ const features = useFeaturesStore();
 const assumptions = useAssumptionsStore();
 const fire = useFireDerive();
 
-const family = computed(() => derivedFamilyLayer(household.data));
+const family = computed(() => derivedFamilyLayer(withPricedForeignGoals(household.data, new Date().getFullYear())));
 
 // Education goal-funding adequacy (Sharma S1). FV inflates each target at the
 // education bucket rate; required monthly SIP accumulates it at the equity
@@ -35,6 +36,7 @@ const eduAdequacy = computed(() =>
       label: g.label,
       todayAmount: g.todayAmount,
       targetYear: g.targetYear,
+      rise: g.foreign ? foreignRise(g.foreign) : undefined,
     })),
     educationInflation: assumptions.values.educationInflation,
     expectedReturn: assumptions.values.equityReturn,
@@ -89,7 +91,7 @@ const showCard = computed(
             {{ family.educationGoals.length }}
             target{{ family.educationGoals.length === 1 ? "" : "s" }}
           </div>
-          <div class="layer-detail">education inflation</div>
+          <div class="layer-detail">education inflation; study abroad at its own rise</div>
         </div>
         <div v-if="family.marriageEvents.length">
           <div class="layer-label">Marriage events</div>
