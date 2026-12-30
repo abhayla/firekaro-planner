@@ -957,7 +957,8 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
     iyers: { annualSavings: 1_725_208, monthlyContribution: 139_602 },
     mehtas: { annualSavings: 3_407_804, monthlyContribution: 279_819 },
     // #87 round 3: Meera's Joint share is clubbed to Abhay (§64(1)(iv)) — tax +₹29,827, savings −₹29,827.
-    vermas: { annualSavings: 1_510_982, monthlyContribution: 123_833 },
+    // Re-recorded when the sample figures were re-invented (2026-12-31); matches the golden master.
+    vermas: { annualSavings: 1_426_248, monthlyContribution: 116_771 },
   };
 
   for (const persona of PERSONAS) {

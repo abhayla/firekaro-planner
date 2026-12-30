@@ -147,45 +147,45 @@ const sel = async (labelRe, optionName) => {
 
 // ───── data (mirrors enter-persona-via-ui.mjs Verma household) ─────
 const INVESTMENTS = [
-  { type: "EPF · VPF (auto)", value: 4500000, owner: "Arjun Verma", epf: true, vpf: 5 },
-  { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Arjun Verma", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
-  { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Arjun Verma", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
-  { type: "PPF", label: "PPF (Arjun)", value: 2500000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
-  { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Opening year": 2016 } },
-  { type: "Real Estate", label: "3BHK Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
-  { type: "Real Estate", label: "2BHK (let out)", value: 6000000, owner: "Joint", reRole: "Investment (counts toward corpus)", det: { "Purchase year": 2019 } },
-  { type: "Gold", label: "Family gold + SGB", value: 1500000, owner: "Joint", bucket: "Bucket 3", det: { Grams: 250, "Price/gram": 6000 } },
-  { type: "FD / Bonds", label: "Emergency fund FD", value: 1000000, owner: "Joint", bucket: "Bucket 1", det: { Principal: 1000000, "Interest %": 7, "Maturity year": 2028, Bank: "SBI" } },
-  { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 200000, owner: "Arjun Verma", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 4000000 } },
-  { type: "ESOP", esopGrant: 2000000, esopVested: 60, label: "Employer RSUs", owner: "Arjun Verma", esopExercise: 100, esopFmv: 800 },
-  { type: "International Equity", label: "US index FoF (LRS)", value: 800000, owner: "Arjun Verma", bucket: "Bucket 3" },
-  { type: "REIT", label: "Listed REIT", value: 300000, owner: "Arjun Verma", bucket: "Bucket 3" },
+  { type: "EPF · VPF (auto)", value: 3000000, owner: "Arjun Verma", epf: true, vpf: 5 },
+  { type: "Stocks", label: "Direct equity portfolio", value: 2000000, monthly: 15000, owner: "Arjun Verma", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 8000 } },
+  { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 4000000, monthly: 20000, owner: "Arjun Verma", bucket: "Bucket 3", det: { Units: 40000, "NAV / unit": 100 } },
+  { type: "PPF", label: "PPF (Arjun)", value: 2000000, monthly: 10000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
+  { type: "NPS", label: "NPS Tier-I", value: 1000000, monthly: 8000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Opening year": 2016 } },
+  { type: "Real Estate", label: "3BHK Pune", value: 10000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
+  { type: "Real Estate", label: "2BHK (let out)", value: 4000000, owner: "Joint", reRole: "Investment (counts toward corpus)", det: { "Purchase year": 2019 } },
+  { type: "Gold", label: "Family gold + SGB", value: 1200000, owner: "Joint", bucket: "Bucket 3", det: { Grams: 250, "Price/gram": 4800 } },
+  { type: "FD / Bonds", label: "Emergency fund FD", value: 800000, owner: "Joint", bucket: "Bucket 1", det: { Principal: 800000, "Interest %": 7, "Maturity year": 2028, Bank: "SBI" } },
+  { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 150000, owner: "Arjun Verma", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 3000000 } },
+  { type: "ESOP", esopGrant: 1500000, esopVested: 60, label: "Employer RSUs", owner: "Arjun Verma", esopExercise: 100, esopFmv: 800 },
+  { type: "International Equity", label: "US index FoF (LRS)", value: 600000, owner: "Arjun Verma", bucket: "Bucket 3" },
+  { type: "REIT", label: "Listed REIT", value: 200000, owner: "Arjun Verma", bucket: "Bucket 3" },
 ];
 const RECURRING = [
-  { label: "Society maintenance", amount: 7000, freq: "Monthly", kind: "General" },
-  { label: "Property tax", amount: 25000, freq: "Annual", kind: "General" },
-  { label: "Parents support (Arjun's parents)", amount: 25000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
-  { label: "Tara's school fees", amount: 15000, freq: "Monthly", kind: "General" },
+  { label: "Society maintenance", amount: 5000, freq: "Monthly", kind: "General" },
+  { label: "Property tax", amount: 20000, freq: "Annual", kind: "General" },
+  { label: "Parents support (Arjun's parents)", amount: 20000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
+  { label: "Tara's school fees", amount: 12000, freq: "Monthly", kind: "General" },
 ];
 const GOALS = [
-  { label: "Tara's higher education", kind: "Education", today: 12000000, year: 2032, multi: 4 },
-  { label: "Tara's wedding", kind: "Marriage", today: 4000000, year: 2040 },
-  { label: "Car replacement", kind: "General", today: 1500000, year: 2029 },
-  { label: "Foreign vacation", kind: "General", today: 400000, year: 2027 },
+  { label: "Tara's higher education", kind: "Education", today: 10000000, year: 2032, multi: 4 },
+  { label: "Tara's wedding", kind: "Marriage", today: 3000000, year: 2040 },
+  { label: "Car replacement", kind: "General", today: 1200000, year: 2029 },
+  { label: "Foreign vacation", kind: "General", today: 300000, year: 2027 },
 ];
 const LOANS = [
-  { name: "SBI Home Loan", type: "Home Loan", outstanding: 3500000, emi: 45000, rate: 8.5, owner: "Arjun Verma", shared: true },
-  { name: "Car Loan", type: "Car Loan", outstanding: 600000, emi: 18000, rate: 9.5, owner: "Arjun Verma", shared: false },
+  { name: "SBI Home Loan", type: "Home Loan", outstanding: 2500000, emi: 38000, rate: 8.5, owner: "Arjun Verma", shared: true },
+  { name: "Car Loan", type: "Car Loan", outstanding: 500000, emi: 15000, rate: 9.5, owner: "Arjun Verma", shared: false },
 ];
 const POLICIES = [
-  { type: "Health", provider: "Family floater", sum: 1500000, prem: 35000, insured: "Arjun Verma" },
-  { type: "Life", provider: "HDFC Click2Protect (term)", sum: 30000000, prem: 25000, insured: "Arjun Verma" },
-  { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 800000, prem: 18000, insured: "Arjun Verma" },
+  { type: "Health", provider: "Family floater", sum: 1200000, prem: 25000, insured: "Arjun Verma" },
+  { type: "Life", provider: "HDFC Click2Protect (term)", sum: 25000000, prem: 20000, insured: "Arjun Verma" },
+  { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 600000, prem: 15000, insured: "Arjun Verma" },
 ];
 const OTHER_INCOME = [
-  { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Arjun Verma" },
-  { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Arjun Verma", source: "Side Ventures" },
-  { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Arjun Verma" },
+  { typeChip: "Rental", label: "Let-out flat rental", amount: 15000, freq: "Monthly", owner: "Arjun Verma" },
+  { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 40000, freq: "Annual", owner: "Arjun Verma", source: "Side Ventures" },
+  { typeChip: "Interest", label: "Savings + FD interest", amount: 30000, freq: "Annual", owner: "Arjun Verma" },
 ];
 
 const started = new Date().toISOString();
@@ -195,7 +195,7 @@ try {
   let s = newScreen("splash", "/");
   curScreen = s;
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('#app[data-hydrated="true"]', { timeout: 20000 }).catch(() => {});
+  await page.waitForSelector('#app[data-hydrated="true"]', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(800);
   await shot(s);
   const beginVisible = await page.getByRole("button", { name: /begin wizard/i }).first().isVisible({ timeout: 5000 }).catch(() => false);
@@ -206,7 +206,7 @@ try {
   s = newScreen("wizard-profile", "/wizard/profile");
   curScreen = s;
   await page.getByRole("button", { name: /begin wizard/i }).click();
-  await page.waitForURL(/\/wizard/, { timeout: 15000 });
+  await page.waitForURL(/\/wizard/, { timeout: 12000 });
   await dismissTour();
   await page.waitForTimeout(600);
   try {
@@ -382,7 +382,7 @@ try {
   s = newScreen("expenses-recurring", "/expenses/recurring");
   curScreen = s;
   await go("/expenses/overview");
-  await page.getByLabel(/average \/ month/i).first().fill("85000").catch(() => {});
+  await page.getByLabel(/average \/ month/i).first().fill("70000").catch(() => {});
   await page.waitForTimeout(500);
   await go("/expenses/recurring");
   try {
@@ -539,7 +539,7 @@ try {
     await page.getByRole("button", { name: "Edit salary" }).click();
     await page.waitForTimeout(500);
     const dlg = page.locator(".v-overlay--active .v-card", { hasText: "Edit salary" }).last();
-    await dlg.locator('input[type="number"]').nth(0).fill("4200000");
+    await dlg.locator('input[type="number"]').nth(0).fill("3600000");
     await dlg.locator('input[type="number"]').nth(1).fill("5");
     await dlg.locator('input[type="number"]').nth(2).fill("0");
     await dlg.locator('input[type="number"]').nth(3).fill("1680000");
@@ -554,7 +554,7 @@ try {
     const hh = await getHouseholdAfterFlush();
     const ctc = (hh?.members || []).find((m) => m.salary)?.salary?.annualCTC || 0;
     s.dataEntered = ctc > 0;
-    if (ctc !== 4200000) s.productIssues.push(`salary CTC persisted=${ctc}, expected 4200000`);
+    if (ctc !== 3600000) s.productIssues.push(`salary CTC persisted=${ctc}, expected 3600000`);
     s.aria = await ariaSummary();
     await sweepControls(s);
     log(`6. salary CTC(API): ${ctc}`);

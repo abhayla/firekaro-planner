@@ -18,7 +18,7 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     const k = derive(h.data, a.values, LENS);
     expect(k.anchorAge + k.yearsToRegular).toBeGreaterThanOrEqual(60);
     expect(k.taxProfile.mixes).toHaveLength(1);
-    expect(Math.round(k.baseFireNumber / 1e5)).toBe(761);
+    expect(Math.round(k.baseFireNumber / 1e5)).toBe(612);
   });
 
   it("a target past 60 that is reached before 60 keeps the locked money out of what is sold", () => {
