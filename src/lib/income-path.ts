@@ -38,18 +38,24 @@ export interface EarnerIncomePath {
 }
 
 /**
- * The solver moves one date, so the YOUNGEST earner is taken to work until then. An older earner's
- * salary cannot run on past their own retirement meanwhile (60, or later if they chose later).
- * Picking by age keeps the answer the same whichever partner was typed in first.
+ * The solver moves one date, so the YOUNGEST earner (business-only included) is taken to work until
+ * then. An older earner's salary cannot run on past their own retirement meanwhile (60, or later if
+ * they chose later). Ties break to the cautious side, never on the order partners were typed in:
+ * the same age keeps the one with the later chosen retirement, then the lower salary.
  */
 export function salaryStopAges(
-  earners: { id: string; age: number; targetRetirementAge?: number }[],
+  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number }[],
 ): Map<string, number> {
   const stops = new Map<string, number>();
   if (earners.length < 2) return stops;
-  const youngest = earners.reduce((y, e) => (e.age < y.age ? e : y));
+  const [youngest] = [...earners].sort(
+    (a, b) =>
+      a.age - b.age ||
+      (b.targetRetirementAge ?? 60) - (a.targetRetirementAge ?? 60) ||
+      (a.salary ?? 0) - (b.salary ?? 0),
+  );
   for (const e of earners) {
-    if (e.id === youngest.id) continue;
+    if (e.id === youngest.id || !((e.salary ?? 0) > 0)) continue;
     stops.set(e.id, Math.max(60, e.targetRetirementAge ?? 60, e.age + 1));
   }
   return stops;

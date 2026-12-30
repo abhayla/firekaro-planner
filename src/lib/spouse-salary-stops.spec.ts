@@ -39,12 +39,23 @@ describe("an older partner's salary stops at their own retirement", () => {
 });
 
 describe("which salaries stop", () => {
-  const older = { id: "older", age: 56, targetRetirementAge: 58 };
-  const younger = { id: "younger", age: 35, targetRetirementAge: 50 };
+  const older = { id: "older", age: 56, targetRetirementAge: 58, salary: 100 };
+  const younger = { id: "younger", age: 35, targetRetirementAge: 50, salary: 100 };
 
   it("does not depend on which partner was typed in first", () => {
     expect([...salaryStopAges([older, younger])]).toEqual([["older", 60]]);
     expect([...salaryStopAges([younger, older])]).toEqual([["older", 60]]);
+  });
+
+  it("stops the older salary when the younger partner only runs a business", () => {
+    expect([...salaryStopAges([older, { ...younger, salary: 0 }])]).toEqual([["older", 60]]);
+  });
+
+  it("settles partners of the same age the same way in either order", () => {
+    const a = { id: "a", age: 54, targetRetirementAge: 75, salary: 100 };
+    const b = { id: "b", age: 54, targetRetirementAge: 50, salary: 100 };
+    expect([...salaryStopAges([a, b])]).toEqual([["b", 60]]);
+    expect([...salaryStopAges([b, a])]).toEqual([["b", 60]]);
   });
 
   it("leaves a sole earner's salary alone", () => {

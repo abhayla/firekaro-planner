@@ -741,10 +741,11 @@ function deriveWithNpsExit(
     /** Build this scope's earner income paths at a given real growth rate per earner. */
     const salaried = scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
     const stopAges = salaryStopAges(
-      salaried.map((m) => ({
+      scopeEarners.map((m) => ({
         id: m.id,
         age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
         targetRetirementAge: m.targetRetirementAge,
+        salary: m.salary?.annualCTC ?? 0,
       })),
     );
     const ownTaxRate = (memberId: string): number | undefined => {

@@ -22,6 +22,7 @@ import { isAdultRole, type Household, type Investment } from "@/types/household"
 import type { DerivedFamilyLayer } from "./derived-records";
 import { isInMarginalReliefBand, deriveDeductions, LIMIT_80C, LIMIT_80CCD_1B } from "./tax-deductions";
 import { todayIsoLocal } from "./as-of-date";
+import { ageFromDOB } from "./age";
 import { suggestNpsCap } from "./nps-withdrawal";
 import { epfVpfOpportunityCostYears } from "./epf-vpf";
 import { isEmergencyFundEligible } from "./investment-traits";
@@ -388,7 +389,10 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       const farFromRetiring =
         anchor !== undefined &&
         ctx.household.members.every(
-          (m) => m.targetRetirementAge === undefined || m.targetRetirementAge - anchor > 10,
+          (m) =>
+            !isAdultRole(m.role) ||
+            m.targetRetirementAge === undefined ||
+            m.targetRetirementAge - ageFromDOB(m.dateOfBirth, new Date(todayIsoLocal())) > 10,
         );
       const fineForAge =
         anchor !== undefined &&

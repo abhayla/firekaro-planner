@@ -130,6 +130,7 @@ const stressSummary = computed(() =>
     targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
     contributionSchedule: fire.nominalContributionSchedule.value,
     expectedReturnSchedule: fire.expectedReturnSchedule.value,
+    headlineYears: fire.yearsToRegular.value,
   }).summary,
 );
 

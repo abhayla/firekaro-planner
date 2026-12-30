@@ -362,7 +362,9 @@ function otherCashFor(memberId: string): number {
     if (claimed > 0) return sum + (line.amount * viewShare(line.ownerId) * owned(memberId)) / claimed;
     const taxedOn = assessees.reduce((s, a) => s + Math.abs(a.incomeRows[line.key] ?? 0), 0);
     const mine = assessees.find((a) => a.memberId === memberId)?.incomeRows[line.key] ?? 0;
-    return taxedOn > 0 ? sum + (line.amount * Math.abs(mine)) / taxedOn : sum;
+    if (taxedOn > 0) return sum + (line.amount * Math.abs(mine)) / taxedOn;
+    // Exempt money owned by someone without a card is taxed on nobody: share it between the cards.
+    return sum + line.amount / Math.max(1, assessees.length);
   }, 0);
 }
 
