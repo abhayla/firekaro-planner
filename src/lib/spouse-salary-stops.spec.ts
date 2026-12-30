@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { derive } from "./derive";
-import { realAnnualSurplusAt, realIncomeAt, salaryStopAges } from "./income-path";
+import { realAnnualSurplusAt, realIncomeAt, realIncomeScaleAt, salaryStopAges } from "./income-path";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -56,6 +56,17 @@ describe("which salaries stop", () => {
     const b = { id: "b", age: 54, targetRetirementAge: 50, salary: 100 };
     expect([...salaryStopAges([a, b])]).toEqual([["b", 60]]);
     expect([...salaryStopAges([b, a])]).toEqual([["b", 60]]);
+  });
+
+  it("keeps no contribution once the only salary has stopped", () => {
+    const only = { annualAmount: 100, ageAtYear0: 56, realGrowthPercent: 0, taperAge: 50, stopAge: 60 };
+    expect(realIncomeScaleAt([only], 4)).toBe(0);
+  });
+
+  it("settles identical partners the same way in either order", () => {
+    const a = { id: "a", age: 54, salary: 100, hikePercent: 15 };
+    const b = { id: "b", age: 54, salary: 100, hikePercent: 5 };
+    expect([...salaryStopAges([a, b])]).toEqual([...salaryStopAges([b, a])]);
   });
 
   it("leaves a sole earner's salary alone", () => {

@@ -746,6 +746,7 @@ function deriveWithNpsExit(
         age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
         targetRetirementAge: m.targetRetirementAge,
         salary: m.salary?.annualCTC ?? 0,
+        hikePercent: m.salary?.hikePercent,
       })),
     );
     const ownTaxRate = (memberId: string): number | undefined => {

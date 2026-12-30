@@ -41,10 +41,10 @@ export interface EarnerIncomePath {
  * The solver moves one date, so the YOUNGEST earner (business-only included) is taken to work until
  * then. An older earner's salary cannot run on past their own retirement meanwhile (60, or later if
  * they chose later). Ties break to the cautious side, never on the order partners were typed in:
- * the same age keeps the one with the later chosen retirement, then the lower salary.
+ * the same age keeps the one with the later chosen retirement, then the lower salary and hike.
  */
 export function salaryStopAges(
-  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number }[],
+  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number; hikePercent?: number }[],
 ): Map<string, number> {
   const stops = new Map<string, number>();
   if (earners.length < 2) return stops;
@@ -52,7 +52,9 @@ export function salaryStopAges(
     (a, b) =>
       a.age - b.age ||
       (b.targetRetirementAge ?? 60) - (a.targetRetirementAge ?? 60) ||
-      (a.salary ?? 0) - (b.salary ?? 0),
+      (a.salary ?? 0) - (b.salary ?? 0) ||
+      (a.hikePercent ?? 0) - (b.hikePercent ?? 0) ||
+      a.id.localeCompare(b.id),
   );
   for (const e of earners) {
     if (e.id === youngest.id || !((e.salary ?? 0) > 0)) continue;
@@ -121,7 +123,8 @@ export function realIncomeScaleAt(paths: EarnerIncomePath[], yearIndex: number):
   const income0 = householdRealIncomeAt(paths, 0);
   if (!(income0 > 0)) return 1;
   const scale = householdRealIncomeAt(paths, Math.max(0, yearIndex)) / income0;
-  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+  // Zero is real: it is what a household has once its only salary has stopped.
+  return Number.isFinite(scale) && scale >= 0 ? scale : 1;
 }
 
 /**
