@@ -59,7 +59,7 @@ watch(
           <NumberField v-model="planToAge" label="Money must last to age" testid="q-plan-to" />
         </v-col>
       </v-row>
-      <LakhInput v-model="spend" label="Monthly spending, without loan EMIs" testid="q-spend" class="my-3" />
+      <LakhInput v-model="spend" label="Monthly spending, without loan EMIs" testid="q-spend" placeholder="0.8 means ₹80,000" class="my-3" />
       <SavingsInputs v-model="savings" />
     </template>
 
