@@ -1048,7 +1048,11 @@ function deriveWithNpsExit(
     adultIds.includes(id) && (householdEarners.length === 0 || householdEarners.some((e) => e.id === id))
       ? id
       : anchorOwnerId;
-  const retirementHoldings: RetirementHolding[] = fireCorpusInvestments.map((inv) => {
+  const taxedHoldings =
+    overrides?.taxedAs?.filter(
+      (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+    ) ?? fireCorpusInvestments;
+  const retirementHoldings: RetirementHolding[] = taxedHoldings.map((inv) => {
     const annualReturn = expectedReturn(inv, assumptions);
     let value = inv.value;
     for (let y = 0; y < yearsToStop; y++) {
