@@ -131,6 +131,7 @@ const stressSummary = computed(() =>
     contributionSchedule: fire.nominalContributionSchedule.value,
     expectedReturnSchedule: fire.expectedReturnSchedule.value,
     headlineYears: fire.yearsToRegular.value,
+    planYears: fire.planToAge.value - fire.anchorAge.value,
   }).summary,
 );
 

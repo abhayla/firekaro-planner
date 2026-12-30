@@ -219,12 +219,23 @@ export function derive(
   return {
     ...later,
     yearsToRegular: to60,
-    salaryStops: later.salaryStops.filter((x) => x.inYears < to60),
+    salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
     householdFireAge: 60,
     expectedFireAgeBasis:
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   };
+}
+
+/**
+ * Only a salary that ends before the FIRE date (or with none in reach) changes the answer. The end
+ * that counts is the age the person chose, when that is earlier than the age we count them to.
+ */
+function salaryStopsThatMatter<T extends { stopAge: number; inYears: number; chosenAge?: number }>(
+  stops: T[],
+  yearsToFire: number,
+): T[] {
+  return stops.filter((x) => x.inYears - (x.stopAge - (x.chosenAge ?? x.stopAge)) < yearsToFire);
 }
 
 function deriveWithNpsExit(
@@ -868,9 +879,12 @@ function deriveWithNpsExit(
       /** Salaries the plan stops before it reaches FIRE, so the screen can say why the date moved. */
       salaryStops: salaried.flatMap((m) => {
         const stopAge = stopAges.get(m.id);
-        return stopAge === undefined
-          ? []
-          : [{ memberId: m.id, name: m.name, stopAge, inYears: stopAge - ageFromDOB(m.dateOfBirth, pinnedAsOf) }];
+        if (stopAge === undefined) return [];
+        const inYears = stopAge - ageFromDOB(m.dateOfBirth, pinnedAsOf);
+        // They chose to retire before the age their salary is counted to.
+        const chosen = m.targetRetirementAge;
+        const chosenAge = chosen !== undefined && chosen < stopAge ? chosen : undefined;
+        return [{ memberId: m.id, name: m.name, stopAge, inYears, chosenAge }];
       }),
       realExpenseDrift,
       fireCorpusInvestments,
@@ -1963,8 +1977,7 @@ function deriveWithNpsExit(
     annualSavings,
     monthlyContribution,
     monthlyTakeHome,
-    // Only a salary that ends before the FIRE date (or with none in reach) changes the answer.
-    salaryStops: householdScope.salaryStops.filter((x) => x.inYears < yearsToRegular),
+    salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     savingsRate,
     effectiveSWR,
     planToAge,

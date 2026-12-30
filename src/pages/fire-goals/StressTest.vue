@@ -29,6 +29,7 @@ const fire = useFireDerive();
 // The 10 audit scenarios + pass/fail math live in lib/stress-test so the
 // Dashboard red-flag chip (A27.3) computes the same "fails X of 10" with no
 // duplicated scenario list.
+const planYears = computed(() => fire.planToAge.value - fire.anchorAge.value);
 const runArgs = computed(() => ({
   annualExpenses: fire.annualExpensesToday.value,
   swr: fire.effectiveSWR.value,
@@ -47,8 +48,10 @@ const runArgs = computed(() => ({
   contributionSchedule: fire.nominalContributionSchedule.value,
   expectedReturnSchedule: fire.expectedReturnSchedule.value,
   headlineYears: fire.yearsToRegular.value,
+  planYears: planYears.value,
 }));
 
+const reached = (years: number) => isReached(years, planYears.value);
 const run = computed(() => runStressScenarios(runArgs.value));
 const baselineYears = computed(() => run.value.baselineYears);
 const results = computed(() => run.value.results);
@@ -70,7 +73,7 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3">
           <div class="text-overline">Baseline</div>
           <div class="text-h5 font-weight-bold font-mono">
-            {{ isReached(baselineYears) ? formatYearsMonths(baselineYears) : "Not reached" }}
+            {{ reached(baselineYears) ? formatYearsMonths(baselineYears) : `Not by age ${fire.planToAge.value}` }}
           </div>
           <div class="text-caption text-medium-emphasis">Current plan years-to-FIRE</div>
         </v-card>
@@ -112,7 +115,7 @@ const summary = computed(() => run.value.summary);
         <template #meta>
           {{ r.scenario.description }} ·
           New target {{ formatINRCompact(r.fireNumber) }} ·
-          {{ isReached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : "FIRE not reached under scenario" }}
+          {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}
           </div>
@@ -123,7 +126,7 @@ const summary = computed(() => run.value.summary);
             :color="r.passed ? 'success' : 'warning'"
             variant="tonal"
           >
-            {{ isReached(r.yearsToFire) && isReached(baselineYears) ? `+${r.delta.toFixed(1)}y` : "—" }}
+            {{ reached(r.yearsToFire) && reached(baselineYears) ? `+${r.delta.toFixed(1)}y` : "—" }}
           </v-chip>
         </template>
       </EntityRow>

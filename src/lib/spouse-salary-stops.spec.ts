@@ -128,6 +128,11 @@ describe("what the FIRE screen is told about stopped salaries", () => {
     expect(withPartner("1970-04-01", 60)).toMatchObject([{ memberId: "priya", stopAge: 60, inYears: 4 }]);
   });
 
+  it("flags a chosen age earlier than the age the salary is counted to", () => {
+    expect(withPartner("1970-04-01", 57)).toMatchObject([{ stopAge: 60, chosenAge: 57 }]);
+    expect(withPartner("1970-04-01", 60)[0]?.chosenAge).toBeUndefined();
+  });
+
   it("says nothing when the salary outlasts the FIRE date", () => {
     expect(withPartner("1993-04-01", 90)).toEqual([]);
   });

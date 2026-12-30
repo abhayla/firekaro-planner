@@ -497,10 +497,18 @@ function yearsLabel(years: number): string {
         class="fire-hero__frame-note"
         data-testid="fire-hero-salary-stop"
       >
-        <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
-        }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
-        they will work longer,
-        <RouterLink to="/profile">change their retirement age</RouterLink>.
+        <template v-if="stop.chosenAge !== undefined">
+          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted until age {{ stop.stopAge }}, though
+          their <RouterLink to="/profile">retirement age</RouterLink> is {{ stop.chosenAge }}. If they really
+          stop at {{ stop.chosenAge }}, <template v-if="planReaches">this FIRE date is hopeful and the real one
+          would be later</template><template v-else>you are further from FIRE than this shows</template>.
+        </template>
+        <template v-else>
+          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
+          }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
+          they will work longer,
+          <RouterLink to="/profile">change their retirement age</RouterLink>.
+        </template>
       </p>
       <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
         The ages for the whole household are <b>{{ agesOwner }}'s</b>.
