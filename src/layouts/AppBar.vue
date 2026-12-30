@@ -189,11 +189,16 @@ const savedLabel = computed(() => {
         item-value="value"
         density="compact"
         hide-details
-        prepend-inner-icon="mdi-eye"
+        :prepend-inner-icon="display.xs.value ? undefined : 'mdi-eye'"
         :label="display.xs.value ? undefined : 'Viewing as'"
         aria-label="Viewing as"
         class="viewing-as"
-      />
+      >
+        <!-- On a phone "Whole household" does not fit, so the closed control says "Household". -->
+        <template v-if="display.xs.value" #selection="{ item }">
+          {{ item.value === memberOptions[0]?.value ? "Household" : item.title }}
+        </template>
+      </v-select>
 
       <!-- FY selector removed: the current FY is now auto-derived from the wall
            clock (getCurrentFinancialYear). Manual FY selection lives on the

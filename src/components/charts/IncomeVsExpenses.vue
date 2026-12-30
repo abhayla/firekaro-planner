@@ -49,7 +49,7 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: {
       position: "top" as const,
-      align: "end" as const,
+      align: "center" as const,
       labels: {
         font: { family: "Plus Jakarta Sans", size: 12 },
         color: "#3b4a6b",
