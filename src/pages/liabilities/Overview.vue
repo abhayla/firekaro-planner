@@ -43,28 +43,6 @@ const nextEnd = computed(() => {
   return Math.min(...ends);
 });
 
-// For a paydown story: anchor 12mo ago at a HIGHER value than today (debt going down).
-function buildPaydownTrend(today: number, anchorPct = 1.18, freq = 2): number[] {
-  const start = Math.round(today * anchorPct);
-  const months = 12;
-  const arr: number[] = [];
-  for (let i = 0; i < months; i++) {
-    const linear = start + ((today - start) * i) / (months - 1);
-    const wobble = Math.sin((i / months) * Math.PI * freq) * Math.max(today * 0.005, 1);
-    arr.push(Math.max(0, Math.round(linear + wobble)));
-  }
-  return arr;
-}
-
-function deltaPct(trend: number[]): number {
-  if (trend.length < 2) return 0;
-  const prev = trend[trend.length - 2];
-  if (prev === 0) return 0;
-  return Math.round(((trend[trend.length - 1] - prev) / prev) * 100);
-}
-
-const outstandingTrend = computed(() => buildPaydownTrend(totalOutstanding.value, 1.12, 2));
-const emiTrend = computed(() => buildPaydownTrend(monthlyEMI.value, 1.04, 1));
 const noLiabilities = computed(() => lensedLiabilities.value.length === 0);
 </script>
 
@@ -90,11 +68,7 @@ const noLiabilities = computed(() => lensedLiabilities.value.length === 0);
         <MetricCard
           label="Total outstanding"
           :value="formatINRCompact(totalOutstanding)"
-          :delta="deltaPct(outstandingTrend)"
-          delta-invert
           :delta-meta="`${lensedLiabilities.length} loan${lensedLiabilities.length === 1 ? '' : 's'}`"
-          :sparkline="outstandingTrend"
-          sparkline-color="var(--color-error)"
         />
       </v-col>
       <v-col cols="12" sm="6" md="3">
@@ -102,10 +76,6 @@ const noLiabilities = computed(() => lensedLiabilities.value.length === 0);
           label="Monthly EMI"
           :value="formatINRCompact(monthlyEMI)"
           unit="/mo"
-          :delta="deltaPct(emiTrend)"
-          delta-invert
-          :sparkline="emiTrend"
-          sparkline-color="var(--color-warning)"
         />
       </v-col>
       <v-col cols="12" sm="6" md="3">

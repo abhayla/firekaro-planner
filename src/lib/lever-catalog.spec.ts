@@ -466,10 +466,10 @@ describe("QN-5 plan levers — buildPlanLevers / evaluatePlanLevers (Sharmas, re
     expect(lever.apply(base)).toBe(base);
   });
 
-  it("no-prepay: UNAVAILABLE ('no home loan') without a loan; 'add the end year' when the end year is missing", () => {
+  it("no-prepay: UNAVAILABLE ('no loan') without a loan; 'add the end year' when the end year is missing", () => {
     const { snapshot, assumptions } = sharmas();
     const none = { ...snapshot, liabilities: [] };
-    expect(buildPlanLevers(none, assumptions, ctxFor(snapshot, assumptions)).find((l) => l.key === "no-prepay-roll-emi")!.unavailableReason).toBe("no home loan");
+    expect(buildPlanLevers(none, assumptions, ctxFor(snapshot, assumptions)).find((l) => l.key === "no-prepay-roll-emi")!.unavailableReason).toBe("no loan");
     const noEnd = { ...snapshot, liabilities: snapshot.liabilities.map((l) => ({ ...l, derivedEndYear: undefined })) };
     const lever = buildPlanLevers(noEnd, assumptions, ctxFor(snapshot, assumptions)).find((l) => l.key === "no-prepay-roll-emi")!;
     expect(lever.available).toBe(false);

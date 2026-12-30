@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { corpusFor } from "@/lib/withdrawal-tax";
+import { whatIf, type WhatIfLevers } from "@/lib/what-if";
 /**
  * Q8/Q8.1/Q8.2/Q8.3 (v3) — What-If sandbox replacing the old Calculators page.
  *
@@ -16,7 +16,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
 import { useScenariosStore, type LeverValues } from "@/stores/scenarios";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
-import { calculateYearsToTarget, projectCorpus, type ContributionSchedule } from "@/lib/fire-math";
+import { projectCorpus, type ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver } from "@/lib/contribution-schedule";
 import {
   requiredMonthlyContributionFor,
@@ -139,18 +139,34 @@ const whatIfContribution = computed<ContributionSchedule>(() => {
 });
 
 // What-If projection — recomputed from the levers.
-const whatIfFireNumber = computed(() =>
-  corpusFor(levers.value.annualExpenses, levers.value.swr, fire.taxProfile.value),
-);
-const whatIfYears = computed(() => {
-  const currentCorpus = fire.totalCorpus.value + (levers.value.lumpSumWindfall || 0);
-  return calculateYearsToTarget(
-    currentCorpus,
-    whatIfFireNumber.value,
-    whatIfContribution.value,
-    levers.value.expectedReturn,
-  );
+const whatIfResult = computed(() => {
+  const l = levers.value;
+  const baseline: WhatIfLevers = {
+    annualExpenses: baselineExpenses.value,
+    monthlyContribution: baselineMonthly.value,
+    expectedReturn: baselineReturn.value,
+    inflation: baselineInflation.value,
+    swr: baselineSWR.value,
+    lumpSum: 0,
+  };
+  return whatIf({
+    planTarget: baselineFireNumber.value,
+    planYears: baselineYearsToFire.value,
+    corpus: fire.totalCorpus.value,
+    taxProfile: fire.taxProfile.value,
+    baseline,
+    levers: {
+      annualExpenses: l.annualExpenses,
+      monthlyContribution: whatIfContribution.value,
+      expectedReturn: l.expectedReturn,
+      inflation: l.inflation,
+      swr: l.swr,
+      lumpSum: l.lumpSumWindfall || 0,
+    },
+  });
 });
+const whatIfFireNumber = computed(() => whatIfResult.value.target);
+const whatIfYears = computed(() => whatIfResult.value.years);
 const whatIfFireYear = computed(() =>
   Number.isFinite(whatIfYears.value) ? new Date().getFullYear() + Math.ceil(whatIfYears.value) : null,
 );
@@ -498,30 +514,12 @@ function resetTargetAge() {
               </div>
               <v-slider v-model="levers.inflation" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details />
             </v-col>
-            <v-col cols="12" md="6">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Healthcare inflation: <strong>{{ (levers.healthcareInflation * 100).toFixed(1) }}%</strong></span>
-              </div>
-              <v-slider v-model="levers.healthcareInflation" :min="0.03" :max="0.15" :step="0.0025" thumb-label="always" density="compact" hide-details />
-            </v-col>
           </v-row>
         </v-card>
 
         <v-card variant="outlined" class="pa-4 mb-3">
-          <h2 class="text-subtitle-1 font-weight-bold mb-3">Allocation &amp; life events</h2>
+          <h2 class="text-subtitle-1 font-weight-bold mb-3">One-time money</h2>
           <v-row dense>
-            <v-col cols="12" md="6">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Equity allocation: <strong>{{ levers.equityAllocationPct }}%</strong></span>
-              </div>
-              <v-slider v-model="levers.equityAllocationPct" :min="0" :max="100" :step="5" thumb-label="always" density="compact" hide-details />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field v-model.number="levers.retirementAge" type="number" label="Retirement age" density="comfortable" />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field v-model.number="levers.marriageYear" type="number" label="Marriage year" density="comfortable" />
-            </v-col>
             <v-col cols="12" md="6">
               <v-text-field
                 v-model.number="levers.lumpSumWindfall"

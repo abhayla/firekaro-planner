@@ -7,7 +7,7 @@ import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact, formatPercent } from "@/lib/formatters";
 import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
-import { computeFreedomScore } from "@/lib/freedom-score";
+import { useFreedomScore } from "@/composables/useFreedomScore";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
@@ -147,25 +147,7 @@ const healthNote = computed(() =>
     ? "Health cover after the job is counted in your FIRE number."
     : "",
 );
-const primaryIncome = computed(() => household.earners[0]?.salary?.annualCTC ?? 0);
-const totalLifeCover = computed(() =>
-  household.data.insurance.filter((p) => p.type === "Life").reduce((s, p) => s + p.sumAssured, 0),
-);
-const totalHealthCover = computed(() =>
-  household.data.insurance.filter((p) => p.type === "Health").reduce((s, p) => s + p.sumAssured, 0),
-);
-const freedomScore = computed(() =>
-  computeFreedomScore({
-    savingsRatePercent: fire.savingsRate.value,
-    dtiPercent: dtiPercent.value,
-    hasIncome: fire.monthlyTakeHome.value > 0,
-    emergencyMonths: emergencyMonths.value,
-    lifeAdequate:
-      primaryIncome.value > 0 && lifeCoverAdequacy(totalLifeCover.value, primaryIncome.value).status === "adequate",
-    healthAdequate: healthCoverAdequacy(totalHealthCover.value, true).status === "adequate",
-    fireProgressPercent: fire.progressPercent.value,
-  }),
-);
+const freedomScore = useFreedomScore();
 const healthHeadline = computed(() => `${freedomScore.value.score} / 100`);
 const healthSub = computed(() => freedomScore.value.status);
 

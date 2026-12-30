@@ -13,7 +13,7 @@
  */
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { runStressScenarios, baselineYearsToFire } from "@/lib/stress-test";
+import { runStressScenarios, baselineYearsToFire, isReached } from "@/lib/stress-test";
 import { formatINRCompact } from "@/lib/formatters";
 import DiscoveryFooter from "@/components/shared/DiscoveryFooter.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
@@ -68,7 +68,7 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3">
           <div class="text-overline">Baseline</div>
           <div class="text-h5 font-weight-bold font-mono">
-            {{ baselineYears.toFixed(1) }} years
+            {{ isReached(baselineYears) ? `${baselineYears.toFixed(1)} years` : "Not reached" }}
           </div>
           <div class="text-caption text-medium-emphasis">Current plan years-to-FIRE</div>
         </v-card>
@@ -110,7 +110,7 @@ const summary = computed(() => run.value.summary);
         <template #meta>
           {{ r.scenario.description }} ·
           New target {{ formatINRCompact(r.fireNumber) }} ·
-          {{ r.yearsToFire.toFixed(1) }}y to FIRE under scenario
+          {{ isReached(r.yearsToFire) ? `${r.yearsToFire.toFixed(1)}y to FIRE under scenario` : "FIRE not reached under scenario" }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}
           </div>
@@ -121,7 +121,7 @@ const summary = computed(() => run.value.summary);
             :color="r.passed ? 'success' : 'warning'"
             variant="tonal"
           >
-            +{{ r.delta.toFixed(1) }}y
+            {{ isReached(r.yearsToFire) && isReached(baselineYears) ? `+${r.delta.toFixed(1)}y` : "—" }}
           </v-chip>
         </template>
       </EntityRow>

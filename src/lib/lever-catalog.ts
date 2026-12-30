@@ -400,7 +400,7 @@ export function buildPlanLevers(
   );
   let noPrepayReason: string | undefined;
   if (ctx.memberLens) noPrepayReason = memberLensReason;
-  else if (loans.length === 0) noPrepayReason = "no home loan";
+  else if (loans.length === 0) noPrepayReason = "no loan";
   else if (loans.every((l) => l.interestRate / 100 >= assumptions.equityReturn))
     noPrepayReason = "your loan costs more than investing earns — prepay it";
   else if (qualifying.length === 0) noPrepayReason = "add the loan's end year to see this move";
@@ -408,7 +408,7 @@ export function buildPlanLevers(
   const emiTotal = qualifying.reduce((s, l) => s + l.monthlyEMI, 0);
   const noPrepay: PlanLever = {
     key: "no-prepay-roll-emi",
-    label: "Don't prepay the home loan — roll the EMI into investing when it ends",
+    label: "Don't prepay the loan — roll the EMI into investing when it ends",
     note:
       qualifying.length > 0
         ? `your loan rate is below what investing earns; keep it, and the day the ${formatINRCompact(emiTotal)}/month EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)`

@@ -24,10 +24,6 @@ const liabilities = computed(() => fh.value.scopedLiabilities);
 const totalAssets = computed(() => fh.value.totalAssets);
 const totalLiabilities = computed(() => fh.value.totalLiabilities);
 const netWorth = computed(() => totalAssets.value - totalLiabilities.value);
-const netWorthDelta = computed(() =>
-  totalAssets.value > 0 ? Math.round(((netWorth.value - netWorth.value * 0.85) / Math.abs(netWorth.value * 0.85)) * 100) : 0,
-);
-
 const LOAN_LABEL: Record<LoanType, string> = {
   HomeLoan: "Home Loan",
   CommercialPropertyLoan: "Commercial Loan",
@@ -73,8 +69,6 @@ const liabilitiesByType = computed(() => {
           label="Net worth"
           :value="formatINRCompact(netWorth)"
           value-color="primary"
-          :delta="netWorthDelta"
-          delta-meta="vs 12 mo ago"
         />
       </v-col>
       <v-col cols="12" md="4">
