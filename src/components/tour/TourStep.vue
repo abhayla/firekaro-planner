@@ -22,7 +22,16 @@ const tooltipRef = ref<HTMLElement | null>(null);
 /** Open the dashboard group that holds the target, then measure it. */
 function revealTarget() {
   window.dispatchEvent(new CustomEvent("fire:reveal", { detail: props.step.target }));
-  void nextTick(() => void nextTick(measureTarget));
+  void nextTick(() => void nextTick(showTarget));
+}
+
+/** Bring the target into view. Once per step only: doing it on every scroll
+ *  would pull the page back each time the person tries to scroll. */
+function showTarget() {
+  document
+    .querySelector(props.step.target)
+    ?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  measureTarget();
 }
 
 function measureTarget() {
@@ -31,7 +40,6 @@ function measureTarget() {
     targetRect.value = null;
     return;
   }
-  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
   // Defer rect measurement to next frame so post-scroll layout settles.
   requestAnimationFrame(() => {
     const rect = el.getBoundingClientRect();
