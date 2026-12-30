@@ -17,10 +17,12 @@
  * declares where the nudge is allowed to render.
  */
 
+import { allocationByAge } from "@/lib/adequacy";
 import { isAdultRole, type Household, type Investment } from "@/types/household";
 import type { DerivedFamilyLayer } from "./derived-records";
 import { isInMarginalReliefBand, deriveDeductions, LIMIT_80C, LIMIT_80CCD_1B } from "./tax-deductions";
 import { todayIsoLocal } from "./as-of-date";
+import { ageFromDOB } from "./age";
 import { suggestNpsCap } from "./nps-withdrawal";
 import { epfVpfOpportunityCostYears } from "./epf-vpf";
 import { isEmergencyFundEligible } from "./investment-traits";
@@ -101,6 +103,8 @@ export interface NudgeContext {
    * saves. Optional: when absent, the guard does not fire (no false positive).
    */
   monthlySurplus?: number;
+  /** The age the allocation card judges equity at; with it, the two cannot contradict. */
+  anchorAge?: number;
 }
 
 /**
@@ -373,10 +377,28 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       + sumValueByType(ctx.household.investments, "MutualFunds")
       + sumValueByType(ctx.household.investments, "ESOP")
       + sumValueByType(ctx.household.investments, "International");
-    if (totalCorpus > 0) {
-      const currentEquityPct = (equityValue / totalCorpus) * 100;
+    // Money counted towards FIRE, as the allocation card counts it: not the home lived in.
+    const counted = ctx.household.investments
+      .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
+      .reduce((s, i) => s + i.value, 0);
+    if (counted > 0) {
+      const currentEquityPct = (equityValue / counted) * 100;
       const expected = ctx.household.glidePath.startEquityPercent;
-      if (Math.abs(currentEquityPct - expected) > 15) {
+      // Close to retiring, the age bands are too wide to overrule the warning.
+      const anchor = ctx.anchorAge;
+      const farFromRetiring =
+        anchor !== undefined &&
+        ctx.household.members.every(
+          (m) =>
+            !isAdultRole(m.role) ||
+            m.targetRetirementAge === undefined ||
+            m.targetRetirementAge - ageFromDOB(m.dateOfBirth, new Date(todayIsoLocal())) > 10,
+        );
+      const fineForAge =
+        anchor !== undefined &&
+        farFromRetiring &&
+        allocationByAge(anchor, equityValue, counted).status === "adequate";
+      if (!fineForAge && Math.abs(currentEquityPct - expected) > 15) {
         out.push({
           id: "glide-path-warning",
           kind: "glide-path-warning",

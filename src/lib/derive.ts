@@ -89,6 +89,7 @@ import {
   realAnnualSurplusAt,
   realIncomeScaleAt,
   type EarnerIncomePath,
+  salaryStopAges,
 } from "@/lib/income-path";
 
 /**
@@ -738,15 +739,29 @@ function deriveWithNpsExit(
     const taperAge = assumptions.salaryGrowthTaperAge ?? 50;
     const generalInflationForPath = assumptions.inflation;
     /** Build this scope's earner income paths at a given real growth rate per earner. */
+    const salaried = scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
+    const stopAges = salaryStopAges(
+      scopeEarners.map((m) => ({
+        id: m.id,
+        age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
+        targetRetirementAge: m.targetRetirementAge,
+        salary: m.salary?.annualCTC ?? 0,
+        hikePercent: m.salary?.hikePercent,
+      })),
+    );
+    const ownTaxRate = (memberId: string): number | undefined => {
+      const own = perAssesseeTax.perAssessee.find((r) => r.memberId === memberId);
+      return own && own.grossIncome > 0 ? own.tax / own.grossIncome : undefined;
+    };
     const buildEarnerPaths = (growthFor: (m: (typeof scopeEarners)[number]) => number): EarnerIncomePath[] =>
-      scopeEarners
-        .filter((m) => (m.salary?.annualCTC ?? 0) > 0)
-        .map((m) => ({
-          annualAmount: m.salary?.annualCTC ?? 0,
-          ageAtYear0: ageFromDOB(m.dateOfBirth, pinnedAsOf),
-          realGrowthPercent: growthFor(m),
-          taperAge,
-        }));
+      salaried.map((m) => ({
+        annualAmount: m.salary?.annualCTC ?? 0,
+        ageAtYear0: ageFromDOB(m.dateOfBirth, pinnedAsOf),
+        realGrowthPercent: growthFor(m),
+        taperAge,
+        stopAge: stopAges.get(m.id),
+        ownTaxRate: ownTaxRate(m.id),
+      }));
     const conservativePaths = buildEarnerPaths(() => conservativeGrowthPct);
     // The EXPECTED band reads the user's OWN typed nominal `salary.hikePercent`, de-inflated to real
     // and clamped to [0, INCOME_GROWTH_MAX_PERCENT] — floored at ZERO, not at the conservative
@@ -1048,7 +1063,12 @@ function deriveWithNpsExit(
     adultIds.includes(id) && (householdEarners.length === 0 || householdEarners.some((e) => e.id === id))
       ? id
       : anchorOwnerId;
-  const retirementHoldings: RetirementHolding[] = fireCorpusInvestments.map((inv) => {
+  const taxedHoldings = overrides?.taxedAs
+    ? withoutEpsShare(overrides.taxedAs, householdEarners).filter(
+        (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+      )
+    : fireCorpusInvestments;
+  const retirementHoldings: RetirementHolding[] = taxedHoldings.map((inv) => {
     const annualReturn = expectedReturn(inv, assumptions);
     let value = inv.value;
     for (let y = 0; y < yearsToStop; y++) {
@@ -1337,10 +1357,18 @@ function deriveWithNpsExit(
           // top (the solver answers "what must I start at, given my plan", and the plan includes
           // stepping up); dropping it made the `step-up-10` lever INERT in
           // `requiredMonthlyContributionFor` (its own no-inert-lever guard caught it).
-          (yearIndex: number) =>
-            monthlyContribution *
-            conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths) *
-            stepUpFactor(yearIndex)
+          (yearIndex: number) => {
+            const scale = conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths);
+            // With the only salary stopped, rent and business profit can still be invested.
+            const amount =
+              scale > 0
+                ? monthlyContribution * scale
+                : Math.min(
+                    monthlyContribution,
+                    Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift),
+                  );
+            return amount * stepUpFactor(yearIndex);
+          }
         : (yearIndex: number) =>
             Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift) *
             stepUpFactor(yearIndex);

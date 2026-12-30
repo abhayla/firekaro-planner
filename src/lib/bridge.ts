@@ -266,10 +266,24 @@ interface CoverageVerdict {
   classification: AgeClassification;
 }
 
+const FREE_SAVINGS_ID = "bridge-free-savings";
+
 export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
   const asOf = input.asOf ?? new Date();
   const R = input.retirementAge;
   const scale = Number.isFinite(input.corpusScale ?? 1) ? Math.max(0, input.corpusScale ?? 1) : 1;
+
+  // Savings not tied to a holding are free cash. With only property or provident funds there is no
+  // row to carry it, and the cash would vanish: adding ₹1 of funds then moved the date by years.
+  const needsCashRow =
+    input.projection !== undefined &&
+    !input.holdings.some((h) => accessibilityClass(h.asset) === "liquid");
+  const holdings: BridgeHolding[] = needsCashRow
+    ? [
+        ...input.holdings,
+        { asset: { id: FREE_SAVINGS_ID, type: "MutualFunds", value: 0, ownerId: "Joint" }, ownerDob: null },
+      ]
+    : input.holdings;
 
   /**
    * #212 — the projected REAL value of every holding at the retirement age, by its own rule.
@@ -331,7 +345,7 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
     let boundedTotal = 0;
     let liquidStandaloneTotal = 0;
     const liquidIds: string[] = [];
-    for (const { asset } of input.holdings) {
+    for (const { asset } of holdings) {
       const v = projectHoldingToRetirement(asset, p);
       standalone.set(asset.id, v);
       if (accessibilityClass(asset) === "liquid") {
@@ -381,7 +395,7 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
 
     // NPS limits are per subscriber, so one owner's NPS rows are added up before the split.
     const projectedHoldings: (BridgeHolding & { projectedValue: number })[] = [];
-    for (const h of input.holdings) {
+    for (const h of holdings) {
       const value = projectedValueOf(h.asset, retAge);
       const same =
         h.asset.type === "NPS"

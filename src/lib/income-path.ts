@@ -31,6 +31,36 @@ export interface EarnerIncomePath {
   realGrowthPercent: number;
   /** Age at which real growth stops compounding; income holds flat (real) thereafter. */
   taperAge: number;
+  /** Age from which this salary no longer comes in. Absent = it lasts as long as the plan looks. */
+  stopAge?: number;
+  /** This earner's own year-0 tax rate, used once another salary has stopped. */
+  ownTaxRate?: number;
+}
+
+/**
+ * The solver moves one date, so the YOUNGEST earner (business-only included) is taken to work until
+ * then. An older earner's salary cannot run on past their own retirement meanwhile (60, or later if
+ * they chose later). Ties break to the cautious side, never on the order partners were typed in:
+ * the same age keeps the one with the later chosen retirement, then the lower salary and hike.
+ */
+export function salaryStopAges(
+  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number; hikePercent?: number }[],
+): Map<string, number> {
+  const stops = new Map<string, number>();
+  if (earners.length < 2) return stops;
+  const [youngest] = [...earners].sort(
+    (a, b) =>
+      a.age - b.age ||
+      (b.targetRetirementAge ?? 60) - (a.targetRetirementAge ?? 60) ||
+      (a.salary ?? 0) - (b.salary ?? 0) ||
+      (a.hikePercent ?? 0) - (b.hikePercent ?? 0) ||
+      a.id.localeCompare(b.id),
+  );
+  for (const e of earners) {
+    if (e.id === youngest.id || !((e.salary ?? 0) > 0)) continue;
+    stops.set(e.id, Math.max(60, e.targetRetirementAge ?? 60, e.age + 1));
+  }
+  return stops;
 }
 
 /** Real growth cap, percentage points per year. Above this a headline is not defensible (#46/#185). */
@@ -55,6 +85,7 @@ export function realIncomeAt(path: EarnerIncomePath, yearIndex: number): number 
   if (!Number.isFinite(yearIndex)) return 0;
   const base = Number.isFinite(path.annualAmount) && path.annualAmount > 0 ? path.annualAmount : 0;
   if (base === 0) return 0;
+  if (path.stopAge !== undefined && path.ageAtYear0 + Math.max(0, yearIndex) >= path.stopAge) return 0;
   const rate = clampIncomeGrowthRate(path.realGrowthPercent);
   if (rate === 0) return base;
   const taperAge = Number.isFinite(path.taperAge) ? path.taperAge : 50;
@@ -92,7 +123,8 @@ export function realIncomeScaleAt(paths: EarnerIncomePath[], yearIndex: number):
   const income0 = householdRealIncomeAt(paths, 0);
   if (!(income0 > 0)) return 1;
   const scale = householdRealIncomeAt(paths, Math.max(0, yearIndex)) / income0;
-  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+  // Zero is real: it is what a household has once its only salary has stopped.
+  return Number.isFinite(scale) && scale >= 0 ? scale : 1;
 }
 
 /**
@@ -169,7 +201,17 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
   if (!Number.isFinite(yearIndex)) return 0;
   const t = Math.max(0, yearIndex);
   const income = householdRealIncomeAt(input.paths, t) + input.nonSalaryIncome0;
-  const tax = income * input.effectiveTaxRate0;
+  let tax = income * input.effectiveTaxRate0;
+  // The blended household rate is too low for whoever is left once a salary stops: tax each
+  // running salary at its owner's own rate instead, and never below the blended figure.
+  const stopped = input.paths.some((p) => p.stopAge !== undefined && p.ageAtYear0 + t >= p.stopAge);
+  if (stopped) {
+    const running = input.paths.reduce(
+      (s, p) => s + realIncomeAt(p, t) * (p.ownTaxRate ?? input.effectiveTaxRate0),
+      input.nonSalaryIncome0 * input.effectiveTaxRate0,
+    );
+    tax = Math.max(tax, running);
+  }
   const expense = input.annualExpenses0 * Math.pow(1 + input.realExpenseDrift, t);
   const surplus = income - tax - expense - (input.annualNonCorpusPf ?? 0);
   return Number.isFinite(surplus) ? surplus : 0;

@@ -1,3 +1,4 @@
+import type { Investment } from "@/types/household";
 /**
  * T-377 (QN-2) — the ADDITIVE, default-OFF override seam the required-contribution solver drives.
  *
@@ -31,6 +32,11 @@ export interface DeriveOverrides {
    * that adding or spending money does not change the rate the whole plan earns.
    */
   blendedReturnPinned?: number;
+  /**
+   * Tax withdrawals as if the money were held this way. What-If uses it when money is added to a
+   * household with no savings, so the assumed tax mix does not change with it.
+   */
+  taxedAs?: Investment[];
   /** Evaluate the plan as if retirement were targeted at this age (the hero slider). */
   targetRetirementAge?: number;
   /**
