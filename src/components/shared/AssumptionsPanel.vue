@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick } from "vue";
+import { isServerMode } from "@/lib/runtime-mode";
 import { getAdapter } from "@/lib/storage-adapter";
 import { ServerAdapter } from "@/lib/server-adapter";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -40,7 +41,11 @@ function resetAllDefaults() {
 }
 
 async function resetEmpty() {
-  if (!confirm("This wipes ALL demo data and returns to the splash screen. Continue?")) return;
+  if (!confirm(
+    isServerMode()
+      ? "This erases your saved plan from our server, on every device. It cannot be undone. Continue?"
+      : "This wipes ALL demo data and returns to the splash screen. Continue?",
+  )) return;
   household.resetAll();
   assumptions.reset();
   dialogOpen.value = false;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 /** F9: add a child's study abroad as a goal priced in its own currency. */
 import { computed, reactive } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -145,7 +146,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
         {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} in
         {{ g.targetYear }} ({{ g.foreign!.currency }})
       </span>
-      <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="household.removePlannedFuture(g.id)" />
+      <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
     </div>
     <p class="text-caption text-medium-emphasis mt-2">
       Exchange rates are those of 12 December 2026 and the rupee's fall is its 2015 to 2025 average

@@ -48,7 +48,7 @@ function inflatedAt(amount: number, year: number, rise: number): number {
 
     <v-row dense class="mb-4">
       <v-col cols="12" md="6">
-        <IncomeVsExpenses :months="12" />
+        <IncomeVsExpenses />
       </v-col>
       <!-- P3 Stage (A29.3) — real YoY expense trend from monthly snapshots. -->
       <v-col cols="12" md="6">

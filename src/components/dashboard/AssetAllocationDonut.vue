@@ -86,7 +86,10 @@ const chartOptions = computed(() => ({
   },
 }));
 
-const allocation = computed(() => allocationByAge(fire.anchorAge.value, buckets.value.equity, total.value));
+// Judged on the money counted towards FIRE, as the Investments summary does, so the two agree.
+const allocation = computed(() =>
+  allocationByAge(fire.anchorAge.value, buckets.value.equity, fire.totalCorpus.value),
+);
 
 function pctOf(bucket: number): string {
   if (total.value === 0) return "0%";

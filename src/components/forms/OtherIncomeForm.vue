@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
@@ -611,7 +612,7 @@ function saveEdit() {
                 aria-label="Delete"
                 color="error"
                 class="income-row__action"
-                @click="household.removeOtherIncome(line.id)"
+                @click="confirmDelete('this income', () => household.removeOtherIncome(line.id))"
               >
                 <v-icon icon="mdi-delete-outline" size="small" />
               </v-btn>

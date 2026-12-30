@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref } from "vue";
 import { isAdultRole, type MemberDraft, type MemberRole } from "@/types/household";
 import { dobFromAge } from "@/lib/age";
@@ -84,7 +85,7 @@ function addPerson(role: MemberRole) {
 }
 
 function removeAt(idx: number) {
-  members.value.splice(idx, 1);
+  confirmDelete(members.value[idx]?.name || "this person", () => members.value.splice(idx, 1));
 }
 
 const adults = computed(() => members.value.filter((m) => m.role === "ADULT"));
@@ -416,6 +417,7 @@ const employmentItems = [
 <style scoped>
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
@@ -565,5 +567,13 @@ const employmentItems = [
   .person-card:not(.person-card--open):hover { transform: none; }
   .person-card,
   .person-card__fields { animation: none; }
+}
+
+/* On a phone the name needs the room the avatar and age chip take. */
+@media (max-width: 599px) {
+  .person-card__age { display: none; }
+  .person-card__head { gap: 6px; }
+  .person-card__role { white-space: nowrap; font-size: 0.6rem; letter-spacing: 0.06em; }
+  .person-card__avatar-wrap { display: none; }
 }
 </style>

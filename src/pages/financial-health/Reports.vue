@@ -3,7 +3,8 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { formatINRCompact, formatPercent } from "@/lib/formatters";
+import { formatINRCompact, formatPercent, formatYearsMonths } from "@/lib/formatters";
+import { isReached } from "@/lib/stress-test";
 import PanelCard from "@/components/shared/PanelCard.vue";
 import MemberLensBadge from "@/components/shared/MemberLensBadge.vue";
 import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
@@ -75,7 +76,7 @@ function printReport() {
       <div v-if="fire.withdrawalTaxAnnual.value >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.withdrawalTaxAnnual.value) }}</span></div>
       <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
       <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ fire.householdProgressPercent.value }}%</span></div>
-      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ Number.isFinite(fire.yearsToRegular.value) ? fire.yearsToRegular.value.toFixed(1) : "—" }}</span></div>
+      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value) ? formatYearsMonths(fire.yearsToRegular.value) : "Not reached" }}</span></div>
     </PanelCard>
 
     <PanelCard title="Income &amp; Expenses" icon="mdi-swap-vertical" icon-color="success" class="mb-4">

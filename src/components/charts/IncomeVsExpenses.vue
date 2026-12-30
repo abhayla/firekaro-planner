@@ -15,62 +15,33 @@ import { formatINRCompact } from "@/lib/formatters";
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale);
 
-interface Props {
-  months?: number;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  months: 12,
-});
-
 const fire = useFireDerive();
 
-// 8b — Monthly Income vs Expenses bars. ±5-15% variance per month for visual interest.
-// Seeded variance per-month so it stays stable across re-renders.
-const chartData = computed(() => {
-  // #23 follow-up: this chart compares income with HOUSEHOLD expenses, so income MUST be the
-  // whole-household figure — a lensed (one-member) income over household expenses renders a
-  // spurious deficit. householdAnnualIncome === annualIncome.total on the default lens.
-  const monthlyIncome = (fire.householdAnnualIncome.value ?? 0) / 12;
-  const monthlyExpenses = fire.annualExpensesToday.value / 12;
-  const labels: string[] = [];
-  const incomeData: number[] = [];
-  const expenseData: number[] = [];
-  const now = new Date();
+// The planner holds today's figures, not a month-by-month history, so it shows one month of them.
+// #23: whole-household income, to match household expenses.
+const monthly = computed(() => ({
+  income: Math.round((fire.householdAnnualIncome.value ?? 0) / 12),
+  tax: Math.round((fire.householdAnnualTax.value ?? 0) / 12),
+  expenses: Math.round(fire.annualExpensesToday.value / 12),
+}));
 
-  for (let i = props.months - 1; i >= 0; i--) {
-    const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(date.toLocaleDateString("en-IN", { month: "short" }));
-    // Use month index as seed for deterministic variance
-    const monthSeed = (date.getFullYear() * 12 + date.getMonth()) % 17;
-    const incomeVar = 0.95 + (monthSeed / 17) * 0.1;
-    const expenseVar = 0.92 + ((monthSeed * 7) % 17) / 17 * 0.15;
-    incomeData.push(Math.round(monthlyIncome * incomeVar));
-    expenseData.push(Math.round(monthlyExpenses * expenseVar));
-  }
-
-  return {
-    labels,
-    datasets: [
-      {
-        label: "Income",
-        data: incomeData,
-        backgroundColor: "#10b981",
-        borderRadius: 4,
-        barPercentage: 0.7,
-        categoryPercentage: 0.85,
-      },
-      {
-        label: "Expenses",
-        data: expenseData,
-        backgroundColor: "#ef4444",
-        borderRadius: 4,
-        barPercentage: 0.7,
-        categoryPercentage: 0.85,
-      },
-    ],
-  };
+const bar = (label: string, value: number, colour: string) => ({
+  label,
+  data: [value],
+  backgroundColor: colour,
+  borderRadius: 4,
+  barPercentage: 0.7,
+  categoryPercentage: 0.85,
 });
+
+const chartData = computed(() => ({
+  labels: ["A month today"],
+  datasets: [
+    bar("Income", monthly.value.income, "#10b981"),
+    bar("Tax", monthly.value.tax, "#f59e0b"),
+    bar("Expenses", monthly.value.expenses, "#ef4444"),
+  ],
+}));
 
 const chartOptions = computed(() => ({
   responsive: true,
@@ -121,11 +92,9 @@ const isEmpty = computed(
   () => (fire.householdAnnualIncome.value ?? 0) === 0 && fire.annualExpensesToday.value === 0,
 );
 
-const monthlyNet = computed(() => {
-  // Household income vs household expenses — keeps the "monthly net" coherent under a member lens.
-  const net = ((fire.householdAnnualIncome.value ?? 0) - fire.annualExpensesToday.value) / 12;
-  return Math.round(net);
-});
+const monthlyNet = computed(
+  () => monthly.value.income - monthly.value.tax - monthly.value.expenses,
+);
 </script>
 
 <template>
@@ -133,10 +102,10 @@ const monthlyNet = computed(() => {
     <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
       <div>
         <h3 class="incexp-card__title">Income vs Expenses</h3>
-        <div class="incexp-card__sub">Monthly view · last {{ months }} months</div>
+        <div class="incexp-card__sub">One month at today's figures</div>
       </div>
       <div v-if="!isEmpty" class="incexp-card__net">
-        <span class="incexp-card__net-label">Monthly net</span>
+        <span class="incexp-card__net-label">Left after tax and expenses</span>
         <span :class="['incexp-card__net-value', 'text-currency', monthlyNet >= 0 ? 'positive' : 'negative']">
           {{ monthlyNet >= 0 ? "+" : "" }}{{ formatINRCompact(monthlyNet) }}
         </span>
@@ -149,7 +118,7 @@ const monthlyNet = computed(() => {
         Add income sources and expenses to see this comparison.
       </div>
     </div>
-    <div v-else class="incexp-card__chart-wrap" aria-label="Income vs Expenses monthly bar chart">
+    <div v-else class="incexp-card__chart-wrap" aria-label="One month of income, tax and expenses">
       <Bar :data="chartData" :options="chartOptions" />
     </div>
   </v-card>
