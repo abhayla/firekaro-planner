@@ -10,8 +10,8 @@ the `/verify-ui` skill (loaded on demand); this is the always-on pointer + the l
 gotchas so no session re-derives them.
 
 **Run it:** `/verify-ui` → drives `scripts/verify-persona.mjs` (a **headed**, watchable
-`@playwright/test` script). Standard fixture is **the Mauryas** persona.
-`node scripts/verify-persona.mjs [persona=mauryas] [--headless] [--routes /a,/b]`.
+`@playwright/test` script). Standard fixture is **the Vermas** persona.
+`node scripts/verify-persona.mjs [persona=vermas] [--headless] [--routes /a,/b]`.
 
 **Why a script, not the MCP:** the Playwright MCP here is configured **headless**
 (`--headless --isolated`) — for a watchable headed run with preserved screenshots, use the

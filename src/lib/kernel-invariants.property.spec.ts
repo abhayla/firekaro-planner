@@ -32,7 +32,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { isEarningMember } from "@/lib/member-earning";
@@ -49,7 +49,7 @@ const PERSONAS: Array<{ name: string; load: (h: H, a: A) => void }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a) },
 ];
 
 // Per-instrument return knobs (all zod-bounded [0, 0.5] in assumptions.ts).

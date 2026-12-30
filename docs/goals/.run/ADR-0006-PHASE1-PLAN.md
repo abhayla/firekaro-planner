@@ -53,7 +53,7 @@ Callers: `derive.ts:741-753` (**`inflation` becomes the basket**), `required-con
 **Two-frame coherence defect found while measuring (must be fixed for ADR §6 assertion 3):**
 `projectCorpus`'s `targetForRegular` is `annualExpensesToday/swr` — it OMITS `familyLayerCorpus`
 and `healthcareReservation`, which the headline `fireNumber` includes. Measured today:
-Sharmas headline 56 vs chart crossover 52; Mehtas 51 vs 45; Iyers 57 vs 52; Mauryas 68 vs 60.
+Sharmas headline 56 vs chart crossover 52; Mehtas 51 vs 45; Iyers 57 vs 52; Vermas 68 vs 60.
 The frames therefore ALREADY disagree by 4–8 years, and the chart is the optimistic one.
 Fix: `projectCorpus` gains an optional `regularTargetToday` (the headline `fireNumber`); lean/fat
 keep the variant-multiplier basis they already share with the headline.
@@ -99,7 +99,7 @@ contributions grow at general CPI × the REAL step-up (ADR-0004 semantics preser
 | sharmas | 30 | 47 | 105,982,068 | 25.6667 | 56 | 52 | 105,982,068 | 285,385,628 | Infinity |
 | mehtas | 45 | 47 | 102,333,391 | 5.3333 | 51 | 45 | 102,333,391 | 114,981,798 | Infinity |
 | iyers | 38 | 55 | 80,319,726 | 18.9167 | 57 | 52 | 80,319,726 | 216,282,772 | 148,264 |
-| mauryas | 44 | 50 | 113,310,486 | 23.5 | 68 | 60 | 113,310,486 | 160,733,090 | Infinity |
+| vermas | 44 | 50 | 113,310,486 | 23.5 | 68 | 60 | 113,310,486 | 160,733,090 | Infinity |
 
 Basket today 7.900%, CPI 6.000%, g 1.792%/yr. New basket 6.240% ⇒ g 0.22642%/yr.
 

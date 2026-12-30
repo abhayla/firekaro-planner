@@ -43,7 +43,7 @@ await p.screenshot({ path: `${OUT}/drawdown.png`, fullPage: true }).catch(() => 
 const verdict =
   !checks.bounced && checks.onDrawdown && checks.bandsPresent && checks.seqPresent && !checks.seqFalseAlarm && !perr.length
     ? "PASS" : "CHECK";
-const report = { account: "abhayfaircent@gmail.com", checks, consoleErrors: cerr, pageErrors: perr, screenshots: OUT, verdict };
+const report = { account: "prod-test@example.com", checks, consoleErrors: cerr, pageErrors: perr, screenshots: OUT, verdict };
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 console.log("VERDICT:", verdict);

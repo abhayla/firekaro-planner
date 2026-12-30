@@ -21,7 +21,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { perAssesseeHouseholdTax } from "@/lib/tax-deductions";
@@ -33,12 +33,12 @@ type H = ReturnType<typeof useHouseholdStore>;
 type A = ReturnType<typeof useAssumptionsStore>;
 
 // `filers` = adults with taxable income (#87 round 1: a non-earning co-owner of a Joint rental /
-// FD files on her own share — the Mauryas' Madhu). `earners` = salary/business adults.
+// FD files on her own share — the Vermas' Meera). `earners` = salary/business adults.
 const PERSONAS: Array<{ name: string; earners: number; filers: number; load: (h: H, a: A) => void }> = [
   { name: "sharmas", earners: 2, filers: 2, load: (h, a) => loadSeedPersona(h, a, LENS.currentFY) },
   { name: "mehtas", earners: 2, filers: 2, load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", earners: 2, filers: 2, load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", earners: 1, filers: 2, load: (h, a) => loadMauryasSeed(h, a, LENS.currentFY) },
+  { name: "vermas", earners: 1, filers: 2, load: (h, a) => loadVermasSeed(h, a, LENS.currentFY) },
   { name: "ravi", earners: 1, filers: 1, load: (h, a) => loadRaviSeed(h, a) },
 ];
 

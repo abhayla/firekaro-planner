@@ -12,7 +12,7 @@ Default product lens, stored target age.
 | Sharmas | 30→47 | 55 (54.42) | ₹10.60 Cr | ₹11.01 Cr | ₹29.66 Cr | 6.64 / 3.04 / 1.33 Cr | ∞ | 25.25 vs 24.42 |
 | Mehtas | 45→47 | 51 (50.58) | ₹10.23 Cr | ₹10.28 Cr | ₹11.55 Cr | 7.74 / 0.99 / 1.55 Cr | ∞ | 5.83 vs 5.58 |
 | Iyers | 38→55 | 57 (56.83) | ₹8.03 Cr | ₹8.35 Cr | ₹22.48 Cr | 5.73 / 1.47 / 1.15 Cr | ₹1,46,273 | 20.08 vs 18.83 |
-| Mauryas | 44→50 | 69 (68.33) | ₹11.33 Cr | ₹11.49 Cr | ₹16.29 Cr | 7.58 / 2.39 / 1.52 Cr | ∞ | 25.58 vs 24.33 |
+| Vermas | 44→50 | 69 (68.33) | ₹11.33 Cr | ₹11.49 Cr | ₹16.29 Cr | 7.58 / 2.39 / 1.52 Cr | ∞ | 25.58 vs 24.33 |
 
 ## 1. Root-cause + consumer map (plan-before-coding.md — drawn BEFORE the first edit)
 

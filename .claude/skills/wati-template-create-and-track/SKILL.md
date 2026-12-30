@@ -69,7 +69,7 @@ agent) parse it; no runtime JSON parser needed. Manifest shape:
       "body": "Hi {{1}}, ... firekaro.com.",  // positional {{1}}..{{n}}; MUST end with static text
       "footer": "...",                        // optional
       "buttons": [],                          // optional
-      "variables": [ { "position": 1, "name": "name", "sample": "Abhay" } ]  // order MUST match {{n}}
+      "variables": [ { "position": 1, "name": "name", "sample": "Arjun" } ]  // order MUST match {{n}}
     }
   ]
 }
@@ -110,7 +110,7 @@ curl -s -X POST "$BASE/api/v1/whatsApp/templates" \
     "body": "Hi {{1}}, ... firekaro.com.",
     "footer": "FireKaro · firekaro.com",
     "customParams": [
-      {"paramName":"1","paramValue":"Abhay"},
+      {"paramName":"1","paramValue":"Arjun"},
       {"paramName":"2","paramValue":"1 Cr"},
       {"paramName":"3","paramValue":"25%"}
     ]

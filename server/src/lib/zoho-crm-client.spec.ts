@@ -56,7 +56,7 @@ describe("getZohoConfig / isZohoEnabled", () => {
 });
 
 describe("upsertLead", () => {
-  const lead = firekaroUserToZohoLead({ name: "Abhay Kumar", email: "a@b.com", phone: "9199" });
+  const lead = firekaroUserToZohoLead({ name: "Arjun Kumar", email: "a@b.com", phone: "9199" });
 
   it("degrades gracefully (no throw) when Zoho is not configured", async () => {
     const r = await upsertLead(lead, { config: null });

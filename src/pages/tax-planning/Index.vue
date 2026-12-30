@@ -861,7 +861,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
       </PanelCard>
     </template>
 
-    <!-- #87 round 5: shown whenever income moved, including when only one return remains (Mauryas). -->
+    <!-- #87 round 5: shown whenever income moved, including when only one return remains (Vermas). -->
     <div v-if="!lensActive && activeAttributedNonEarners.length > 0" data-testid="attributed-non-earners">
       <div
         v-for="a in activeAttributedNonEarners"

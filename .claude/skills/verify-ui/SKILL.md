@@ -5,10 +5,10 @@ description: >
   switches to the persona in a real browser, sweeps the section screens, and preserves
   screenshots + a console-error gate for the supervisor rule to audit. Use whenever you
   need to visually verify UI changes, a new/edited seed persona, or "test the app in the
-  browser" / "verify the screens". Defaults to the Mauryas persona.
+  browser" / "verify the screens". Defaults to the Vermas persona.
 type: workflow
 allowed-tools: "Bash Read Glob"
-argument-hint: "[persona=mauryas] [--headless] [--routes /a,/b]"
+argument-hint: "[persona=vermas] [--headless] [--routes /a,/b]"
 version: "1.0.0"
 ---
 
@@ -18,7 +18,7 @@ The canonical way to visually verify the planner UI in THIS project. It drives a
 **headed** (watchable) Chromium via `scripts/verify-persona.mjs`, switches to a seed
 persona, sweeps every section screen, and **preserves the screenshots** under
 `verification-screenshots/<persona>-<timestamp>/` (gitignored) so the hierarchical
-supervisor rule above the session can audit the claim. **Mauryas is the standard fixture.**
+supervisor rule above the session can audit the claim. **Vermas is the standard fixture.**
 
 ## Why a script, not the Playwright MCP
 
@@ -52,10 +52,10 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:5175   # expect 200
 ## STEP 2: Run the sweep
 
 ```bash
-node scripts/verify-persona.mjs                 # Mauryas, headed, full 10-screen sweep
+node scripts/verify-persona.mjs                 # Vermas, headed, full 10-screen sweep
 node scripts/verify-persona.mjs mehtas          # a different persona
 node scripts/verify-persona.mjs --headless      # CI / unattended (1440x900)
-node scripts/verify-persona.mjs mauryas --routes /fire-goals/dashboard,/investments/holdings
+node scripts/verify-persona.mjs vermas --routes /fire-goals/dashboard,/investments/holdings
 ```
 
 Default full sweep (one representative screen per section): fire-dashboard · income ·

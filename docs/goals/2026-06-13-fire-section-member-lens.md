@@ -169,7 +169,7 @@ lensing** (member FIRE target honesty). Act on blocker/HIGH before commit; file 
 
 **Member-landscape sweep (mandatory):** run BOTH `src/lib/lens-coverage-invariant.spec.ts` (static — add the 5 FIRE routes' expected behavior) AND the FULL `e2e/member-lens-sweep.spec.ts` extended so: `/fire-goals/goals` FIRE target differs for ≥1 member; the other 4 FIRE routes assert the `whole-household-badge` is visible under a member lens. If the sweep "won't run", first verify the sweep itself isn't broken (waits on `.v-select:has(.mdi-eye)` + dismisses `.tour-overlay`).
 
-**Prod Tier-2 re-verify (post-merge):** headed (PowerShell runner, NOT Bash) on live firekaro.com using the seeded `abhayfaircent` session (`e2e/.auth/user.json`; if expired → surface "SKIPPED — session expired" + DEFER, never fake). NON-DESTRUCTIVE (only the View-as dropdown). Capture screenshots of each of the 5 FIRE screens under Whole-household + ≥1 member; confirm Goals lenses + the 4 others badge. **Do NOT deploy from this run — the prod deploy is Abhay's gate.**
+**Prod Tier-2 re-verify (post-merge):** headed (PowerShell runner, NOT Bash) on live firekaro.com using the seeded `prod-test` session (`e2e/.auth/user.json`; if expired → surface "SKIPPED — session expired" + DEFER, never fake). NON-DESTRUCTIVE (only the View-as dropdown). Capture screenshots of each of the 5 FIRE screens under Whole-household + ≥1 member; confirm Goals lenses + the 4 others badge. **Do NOT deploy from this run — the prod deploy is Abhay's gate.**
 
 **Failure-recovery budget:** per-task ~15 attempts (≈5 inline → `/fix-loop` → `/systematic-debugging`) → DEFER + continue. MCP hang: 3 cycles → DEFER. Hard halt ONLY: `npm install` failure, contract decision-contradiction, irrecoverable build break after the full budget, OS denial, missing token. Context-budget anxiety is NOT a halt.
 
@@ -213,7 +213,7 @@ lensing** (member FIRE target honesty). Act on blocker/HIGH before commit; file 
 
 **Member-landscape:** `lens-coverage-invariant.spec.ts` green (5 FIRE routes added); FULL `member-lens-sweep` green WITH Goals-lenses + 4×badge assertions.
 
-**Prod Tier-2 re-verify (post-merge):** headed live re-verify on `abhayfaircent` — Goals lenses + the 4 others badge under a member lens (OR DEFERRED "session expired"/"prod not yet deployed — Abhay's gate", never faked).
+**Prod Tier-2 re-verify (post-merge):** headed live re-verify on `prod-test` — Goals lenses + the 4 others badge under a member lens (OR DEFERRED "session expired"/"prod not yet deployed — Abhay's gate", never faked).
 
 **a11y / Lighthouse:** zero Critical+Serious WCAG 2.1 AA on the 5 FIRE screens (or DEFERRED w/ reason).
 

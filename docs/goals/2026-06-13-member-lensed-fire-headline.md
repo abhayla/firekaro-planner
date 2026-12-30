@@ -243,7 +243,7 @@ dropdown, every route, demo mode). **Extend the dashboard assertion** so it now 
 **Prod Tier-2 re-verify (the acceptance proof Abhay asked for):** AFTER merge, drive a **headed** browser
 (launched via the **PowerShell** runner, not Bash — Bash runs on an invisible display per
 `ui-verification.md`) against **live firekaro.com** using the seeded dedicated test account session
-`e2e/.auth/user.json` (`abhayfaircent`, ~7-day life — if expired, surface "authed prod re-verify SKIPPED —
+`e2e/.auth/user.json` (`prod-test`, ~7-day life — if expired, surface "authed prod re-verify SKIPPED —
 session expired" and DEFER, do not fake). NON-DESTRUCTIVE (only the "View as" dropdown). Capture
 screenshots for Whole household / Priya / Rohit and confirm the **big FIRE age differs per member** on
 the live deployed build. (This is post-merge verification of the change in `main`; the **prod deploy
@@ -307,7 +307,7 @@ one-line continuation note, never fake-complete.
 - [x] `lens-coverage-invariant.spec.ts` green; FULL `e2e/member-lens-sweep.spec.ts` green WITH the new dashboard FIRE-age-differs assertion.
 
 **Prod Tier-2 re-verify (post-merge):**
-- [x] headed live re-verify on `abhayfaircent` — screenshots show the big FIRE age DIFFERS per member on the deployed build (OR DEFERRED with "session expired"/"prod not yet deployed — Abhay's gate", never faked).
+- [x] headed live re-verify on `prod-test` — screenshots show the big FIRE age DIFFERS per member on the deployed build (OR DEFERRED with "session expired"/"prod not yet deployed — Abhay's gate", never faked).
 
 **a11y / Lighthouse:**
 - [x] zero Critical+Serious WCAG 2.1 AA on the dashboard (or DEFERRED w/ reason).
@@ -354,7 +354,7 @@ one-line error→fix→lesson (with a gate-gap line) to `.claude/tasks/lessons.m
 | 1 | Should the FIRE headline lens per member, or stay household-invariant (#81)? | **Lens per member** (reverses #81; Whole household = combined) — Abhay via AskUserQuestion 2026-06-13 (D-2026-06-13-02). |
 | 2 | What do the hero's household-only sub-parts (band / plan+win KPIs / projection / milestones) do under the lens? | **Option B — hide them under the member lens + caveat** (the lensed headline + corpus + stats remain). Option A (per-member MC/projection) = future enhancement, OUT of scope. Goal-anchored pre-decision (Abhay: "go as per your recommendation"). |
 | 3 | Source of the per-member headline numbers? | **`individualFireByMember` + `memberFinancials`** (already-computed honest mini-household FIRE) — no new FIRE math, reachability cap preserved. |
-| 4 | Persistence/verification mode? | **Display-only — Rule 25 N/A.** Demo localStorage for the E2E sweep; headed server-adapter prod re-verify on `abhayfaircent` post-merge. |
+| 4 | Persistence/verification mode? | **Display-only — Rule 25 N/A.** Demo localStorage for the E2E sweep; headed server-adapter prod re-verify on `prod-test` post-merge. |
 | 5 | Guardrail tests — delete or rewrite? | **Rewrite, not delete.** Kernel household-invariance kept; headline locks retargeted to: default byte-identical + member-sourced + lensed-age sane-bounds + unreachable→null. |
 | 6 | Deploy to prod in this run? | **No — Abhay's gate.** Merge to `main` + verify on the deployed build (or defer). |
 

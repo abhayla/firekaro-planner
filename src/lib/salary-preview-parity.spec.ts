@@ -22,7 +22,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { loadMehtasSeed } from "@/seeds/mehtas";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { deductionsForMember, computeEarnerTaxCard, previewEarnerTakeHome } from "@/lib/tax-deductions";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
@@ -39,7 +39,7 @@ const PERSONAS: Array<{ name: string; load: Loader }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a, PINNED_ASOF) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a, PINNED_ASOF) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, FY) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a, FY) },
   { name: "ravi", load: (h, a) => loadRaviSeed(h, a, PINNED_ASOF) },
 ];
 

@@ -14,7 +14,7 @@ import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import type { BridgeCoverage } from "@/lib/bridge";
 import { computeReadiness } from "@/lib/readiness";
@@ -192,8 +192,8 @@ describe("computeReadiness — real seed-persona integration (derive path)", () 
     expect(v.readyAtAge!).toBeGreaterThanOrEqual(Math.floor(d.anchorAge + d.yearsToRegular));
   });
 
-  it("mauryas (target 50, FIRE @67) → corpus-short with a finite gapYears", () => {
-    loadMauryasSeed(useHouseholdStore(), useAssumptionsStore());
+  it("vermas (target 50, FIRE @67) → corpus-short with a finite gapYears", () => {
+    loadVermasSeed(useHouseholdStore(), useAssumptionsStore());
     const d = derive(useHouseholdStore().data, useAssumptionsStore().values, LENS);
     const v = computeReadiness({
       bridge: d.bridgeCoverage,

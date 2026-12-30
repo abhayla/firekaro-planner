@@ -128,7 +128,7 @@ export const assumptionsSchema = z.object({
    *
    * **DEFAULT IS 0, and that is a Tier-0 honesty decision, not laziness (ADR-0007 (g)).** Measured
    * at the moment creep was correctly wired to BOTH legs: 1%/yr costs sharmas +2.8y, mehtas +1.0y,
-   * iyers +2.8y, ravi +7.0y and mauryas +7.0y — pushing mauryas to age 75.1, past the #22 age-70
+   * iyers +2.8y, ravi +7.0y and vermas +7.0y — pushing vermas to age 75.1, past the #22 age-70
    * plausibility ceiling. An UNSOURCED term must not be the single largest lever in a model whose
    * SOURCED income-growth default (2% real) moves the same seeds by less. So the knob ships fully
    * functional, fully disclosed, and OFF: a user or a future sourced revision turns it on

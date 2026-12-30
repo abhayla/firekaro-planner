@@ -8,10 +8,10 @@
 //
 // USAGE:
 //   node scripts/verify-persona.mjs [persona] [--headless] [--routes a,b,c]
-//   node scripts/verify-persona.mjs              # Mauryas, headed, full sweep
+//   node scripts/verify-persona.mjs              # Vermas, headed, full sweep
 //   node scripts/verify-persona.mjs mehtas       # a different persona
 //   node scripts/verify-persona.mjs --headless   # CI / unattended
-//   node scripts/verify-persona.mjs mauryas --routes /fire-goals/dashboard,/investments/holdings
+//   node scripts/verify-persona.mjs vermas --routes /fire-goals/dashboard,/investments/holdings
 //
 // Screenshots are PRESERVED per-run under verification-screenshots/<persona>-<ts>/
 // (gitignored). The supervisor rule above this session audits those PNGs to
@@ -27,16 +27,16 @@ const argv = process.argv.slice(2);
 const headless = argv.includes("--headless");
 const routesFlagIdx = argv.indexOf("--routes");
 // Guard: when there's no --routes flag, routesFlagIdx is -1 and argv[routesFlagIdx+1] resolves to
-// argv[0] (the persona itself) — which would wrongly exclude it and always default to mauryas.
+// argv[0] (the persona itself) — which would wrongly exclude it and always default to vermas.
 const persona =
-  argv.find((a) => !a.startsWith("--") && (routesFlagIdx === -1 || a !== argv[routesFlagIdx + 1])) || "mauryas";
+  argv.find((a) => !a.startsWith("--") && (routesFlagIdx === -1 || a !== argv[routesFlagIdx + 1])) || "vermas";
 
 // SEED_META labels (keep in sync with src/seeds/index.ts).
 const LABELS = {
   sharmas: "The Sharmas",
   mehtas: "The Mehtas",
   iyers: "The Iyers",
-  mauryas: "The Mauryas",
+  vermas: "The Vermas",
   empty: "Empty Sheet",
 };
 const personaLabel = LABELS[persona];

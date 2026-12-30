@@ -5,7 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { migrateStepUpDefault, ASSUMPTIONS_MIGRATION_VERSION } from "@/stores/assumptions";
 import { setAdapter } from "@/lib/storage-adapter";
@@ -76,7 +76,7 @@ describe("householdInflation is the SAME basket the kernel plans with (ADR-0006)
     { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
     { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
     { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-    { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a) },
+    { name: "vermas", load: (h, a) => loadVermasSeed(h, a) },
   ];
 
   beforeEach(() => setActivePinia(createPinia()));

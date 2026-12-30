@@ -1,24 +1,16 @@
 # 5W-GLOSSARY — Decoded shorthand for any project in Abhay's portfolio
 
-**Generic, drop-in.** Same file in every product repo. So Claude doesn't need to ask "who is Madhu?" or "what does AP mean?" mid-session.
+**Generic, drop-in.** Same file in every product repo. So Claude doesn't need to ask "who is Meera?" or "what does AP mean?" mid-session.
 
 ---
 
-## People
+## People and entities
 
-- **Abhay** — Abhay Kumar Maurya (b. 28 Dec 1981). Owner of this project. Director of PIFS Pvt Ltd. Cognizant employee since May 2018.
-- **Madhu** — Madhu Kushwaha (b. 14 Oct 1982), Abhay's wife. AMFI-registered MFD (ARN-314013). Holds AngelOne AP since 2018.
-- **Myra** — Daughter (b. 1 Sep 2014).
-- **Ashok** — Ashok Kumar Patel. Manages PIFS's Prayagraj office since 2022. Reports to Abhay. Handles new lead logging, follow-up, demat onboarding.
+Names, dates and business details of real people are kept outside this repository.
 
-## Legal / operational entities
-
-- **PIFS** — Passive Income Financial Solutions Pvt Ltd. Abhay's company. Authorized Person with Zerodha since 2016.
+- **Owner** — the person who owns this project.
 - **HUF** — Hindu Undivided Family. Separate Indian-law entity with own PAN, ITR, exemption slabs.
-- **Joint** — Assets co-owned by Abhay + Madhu (joint accounts, joint property either-or-survivor).
-- **PIFS-HQ** — Main PIFS operations under Abhay.
-- **Prayagraj-Office** — Local PIFS office run by Ashok. Handles both Zerodha and AngelOne demat onboarding.
-- **HUF-Karta** — HUF operations layer (Karta = head for transactions).
+- **Joint** — Assets co-owned by two people (joint accounts, joint property either-or-survivor).
 
 ## Regulators / certifications (Indian capital markets)
 
@@ -28,11 +20,11 @@
 - **AMFI** — Association of Mutual Funds in India (issues ARN to MFDs).
 - **AMC** — Asset Management Company (issues mutual funds).
 - **NISM** — National Institute of Securities Markets (certification body).
-- **NISM V-A** — Mutual Fund Distributors Certification Examination (Madhu passed).
-- **NISM-XV** — Research Analyst Certification Examination (Abhay passed).
+- **NISM V-A** — Mutual Fund Distributors Certification Examination.
+- **NISM-XV** — Research Analyst Certification Examination.
 - **AP** — Authorized Person (sub-broker, regulated by SEBI/NSE).
 - **MFD** — Mutual Fund Distributor.
-- **ARN** — AMFI Registration Number. Madhu's: **314013**.
+- **ARN** — AMFI Registration Number.
 
 ## Financial / market terms
 
@@ -73,7 +65,7 @@
 ## Sister projects in the portfolio (pointers, not duplicates)
 
 - **FireKaro** — Vue3 + Hono + Postgres SaaS at `D:\Abhay\VibeCoding\FIREKaro-Vue`. Personal finance planning app. Doubles as Financial Wealth's data layer for 5Wealths. In production-readiness phase.
-- **IPODhan** — Next.js 14 IPO information platform at `D:\Abhay\VibeCoding\IPODhan`. Renamed from "IPOThenBest". GitHub: `abhayla/IPODhan`. Sprint 1 (Foundation). Hosted on VPS 103.118.16.189.
+- **IPODhan** — Next.js 14 IPO information platform at `D:\Abhay\VibeCoding\IPODhan`. Renamed from "IPOThenBest". GitHub: `abhayla/IPODhan`. Sprint 1 (Foundation). Hosted on VPS <old-server-ip>.
 - **AlgoChanakya** — Vue3 + FastAPI multi-broker options trading platform. Dev: `D:\Abhay\VibeCoding\algochanakya`. Production: `C:\Apps\algochanakya` (LIVE — never touch). 6 brokers, AutoPilot, AI/ML risk engine.
 
 ## SaaS Abhay subscribes to
@@ -84,20 +76,11 @@
 
 ## Infrastructure
 
-- **VPS** — `103.118.16.189`. Windows Server 2022. Hosts FireKaro, IPODhan, AlgoChanakya production.
+- **VPS** — `<old-server-ip>`. Windows Server 2022. Hosts FireKaro, IPODhan, AlgoChanakya production.
 - **PM2** — Node.js process manager (used in IPODhan production).
 - **Drizzle** — TypeScript ORM (IPODhan).
 - **Prisma** — TypeScript ORM (FireKaro, 58 models).
 - **alembic** — Python migration tool (AlgoChanakya).
 - **BMad-Method** — Agent framework used by IPODhan's Claude integration.
-
-## Family identifiers (don't ask, but don't store)
-
-- **Hometown:** Prayagraj, Uttar Pradesh.
-- **Current city:** Wakad, Pune (since 2013).
-- **Languages:** Hindi and English.
-- **Diet:** mostly vegetarian + eggs; occasionally chicken / fish.
-
----
 
 *Add new domain shorthand here when it enters this project. If shorthand is added in another project first, Abhay will sync it across.*

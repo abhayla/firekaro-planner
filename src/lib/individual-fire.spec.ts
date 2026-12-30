@@ -6,7 +6,7 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { computeIndividualFire } from "@/lib/individual-fire";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
@@ -247,19 +247,19 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
     const seeds: Array<[string, (h: never, a: never) => void, Array<[string, number | null]>]> = [
       // #232 re-measure (split 50): a shared loan's EMI is now split between the co-borrowers
       // instead of 100% on the owner (sharmas rohit 48→43 / priya 47→56, iyers ashwin 47→45 /
-      // lakshmi 84→unreachable on ₹8L income, mauryas abhay 56→52); a single adult now carries 100%
+      // lakshmi 84→unreachable on ₹8L income, vermas arjun 56→52); a single adult now carries 100%
       // of the shared pool instead of only `split` of it (ravi 41→89). Mehtas has no loan: unmoved.
       // #232 round 1: the member projection now grows INCOME and recomputes the leftover (the
       // household method) and a non-earner's shortfall is carried by the earner: ravi 89→63 (household
       // 65; the gap is the family layer + glide path), priya 56→53, aanya 63→61 (income growth on
-      // a large income vs small leftover), abhay 52→55 (now carries madhu's ₹9.6L/yr shortfall).
+      // a large income vs small leftover), arjun 52→55 (now carries meera's ₹9.6L/yr shortfall).
       // #232 round 2: the member age now rounds UP like the household (anchor + ceil(years)), not to
-      // nearest. Each lock can only move later by <= 1: abhay 55->56, ravi 63->64; the other seven
-      // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, madhu/lakshmi unreachable) did not move.
+      // nearest. Each lock can only move later by <= 1: arjun 55->56, ravi 63->64; the other seven
+      // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, meera/lakshmi unreachable) did not move.
       ["sharmas", loadSeedPersona as never, [["rohit", 43], ["priya", 54]]],
       ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 62]]],
       ["iyers", loadIyersSeed as never, [["ashwin", 45], ["lakshmi", null]]],
-      ["mauryas", loadMauryasSeed as never, [["abhay", 56], ["madhu", null]]],
+      ["vermas", loadVermasSeed as never, [["arjun", 57], ["meera", null]]],
       ["ravi", loadRaviSeed as never, [["ravi", 65]]],
     ];
     for (const [seed, load, rows] of seeds) {
@@ -276,7 +276,7 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
         expect(r.attributableCorpus, `${seed}/${memberId} corpus`).toBeGreaterThanOrEqual(0);
         expect(Number.isFinite(r.individualFireNumber), `${seed}/${memberId} finite target`).toBe(true);
         if (expectedAge === null) {
-          // Measured unreachable (madhu: no salary, target ₹3.0 Cr) — must stay "not within horizon",
+          // Measured unreachable (meera: no salary, target ₹3.0 Cr) — must stay "not within horizon",
           // never a rendered finite absurd age (rule 31).
           expect(Number.isFinite(r.individualFireAge), `${seed}/${memberId} unreachable`).toBe(false);
           continue;

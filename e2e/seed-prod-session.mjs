@@ -54,7 +54,7 @@ await page.goto(URL, { waitUntil: "domcontentloaded", timeout: 30000 }).catch((e
 await page.waitForTimeout(3000);
 await page.screenshot({ path: "prod-seed-window.png" }).catch(() => {});
 console.log("WINDOW_READY (verification screenshot -> prod-seed-window.png)");
-console.log(">>> Sign in with abhayfaircent@gmail.com in the window. No further screenshots are taken while you type.");
+console.log(">>> Sign in with the dedicated production test account in the window. No further screenshots are taken while you type.");
 
 const deadline = Date.now() + WAIT_MS;
 let seeded = false;

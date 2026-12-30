@@ -137,7 +137,7 @@ npm run prisma:migrate:deploy
 - A 6-section onboarding questionnaire with a sticky "Skip — show me everything" affordance.
 - `/preferences` is the canonical home for every editable planning assumption (section-anchored
   nav; statutory facts read-only).
-- 5 seed personas in `src/seeds/`: **Sharmas** (default), **Iyers**, **Mehtas**, **Mauryas**, **Empty** (wizard).
+- 5 seed personas in `src/seeds/`: **Sharmas** (default), **Iyers**, **Mehtas**, **Vermas**, **Empty** (wizard).
 
 ---
 

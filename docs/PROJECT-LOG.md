@@ -16,7 +16,7 @@
 
 - **2026-12-29 — build the sign-in links to free tools, then the withdrawal tax line (Abhay).** Step A: `docs/goals/2026-12-29-signin-free-tools.md`. Step B will supersede ADR-0003 §1 on withdrawal tax with a new ADR.
 
-- **2026-12-24 — no CRM copy without consent (Abhay).** Sign-up no longer copies name and email to the PIFS Zoho CRM; it stays off until users can clearly consent. Existing CRM entries are untouched. PR #249. TODO(5W): this replaces the "FireKaro contacts live in PIFS CRM" funnel assumption (`docs/comms-go-live-handoff.md` B3).
+- **2026-12-24 — no CRM copy without consent (Abhay).** Sign-up no longer copies name and email to the company Zoho CRM; it stays off until users can clearly consent. Existing CRM entries are untouched. PR #249. TODO(5W): this replaces the "FireKaro contacts live in company CRM" funnel assumption (`docs/comms-go-live-handoff.md` B3).
 
 ---
 
@@ -148,9 +148,9 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 - **D-2026-10-10-04 — refines D-2026-10-10-03(a): a minor's income is clubbed on whichever parent/adult gives the HIGHER HOUSEHOLD TAX, which is never below the statutory choice (the parent with the higher total income AFTER deductions, §64(1A)).** Why: #239's Tier-A review found that picking the parent by PRE-deduction income can choose the wrong parent near a surcharge or 87A threshold. Example: parent A ₹51L with ₹3L employer NPS, parent B ₹50.5L, minor ₹3L interest; tax shown ₹22,64,600 against ₹23,67,300 owed (₹1,02,700 too low). The test's reference implements the statute independently (post-deduction total income), so the rule and the reference can no longer share this bug. House property is also rounded once per return (not per part), so the property test's tolerance goes back to ₹1. The clubbing parent is chosen separately in each view (AUTO, forced Old, forced New): reusing the AUTO choice in a forced comparison could show ₹0 where the statute gives ₹13,000.
 - **D-2026-10-10-03 — SPEC CHANGE to D-2026-10-10-01, inside its stated goal (tax may only go up versus separate filing), so no owner question (#239).** (a) A minor's income is taxed on the parent with the higher TOTAL income after attribution (§64(1A)), not automatically on the top earner. (b) An earner's own taxable income is floored at 0 before income moved in from others is added, so their leftover deductions or losses never absorb it. (c) A return carrying moved-in income uses the youngest age among the filer and the movers for the Old-regime exemption, so a senior's ₹3L exemption is not lent to a non-earner's income. Each was found by the independent separate-filing property test as a case where the rule taxed less than separate filing.
 - **D-2026-10-10-02 — house property is composed per person, and minors' income goes to the higher-income adult (#87 rounds 5–6; follows D-2026-10-10-01, no owner question: both moves only raise tax).** (a) Each filer's OWN rental result is capped (Old: §71 set-off ≤ ₹2L) or floored (New: max(0), §115BAC(2), closes #236) first; rental moved in from a non-earner or minor then adds only max(0, that person's result), and any moved-in loss is claimed by no one. Before this, a non-earner's ₹20L rental profit absorbed the earner's ₹20L-interest loss (₹97,500 vs ₹1,91,100 filing separately), and a minor's loss cut the earner's tax. (b) With no earner in the household, a minor's income goes to the higher-income adult (§64(1A); ties → anchor), not the anchor. (c) The property test now compares against an independent separate-filing reference written from slab constants, not the module's own helpers.
-- **D-2026-10-10-01 — SPEC CHANGE to D-2026-10-08-02 (owner ruling 2026-10-10): a NON-EARNING adult's income is taxed on the highest-income earner, whatever their relation label, and their own deductions are not claimed by anyone; minors' income goes the same way.** Earner = salary or operated business. With no earner in the household, every adult with income files (the zero-earner fix stands). Why: #87 failed Tier-A review three times on the same class, an attribution rule making tax too low. The round-3 spouse-only clubbing keyed on a free-text 'Spouse' label (relabelling moved Mauryas' tax ₹29,827) and moved the spouse's own deductions to the earner (her ₹1.5L PPF under an Old-regime earner LOWERED tax by ₹62,400). The new rule can only raise tax versus separate filing, which is the conservative-headline direction. Known over-statement: an adult child or parent with their own FD and no salary is taxed on the earner. The planner states this on the page. The legally exact §64 rule (spouse only, payer-claimable 80C) was offered and declined as the riskier path.
+- **D-2026-10-10-01 — SPEC CHANGE to D-2026-10-08-02 (owner ruling 2026-10-10): a NON-EARNING adult's income is taxed on the highest-income earner, whatever their relation label, and their own deductions are not claimed by anyone; minors' income goes the same way.** Earner = salary or operated business. With no earner in the household, every adult with income files (the zero-earner fix stands). Why: #87 failed Tier-A review three times on the same class, an attribution rule making tax too low. The round-3 spouse-only clubbing keyed on a free-text 'Spouse' label (relabelling moved Vermas' tax ₹29,827) and moved the spouse's own deductions to the earner (her ₹1.5L PPF under an Old-regime earner LOWERED tax by ₹62,400). The new rule can only raise tax versus separate filing, which is the conservative-headline direction. Known over-statement: an adult child or parent with their own FD and no salary is taxed on the earner. The planner states this on the page. The legally exact §64 rule (spouse only, payer-claimable 80C) was offered and declined as the riskier path.
 - **D-2026-10-08-01 — Owner rulings on the 2026-09-29 hand-off (asked one at a time, 2026-10-08):** (a) prod-DB incident D-2026-09-29-02: **KEEP** the hand-applied additive DDL; at the deploy window run the two checksum UPDATEs from `docs/owner-questions-2026-09-29.md`, then `prisma migrate deploy`. (b) separate dev Supabase project: **NOT NOW** — the standing rule stays: never start `server/` or run prisma from the laptop. (c) leftover `firekaro-planner-quick-public`: **DELETED** (0 links inside, main 1,256 tracked files before = after). (d) #218 PR B (one basic-pay base at 50% of CTC): **SHIP AFTER #87**, rebased, seeds re-printed, Tier-A review. (e) #162 part 2 (per-member bridge gate): **PARKED** — Δ0 on every seed twice; reopen only on a household that shows a gap.
-- **D-2026-10-08-02 — a non-earning SPOUSE's share of Joint income is clubbed to the earning spouse by default (§64(1)(iv), §27(i)); other adults file on their own share.** Why: #87 fix round 1 made every adult with income a taxpayer, which lowered Mauryas' tax by ₹29,827/yr (FIRE 65.67→65.5) by filing Madhu on her half of Joint rent/FD. A planner cannot see whose money bought the asset; the conservative-headline rule picks clubbing. Scope (FinTech round 2): relation Spouse only, the person has no own income source, and at least one adult earns; Joint rent, interest, dividends, capital gains, business share. A per-row 'paid from own funds' opt-out is a later item. Decided under the honesty rule, not asked: the conservative option is the clear winner.
+- **D-2026-10-08-02 — a non-earning SPOUSE's share of Joint income is clubbed to the earning spouse by default (§64(1)(iv), §27(i)); other adults file on their own share.** Why: #87 fix round 1 made every adult with income a taxpayer, which lowered Vermas' tax by ₹29,827/yr (FIRE 65.67→65.5) by filing Meera on her half of Joint rent/FD. A planner cannot see whose money bought the asset; the conservative-headline rule picks clubbing. Scope (FinTech round 2): relation Spouse only, the person has no own income source, and at least one adult earns; Joint rent, interest, dividends, capital gains, business share. A per-row 'paid from own funds' opt-out is a later item. Decided under the honesty rule, not asked: the conservative option is the clear winner.
 - **D-2026-10-08-03 — PRs #163 (GA4 consent default) and #164 (CI docs-only skip) left unmerged.** #163 targets the unmerged base `feat/ga4-analytics`, and `main` carries no GA4 snippet, so merging changes nothing live; analytics-by-default is a DPDP consent call (`TODO(5W):`). #164 is 260 commits behind, never ran CI, adds a stray root `STATUS.md`, and its 'Actions billing blocked' premise is stale (main CI green 2026-09-29).
 - **D-2026-09-29-19 — attribution weights carry a conservation law: shares of one Joint/shared rupee must sum to that rupee.** #204 (PR #233) attributes a Joint 80C investment and a shared home loan's §24 interest to the two adults by complementary shares (anchor adult `split`, the other `1 − split`), each capped independently. The member-lens weights in `individual-fire.ts` still give BOTH adults `split` of a shared row (sums to 120% at split = 60) — filed as #232, deliberately left out of #204. Also tonight: #208 protection nudge split (PR #231), #161 Reports panel one scope (PR #230), #160 tiles (PR #229), #169 /quick debt share (PR #228).
 - **D-2026-09-29-18 — /quick no longer books the whole corpus as equity at 12% (PR #228): card 4 asks the EPF/PPF/NPS/FD share (default 0) and books it as a locked, debt-return line; the caveat states what was booked.** Why: on the issue's fixture the old booking overstated the year-15 corpus by ~11–17% and pulled FIRE ~1–2 years early — optimistic, on the public flow. The PPF type was chosen for the share because it is the most conservative of the four named instruments (lowest return, locked to 60); an FD-heavy user is therefore shown a slightly later date, and the caveat says so.
@@ -168,7 +168,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 - **D-2026-09-29-06 — #162 part 2 (per-member accessible-money bridge gate + reservation-leg inflation) is SPEC'D and PARKED, not built: `docs/goals/2026-09-29-member-bridge-gate.md`, issue #162 carries `spec-ready`.** Design choice recorded in the spec: each holding's accessibility is split per member by the SAME ownership weight the corpus path uses (no type-based EPF/NPS/PPF override), so the money inside the gate is exactly the money inside the target. Worked example (estimates, step 1 prints real values): Sharmas Rohit ₹10L locked of ₹86L attributable, PPF locked to 60, gate +1–3 years; Priya +0. Build waits for the morning (Tier A kernel change; test instruments first per the spec).
 - **D-2026-09-29-05 — income-side levers ship as What-If levers beside the headline (never in it), and the required-monthly-saving solver's blindness to the income path is a filed must-have (#207), not patched around.** #185 step 7 (PR #206): `raise-income` (+2 pp real growth, sustained to the taper — copy must say so) and `side-income` (₹5k/mo real from 25) are evaluated through the real kernel; on Ravi they move the conservative age 63.25 → 50.5 / 56.75 (FinTech: honest, no double-apply). They cannot move `requiredMonthlyReal` because the T-377 solver overrides the contribution with a flat scalar that bypasses the income path — a pre-existing over-prescription for every growing-income user since #191. Decision: report the levers' effect via the gap they close, tighten the no-inert-lever guard to a per-lever channel map, and fix the solver in #207 (then restore the guard to `requiredMonthlyReal`). Also filed #208 (protection nudge silenced by any Life-or-Health policy).
 - **D-2026-09-29-04 — "conservative" means non-optimistic, not maximally pessimistic: the headline prices the user's surplus as INVESTED at the research default mix, never as parked in EPF (FinTech adjudication on PR #196 / #194).** Fixing #194 (zero-value portfolio no longer falls back to the all-equity 12%) moved Ravi 57 → 75.3 because the seed had no SIP line, so ₹32k/yr of surplus was priced at the EPF rate — an assumption the user never made ("you will never open an SIP"), the despair-side mirror of the optimism bug. Decision: the engine fix stands; the Ravi seed gets a SIP line carrying his post-EPF surplus (the #185 spec §2 priced it at an invested 12%); the 54–62 band and the age-70 ceiling stay UNCHANGED; an EPF-only fixture, if ever wanted, is a separate seed with an explicit reachable-with-levers assertion. Rule for builders: a lock is never widened to admit a number; the number is decomposed and the fixture or the kernel is fixed.
-- **D-2026-09-29-03 — #185 kernel step built (PR #191, draft); three joint decisions under Abhay's overnight default-to-recommendation direction, each after FinTech ∥ code review.** (1) Ravi's honest conservative FIRE age is ~57, not the spec's 51 or the first reviewer's 47–48: the spec's worked example omitted the healthcare reservation (~34% of the target), SWR 3.25 at horizon 40, basket-vs-CPI drift and the taper; the acceptance band is re-derived and LOCKED at 54–62 (spec §6 amended; 45–55 was never derived against the code). (2) Lifestyle creep ships wired to both legs but DEFAULT 0, not 1%: an unsourced term that moves Mauryas +7 years and breaches the age-70 ceiling must not out-weigh the sourced 2% income default. (3) No DB columns tonight (schema step is irreversible; the only DB is prod): the three new assumption fields are kept OUT of the server schema and the Preferences knobs are read-only in server mode with a disclosure, so nothing is silently dropped (ADR-0006 class caught by review). Found on the way: #194 zero-value portfolio falls back to the all-equity return — pre-existing, Tier-0 optimistic, must-have; costs Ravi ~6–9 years; blocks tightening the band below 62. Creep-coherence class fixed in the store (two display surfaces read an uncrept basket). Stryker not run (budget). Full-lifecycle UI + second headline number = step 5, not yet built.
+- **D-2026-09-29-03 — #185 kernel step built (PR #191, draft); three joint decisions under Abhay's overnight default-to-recommendation direction, each after FinTech ∥ code review.** (1) Ravi's honest conservative FIRE age is ~57, not the spec's 51 or the first reviewer's 47–48: the spec's worked example omitted the healthcare reservation (~34% of the target), SWR 3.25 at horizon 40, basket-vs-CPI drift and the taper; the acceptance band is re-derived and LOCKED at 54–62 (spec §6 amended; 45–55 was never derived against the code). (2) Lifestyle creep ships wired to both legs but DEFAULT 0, not 1%: an unsourced term that moves Vermas +7 years and breaches the age-70 ceiling must not out-weigh the sourced 2% income default. (3) No DB columns tonight (schema step is irreversible; the only DB is prod): the three new assumption fields are kept OUT of the server schema and the Preferences knobs are read-only in server mode with a disclosure, so nothing is silently dropped (ADR-0006 class caught by review). Found on the way: #194 zero-value portfolio falls back to the all-equity return — pre-existing, Tier-0 optimistic, must-have; costs Ravi ~6–9 years; blocks tightening the band below 62. Creep-coherence class fixed in the store (two display surfaces read an uncrept basket). Stryker not run (budget). Full-lifecycle UI + second headline number = step 5, not yet built.
 - **D-2026-09-29-02 — INCIDENT: unauthorised additive DDL on the production Supabase project from a laptop worker (PR #190 fix round).** Cause: no dev DB exists; `server/.env` points at the prod project; the worker repaired "the harness" by hand (3 ADD COLUMN, 1 CREATE TYPE, 1 CREATE TABLE, `_prisma_migrations` UPDATE+2 INSERT with checksum `manual-harness-repair`). Prod impact none observed (served code predates the columns; 0 P2022 in logs; health OK). Full statement list + decisions in `docs/owner-questions-2026-09-29.md`. Rule broken: production hosts are not test benches (2026-09-05) — the DB is a production host. Mechanism: registry row `prod-db-ddl-from-laptop`; dev Supabase project is the real fix (owner login needed).
 - **D-2026-09-29-01 — process trim, rows b + d LANDED (PR #189, squash `b17adc7`); row a WITHDRAWN; row c open.** b: 10 rules path-scoped with `paths:` (global-scope rule text 144,940 → 76,026 bytes; global set now claude-behavior, decision-authority, engineering-roles, must-have-only-focus, security-baseline); d: CLAUDE.md 18,054 → 15,356 bytes, narrative moved to `docs/architecture-notes.md`. Row a ("delete 4 deprecated agents") was a false premise from Fable: a grep for the word "deprecated" matched incidental prose in planner-researcher, skill-author, tester and workflow-master-template, all of which have live callers — nothing deleted. Row c (rewrite engineering-roles.md + claude-behavior.md to rules+pointers) waits for Abhay to read a diff. Prelude now ≈ 40k tokens of rule text (was ≈ 53k).
 - **D-2026-09-28-01 — CORRECTS D-2026-09-14-01's wording "every build step refused": Abhay never refused them; he said "do not implement anything, only update the spec" and then reviewed the items one by one.** Directions given 2026-09-16 → 2026-09-28: (1) public, shareable Quick Number page — APPROVED, **no Hindi** (the Hindi copy was Fable's addition from §9's dropped language filter, not an owner requirement); (2) five self-hosted funnel counters (#44) — build with (1), same branch; (3) #185 income path — next after (1)+(2); (6) value-of-information onboarding (#188) — after counters show wizard drop-off; (7) `.claude` process trim — list for per-item approval, not silent; (4) CAS import #92 and (5) Form 16 import #186 — **deferred, "later", not refused**. Core proof for (1) run 2026-09-28: `curl https://firekaro.com/quick` → 200 (nginx shell) but `router/index.ts:139` redirects every unauthenticated visitor to `/login`, so today no stranger reaches the cards; the guard exemption + no-session operation IS the core. Order of work: 1+2 → 3 → 6; 7 in parallel on approval.
@@ -190,7 +190,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 - **What does NOT travel to another PC** (gitignored by design): `server/.env`, `D:\Abhay\GLOBAL.env`, `D:\Abhay\GLOBAL.md`, `.remember/`. Carry these by hand; see §4.
 
 ### 2026-08-27 (18:40 IST)
-- **ADR-0006 BUILT — PR opening (closes #167 + #180).** 42 commits on `feat/adr-0006-honest-inflation-frame`, all in-session via Opus/Sonnet subagents with Fable orchestrating; four review passes (FinTech ×3, code ×1), every finding landed. Displayed FIRE ages pre→post: Sharmas 56→56, Mehtas 51→51, Iyers 57→58, Mauryas 68→69; needReal +1.2% to +14.8% (Sharmas ₹10.60→₹12.17 Cr); `fireNumber` byte-identical; headline and chart crossover now agree exactly (were 4–8 y apart, chart optimistic). Two production-only classes caught by review and turned into mechanisms: server strip-mode Zod dropping `frameVersion` (→ `server-schema-parity.spec.ts`) and the Prisma write layer silently ignoring three accepted Assumptions fields incl. the step-up (→ migration `adr0006_assumptions_columns` + `planner-assumptions-mapping.spec.ts`). Deploy order is migration → restart (DEPLOY.md). Root 1,481+ tests, server 187; e2e + sweep + 390/1280 screenshots re-run on the final branch before merge.
+- **ADR-0006 BUILT — PR opening (closes #167 + #180).** 42 commits on `feat/adr-0006-honest-inflation-frame`, all in-session via Opus/Sonnet subagents with Fable orchestrating; four review passes (FinTech ×3, code ×1), every finding landed. Displayed FIRE ages pre→post: Sharmas 56→56, Mehtas 51→51, Iyers 57→58, Vermas 68→69; needReal +1.2% to +14.8% (Sharmas ₹10.60→₹12.17 Cr); `fireNumber` byte-identical; headline and chart crossover now agree exactly (were 4–8 y apart, chart optimistic). Two production-only classes caught by review and turned into mechanisms: server strip-mode Zod dropping `frameVersion` (→ `server-schema-parity.spec.ts`) and the Prisma write layer silently ignoring three accepted Assumptions fields incl. the step-up (→ migration `adr0006_assumptions_columns` + `planner-assumptions-mapping.spec.ts`). Deploy order is migration → restart (DEPLOY.md). Root 1,481+ tests, server 187; e2e + sweep + 390/1280 screenshots re-run on the final branch before merge.
 
 ### 2026-08-27 (16:00 IST)
 - **ADR-0006 build status (branch `feat/adr-0006-honest-inflation-frame`, not merged):** Phase 1 (kernel/inputs/tests, 5 commits) reproduced green (1,404 tests) and FinTech-validated SOUND-WITH-FIXES — arithmetic re-derived exactly; three HIGH leaks it did not touch (goal lumps + healthcare reservation inside fireNumber grow at the basket instead of their own 9% ≈ 3% understatement; `adequacy.ts` `retireByAgeRequiredSIP` on What-If un-migrated and now contradicts the hero; the step-up 0→2 migration is not one-shot so a deliberate 0 cannot persist) → Phase 1b fix-round running. Phase 2 (UI/copy/#180/migrations, 6 commits, 1,443 tests) done: Coast card on the kernel's one real return; first-class "unreachable at these assumptions" hero state; every "today's money / 6% inflation" line now describes the one frame with live rates; Preferences discloses the basket + a settable step-up; old-frame plan baselines show "re-lock to compare" instead of a false delta; the off-track WhatsApp nudge is suppressed for FY 2026-27 because its template would blame the user for a model change (cost: up to one FY of off-track nudges; A6 outbound gate still closed). Next: Phase 1b → code review + FinTech end-to-end → e2e + sweep + screenshots → ONE PR closing #167 + #180.
@@ -339,7 +339,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   `calculateFamilyLayerCorpus`'s arg renamed `educationMarriageLumpToday` → `plannedGoalsLumpToday`
   (spec-mandated). The FamilyLayerCard/NudgeStack display aggregate is UNCHANGED (still
   education+marriage only — out of this stage's scope). Golden-master headlines moved for 3 of 4
-  personas, matching their kind-less lines exactly: Mauryas +₹19L ("Car replacement" ₹15L + "Foreign
+  personas, matching their kind-less lines exactly: Vermas +₹19L ("Car replacement" ₹15L + "Foreign
   vacation" ₹4L, FIRE age 67.08→67.5), Mehtas +₹40L ("Retirement world tour" ₹15L + "Switzerland
   residency" ₹25L, FIRE age 49.42→50.33), Sharmas +₹5L ("Foreign vacation every 3yrs" ₹5L, FIRE age
   55.58→55.67); Iyers unchanged (no kind-less lines). No persona moved >1 year — expected, not a red
@@ -500,7 +500,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   (`aec52bc`, bundle `usnufzd8`, 2026-06-13):** Abhay authorized; supervisor-reproduced the gates
   (type-check 0, 1239 unit) then redeployed the VPS (frontend-only, backup `firekaro-pre-deploy-20260613-102111.tar.gz`);
   Tier-1 smoke green (bundle `BYJmfDLG`→`usnufzd8`, db connected). **Tier-2 headed prod re-verify on
-  `abhayfaircent` — all 5 FIRE screens respond LIVE:** Goals lenses (Whole-household age 56/₹10.55Cr/10%
+  `prod-test` — all 5 FIRE screens respond LIVE:** Goals lenses (Whole-household age 56/₹10.55Cr/10%
   vs Rohit age 44/₹4.04Cr/21% + caveat); Readiness/StressTest/Drawdown/WhatIf show the Whole-household badge
   under a member lens (false→true on the lens switch), hidden on Whole-household. Blind verifier (rule 33)
   CONCURRED on the raw prod screenshots (Goals before/after + Drawdown + WhatIf image-verified; Readiness +
@@ -536,7 +536,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   Abhay authorized the deploy; supervisor-reproduced the gates (type-check 0, 1235 green) then redeployed
   the VPS (frontend-only, pre-deploy backup `firekaro-pre-deploy-20260613-015241.tar.gz`); Tier-1 smoke
   green (health ok, smoke user.count=3, bundle `D1wUdHhT`→`BYJmfDLG`); **Tier-2 headed prod re-verify on
-  `abhayfaircent`: FIRE headline lenses per member LIVE — Whole-household age 56 (₹10.55Cr, band shown) vs
+  `prod-test`: FIRE headline lenses per member LIVE — Whole-household age 56 (₹10.55Cr, band shown) vs
   Priya 44 (₹2.35Cr) vs Rohit 44 (₹4.04Cr), caveat renders, band hides under lens; blind-verifier (rule
   33) CONCURRED on the raw screenshots.** Both members rounding to age 44 is a legitimate coincidence
   (years/dates differ: 14y11m→2041 vs 14y3m→2040; numbers differ) — per-member sourcing spec-locked.
@@ -555,7 +555,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   (`/api/health` ok, `/api/internal/smoke` user.count=3, **bundle hash `Bldil8Gc`→`D1wUdHhT`** = new build
   serving) + Tier-1.5 unauth UI green (live login renders + Google button interactive, console clean).
   **Tier-2 (authed dashboard lens confirmation on prod) PASSED** — drove the live authed dashboard with the
-  dedicated test account `abhayfaircent` (seeded session in `e2e/.auth/user.json`, 2-adult Sharmas household),
+  dedicated test account `prod-test` (seeded session in `e2e/.auth/user.json`, 2-adult Sharmas household),
   NON-DESTRUCTIVE (only switched "View as", read values). The reported frozen-value bug is **gone on prod**:
   Investments re-scopes Whole-household **₹1.10 Cr → Priya ₹27 L → Rohit ₹89 L** (value now matches the 11/5/9
   instrument count); Income/Expenses/Tax also lens; Liabilities identical (the only loan is Rohit-shared →
@@ -613,10 +613,10 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   pending migrations) → pm2 reload). **All three verification tiers green, rule-33 blind-verified
   (concur ×3, 0.86):** Tier-1 health+smoke (`user.count=3`, 36ms) + bundle hash CHANGED
   `D3DbQ_qR→Bldil8Gc`; Tier-1.5 unauth login renders/functions, console = only the 2 expected unauth
-  messages; Tier-2 authed (test acct `abhayfaircent`) — Option-D hero + KPI strip + gauge + renamed
+  messages; Tier-2 authed (test acct `prod-test`) — Option-D hero + KPI strip + gauge + renamed
   runway heading + #139 toggle all live, ZERO console errors. **Triage note:** the hero's "Lock this
   as my plan" CTA on the test account looked like a lost-baseline bug but is CORRECT — the baseline
-  belongs to `abhayinfosys` (server GET verified returning that account's data:null correctly; DB blob
+  belongs to `owner` (server GET verified returning that account's data:null correctly; DB blob
   intact). Blind-verifier coverage notes (fold into the next deploy checklist): exercise the
   sign-in control, capture raw authed console dump, timestamp the pre-deploy bundle-hash capture.
 - **D-2026-06-10-10 — Option-D FIRE-dashboard redesign SHIPPED to `main` (merge `a828811`; closes #155).
@@ -645,7 +645,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   changes; no new deps (hand-built SVG per chart-theme rule); #155 re-lock ack folds in as a bug-fix.
   Goal contract authored (goal-creator): `docs/goals/2026-06-10-fire-dashboard-redesign-option-d.md`
   (uncommitted — Abhay's call); Abhay runs `/goal` himself.
-- **D-2026-06-10-08 — Abhay's "deleted PIFS still shows" prod report: root-caused as the zero-profit
+- **D-2026-06-10-08 — Abhay's "deleted the company still shows" prod report: root-caused as the zero-profit
   orphan bug, filed #158 (`bug`+`good-to-have`).** Prod-aware triage (read-only DB + PM2 logs): no
   delete-PUT ever reached the server — the row was EDITED to ₹0 profit (11:37Z), after which
   `Business.vue`'s browse columns (gated on `kindsWithMoney` > 0) stopped rendering it while the KPI
@@ -655,7 +655,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   CRUD works outside this edge and a workaround exists (add a same-kind moneyed row to re-render the
   column, then delete both); Abhay's override wins. Sibling audit: OtherSources has the same predicate
   split but is UI-guarded (amount>0 enforced) — latent, noted in #158; investments + passive-business
-  grid safe. Also triaged: PIFS-as-PvtLtd modeling analysis (profit routing/legal-kind + retained-earnings
+  grid safe. Also triaged: the company-as-PvtLtd modeling analysis (profit routing/legal-kind + retained-earnings
   asset gap) delivered in-session, discuss-mode — NOT filed pending Abhay's "file it" (extends #85).
 - **D-2026-06-10-07 — Deployed `ffac86d` (salary % inputs, D-2026-06-10-06) to prod; ALL post-deploy
   tiers + rule-33 blind verification PASSED.** Runbook redeploy (backup `firekaro-pre-deploy-20260610-162129`
@@ -697,7 +697,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   goalpost alert still shown), not a defect.
 - **D-2026-06-10-04 — SECURITY FIX (Abhay-approved): enabled Supabase RLS deny-all on all 25 prod tables —
   closes the 2 CRITICAL advisor warnings.** Triggered by the Supabase Security Advisor email
-  (`rls_disabled_in_public` + `sensitive_columns_exposed` on `zymbhuwuguzeueslwhyz`): the anon-keyed PostgREST
+  (`rls_disabled_in_public` + `sensitive_columns_exposed` on `<project-ref>`): the anon-keyed PostgREST
   Data API could read/write/delete every table (PAN/salary/family) with RLS off — no second layer. Fixed
   per the long-standing handoff **B1** (now RESOLVED). DBA→Security role. Ran `ENABLE ROW LEVEL SECURITY` on
   all 25 `public` tables via the `postgres` `DATABASE_URL` (session pooler, `connection_limit=1`). **Safety
@@ -749,7 +749,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   BOTH unverified in prod — `DEV_BYPASS_AUTH=false` + no logged-in Google session in-session (the cards work
   in demo/localStorage; prod authed-path needs a session). So **"deploy healthy" = infra/unauth-surface sound,
   NOT "the new cards are verified working in prod."** Rollback ready (backup tar). **NEXT (Abhay-gated):**
-  Tier-2 authed prod check (login the dedicated test account `abhayfaircent@gmail.com` → verify the 3 cards +
+  Tier-2 authed prod check (login the dedicated test account `prod-test@example.com` → verify the 3 cards +
   the plan-baseline lock/round-trip) when a session is seeded. Pointers: #138/#139/#140 (closed), D-10-01.
 - **D-2026-06-10-01 — SHIPPED 3 must-have dashboard honesty cards (#139 #140 #138).** One `/goal` run
   (contract `docs/goals/2026-06-10-dashboard-honesty-cards.md`), merged `--no-ff` → `main` (`14f0dfd`,
@@ -948,7 +948,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   `pm2 reload firekaro-api`. **Backup taken first** (`firekaro-pre-deploy-20260609-082211.tar.gz`).
   **Smoke (Tier-1) all green:** health 200 (VPS+public), DB round-trip `user.count=3` 200, public SPA 200
   serving fresh bundle `assets/index-HF1EayzF.js`, no post-reload errors. **Correction:** SSH WAS available
-  (`~/.ssh/firekaro_v6_vps` → root@72.61.240.224) — I'd wrongly claimed "no SSH" from a stale DEPLOY.md note;
+  (`~/.ssh/firekaro_v6_vps` → root@<server-ip>) — I'd wrongly claimed "no SSH" from a stale DEPLOY.md note;
   Abhay caught it. Fixed DEPLOY.md (real git-archive|tar redeploy + rollback-from-backup + Access section;
   removed the stale "no SSH"/`git pull` text). **Trust-fix bundle:** #72 shipped; **#69/#64/#65 deferred** to
   focused pieces (not "cheap"); **stickiness #44/#45 paused** pending Abhay's go. Tier-2 authed UI verification
@@ -1249,7 +1249,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   logger.ts" phrasing was imprecise.)** Went straight to **Phase B against the live site** (non-destructive, read-only):
   **B1** `/api/health` GREEN (prod up, env=production, DB connected) + unauth `/login` render PASS (zero
   page errors; the 401 is the expected auth-gate); `/api/internal/smoke` honestly SKIPPED (no local
-  `SMOKE_TOKEN` — `/api/health` covers DB). **B2** test-account session valid (`abhayfaircent@gmail.com`,
+  `SMOKE_TOKEN` — `/api/health` covers DB). **B2** test-account session valid (`prod-test@example.com`,
   `/api/planner/me` 200) → **25-screen authenticated sweep PASS** (every route renders, no `/login`
   bounces, **zero console/page errors**) + **interactive functional sweep PASS** (obj-2 levers compute
   "5 months earlier", assumptions dialog open+close, obj-3 readiness "Not yet" age 56 coherent with
@@ -1266,7 +1266,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 - **D-2026-06-08-01 — QA re-run (delta) SUPERVISOR-VERIFIED + merged to main; Phase A complete; deploy is
   near-optional (no product change).** The re-run (`chore/full-lifecycle-qa-2`) executed the 3 deltas and
   self-reported "Phase A DoD fully met." Supervisor check (rules 29/33, not a rubber-stamp): **§A2.6** —
-  all 4 personas (Mauryas/Sharmas/Iyers/Mehtas) hand-entered from scratch through the real forms (every
+  all 4 personas (Vermas/Sharmas/Iyers/Mehtas) hand-entered from scratch through the real forms (every
   field), each gated to a CLEAN run, **blind-verified by a context-blind agent**, 40 post-entry
   screenshots; it **found + fixed a real bug** (Sharmas 2nd-earner salary selector → FIRE 69→56) ✅;
   **#60** — server-mode dev-bypass-OFF auth gate verified (401 even with header; all guarded routes →
@@ -1298,12 +1298,12 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   will skip the done work (§0.2 preflight) and execute only the delta (§A2.6 4-persona gated loop, #59, #60).
   *Why logged:* records that the merge/prep gate (D-09's "Abhay's gate") is cleared + main is green. → §2.
 - **D-2026-06-07-12 — §A2.6 refined to a SEQUENTIAL, GATED per-persona loop (Abhay's directive).** Per
-  Abhay: enter each persona FROM SCRATCH one at a time — **Mauryas first** (full entry → verify → fix
+  Abhay: enter each persona FROM SCRATCH one at a time — **Vermas first** (full entry → verify → fix
   iteratively until a CLEAN run) → only THEN the next (Sharmas, then Iyers, then Mehtas) → loop through
   **all 4 data-bearing personas**, each gated to zero-open-issues before advancing, **no exceptions, no
   thinner passes**. Updated §A2.6f (the gated loop + order), the A2.6 acceptance, the §13 DoD line, and
-  noted the engine sub-task (`enter-persona-via-ui.mjs` holds only the Maurya dataset → add a from-scratch
-  entry dataset per persona; never a seed-load). Persona set decided goal-anchored: Mauryas (single,
+  noted the engine sub-task (`enter-persona-via-ui.mjs` holds only the Verma dataset → add a from-scratch
+  entry dataset per persona; never a seed-load). Persona set decided goal-anchored: Vermas (single,
   full-field-coverage) + the 3 urban-salaried target-persona archetypes (Sharmas/Iyers/Mehtas); Empty =
   zero-data new-user, covered by A2.5b. *Why logged:* materially changes how §A2.6 executes (gated
   sequential, not parallel/either-order). Tracked under #61. → §2.
@@ -1401,7 +1401,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   (`git archive | ssh tar`), rebuilt SPA, `pm2 reload` zero-downtime; migrate = "no pending" (#50
   added no migration). Pre-deploy backup `firekaro-backup-predeploy-45201dc-*.tgz`. **Smoke green**
   (/api/internal/smoke ok, db connected, user.count 3, 114ms; /fire-goals/drawdown 200; code in live
-  bundle). **Authenticated functional sweep PASS** (test account abhayfaircent): `/fire-goals/drawdown`
+  bundle). **Authenticated functional sweep PASS** (test account prod-test): `/fire-goals/drawdown`
   renders all 3 sections — safe-withdrawal range (preview ₹27.43–41.14L on the ₹10.55 Cr FIRE number,
   suggested ₹34.28L ≈3.3%), sequence-risk **real "Watch early years" verdict** ("under normal markets
   your corpus lasts; a bad early sequence could deplete by ~age 79", plan-to 90) — **the HIGH fix
@@ -1452,7 +1452,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   full-lifecycle wedge (obj 0→4) for the urban-salaried accumulator is feature-complete on the core.
 - **D-2026-06-07-03 — Prod AUTHENTICATED functional verification of obj-1/2/3 PASSED (rule 32),
   independently re-verified (rule 33).** Drove the live site logged-in (valid saved session, test
-  account `abhayfaircent@gmail.com`) headless + non-destructive via `scripts/prod-functional-sweep.mjs`
+  account `prod-test@example.com`) headless + non-destructive via `scripts/prod-functional-sweep.mjs`
   (session validity pre-checked by `scripts/prod-session-check.mjs` → `/api/planner/me` 200). Results:
   **obj-2 AccelerationCard** renders "biggest achievable wins" with real per-lever deltas (≈2.6 yr /
   1.5 yr / 10 mo sooner; the "invest more" slider is interactive); **obj-3 `/fire-goals/readiness`**
@@ -1510,7 +1510,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   526e100 lesson); (b) **`/fire-goals/readiness`** page + `ReadinessVerdictCard` (decision-support, never
   advice) above the REUSED `BridgeBreakdownCard` + a "Can I retire?" nav entry. **Verification:** FinTech
   Domain Analyst PASS (zero optimistic-honesty defects), code-reviewer APPROVE ×2, type-check 0, 921 unit
-  (post-merge), build green; Rule 24 screenshot/ARIA/console on Sharmas (age 56) + Mauryas (age 67); Rule
+  (post-merge), build green; Rule 24 screenshot/ARIA/console on Sharmas (age 56) + Vermas (age 67); Rule
   26 readyAtAge == round(anchorAge+yearsToRegular) on both; Rule 25 N/A (read-only). Merged cleanly with
   the already-merged tax-staleness sibling (no conflict). *Why logged:* obj-3 (the wedge persona's
   readiness-to-stop lifecycle stage) now has its decision-support UI — math was already built, only the
@@ -1637,5 +1637,5 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 
 ## 2026-12-29: tax on withdrawals is inside the FIRE number (ADR-0009)
 
-Built as step B of the feature plan. Sample households retire 14 months (Sharmas) to 4 years (Mauryas)
+Built as step B of the feature plan. Sample households retire 14 months (Sharmas) to 4 years (Vermas)
 later than before. Not merged: needs Abhay's approval, and `prisma:migrate:deploy` at release.

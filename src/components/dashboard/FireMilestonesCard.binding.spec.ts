@@ -27,7 +27,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { realReturnForCoast } from "@/lib/coast-fire";
 
@@ -43,7 +43,7 @@ const PERSONAS: Array<{ name: string; load: (h: Store, a: ASt) => void }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a) },
 ];
 
 describe("FireMilestonesCard — gh #180 wiring lock", () => {

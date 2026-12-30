@@ -9,14 +9,14 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadEmptySeed } from "./empty";
 import { loadMehtasSeed } from "./mehtas";
 import { loadIyersSeed } from "./iyers";
-import { loadMauryasSeed } from "./mauryas";
+import { loadVermasSeed } from "./vermas";
 import { loadRaviSeed } from "./ravi";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
 
 // Phase 8 Stage V — 4 personas including new "Iyers" (Q7 grill resolution).
 // gh #185 — "Ravi" added as the lower-band accumulator acceptance fixture (income-path kernel spec).
-export type SeedName = "sharmas" | "empty" | "mehtas" | "iyers" | "mauryas" | "ravi";
+export type SeedName = "sharmas" | "empty" | "mehtas" | "iyers" | "vermas" | "ravi";
 
 export interface SeedMeta {
   id: SeedName;
@@ -50,9 +50,9 @@ export const SEED_META: Record<SeedName, SeedMeta> = {
     description: "Late-30s sandwich-gen · 2 kids + 2 parents · joint home loan",
     icon: "mdi-account-group",
   },
-  mauryas: {
-    id: "mauryas",
-    label: "The Mauryas",
+  vermas: {
+    id: "vermas",
+    label: "The Vermas",
     description: "Single-income mid-40s · homemaker spouse · school-age child · full-spread portfolio",
     icon: "mdi-home-account",
   },
@@ -76,8 +76,8 @@ export function loadSeed(name: SeedName) {
     loadMehtasSeed(household, assumptions);
   } else if (name === "iyers") {
     loadIyersSeed(household, assumptions);
-  } else if (name === "mauryas") {
-    loadMauryasSeed(household, assumptions);
+  } else if (name === "vermas") {
+    loadVermasSeed(household, assumptions);
   } else if (name === "ravi") {
     loadRaviSeed(household, assumptions);
   } else {
@@ -99,7 +99,7 @@ export function isSeedName(value: unknown): value is SeedName {
     value === "empty" ||
     value === "mehtas" ||
     value === "iyers" ||
-    value === "mauryas" ||
+    value === "vermas" ||
     value === "ravi"
   );
 }
