@@ -167,7 +167,9 @@ const deltaYears = computed(() => {
 /** "2.1 years sooner", "No change", or nothing when either plan has no date. */
 const deltaText = computed(() => {
   const d = deltaYears.value;
-  if (d === null) return "";
+  if (d === null) {
+    return Number.isFinite(whatIfYears.value) ? "The money now gets there" : "";
+  }
   if (Math.abs(d) < 0.05) return "No change";
   return `${Math.abs(d).toFixed(1)} years ${d > 0 ? "sooner" : "later"}`;
 });
@@ -368,7 +370,7 @@ function resetTargetAge() {
           <div v-if="deltaText" class="mt-2">
             <v-chip :color="deltaColor" size="x-small" variant="tonal">{{ deltaText }}</v-chip>
           </div>
-          <div v-else-if="unpaidBill === 0" class="text-caption text-warning mt-2">
+          <div v-else-if="unpaidBill === 0 && !Number.isFinite(whatIfYears)" class="text-caption text-warning mt-2">
             No date: the money does not get there
           </div>
         </v-card>

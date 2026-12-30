@@ -128,7 +128,10 @@ async function readAssumptionsDoc(userId: string) {
 }
 
 async function readScenariosDoc(userId: string) {
-  const rows = await prisma.scenario.findMany({ where: { userId }, orderBy: { entityId: "asc" } });
+  const rows = await prisma.scenario.findMany({
+    where: { userId },
+    orderBy: [{ docCreatedAt: "asc" }, { entityId: "asc" }],
+  });
   if (rows.length === 0) return null; // store seeds defaults on null
   return rows.map((s) => ({
     id: s.entityId,
@@ -243,7 +246,9 @@ app.put("/scenarios", async (c) => {
     const revision = await saveIfCurrent({
       key: `${userId}:scenarios`,
       expected: c.req.header("x-expected-revision"),
-      incoming: incoming.length ? [...incoming].sort((a, b) => (a.id < b.id ? -1 : 1)) : null,
+      incoming: incoming.length
+        ? [...incoming].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+        : null,
       read: () => readScenariosDoc(userId),
       write,
     });

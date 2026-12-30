@@ -86,9 +86,14 @@ const chartOptions = computed(() => ({
   },
 }));
 
-// Judged on the money counted towards FIRE, as the Investments summary does, so the two agree.
+// Judged on the money counted towards FIRE, under the same member view, as the Investments summary.
+const countedCorpus = computed(() =>
+  fire.lensedInvestments.value
+    .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
+    .reduce((s, i) => s + i.value, 0),
+);
 const allocation = computed(() =>
-  allocationByAge(fire.anchorAge.value, buckets.value.equity, fire.totalCorpus.value),
+  allocationByAge(fire.anchorAge.value, buckets.value.equity, countedCorpus.value),
 );
 
 function pctOf(bucket: number): string {
