@@ -16,7 +16,6 @@ import {
   isAdultRole,
   type Household,
   type OtherIncomeLine,
-  type PlannedFutureLine,
 } from "@/types/household";
 import { isEarningMember } from "@/lib/member-earning";
 import { expenseOwnerMatches, EXPENSE_OWNER_HOUSEHOLD } from "@/lib/expense-attribution";
@@ -30,7 +29,7 @@ import {
   calculateFireTarget,
   type TargetSchedule,
 } from "@/lib/fire-math";
-import { derivedFamilyLayer, plannedGoalInflationBucket } from "@/lib/derived-records";
+import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
 import { marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { JOINT_DEDUCTION_OWNER, jointShareFor } from "@/lib/tax-deductions";
 import {
@@ -65,7 +64,7 @@ import {
 } from "@/lib/nps-withdrawal";
 import { equityPercentAtYear } from "@/lib/glide-path";
 import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
-import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
+import { withPricedForeignGoals } from "@/lib/study-abroad";
 import {
   DEFAULT_PREMIUM_RISE,
   eldestAdultAge,
@@ -1450,28 +1449,13 @@ function deriveWithNpsExit(
    * optimistic direction and the one this ADR exists to remove.
    *
    * So the bucket wins when it is set (an explicit override stays an override), and otherwise the
-   * `kind` decides — via `plannedGoalInflationBucket`, the one shared map, so the kernel, the
+   * `kind` decides — via `plannedGoalRise`, shared with the screens, so the kernel, the
    * store's legacy backfill and the goal form cannot answer this differently.
    */
-  const goalInflationRate = (goal: PlannedFutureLine): number => {
-    if (goal.foreign) return foreignRise(goal.foreign);
-    const bucket = goal.inflationBucket ?? plannedGoalInflationBucket(goal.kind);
-    switch (bucket) {
-      case "healthcare":
-        return assumptions.healthcareInflation;
-      case "education":
-        return assumptions.educationInflation;
-      case "housing":
-        return assumptions.housingInflation;
-      // `general`, and a line with neither a bucket nor a price-distinct kind, mean all-items CPI.
-      default:
-        return generalInflation;
-    }
-  };
   /** One dated lump: its today's-₹ size, its own price index, and when it stops rising. */
   const plannedGoalComponents = familyLayer.allPlannedGoals.map((g) => ({
     todayAmount: Math.max(0, g.todayAmount ?? 0),
-    rate: goalInflationRate(g),
+    rate: plannedGoalRise(g, assumptions),
     // Same origin as `derived-records.ts` / `adequacy.ts` — a calendar targetYear, floored at now.
     dueYears: Math.max(0, g.targetYear - currentCalendarYear),
   }));

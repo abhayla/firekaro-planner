@@ -7,6 +7,13 @@ import { isAdultRole } from "@/types/household";
 import AssumptionsPanel from "@/components/shared/AssumptionsPanel.vue";
 import { SEED_META, loadSeed, getActiveSeed, type SeedName } from "@/seeds";
 import { authClient } from "@/lib/auth-client";
+import { getAdapter } from "@/lib/storage-adapter";
+import { ServerAdapter } from "@/lib/server-adapter";
+import { saveStatus } from "@/lib/save-status";
+
+function reloadPage() {
+  window.location.reload();
+}
 
 const ui = useUiStore();
 const household = useHouseholdStore();
@@ -21,6 +28,12 @@ const isServerMode = computed(
 );
 
 async function signOut() {
+  const adapter = getAdapter();
+  // Send what is still waiting while the session can save it; never hold sign-out up for long.
+  if (adapter instanceof ServerAdapter) {
+    await Promise.race([adapter.flushAllPending(), new Promise((r) => setTimeout(r, 5000))]);
+    if (adapter.hasUnsaved() && !window.confirm("Your last change is not saved. Sign out anyway?")) return;
+  }
   await authClient.signOut();
   // Full reload so the main.ts boot seam re-resolves /me (now 401) → router → /login.
   window.location.href = "/login";
@@ -54,16 +67,16 @@ async function onSwitchSeed(name: SeedName) {
 // #81 Phase 2 (decision 7): the "Viewing as" lens membership is Household + ALL ADULTS
 // (earning or not). DEPENDENTS are HIDDEN here — a child has no standalone financial view;
 // their costs are attributed to the household / the children ring in the expense owner picker
-// instead. The logged-in user (the first adult) is tagged "(you)" for orientation.
+// instead. The account holder is tagged "(you)" for orientation.
 const adultMembers = computed(() => household.members.filter((m) => isAdultRole(m.role)));
 const showMemberFilter = computed(() => adultMembers.value.length > 1);
 const memberOptions = computed(() => {
-  const youId = adultMembers.value[0]?.id;
+  // Only the wizard's own "you" row is known to be the account holder; list order is not.
   return [
     { value: "all", label: "Whole household" },
     ...adultMembers.value.map((m) => ({
       value: m.id,
-      label: (m.name || "Adult") + (m.id === youId ? " (you)" : ""),
+      label: (m.name || "Adult") + (m.id === "you" ? " (you)" : ""),
     })),
   ];
 });
@@ -103,8 +116,26 @@ const savedLabel = computed(() => {
 <template>
   <div class="app-bar-inner d-flex align-center justify-space-between px-3 w-100">
     <div class="d-flex align-center ga-2">
+      <v-btn
+        v-if="saveStatus === 'conflict'"
+        size="small"
+        color="error"
+        variant="flat"
+        prepend-icon="mdi-refresh"
+        data-testid="save-conflict"
+        @click="reloadPage"
+      >
+        Not saved. Reload
+      </v-btn>
+      <span v-else-if="saveStatus === 'error'" class="text-caption text-error d-flex align-center">
+        <v-icon icon="mdi-alert-circle" size="x-small" class="mr-1" />
+        Not saved. Trying again
+      </span>
+      <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis d-none d-sm-flex">
+        Saving…
+      </span>
       <span
-        v-if="household.lastSavedAt"
+        v-else-if="household.lastSavedAt"
         class="text-caption text-success d-none d-sm-flex align-center"
       >
         <v-icon icon="mdi-check-circle" size="x-small" class="mr-1" />
@@ -142,17 +173,6 @@ const savedLabel = computed(() => {
           </v-list-item>
         </v-list>
       </v-menu>
-
-      <v-btn
-        v-if="!household.isSolo"
-        size="small"
-        :variant="ui.isFamilyView ? 'flat' : 'outlined'"
-        :color="ui.isFamilyView ? 'primary' : undefined"
-        @click="ui.toggleFamilyView()"
-        prepend-icon="mdi-account-group"
-      >
-        Family view
-      </v-btn>
 
       <v-select
         v-if="showMemberFilter"

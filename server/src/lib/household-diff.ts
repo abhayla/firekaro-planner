@@ -214,6 +214,15 @@ export function diffHousehold(
   };
 }
 
+/** True when the plan would write nothing. */
+export function isNoopPlan(plan: HouseholdDiffPlan): boolean {
+  const { configChanged, config: _config, ...tables } = plan;
+  return (
+    !configChanged &&
+    Object.values(tables).every((t) => !t.inserts.length && !t.updates.length && !t.deletes.length)
+  );
+}
+
 /**
  * Simulate applying a plan to the current household IN MEMORY (no DB) and return
  * the resulting household. The route applies the same plan to Postgres inside a

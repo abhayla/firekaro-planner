@@ -112,7 +112,9 @@ export function buildAccelerationLevers(ctx: AccelerationContext): Lever[] {
   }
 
   // 2) Shift one realistic risk notch toward equity (bounded by the household's ceiling).
-  const equityNotch = Math.min(EQUITY_NOTCH_POINTS, ctx.maxEquityPct - ctx.currentEquityPct);
+  // Whole points only: the share comes in unrounded, and a fraction of a point is no move at all.
+  const equityNow = Math.round(ctx.currentEquityPct);
+  const equityNotch = Math.min(EQUITY_NOTCH_POINTS, ctx.maxEquityPct - equityNow);
   if (equityNotch > 0) {
     const returnDelta = equityNotch * ctx.nominalReturnPerEquityPoint;
     levers.push({
@@ -123,7 +125,7 @@ export function buildAccelerationLevers(ctx: AccelerationContext): Lever[] {
       // the risk-neutral surplus/trim levers. The years-saved here is the EXPECTED case only; the
       // added volatility/sequence risk (a wider range of FIRE dates, worse left tail) is real and is
       // disclosed in the note until per-lever confidence bands land (gh-48 follow-on).
-      note: `Raise equity ${ctx.currentEquityPct}% → ${ctx.currentEquityPct + equityNotch}% (+${(returnDelta * 100).toFixed(1)}% expected return) — adds market risk: a wider range of outcomes, not a guaranteed gain`,
+      note: `Raise equity ${equityNow}% → ${equityNow + equityNotch}% (+${(returnDelta * 100).toFixed(1)}% expected return) — adds market risk: a wider range of outcomes, not a guaranteed gain`,
       apply: (b) => ({ ...b, expectedReturn: b.expectedReturn + returnDelta }),
     });
   }

@@ -19,6 +19,7 @@ import { useRoute, RouterLink } from "vue-router";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
+import { isAdultRole } from "@/types/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
 import { usePlanBaseline } from "@/composables/usePlanBaseline";
@@ -42,6 +43,19 @@ const fire = useFireDerive();
 const h = useHouseholdStore();
 const a = useAssumptionsStore();
 const ui = useUiStore();
+
+// Whose ages the household figures are counted in: the first earner's, as in derive().
+const agesOwner = computed(() => {
+  if (hh.value.isMember) return "";
+  const adults = h.data.members.filter((m) => isAdultRole(m.role));
+  return adults.length > 1 ? (h.earners[0]?.name ?? "") : "";
+});
+// Property other than the home counts towards the target, but cannot be spent without selling.
+const otherProperty = computed(() =>
+  h.data.investments
+    .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
+    .reduce((s, i) => s + Math.max(0, i.value), 0),
+);
 
 // ---- Headline (age + when) ----
 // D-2026-06-13-02: the headline reads the ONE member-lensed selector. On the default
@@ -466,6 +480,9 @@ function yearsLabel(years: number): string {
            It is larger than today's number because your spending basket grows a little faster than
            general inflation, so the target creeps up even after deflating. Saying "today's money"
            without that read as a target standing still — the optimism gh #167 removed. -->
+      <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
+        The ages for the whole household are <b>{{ agesOwner }}'s</b>.
+      </p>
       <p v-if="req.hasTarget" class="fire-hero__frame-note" data-testid="fire-hero-frame-note">
         today's rupees, at age {{ targetAge }} — the target rises with your
         <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
@@ -759,6 +776,10 @@ function yearsLabel(years: number): string {
              unlabelled targets on one card is what this replaced. Under a member lens the figure
              is that member's own number, so the label stays generic there. -->
         <div class="kpi__sub" data-testid="hero-kpi-corpus-sub">
+          <span v-if="!hh.isMember && otherProperty > 0" data-testid="hero-kpi-property">
+            Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
+            would have to sell to spend.<br />
+          </span>
           {{ hh.progressPercent }}% of {{ hh.isMember ? "their target" : `what you'll need at ${targetAge}` }} ·
           <InfoTip term="savings-rate">saving</InfoTip>&nbsp;{{ savingsRateDisplay }}%<template v-if="!hh.isMember"> ·
           <InfoTip term="swr">SWR</InfoTip>&nbsp;{{ (fire.effectiveSWR.value * 100).toFixed(2) }}%</template>

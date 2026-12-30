@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StudyAbroadCard from "@/components/goals/StudyAbroadCard.vue";
-import { goalRise } from "@/lib/study-abroad";
+import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -22,7 +22,8 @@ interface GoalCard {
   todayAmount: number;
   abroad?: boolean;
   inflatedAmount: number;
-  progressPercent: number; // 0-100; for life-event goals it's "years elapsed of total runway"
+  /** Retirement only: nothing tracks money set aside for a life-event goal. */
+  progressPercent?: number;
   category: "retirement" | "life-event";
   icon: string;
   color: string;
@@ -31,7 +32,7 @@ interface GoalCard {
   unreachable?: boolean;
 }
 
-function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
+function inflatedAt(amount: number, year: number, rise: number): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
   return Math.round(amount * Math.pow(1 + rise, yrs));
 }
@@ -109,19 +110,14 @@ const memberCaveat = computed(() => {
 });
 
 const lifeEventCards = computed<GoalCard[]>(() => {
-  const currentYear = new Date().getFullYear();
   return household.data.expenses.plannedFuture.map((p) => {
-    const totalYears = Math.max(1, p.targetYear - currentYear);
-    const yearsElapsed = Math.max(0, currentYear - (currentYear - 0)); // 0 — fresh start
-    const progress = Math.round((yearsElapsed / totalYears) * 100);
     return {
       id: p.id,
       label: p.label,
       targetYear: p.targetYear,
       todayAmount: p.todayAmount,
       abroad: !!p.foreign,
-      inflatedAmount: inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation)),
-      progressPercent: progress,
+      inflatedAmount: inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values)),
       category: "life-event",
       icon: "mdi-target",
       color: "primary",
@@ -181,6 +177,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
             <span class="font-weight-medium text-currency">{{ formatINRCompact(g.inflatedAmount) }}</span>
           </div>
           <v-progress-linear
+            v-if="g.progressPercent != null"
             :model-value="g.progressPercent"
             :color="g.color"
             height="8"
@@ -188,7 +185,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
           />
           <div class="d-flex justify-space-between align-center mt-2">
             <span class="text-caption text-medium-emphasis" v-if="g.note">{{ g.note }}</span>
-            <span class="text-caption font-mono font-weight-bold" :class="`text-${g.color}`">
+            <span v-if="g.progressPercent != null" class="text-caption font-mono font-weight-bold" :class="`text-${g.color}`">
               {{ g.progressPercent }}%
             </span>
           </div>

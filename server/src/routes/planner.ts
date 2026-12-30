@@ -6,9 +6,14 @@ import { authMiddleware } from "../middleware/auth";
 import { apiSuccess, apiError, ErrorCode } from "../lib/api-utils";
 import { logger } from "../lib/logger";
 import { prisma } from "../lib/prisma";
-import { readHousehold, applyHouseholdPlan } from "../lib/household-repo";
+import {
+  readHousehold,
+  applyHouseholdPlan,
+  householdRevision,
+  HouseholdConflictError,
+} from "../lib/household-repo";
 import { mapAssumptionsRow, buildAssumptionsWriteData } from "../lib/planner-read";
-import { diffHousehold } from "../lib/household-diff";
+import { diffHousehold, isNoopPlan } from "../lib/household-diff";
 import { onAuthenticatedMe, onPlannerDocumentWrite } from "../lib/activation-triggers";
 import {
   scenariosBodySchema,
@@ -62,7 +67,10 @@ function validateOwnerRefs(h: z.infer<typeof householdSchema>): string[] {
 app.get("/household", async (c) => {
   const userId = c.get("userId");
   try {
+    // Read first: a save landing between the two then shows up as a conflict, never as a match.
+    const revision = await householdRevision(prisma, userId);
     const household = await readHousehold(prisma, userId);
+    c.header("x-revision", revision);
     return apiSuccess(c, household);
   } catch (err) {
     logger.error({ err, userId }, "GET /planner/household failed");
@@ -87,13 +95,23 @@ app.put("/household", async (c) => {
     return apiError(c, `Invalid ownerId refs: ${ownerErrors.join("; ")}`, 422, ErrorCode.VALIDATION_ERROR);
   }
   try {
+    const expected = c.req.header("x-expected-revision");
+    if (expected !== undefined && expected !== "none" && Number.isNaN(Date.parse(expected))) {
+      return apiError(c, "Invalid x-expected-revision", 422, ErrorCode.VALIDATION_ERROR);
+    }
+    const revision = await householdRevision(prisma, userId);
     const current = await readHousehold(prisma, userId);
     const plan = diffHousehold(current, parsed.data);
-    const updatedAt = await applyHouseholdPlan(prisma, userId, plan);
+    // Nothing to write (also a retry whose first answer was lost): succeed and keep the revision.
+    if (current && isNoopPlan(plan)) return apiSuccess(c, { updatedAt: revision });
+    const updatedAt = await applyHouseholdPlan(prisma, userId, plan, expected);
     // #44 — any PUT after the account's first write is a `data_refreshed`. Fire-and-forget.
     void onPlannerDocumentWrite(prisma, userId);
     return apiSuccess(c, { updatedAt });
   } catch (err) {
+    if (err instanceof HouseholdConflictError) {
+      return apiError(c, "Your plan was changed on another device or tab", 409, ErrorCode.CONFLICT);
+    }
     logger.error({ err, userId }, "PUT /planner/household failed");
     return apiError(c, "Failed to persist household", 500, ErrorCode.INTERNAL_ERROR);
   }

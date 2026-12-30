@@ -184,6 +184,9 @@ export const useHouseholdStore = defineStore("household", () => {
 
   function hydrate() {
     if (hydrated.value) return;
+    // Loading is not an edit: saving it back would send the whole household to the server on
+    // every page load, and could undo another device's change.
+    stopPersisting();
     try {
       const parsed = adapter.get<Household & { ownerEntities?: unknown[] }>(ENTITY_KEY);
       if (parsed) {
@@ -296,6 +299,7 @@ export const useHouseholdStore = defineStore("household", () => {
     // Accrue a monthly expense snapshot for returning users (A29.1/A30.1, P3).
     maybeCaptureSnapshot(new Date());
     hydrated.value = true;
+    stopPersisting = watch(data, persist, { deep: true });
   }
 
   /**
@@ -342,7 +346,7 @@ export const useHouseholdStore = defineStore("household", () => {
     lastSavedAt.value = Date.now();
   }
 
-  watch(data, persist, { deep: true });
+  let stopPersisting = watch(data, persist, { deep: true });
 
   function resetAll() {
     data.value = emptyHousehold();

@@ -2,7 +2,7 @@
  * F9: a goal priced in another currency. Its rupee cost rises with the fee abroad and with the
  * rupee's fall, not with Indian education inflation. Pure.
  */
-import type { ForeignCost, Household, PlannedFutureLine } from "@/types/household";
+import type { ForeignCost, Household } from "@/types/household";
 
 export type CurrencyCode = ForeignCost["currency"];
 
@@ -36,11 +36,6 @@ export function foreignTodayAmount(f: ForeignCost, year: number): number {
   // Rises since the figures were entered still count.
   const elapsed = Math.pow(1 + g, Math.max(0, year - f.asOfYear));
   return Math.round(units * f.exchangeRate * (1 + f.markup) * elapsed);
-}
-
-/** The yearly price rise of a goal; `otherwise` is the Indian rate for its kind. */
-export function goalRise(goal: Pick<PlannedFutureLine, "foreign">, otherwise: number): number {
-  return goal.foreign ? foreignRise(goal.foreign) : otherwise;
 }
 
 /** Foreign goals brought up to `year`'s rupees. Returns the same object when there are none. */

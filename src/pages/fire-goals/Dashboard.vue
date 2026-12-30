@@ -144,7 +144,7 @@ const stopWarning = computed(() => {
 });
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
-    ? `Health cover adds ${formatINRCompact(fire.healthPremiumReserve.value)} to your number.`
+    ? "Health cover after the job is counted in your FIRE number."
     : "",
 );
 const primaryIncome = computed(() => household.earners[0]?.salary?.annualCTC ?? 0);

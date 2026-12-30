@@ -40,7 +40,7 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
   : ["http://localhost:5175"];
 
-app.use("*", cors({ origin: allowedOrigins, credentials: true }));
+app.use("*", cors({ origin: allowedOrigins, credentials: true, exposeHeaders: ["x-revision"] }));
 
 // Convert any uncaught error to the standard envelope, tagged with the traceId
 // so a client-reported failure maps to a server log line. Routes still own

@@ -16,6 +16,8 @@
  * single-direction and testable.
  */
 
+import { foreignRise } from "@/lib/study-abroad";
+import type { Assumptions } from "@/types/assumptions";
 import type {
   Household,
   InflationBucket,
@@ -44,6 +46,28 @@ export function plannedGoalInflationBucket(kind: PlannedFutureKind | undefined):
       return "healthcare";
     default:
       return "general";
+  }
+}
+
+/**
+ * The yearly price rise of one dated goal. The kernel and every screen that shows a goal's future
+ * cost read this, so the two cannot disagree. A goal abroad follows its own currency and fees; else
+ * the line's bucket wins, and a line with no bucket takes the one its kind implies.
+ */
+export function plannedGoalRise(
+  goal: Pick<PlannedFutureLine, "foreign" | "inflationBucket" | "kind">,
+  rates: Pick<Assumptions, "inflation" | "healthcareInflation" | "educationInflation" | "housingInflation">,
+): number {
+  if (goal.foreign) return foreignRise(goal.foreign);
+  switch (goal.inflationBucket ?? plannedGoalInflationBucket(goal.kind)) {
+    case "healthcare":
+      return rates.healthcareInflation;
+    case "education":
+      return rates.educationInflation;
+    case "housing":
+      return rates.housingInflation;
+    default:
+      return rates.inflation;
   }
 }
 

@@ -20,6 +20,16 @@
  */
 
 import { type StorageAdapter, LocalStorageAdapter } from "@/lib/storage-adapter";
+import type { SaveStatus } from "@/lib/save-status";
+
+/**
+ * The server refuses a household save made from an out-of-date copy (another tab or device saved
+ * after this one loaded), because the save replaces the whole document and would delete the other
+ * device's additions.
+ */
+const REVISIONED_KEY = "household";
+/** Browsers cap the bytes a request may carry after the page is gone. */
+const KEEPALIVE_LIMIT = 60_000;
 
 /** The entityKeys persisted to the backend (mirror the /api/planner paths). */
 export const SERVER_KEYS: ReadonlySet<string> = new Set([
@@ -61,6 +71,8 @@ export interface ServerAdapterOptions {
   devBypass?: boolean;
   /** Called when a debounced flush fails (after logging). */
   onFlushError?: (key: string, err: unknown) => void;
+  /** Called whenever the saving/saved/failed state of the user's changes moves. */
+  onStatus?: (status: SaveStatus) => void;
 }
 
 export class ServerAdapter implements StorageAdapter {
@@ -77,6 +89,14 @@ export class ServerAdapter implements StorageAdapter {
   private readonly rng: () => number;
   private readonly devBypass: boolean;
   private readonly onFlushError?: (key: string, err: unknown) => void;
+  private readonly onStatus?: (status: SaveStatus) => void;
+  /** The server revision this copy of the household came from; undefined = server sent none. */
+  private revision: string | undefined;
+  /** One save at a time per key, so a save never races the one that moves its revision. */
+  private readonly inflight = new Map<string, Promise<void>>();
+  private readonly failed = new Set<string>();
+  private conflicted = false;
+  private leaving = false;
 
   constructor(userId: string, opts: ServerAdapterOptions = {}) {
     this.localFallback = new LocalStorageAdapter(userId);
@@ -88,6 +108,7 @@ export class ServerAdapter implements StorageAdapter {
     this.rng = opts.rng ?? Math.random;
     this.devBypass = opts.devBypass ?? false;
     this.onFlushError = opts.onFlushError;
+    this.onStatus = opts.onStatus;
   }
 
   // ---------- StorageAdapter (synchronous) ----------
@@ -103,7 +124,9 @@ export class ServerAdapter implements StorageAdapter {
       return;
     }
     this.cache.set(key, value);
-    this.scheduleFlush(key);
+    // After a conflict only a reload can save the household; retrying would overwrite.
+    if (!(key === REVISIONED_KEY && this.conflicted)) this.scheduleFlush(key);
+    this.emitStatus();
   }
 
   remove(key: string): void {
@@ -124,8 +147,12 @@ export class ServerAdapter implements StorageAdapter {
     this.timers.clear();
     this.requeueAttempts.clear();
     this.cache.clear();
+    this.failed.clear();
+    this.conflicted = false;
     this.localFallback.clearForCurrentUser();
-    void this.safeRequest("DELETE", "/api/planner/all");
+    if (this.revision !== undefined) this.revision = "none";
+    // Held in the household queue so the save that follows a reset cannot overtake the delete.
+    this.enqueue(REVISIONED_KEY, () => this.safeRequest("DELETE", "/api/planner/all"));
   }
 
   // ---------- Async boot seam ----------
@@ -147,7 +174,18 @@ export class ServerAdapter implements StorageAdapter {
   async flushAllPending(): Promise<void> {
     const keys = [...this.timers.keys()];
     for (const key of keys) this.cancelTimer(key);
-    await Promise.all(keys.map((k) => this.flush(k)));
+    await Promise.all([...keys.map((k) => this.flush(k)), ...this.inflight.values()]);
+  }
+
+  /** The page is being hidden or closed: send what is waiting, in requests that outlive it. */
+  flushOnHide(): void {
+    this.leaving = true;
+    void this.flushAllPending().finally(() => (this.leaving = false));
+  }
+
+  /** True while a change has not reached the server. */
+  hasUnsaved(): boolean {
+    return this.conflicted || this.timers.size > 0 || this.inflight.size > 0 || this.failed.size > 0;
   }
 
   // ---------- internals ----------
@@ -155,6 +193,7 @@ export class ServerAdapter implements StorageAdapter {
   private async fetchKey(key: string): Promise<unknown> {
     const res = await this.request("GET", `/api/planner/${key}`);
     if (!res.ok) throw new Error(`hydrate ${key} failed: HTTP ${res.status}`);
+    if (key === REVISIONED_KEY) this.revision = res.headers?.get("x-revision") ?? undefined;
     const body = (await res.json()) as { success?: boolean; data?: unknown };
     return body?.data ?? null;
   }
@@ -207,31 +246,56 @@ export class ServerAdapter implements StorageAdapter {
    * later backend recovery re-persists it (gh #37: a dropped flush previously
    * left the UI showing rows the server never saved → silent data loss on
    * reload). Never throws into the synchronous store mutation that triggered it.
+   *
+   * Saves of one key run one after another. A queued save sends whatever the cache
+   * holds when its turn comes, so no edit is skipped.
    */
-  async flush(key: string, attempt = 0): Promise<void> {
+  flush(key: string): Promise<void> {
+    return this.enqueue(key, () => this.send(key));
+  }
+
+  private enqueue(key: string, job: () => Promise<void>): Promise<void> {
+    const before = this.inflight.get(key);
+    const run = (before ? before.then(job) : job()).finally(() => {
+      if (this.inflight.get(key) === run) this.inflight.delete(key);
+      this.emitStatus();
+    });
+    this.inflight.set(key, run);
+    this.emitStatus();
+    return run;
+  }
+
+  private async send(key: string, attempt = 0): Promise<void> {
     if (!this.cache.has(key)) return;
-    // NB: flush() is deliberately NOT guarded against concurrent re-entry. A set()
-    // landing mid-flight always writes the LATEST value into the shared cache, and the
-    // PUT is an idempotent full-document replace — so a concurrent chain is benign (at
-    // worst a duplicate PUT of the same latest value). An in-flight "lock" would be
-    // WORSE: a set() during a soon-to-succeed flush would be skipped and then never
-    // re-armed (success schedules no timer) → the exact silent-data-loss this bug fixes.
+    if (key === REVISIONED_KEY && this.conflicted) return;
     try {
-      const res = await this.request("PUT", `/api/planner/${key}`, this.cache.get(key));
+      const res = await this.request("PUT", `/api/planner/${key}`, this.cache.get(key), key);
+      if (res.status === 409 && key === REVISIONED_KEY) {
+        this.conflicted = true;
+        this.cancelTimer(key);
+        this.onFlushError?.(key, new Error("household changed elsewhere"));
+        return;
+      }
       if (!res.ok) throw new Error(`PUT ${key} -> HTTP ${res.status}`);
+      if (key === REVISIONED_KEY && this.revision !== undefined) {
+        const body = (await res.json()) as { data?: { updatedAt?: string } };
+        this.revision = body?.data?.updatedAt ?? this.revision;
+      }
       // Success — clear any accumulated backoff so the next failure starts fresh.
       this.requeueAttempts.delete(key);
+      this.failed.delete(key);
     } catch (err) {
       // The key may have been cleared (clearForCurrentUser/remove) while the PUT was
       // in flight — if so there is nothing left to retry or re-queue.
       if (!this.cache.has(key)) return;
       if (attempt < MAX_INLINE_RETRIES) {
         await this.sleep(300 * 3 ** attempt); // 300ms, 900ms inline backoff
-        return this.flush(key, attempt + 1);
+        return this.send(key, attempt + 1);
       }
       // Inline retries exhausted. The cache still holds the value — DO NOT drop it.
       // Re-queue on a CAPPED exponential backoff so a sustained outage is retried at a
       // sane cadence (not a fixed hammer) yet never silently lost (gh #37 + follow-up).
+      this.failed.add(key);
       this.onFlushError?.(key, err);
       // eslint-disable-next-line no-console
       console.warn(
@@ -242,19 +306,36 @@ export class ServerAdapter implements StorageAdapter {
     }
   }
 
+  private emitStatus(): void {
+    this.onStatus?.(
+      this.conflicted
+        ? "conflict"
+        : this.failed.size > 0
+          ? "error"
+          : this.timers.size > 0 || this.inflight.size > 0
+            ? "saving"
+            : "saved",
+    );
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private request(method: string, path: string, body?: unknown): Promise<Response> {
+  private request(method: string, path: string, body?: unknown, key?: string): Promise<Response> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.devBypass) headers["x-dev-bypass"] = "true";
+    if (method === "PUT" && key === REVISIONED_KEY && this.revision !== undefined) {
+      headers["x-expected-revision"] = this.revision;
+    }
+    const payload = body !== undefined ? JSON.stringify(body) : undefined;
     return this.fetchImpl(`${this.baseUrl}${path}`, {
       method,
       headers,
       credentials: "include",
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: payload,
+      ...(this.leaving && (payload?.length ?? 0) < KEEPALIVE_LIMIT ? { keepalive: true } : {}),
     });
   }
 

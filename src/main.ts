@@ -18,6 +18,7 @@ import { setAdapter } from "./lib/storage-adapter";
 import { setAuthProvider, ServerAuthProvider, AnonymousAuthProvider } from "./lib/auth-provider";
 import { ServerAdapter } from "./lib/server-adapter";
 import { claimGuestPlan } from "./lib/guest-plan-claim";
+import { saveStatus } from "./lib/save-status";
 
 /**
  * v6 boot seam (the ONLY async point). When VITE_USE_SERVER_ADAPTER is on, resolve
@@ -68,6 +69,9 @@ async function installServerAdapter(): Promise<void> {
       onFlushError: () => {
         claimFlushFailed = true;
       },
+      onStatus: (status) => {
+        saveStatus.value = status;
+      },
     });
     await adapter.hydrateAll(); // warm cache before mount (rejects -> fallback)
     // #187 sign-up handoff — a visitor who answered /quick while signed OUT has their plan in the
@@ -78,6 +82,14 @@ async function installServerAdapter(): Promise<void> {
     await claimGuestPlan(adapter, { hasFlushFailed: () => claimFlushFailed });
     setAuthProvider(new ServerAuthProvider(userId));
     setAdapter(adapter);
+    // Edits are held for 1.5 s before they are sent; closing or switching away must not drop them.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") adapter.flushOnHide();
+    });
+    window.addEventListener("pagehide", () => adapter.flushOnHide());
+    window.addEventListener("beforeunload", (e) => {
+      if (adapter.hasUnsaved()) e.preventDefault();
+    });
   } catch (err) {
     console.warn("[boot] server adapter unavailable — falling back to localStorage", err);
     setAdapter(null);

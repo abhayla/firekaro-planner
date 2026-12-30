@@ -321,3 +321,56 @@ describe("ServerAdapter — write-behind cache (mocked fetch, no DB/network)", (
     expect(puts()).toBeGreaterThan(afterDirectBurst);
   });
 });
+
+describe("ServerAdapter — a save from an out-of-date copy is refused, not overwritten", () => {
+  const got = (revision: string) =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": revision }), json: async () => ({ data: null }) }) as unknown as Response;
+  const saved = (updatedAt: string) => okJson({ updatedAt });
+  const sent = (calls: unknown[][]) =>
+    calls
+      .filter((c) => (c[1] as RequestInit).method === "PUT")
+      .map((c) => ((c[1] as RequestInit).headers as Record<string, string>)["x-expected-revision"]);
+
+  it("sends the loaded revision, then the one each save returns, one save at a time", async () => {
+    let n = 0;
+    const fetchImpl = vi.fn(async (_u: unknown, init?: RequestInit) =>
+      init?.method === "PUT" ? saved(`r${++n}`) : got("r0"),
+    );
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await Promise.all([a.flush("household"), a.flush("household")]);
+    expect(sent(fetchImpl.mock.calls)).toEqual(["r0", "r1"]);
+  });
+
+  it("stops saving the household after a 409 and reports the conflict", async () => {
+    const fetchImpl = vi.fn(async (_u: unknown, init?: RequestInit) =>
+      init?.method === "PUT" ? httpError(409) : got("r0"),
+    );
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await a.flushAllPending();
+    a.set("household", { v: 2 });
+    await a.flushAllPending();
+    expect(sent(fetchImpl.mock.calls)).toEqual(["r0"]);
+    expect(statuses.at(-1)).toBe("conflict");
+    expect(a.hasUnsaved()).toBe(true);
+  });
+
+  it("says saved only after the server has answered", async () => {
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: (async () => okJson(null)) as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    a.set("household", { v: 1 });
+    expect(statuses.at(-1)).toBe("saving");
+    await a.flushAllPending();
+    expect(statuses.at(-1)).toBe("saved");
+  });
+});
