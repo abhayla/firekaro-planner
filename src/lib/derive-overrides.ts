@@ -20,6 +20,12 @@ export interface DeriveOverrides {
    * and ≥ 0; a 0 still yields the empty-state Infinity sentinel.
    */
   monthlyContributionReal?: number;
+  /**
+   * Save this much more (or less, if negative) each month than the plan works out, ₹ today.
+   * Unlike `monthlyContributionReal` it keeps the plan's own year-by-year saving path, so a shift
+   * of zero changes nothing. Household scope only; ignored when the level above is set.
+   */
+  monthlySavingShiftReal?: number;
   /** Evaluate the plan as if retirement were targeted at this age (the hero slider). */
   targetRetirementAge?: number;
   /**

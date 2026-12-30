@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick } from "vue";
 import { getAdapter } from "@/lib/storage-adapter";
 import { ServerAdapter } from "@/lib/server-adapter";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -47,7 +47,13 @@ async function resetEmpty() {
   // The server copy must be erased before the page goes; never wait for long.
   const adapter = getAdapter();
   if (adapter instanceof ServerAdapter) {
+    await nextTick(); // the stores queue their emptied copies first, so those are sent too
     await Promise.race([adapter.flushAllPending(), new Promise((r) => setTimeout(r, 5000))]);
+    if (adapter.isResetPending()) {
+      window.alert("Your data is not erased yet: the server could not be reached. Stay on this page and it will be tried again.");
+      return;
+    }
+    adapter.abandon();
   }
   // Hard reload routes to splash via history
   window.location.href = "/";

@@ -57,7 +57,7 @@ function newId(): string {
   return `scn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Phase 4 Stage M — 6 audit-mandated seed scenarios (Entry #26 A26.1)
+// Phase 4 Stage M — audit-mandated seed scenarios (Entry #26 A26.1)
 // grouped into "Positive variations" + "Stress tests" per Entry #26 A26.3.
 function seedScenarios(): Scenario[] {
   return [
@@ -66,9 +66,7 @@ function seedScenarios(): Scenario[] {
       id: newId(),
       name: "Positive · Aggressive savings",
       leverValues: {
-        monthlyContribution: 80000,
-        expectedReturn: 0.11,
-        equityAllocationPct: 75,
+        householdStepUpPercentPerYear: 10,
       },
       createdAt: Date.now() - 86400000 * 6,
     },
@@ -82,10 +80,9 @@ function seedScenarios(): Scenario[] {
     },
     {
       id: newId(),
-      name: "Positive · Hike + promotion",
+      name: "Positive · Stronger returns",
       leverValues: {
-        // Conservative 15% hike per earner per Ch 02 §2.8.
-        perEarnerHikePct: { default: 15 },
+        expectedReturn: 0.12,
       },
       createdAt: Date.now() - 86400000 * 4,
     },
@@ -97,7 +94,6 @@ function seedScenarios(): Scenario[] {
         expectedReturn: 0.07,
         inflation: 0.07,
         swr: 0.03,
-        equityAllocationPct: 35,
       },
       createdAt: Date.now() - 86400000 * 3,
     },
@@ -118,7 +114,6 @@ function seedScenarios(): Scenario[] {
         // Sequence-of-returns risk simulator — drop SWR + expected return.
         swr: 0.025,
         expectedReturn: 0.06,
-        equityAllocationPct: 40,
       },
       createdAt: Date.now() - 86400000,
     },

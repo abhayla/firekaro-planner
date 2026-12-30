@@ -51,6 +51,25 @@ describe("What-If runs the planner on a changed plan", () => {
     expect(run({ swr: 0.025 }).fireNumber).toBeGreaterThan(plan.fireNumber);
   });
 
+  it("typing the saving the plan already has changes nothing, and saving more never delays", () => {
+    const same = run({ monthlyContribution: plan.monthlyContribution });
+    expect(same.yearsToRegular).toBe(plan.yearsToRegular);
+    const more = run({ monthlyContribution: plan.monthlyContribution + 5_000 });
+    expect(more.yearsToRegular).toBeLessThanOrEqual(plan.yearsToRegular);
+    const less = run({ monthlyContribution: plan.monthlyContribution - 5_000 });
+    expect(less.yearsToRegular).toBeGreaterThanOrEqual(plan.yearsToRegular);
+  });
+
+  it("a large bill delays the date, and a windfall never raises the earning rate", () => {
+    expect(run({ lumpSum: -1_500_000 }).yearsToRegular).toBeGreaterThan(plan.yearsToRegular);
+    expect(run({ lumpSum: 10_000_000 }).blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
+  });
+
+  it("applies a spending cut deeper than the everyday figure", () => {
+    const r = run({ annualExpenses: household.expenses.avgMonthly > 0 ? 100_000 : 0 });
+    expect(r.annualExpensesToday).toBeCloseTo(100_000, -2);
+  });
+
   it("never says 'now' while the money is short of the target", () => {
     const r = run({ monthlyContribution: plan.monthlyContribution * 20 });
     expect(r.yearsToRegular).toBeGreaterThan(0);

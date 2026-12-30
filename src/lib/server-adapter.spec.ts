@@ -448,3 +448,26 @@ describe("ServerAdapter — save edge cases", () => {
     await a.flushAllPending();
   });
 });
+
+describe("ServerAdapter — a reset the server did not confirm", () => {
+  it("is retried, and no household save goes ahead of it", async () => {
+    vi.useFakeTimers();
+    let deletesFail = 3;
+    const calls: string[] = [];
+    const fetchImpl = async (_u: unknown, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(method);
+      if (method === "DELETE" && deletesFail-- > 0) return httpError(500);
+      return okJson(null);
+    };
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    a.clearForCurrentUser();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(a.isResetPending()).toBe(true);
+    a.set("household", { v: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(a.isResetPending()).toBe(false);
+    expect(calls).toEqual(["DELETE", "DELETE", "DELETE", "DELETE", "PUT"]);
+    vi.useRealTimers();
+  });
+});

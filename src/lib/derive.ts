@@ -891,7 +891,14 @@ function deriveWithNpsExit(
   );
   const householdMarginalRate = householdScope.marginalRate;
   const annualSavings = householdScope.annualSavings;
-  const monthlyContribution = householdScope.monthlyContribution;
+  const savingShift =
+    contributionOverride == null && Number.isFinite(overrides?.monthlySavingShiftReal)
+      ? (overrides?.monthlySavingShiftReal as number)
+      : 0;
+  const monthlyContribution =
+    savingShift === 0
+      ? householdScope.monthlyContribution
+      : Math.max(0, householdScope.monthlyContribution + savingShift);
   const monthlyTakeHome = householdScope.monthlyTakeHome;
   const savingsRate = householdScope.savingsRate;
   const fireCorpusInvestments = householdScope.fireCorpusInvestments;
@@ -1338,7 +1345,8 @@ function deriveWithNpsExit(
             conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths) *
             stepUpFactor(yearIndex)
         : (yearIndex: number) =>
-            conservativeSurplusAt(yearIndex, householdScope.conservativePaths) * stepUpFactor(yearIndex);
+            Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift) *
+            stepUpFactor(yearIndex);
   /**
    * The EXPECTED-band inflow — identical except each earner grows at their own typed
    * `salary.hikePercent` (de-inflated to real, floored at ZERO — see `expectedRealGrowthPercent`;
@@ -1349,7 +1357,8 @@ function deriveWithNpsExit(
     contributionOverride != null || monthlyContribution <= 0
       ? baseContributionSchedule
       : (yearIndex: number) =>
-          conservativeSurplusAt(yearIndex, householdScope.expectedPaths) * stepUpFactor(yearIndex);
+          Math.max(0, conservativeSurplusAt(yearIndex, householdScope.expectedPaths) + savingShift) *
+          stepUpFactor(yearIndex);
 
   // The part of NPS saving that ends up as annuity or tax is not corpus.
   const spendable = (schedule: ContributionSchedule): ContributionSchedule =>

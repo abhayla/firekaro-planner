@@ -102,6 +102,8 @@ export class ServerAdapter implements StorageAdapter {
   /** Moves on a reset, so the answer to an older save is ignored. */
   private generation = 0;
   private abandoned = false;
+  /** A reset the server has not confirmed; no household save may go ahead of it. */
+  private resetPending = false;
 
   constructor(userId: string, opts: ServerAdapterOptions = {}) {
     this.localFallback = new LocalStorageAdapter(userId);
@@ -156,6 +158,7 @@ export class ServerAdapter implements StorageAdapter {
     this.conflicted = false;
     this.unconfirmed = [];
     this.generation++;
+    this.resetPending = true;
     this.localFallback.clearForCurrentUser();
     if (this.revision !== undefined) this.revision = "none";
     // Held in the household queue so the save that follows a reset cannot overtake the delete.
@@ -288,6 +291,10 @@ export class ServerAdapter implements StorageAdapter {
   }
 
   private async send(key: string, attempt = 0): Promise<void> {
+    if (key === REVISIONED_KEY && this.resetPending) {
+      await this.deleteAll();
+      if (this.resetPending) return;
+    }
     if (!this.cache.has(key)) return;
     if (key === REVISIONED_KEY && this.conflicted) return;
     const generation = this.generation;
@@ -298,7 +305,9 @@ export class ServerAdapter implements StorageAdapter {
       if (generation !== this.generation) return;
       if (res.status === 409 && key === REVISIONED_KEY) {
         // The revision may have moved because of an earlier save of ours whose answer was lost.
-        if (await this.adoptLostSave()) return this.send(key, attempt);
+        const adopted = await this.adoptLostSave();
+        if (generation !== this.generation) return;
+        if (adopted) return this.send(key, attempt);
         this.conflicted = true;
         this.cancelTimer(key);
         this.onFlushError?.(key, new Error("household changed elsewhere"));
@@ -343,11 +352,13 @@ export class ServerAdapter implements StorageAdapter {
    * accepts one only if it matches what is stored, and then writes nothing and names the revision.
    */
   private async adoptLostSave(): Promise<boolean> {
+    const generation = this.generation;
     for (const body of [...this.unconfirmed].reverse()) {
       const res = await this.request("PUT", `/api/planner/${REVISIONED_KEY}`, JSON.parse(body), REVISIONED_KEY);
       if (res.status === 409) continue;
       if (!res.ok) throw new Error(`PUT ${REVISIONED_KEY} -> HTTP ${res.status}`);
       const answer = (await res.json()) as { data?: { updatedAt?: string } };
+      if (generation !== this.generation) return false;
       this.revision = answer?.data?.updatedAt ?? this.revision;
       this.unconfirmed = [];
       return true;
@@ -355,12 +366,15 @@ export class ServerAdapter implements StorageAdapter {
     return false;
   }
 
-  /** Reset: erase the server copy. A failure shows as "not saved" rather than passing silently. */
+  /** Reset: erase the server copy. Until it succeeds it shows as "not saved" and is retried. */
   private async deleteAll(attempt = 0): Promise<void> {
+    if (!this.resetPending) return;
     try {
       const res = await this.request("DELETE", "/api/planner/all");
       if (!res.ok) throw new Error(`DELETE /all -> HTTP ${res.status}`);
+      this.resetPending = false;
       this.failed.delete("reset");
+      this.requeueAttempts.delete(REVISIONED_KEY);
     } catch (err) {
       if (attempt < MAX_INLINE_RETRIES) {
         await this.sleep(300 * 3 ** attempt);
@@ -369,8 +383,14 @@ export class ServerAdapter implements StorageAdapter {
       this.failed.add("reset");
       this.onFlushError?.("/api/planner/all", err);
       // eslint-disable-next-line no-console
-      console.warn("[ServerAdapter] DELETE /api/planner/all failed", err);
+      console.warn("[ServerAdapter] DELETE /api/planner/all failed, will retry", err);
+      this.scheduleRequeue(REVISIONED_KEY);
     }
+  }
+
+  /** True while the server has not confirmed a reset. */
+  isResetPending(): boolean {
+    return this.resetPending;
   }
 
   private emitStatus(): void {

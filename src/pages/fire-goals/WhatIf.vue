@@ -55,6 +55,7 @@ type Levers = {
   expectedReturn: number | null;
   swr: number | null;
   inflation: number | null;
+  healthcareInflation: number | null;
   lumpSumWindfall: number;
   householdStepUpPercentPerYear: number | null;
 };
@@ -64,6 +65,7 @@ const untouched = (): Levers => ({
   expectedReturn: null,
   swr: null,
   inflation: null,
+  healthcareInflation: null,
   lumpSumWindfall: 0,
   householdStepUpPercentPerYear: null,
 });
@@ -94,6 +96,7 @@ const whatIfPlan = computed(() => {
       expectedReturn: l.expectedReturn ?? undefined,
       swr: l.swr ?? undefined,
       inflation: l.inflation ?? undefined,
+      healthcareInflation: l.healthcareInflation ?? undefined,
       lumpSum: l.lumpSumWindfall || 0,
       stepUpPercent: l.householdStepUpPercentPerYear ?? undefined,
     },
@@ -122,6 +125,10 @@ const shown = {
     get: () => levers.value.inflation ?? baselineInflation.value,
     set: (v: number) => (levers.value.inflation = v),
   }),
+  healthcare: computed({
+    get: () => levers.value.healthcareInflation ?? assumptions.values.healthcareInflation,
+    set: (v: number) => (levers.value.healthcareInflation = v),
+  }),
   stepUp: computed({
     get: () => levers.value.householdStepUpPercentPerYear ?? baselineStepUp.value,
     set: (v: number) => (levers.value.householdStepUpPercentPerYear = v),
@@ -133,6 +140,7 @@ const returnLever = shown.expectedReturn;
 const swrLever = shown.swr;
 const inflationLever = shown.inflation;
 const stepUpLever = shown.stepUp;
+const healthcareLever = shown.healthcare;
 
 // Baseline FIRE projection (read from useFireDerive).
 const baselineFireNumber = computed(() => fire.fireNumber.value);
@@ -195,6 +203,7 @@ function saveCurrentAsScenario() {
   if (l.expectedReturn !== null) diff.expectedReturn = l.expectedReturn;
   if (l.swr !== null) diff.swr = l.swr;
   if (l.inflation !== null) diff.inflation = l.inflation;
+  if (l.healthcareInflation !== null) diff.healthcareInflation = l.healthcareInflation;
   if (l.lumpSumWindfall) diff.lumpSumWindfall = l.lumpSumWindfall;
   if (l.householdStepUpPercentPerYear !== null) {
     diff.householdStepUpPercentPerYear = l.householdStepUpPercentPerYear;
@@ -213,6 +222,7 @@ function loadScenario(id: string) {
     expectedReturn: v.expectedReturn ?? null,
     swr: v.swr ?? null,
     inflation: v.inflation ?? null,
+    healthcareInflation: v.healthcareInflation ?? null,
     lumpSumWindfall: v.lumpSumWindfall ?? 0,
     householdStepUpPercentPerYear: v.householdStepUpPercentPerYear ?? null,
   };
@@ -470,6 +480,12 @@ function resetTargetAge() {
               </div>
               <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details />
             </v-col>
+            <v-col cols="12" md="6">
+              <div class="d-flex align-center justify-space-between mb-1">
+                <span class="text-caption">Health cost rise: <strong>{{ (healthcareLever * 100).toFixed(1) }}%</strong></span>
+              </div>
+              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs" />
+            </v-col>
           </v-row>
         </v-card>
 
@@ -480,10 +496,10 @@ function resetTargetAge() {
               <v-text-field
                 v-model.number="levers.lumpSumWindfall"
                 type="number"
-                label="Lump-sum windfall (₹, one-time)"
+                label="One-time money (₹)"
                 prefix="₹"
                 density="comfortable"
-                hint="Inheritance, ESOP cashout or business sale, invested today like your present savings"
+                hint="Received today, such as an inheritance. Enter a minus figure for a large bill."
                 persistent-hint
               />
             </v-col>
