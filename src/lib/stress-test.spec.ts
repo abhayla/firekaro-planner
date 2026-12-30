@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   runStressScenarios,
+  isReached,
   baselineYearsToFire,
   STRESS_SCENARIOS,
   STRESS_TOLERANCE_YEARS,
@@ -205,5 +206,28 @@ describe("the stress page never shows an earlier date than the planner", () => {
     const run = runStressScenarios({ ...args, headlineYears: Infinity });
     expect(run.baselineYears).toBe(Infinity);
     expect(run.summary.passed).toBe(0);
+  });
+});
+
+describe("a date after the age the plan runs to", () => {
+  const args = {
+    annualExpenses: 1_200_000,
+    swr: 0.035,
+    expectedReturn: 0.1,
+    totalCorpus: 500_000,
+    annualIncomeTotal: 1_500_000,
+    annualTaxTotal: 100_000,
+    headlineYears: 52,
+  };
+
+  it("counts as not reached, so no scenario passes", () => {
+    const run = runStressScenarios({ ...args, planYears: 45 });
+    expect(isReached(run.baselineYears, 45)).toBe(false);
+    expect(run.summary.passed).toBe(0);
+  });
+
+  it("counts as reached when the plan runs long enough", () => {
+    expect(isReached(52, 60)).toBe(true);
+    expect(isReached(52, 45)).toBe(false);
   });
 });
