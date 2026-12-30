@@ -13,7 +13,7 @@
  */
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { runStressScenarios, baselineYearsToFire, isReached } from "@/lib/stress-test";
+import { runStressScenarios, isReached } from "@/lib/stress-test";
 import { formatINRCompact, formatYearsMonths } from "@/lib/formatters";
 import DiscoveryFooter from "@/components/shared/DiscoveryFooter.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
@@ -46,10 +46,11 @@ const runArgs = computed(() => ({
   targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
   contributionSchedule: fire.nominalContributionSchedule.value,
   expectedReturnSchedule: fire.expectedReturnSchedule.value,
+  headlineYears: fire.yearsToRegular.value,
 }));
 
-const baselineYears = computed(() => baselineYearsToFire(runArgs.value));
 const run = computed(() => runStressScenarios(runArgs.value));
+const baselineYears = computed(() => run.value.baselineYears);
 const results = computed(() => run.value.results);
 const summary = computed(() => run.value.summary);
 </script>

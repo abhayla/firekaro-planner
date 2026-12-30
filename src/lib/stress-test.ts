@@ -160,7 +160,16 @@ export interface StressRunArgs extends StressBaseline {
   contributionSchedule?: ContributionSchedule;
   /** `derive().expectedReturnSchedule` — NOMINAL, glide-tapered. */
   expectedReturnSchedule?: ReturnSchedule;
+  /** `derive().yearsToRegular`: the figure the rest of the app prints. */
+  headlineYears?: number;
 }
+
+/**
+ * This module rebuilds the target from one growth rate, so it can land a month from the planner's
+ * own figure. That small gap is closed on every row alike; a larger one is a real difference and is
+ * left to show.
+ */
+const MAX_ROUNDING_GAP_YEARS = 0.25;
 
 /** The corpus for a scenario's spending and rate, with the withdrawal tax when a profile is given. */
 function standaloneTarget(args: StressRunArgs, b: StressBaseline): number {
@@ -241,6 +250,7 @@ export function baselineYearsToFire(args: StressRunArgs): number {
 }
 
 export function runStressScenarios(args: StressRunArgs): {
+  baselineYears: number;
   results: StressResult[];
   summary: StressSummary;
 } {
@@ -249,11 +259,15 @@ export function runStressScenarios(args: StressRunArgs): {
     swr: args.swr,
     expectedReturn: args.expectedReturn,
   };
-  const baselineYears = baselineYearsToFire(args);
+  const solved = baselineYearsToFire(args);
+  const gap = (args.headlineYears ?? solved) - solved;
+  const close = Number.isFinite(gap) && Math.abs(gap) <= MAX_ROUNDING_GAP_YEARS ? gap : 0;
+  const baselineYears = solved + close;
 
   const results: StressResult[] = STRESS_SCENARIOS.map((s) => {
     const shifted = s.apply(base);
-    const years = yearsToFireFor(args, shifted);
+    const raw = yearsToFireFor(args, shifted);
+    const years = raw > 0 ? Math.max(0, raw + close) : raw;
     const target =
       args.fireNumberToday != null && Number.isFinite(args.fireNumberToday)
         ? (args.fireNumberToday as number) * targetScale(args, shifted)
@@ -270,6 +284,7 @@ export function runStressScenarios(args: StressRunArgs): {
 
   const passed = results.filter((r) => r.passed).length;
   return {
+    baselineYears,
     results,
     summary: { passed, failed: results.length - passed, total: results.length },
   };
