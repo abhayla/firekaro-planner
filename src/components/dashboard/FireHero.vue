@@ -533,7 +533,7 @@ function yearsLabel(years: number): string {
           <v-btn color="primary" size="small" @click="ui.setWhatIfTargetAge(fire.reachableTargetAge.value)">
             Show the plan for {{ fire.reachableTargetAge.value }}
           </v-btn>
-          <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Assumptions</RouterLink>
+          <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Edit assumptions</RouterLink>
         </div>
         <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
