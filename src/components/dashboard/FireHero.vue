@@ -1117,6 +1117,11 @@ function yearsLabel(years: number): string {
 .fire-hero__top .fire-hero__when a {
   color: #ffffff;
 }
+/* The verdict card inside the blue is white, so its notes go back to dark text. */
+.fire-hero__top .fire-hero__verdict .fire-hero__frame-note,
+.fire-hero__top .fire-hero__verdict .fire-hero__frame-note b {
+  color: var(--text-secondary);
+}
 .fire-hero__headline-text .fire-hero__when b:first-of-type {
   display: block;
   font-size: clamp(32px, 4.5vw, 46px);
