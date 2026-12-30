@@ -19,6 +19,8 @@ const GAINS_SURCHARGE_CAP = 0.15;
 /** Taxed deposit interest is at most this many times the yearly draw (see `drawFor`). */
 const MAX_INTEREST_PER_DRAW = 2.4;
 const MAX_STEPS = 400;
+const JUMP = 0.005;
+const MAX_JUMPS = 2000;
 
 /** How the money is held, as shares that add up to 1. */
 export interface WithdrawalMix {
@@ -142,7 +144,29 @@ function solve(need: number, rate: number, mix: WithdrawalMix, profile: Withdraw
     if (next - draw < 1) return { draw: next, tax };
     draw = next;
   }
-  return { draw: Infinity, tax: Infinity };
+  return searchAbove(draw, need, rate, mix, profile);
+}
+
+/**
+ * Just past a surcharge threshold, marginal relief takes the whole of each extra rupee of interest,
+ * so the climb in `solve` crawls and runs out of steps although an amount exists. Look further up in
+ * small jumps for a draw that covers need and tax, then halve back to the smallest one.
+ */
+function searchAbove(from: number, need: number, rate: number, mix: WithdrawalMix, profile: WithdrawalTaxProfile): Draw {
+  const covers = (draw: number) => draw - need - taxOnDraw(draw, draw / rate, mix, profile) >= 0;
+  let low = from;
+  let high = Math.max(from, 1);
+  for (let jump = 0; !covers(high); jump++) {
+    if (jump >= MAX_JUMPS) return { draw: Infinity, tax: Infinity };
+    low = high;
+    high *= 1 + JUMP;
+  }
+  while (high - low > 1) {
+    const mid = (low + high) / 2;
+    if (covers(mid)) high = mid;
+    else low = mid;
+  }
+  return { draw: high, tax: taxOnDraw(high, high / rate, mix, profile) };
 }
 
 export function drawFor(spending: number, rate: number, profile: WithdrawalTaxProfile): Draw {
