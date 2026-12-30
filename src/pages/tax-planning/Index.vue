@@ -32,6 +32,7 @@ import {
   attributedNonEarnersForView,
   householdTaxUnderRegime,
 } from "@/lib/household-tax-regime";
+import { ownedRowShare } from "@/lib/member-row-share";
 import { buildDonutSegments } from "@/lib/donut";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import StatDashboard, { type KpiTile } from "@/components/income-layout/StatDashboard.vue";
@@ -100,6 +101,11 @@ const OTHER_INCOME_VIS: Record<string, { icon: string; color: string }> = {
   Dividend: { icon: "mdi-chart-line", color: "info" },
   Interest: { icon: "mdi-bank-outline", color: "info" },
 };
+// Under a member view a Joint line counts only for that member's share, as the tax return counts it.
+const viewShare = (ownerId: string): number =>
+  lensActive.value
+    ? ownedRowShare(household.data, ui.viewingMemberId!, assumptions.values.householdSplitPercent ?? 50, ownerId)
+    : 1;
 const incomeRows = computed<IncomeRow[]>(() => {
   const rows: IncomeRow[] = [];
   // gh #86 — member-scoped income when a lens is active (same-scope with the deductions below).
@@ -116,7 +122,7 @@ const incomeRows = computed<IncomeRow[]>(() => {
   }
   for (const b of fire.lensedBusinesses.value) {
     const annual = toAnnual({ amount: b.annualProfit, period: b.frequency });
-    const share = annual * (b.sharePercent / 100);
+    const share = annual * (b.sharePercent / 100) * viewShare(b.ownerId);
     const exemptKinds: string[] = ["LLP", "Partnership", "HUF"];
     rows.push({
       label: `Business — ${b.name} (${b.legalKind})`,
@@ -131,7 +137,7 @@ const incomeRows = computed<IncomeRow[]>(() => {
     const vis = OTHER_INCOME_VIS[o.type] ?? { icon: "mdi-cash", color: "info" };
     rows.push({
       label: `${o.type} — ${o.label || (o.sourceEntityId ? household.data.businesses.find((b) => b.id === o.sourceEntityId)?.name : "Direct")}`,
-      amount: annual,
+      amount: annual * viewShare(o.ownerId),
       isTaxable: !o.isTaxExempt,
       icon: vis.icon,
       color: vis.color,
@@ -327,6 +333,39 @@ const monthlyTakeHome = computed(() => {
  * file on; it used to be salary CTC alone, so the card sum could never equal the household total
  * for a household with business or rental income. `Σ row.tax === kernel annualTax` is spec-locked.
  */
+/**
+ * The cash from business and other income that reaches one person: their own lines and their share
+ * of Joint ones. A line nobody with a card owns (a child's, say) follows whoever is taxed on it.
+ */
+function otherCashFor(memberId: string): number {
+  const split = assumptions.values.householdSplitPercent ?? 50;
+  const assessees = assesseesForView(perAssessee.value, mode.value);
+  const lines = [
+    ...fire.lensedBusinesses.value
+      .filter((b) => !["LLP", "Partnership", "HUF"].includes(b.legalKind))
+      .map((b) => ({
+        key: `biz:${b.id}`,
+        ownerId: b.ownerId,
+        amount: toAnnual({ amount: b.annualProfit, period: b.frequency }) * (b.sharePercent / 100),
+      })),
+    ...fire.lensedOtherIncome.value
+      .filter((o) => !o.isTaxExempt)
+      .map((o) => ({
+        key: `inc:${o.id}`,
+        ownerId: o.ownerId,
+        amount: toAnnual({ amount: o.amount, period: o.frequency }),
+      })),
+  ];
+  return lines.reduce((sum, line) => {
+    const owned = (id: string) => ownedRowShare(household.data, id, split, line.ownerId);
+    const claimed = assessees.reduce((s, a) => s + owned(a.memberId), 0);
+    if (claimed > 0) return sum + line.amount * owned(memberId) * viewShare(line.ownerId);
+    const taxedOn = assessees.reduce((s, a) => s + Math.abs(a.incomeRows[line.key] ?? 0), 0);
+    const mine = assessees.find((a) => a.memberId === memberId)?.incomeRows[line.key] ?? 0;
+    return taxedOn > 0 ? sum + (line.amount * Math.abs(mine)) / taxedOn : sum;
+  }, 0);
+}
+
 const perEarner = computed(() =>
   // #87 round 1 — every adult who FILES gets a card (an adult with only rent/interest income files
   // too), so the card sum equals the headline; earners keep their card even at ₹0.
@@ -372,7 +411,7 @@ const perEarner = computed(() =>
       rec: assessee.regime,
       effRate: assessee.grossIncome > 0 ? (tax / assessee.grossIncome) * 100 : 0,
       takeHome: netCashSalary({
-        annualCTC: ctc,
+        annualCTC: ctc + otherCashFor(m.id),
         annualPf: pf,
         annualTax: tax,
         professionalTax: ctc > 0 ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,

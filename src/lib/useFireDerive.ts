@@ -180,7 +180,13 @@ export function useFireDerive() {
       .reduce((s, p) => s + p.sumAssured, 0);
     // Income/tax/expenses: member attribution when lensed (already split-Joint), household by default.
     const annualIncome = adult ? adult.attributableAnnualIncome : k.householdAnnualIncome ?? 0;
-    const annualTax = adult ? adult.attributableAnnualTax : k.householdAnnualTax ?? 0;
+    // The member's tax is their own return, the figure the Taxes screen shows and the household adds up.
+    const ownReturn = adult
+      ? k.perAssesseeTax.perAssessee.find((r) => r.memberId === adult.memberId)
+      : undefined;
+    const annualTax = adult
+      ? (ownReturn?.tax ?? adult.attributableAnnualTax)
+      : k.householdAnnualTax ?? 0;
     const annualExpenses = adult ? adult.attributableAnnualExpenses : k.annualExpensesToday;
     const annualTakeHome = annualIncome - annualTax;
     // #232: a member's surplus is their CONSERVED attributable savings (a non-earner's shortfall is

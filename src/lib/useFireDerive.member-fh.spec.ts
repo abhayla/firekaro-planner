@@ -141,3 +141,23 @@ describe("memberFinancials — same-scope FH resolver", () => {
     expect(priya.annualIncome).not.toBe(rohit.annualIncome);
   });
 });
+
+describe("memberFinancials — member tax is the member's own return", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("matches the per-person returns, which add up to the household tax", () => {
+    const h = useHouseholdStore();
+    loadSeedPersona(h, useAssumptionsStore());
+    const ui = useUiStore();
+    const fire = useFireDerive();
+    const household = fire.memberFinancials.value.annualTax;
+    const returns = fire.perAssesseeTax.value.perAssessee;
+    let sum = 0;
+    for (const r of returns) {
+      ui.setViewingMemberId(r.memberId);
+      expect(fire.memberFinancials.value.annualTax).toBeCloseTo(r.tax, 0);
+      sum += fire.memberFinancials.value.annualTax;
+    }
+    expect(Math.abs(sum - household)).toBeLessThan(returns.length + 1);
+  });
+});
