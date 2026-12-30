@@ -12,10 +12,10 @@ describe("retryWriteConflict", () => {
     expect(write).toHaveBeenCalledTimes(2);
   });
 
-  it("gives up after three conflicts", async () => {
+  it("gives up after eight conflicts", async () => {
     const write = vi.fn().mockRejectedValue(conflict());
     await expect(retryWriteConflict(write)).rejects.toThrow("write conflict");
-    expect(write).toHaveBeenCalledTimes(3);
+    expect(write).toHaveBeenCalledTimes(8);
   });
 
   it("does not retry any other error", async () => {
