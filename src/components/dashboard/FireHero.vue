@@ -394,9 +394,12 @@ const guessLine = computed(() => {
   return `Your gut said ${formatINRCompact(guess)} · the math says ${formatINRCompact(req.value.needReal)} ${verdict}.`;
 });
 
+// An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
+const withinPlan = (age: number | null) => (age != null && age <= fire.planToAge.value ? age : null);
+
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
-  const pace = req.value.paceFireAge;
+  const pace = withinPlan(req.value.paceFireAge);
   // The "do this" tile shows an amount only when there is one and it is more than today's.
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
@@ -425,7 +428,11 @@ const paceLine = computed(() => {
 const expectedPaceCopy = computed(() =>
   hh.value.isMember
     ? null
-    : expectedHeadlineCopy(req.value.paceFireAge, fire.expectedFireAge.value, fire.expectedFireAgeBasis.value),
+    : expectedHeadlineCopy(
+        withinPlan(req.value.paceFireAge),
+        withinPlan(fire.expectedFireAge.value),
+        fire.expectedFireAgeBasis.value,
+      ),
 );
 const expectedHeadlineCaveat = EXPECTED_HEADLINE_CAVEAT;
 
