@@ -35,7 +35,8 @@ export interface StressScenario {
 export const STRESS_TOLERANCE_YEARS = 5;
 
 /** The solver stops after 100 years; a result that far out means the money never gets there. */
-export const isReached = (years: number): boolean => Number.isFinite(years) && years < 100;
+export const isReached = (years: number, planYears = Number.POSITIVE_INFINITY): boolean =>
+  Number.isFinite(years) && years < 100 && years <= planYears;
 
 export const STRESS_SCENARIOS: StressScenario[] = [
   {
@@ -162,6 +163,8 @@ export interface StressRunArgs extends StressBaseline {
   expectedReturnSchedule?: ReturnSchedule;
   /** `derive().yearsToRegular`: the figure the rest of the app prints. */
   headlineYears?: number;
+  /** Years from today to the age the plan runs to. A date later than that counts as not reached. */
+  planYears?: number;
 }
 
 /**
@@ -264,7 +267,9 @@ export function runStressScenarios(args: StressRunArgs): {
   };
   const solved = baselineYearsToFire(args);
   const headline = args.headlineYears ?? solved;
-  const outOfReach = !isReached(headline);
+  // A date after the age the plan runs to is no date at all.
+  const planYears = args.planYears;
+  const outOfReach = !isReached(headline, planYears);
   const gap = headline - solved;
   const close = !outOfReach && isReached(solved) && gap >= -MAX_ROUNDING_GAP_YEARS ? gap : 0;
   const baselineYears = outOfReach ? headline : solved + close;
@@ -284,7 +289,7 @@ export function runStressScenarios(args: StressRunArgs): {
       yearsToFire: years,
       fireNumber: target,
       delta,
-      passed: isReached(years) && delta <= STRESS_TOLERANCE_YEARS,
+      passed: isReached(years, planYears) && delta <= STRESS_TOLERANCE_YEARS,
     };
   });
 

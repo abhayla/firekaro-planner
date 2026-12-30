@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isReached } from "@/lib/stress-test";
 import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
  * FireHero — the Option-D verdict hero (design SSOT:
@@ -65,9 +66,14 @@ const otherProperty = computed(() =>
 const hh = computed(() => fire.heroHeadline.value);
 
 // Household view only: a member's own plan does not stop another salary.
-const salaryStops = computed(() => (hh.value.isMember ? [] : fire.salaryStops.value));
+// Nothing to say once the money is already enough.
+const salaryStops = computed(() =>
+  hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
+);
 
-const planReaches = computed(() => Number.isFinite(fire.yearsToRegular.value));
+const planReaches = computed(() =>
+  isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
+);
 
 const finiteYears = computed(() => Number.isFinite(hh.value.yearsToFire));
 // "Achieved" is a household-plan verdict — under a member lens the headline renders the
@@ -497,10 +503,18 @@ function yearsLabel(years: number): string {
         class="fire-hero__frame-note"
         data-testid="fire-hero-salary-stop"
       >
-        <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
-        }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
-        they will work longer,
-        <RouterLink to="/profile">change their retirement age</RouterLink>.
+        <template v-if="stop.chosenAge !== undefined">
+          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted until age {{ stop.stopAge }}, though
+          their <RouterLink to="/profile">retirement age</RouterLink> is {{ stop.chosenAge }}. If they really
+          stop at {{ stop.chosenAge }}, <template v-if="planReaches">this FIRE date is hopeful and the real one
+          would be later</template><template v-else>you are further from FIRE than this shows</template>.
+        </template>
+        <template v-else>
+          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
+          }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
+          they will work longer,
+          <RouterLink to="/profile">change their retirement age</RouterLink>.
+        </template>
       </p>
       <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
         The ages for the whole household are <b>{{ agesOwner }}'s</b>.
