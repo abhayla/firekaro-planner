@@ -116,7 +116,7 @@ export const TOUR_STEPS: Partial<Record<SeedName, TourStepDef[]>> = {
       target: ".fire-milestones-card",
       title: "Coast + Barista FIRE",
       copy:
-        "Two intermediate milestones: Coast FIRE = stop saving and the corpus alone grows to FIRE by retirement. Barista FIRE = part-time work covers half of expenses, corpus covers the rest. Both are 'middle paths' for sandwich-gen.",
+        "Two intermediate milestones: Coast FIRE = stop saving and the corpus alone grows to FIRE by retirement. Barista FIRE = work part-time on about half the income, savings fill any shortfall and still grow to full FIRE. Both are 'middle paths' for sandwich-gen.",
       placement: "bottom",
     },
     {

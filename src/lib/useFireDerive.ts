@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { useUiStore } from "@/stores/ui";
+import { useUiStore, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
 import { derive } from "@/lib/derive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import {
@@ -396,7 +396,28 @@ export function useFireDerive() {
     }),
   );
 
+  /**
+   * The same solve at the age today's pace reaches (issue 268): the hero offers that age as the next
+   * step only if it really is reachable once re-solved there (SWR and bridge move with the age).
+   */
+  const reachableTargetAge = computed<number | null>(() => {
+    const pace = requiredContribution.value.paceFireAge;
+    if (pace == null || pace <= activePlan.value.targetAge || pace > SHARED_TARGET_AGE_MAX) return null;
+    if (ui.whatIfLevers.length > 0) return null;
+    const at = requiredMonthlyContributionFor({
+      snapshot: activePlan.value.snapshot,
+      assumptions: activePlan.value.assumptions,
+      lens: solverLens.value,
+      targetAge: pace,
+      extraContributionSegments: activePlan.value.extraSegments,
+      currentYear: new Date().getFullYear(),
+    });
+    const ok = Number.isFinite(at.requiredMonthlyReal) && at.paceFireAge != null && at.paceFireAge <= pace;
+    return ok ? pace : null;
+  });
+
   return {
+    reachableTargetAge,
     // T-377 (QN-2) — the gap hero's solver + the shared slider age.
     heroTargetAge,
     sliderTargetAge,

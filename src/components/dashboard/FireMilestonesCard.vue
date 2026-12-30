@@ -17,7 +17,10 @@ import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useFeaturesStore } from "@/stores/features";
-import { calculateCoastFire, calculateBaristaFire } from "@/lib/coast-fire";
+import { calculateCoastFire, baristaNeed } from "@/lib/coast-fire";
+import { incomeIfYouStopToday } from "@/lib/income-today";
+import { todayIsoLocal } from "@/lib/as-of-date";
+import { getCurrentFinancialYear } from "@/lib/expense-history";
 import { formatINRCompact } from "@/lib/formatters";
 import { coastFireBlurb, baristaFireBlurb } from "@/lib/fire-milestone-copy";
 import CoastTrajectoryChart from "@/components/charts/CoastTrajectoryChart.vue";
@@ -108,19 +111,43 @@ const baristaIncome = computed(() => {
   // Assume half of current household income as barista income — a useful
   // illustrative default. The user can override on /preferences §Variants
   // once the editable barista field lands.
-  return fire.annualIncome.value.total * 0.5;
+  // Work income only: rent and interest carry on anyway, and the savings already earn their own.
+  return (fire.annualIncome.value.salaryIncome + fire.annualIncome.value.businessShare) * 0.5;
 });
 
 const barista = computed(() => {
-  const corpus = calculateBaristaFire({
+  // F10: health premiums start when the full-time job ends, part-time work or not.
+  const reserve = fire.healthPremiumReserve.value;
+  const need = baristaNeed({
     annualExpenses: fire.annualExpensesToday.value,
     baristaIncome: baristaIncome.value,
     swr: fire.effectiveSWR.value,
-    taxProfile: fire.taxProfile.value,
+    // The NPS pension is not paid while still working part-time, so it covers no draw.
+    taxProfile: { ...fire.taxProfile.value, pensionAnnual: 0 },
+    coastCorpus: calculateCoastFire({
+      fireNumber: Math.max(0, fire.fireNumber.value - reserve),
+      yearsToRetirement: yearsToRetirement.value,
+      realReturn: realReturn.value,
+      targetDriftRate: fire.effectiveTargetDriftRate.value,
+    }).coastCorpus,
+    yearsToRetirement: yearsToRetirement.value,
+    realReturn: realReturn.value,
+    expenseDrift: fire.realTargetDriftRate.value,
   });
-  // F10: health premiums start when the full-time job ends, part-time work or not.
-  const baristaCorpus = corpus.baristaCorpus + fire.healthPremiumReserve.value;
-  return { baristaCorpus, hasReachedBarista: (held: number) => held >= baristaCorpus };
+  const baristaCorpus = need.corpus + reserve;
+  // The shortfall comes from money that can be reached now, after loans, planned goals and an
+  // emergency fund, the same money "If you stopped working today" draws on (not PF or property).
+  const reachable = incomeIfYouStopToday(household.data, assumptions.values, {
+    today: todayIsoLocal(),
+    year: new Date().getFullYear(),
+    fy: getCurrentFinancialYear(),
+  }).basis.money;
+  return {
+    baristaCorpus,
+    drawsPresentValue: need.drawsPresentValue,
+    reachableShort: reachable < need.drawsPresentValue,
+    hasReachedBarista: (held: number) => held >= baristaCorpus && reachable >= need.drawsPresentValue,
+  };
 });
 
 const currentCorpus = computed(() => fire.totalCorpus.value);
@@ -152,7 +179,8 @@ const coastProgress = computed(() => {
 const baristaProgress = computed(() => {
   if (!hasFireTarget.value) return 0;
   if (barista.value.baristaCorpus <= 0) return 100;
-  return Math.min(100, (currentCorpus.value / barista.value.baristaCorpus) * 100);
+  const percent = Math.min(100, (currentCorpus.value / barista.value.baristaCorpus) * 100);
+  return barista.value.hasReachedBarista(currentCorpus.value) ? percent : Math.min(99, percent);
 });
 </script>
 
@@ -171,7 +199,8 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}
+          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. Amounts are
+          in today's money; each age is when you would reach that target, which rises with your costs.
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->
@@ -259,7 +288,11 @@ const baristaProgress = computed(() => {
           </v-chip>
         </div>
         <div class="text-body-2 text-medium-emphasis">
-          {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus)) }}
+          {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus), formatINRCompact(baristaIncome), barista.reachableShort) }}
+        </div>
+        <div v-if="hasFireTarget && barista.reachableShort" class="text-body-2 text-warning mt-1">
+          You would draw about {{ formatINRCompact(barista.drawsPresentValue) }} before retiring, more than the
+          money you can reach today after loans, goals, health premiums and an emergency fund.
         </div>
         <v-progress-linear
           :model-value="baristaProgress"

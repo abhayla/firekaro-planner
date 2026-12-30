@@ -116,7 +116,7 @@ function effectLabel(
     // Out of reach with and without this move — "less to find" is undefined, but the corpus
     // gap still moves; show that so the user can still tell a big move from a small one.
     return e.gapClosed > 0
-      ? { big: `−${formatINRCompact(e.gapClosed)}`, small: "of the gap · still out of reach alone", tone: "mut" }
+      ? { big: `closes ${formatINRCompact(e.gapClosed)}`, small: "of the gap · still out of reach alone", tone: "mut" }
       : { big: "still out of reach", small: "on its own", tone: "mut" };
   }
   if (e.lessToFind <= 0) return { big: "no change", small: "on its own", tone: "mut" };

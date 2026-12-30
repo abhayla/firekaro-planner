@@ -253,3 +253,32 @@ export function coastTrajectory(args: {
   }
   return points;
 }
+
+export interface BaristaNeedInput extends Omit<BaristaFireInput, "annualExpenses"> {
+  annualExpenses: number;
+  /** The Coast corpus for the target WITHOUT the health reserve. */
+  coastCorpus: number;
+  yearsToRetirement: number;
+  realReturn: number;
+  /** The rate at which spending outgrows general inflation. */
+  expenseDrift: number;
+}
+
+/**
+ * Money needed today to work part-time until retirement AND still retire (issue 267). Part-time
+ * income covering today's spending is not enough: nothing more is being saved, so the Coast amount
+ * must be there too, plus whatever is drawn to fill each year's shortfall. The draws are never
+ * discounted at more than 0% real: a higher rate would assume good markets while drawing.
+ */
+export function baristaNeed(input: BaristaNeedInput): { corpus: number; drawsPresentValue: number } {
+  const drift = Number.isFinite(input.expenseDrift) ? input.expenseDrift : 0;
+  const discount = Math.min(0, input.realReturn);
+  let drawsPresentValue = 0;
+  for (let year = 0; year < input.yearsToRetirement; year++) {
+    const spending = input.annualExpenses * Math.pow(1 + drift, year);
+    const forYear = calculateBaristaFire({ ...input, annualExpenses: spending }).baristaCorpus;
+    drawsPresentValue += (forYear * input.swr) / Math.pow(1 + discount, year);
+  }
+  const perpetual = calculateBaristaFire(input).baristaCorpus;
+  return { corpus: Math.max(perpetual, input.coastCorpus + drawsPresentValue), drawsPresentValue };
+}
