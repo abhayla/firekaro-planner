@@ -85,6 +85,7 @@ const nudges = computed(() => {
     lifestyleInflation,
     goalPostShift,
     monthlySurplus: Math.round((wholeHousehold.annualSavings || 0) / 12),
+    anchorAge: wholeHousehold.anchorAge,
   });
   void assumptions.values;
   return all
@@ -129,6 +130,7 @@ const stressSummary = computed(() =>
     targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
     contributionSchedule: fire.nominalContributionSchedule.value,
     expectedReturnSchedule: fire.expectedReturnSchedule.value,
+    headlineYears: fire.yearsToRegular.value,
   }).summary,
 );
 

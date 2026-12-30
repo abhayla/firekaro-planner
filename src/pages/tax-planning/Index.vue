@@ -32,6 +32,7 @@ import {
   attributedNonEarnersForView,
   householdTaxUnderRegime,
 } from "@/lib/household-tax-regime";
+import { ownedRowShare } from "@/lib/member-row-share";
 import { buildDonutSegments } from "@/lib/donut";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import StatDashboard, { type KpiTile } from "@/components/income-layout/StatDashboard.vue";
@@ -100,6 +101,11 @@ const OTHER_INCOME_VIS: Record<string, { icon: string; color: string }> = {
   Dividend: { icon: "mdi-chart-line", color: "info" },
   Interest: { icon: "mdi-bank-outline", color: "info" },
 };
+// Under a member view a Joint line counts only for that member's share, as the tax return counts it.
+const viewShare = (ownerId: string): number =>
+  lensActive.value
+    ? ownedRowShare(household.data, ui.viewingMemberId!, assumptions.values.householdSplitPercent ?? 50, ownerId)
+    : 1;
 const incomeRows = computed<IncomeRow[]>(() => {
   const rows: IncomeRow[] = [];
   // gh #86 — member-scoped income when a lens is active (same-scope with the deductions below).
@@ -116,7 +122,7 @@ const incomeRows = computed<IncomeRow[]>(() => {
   }
   for (const b of fire.lensedBusinesses.value) {
     const annual = toAnnual({ amount: b.annualProfit, period: b.frequency });
-    const share = annual * (b.sharePercent / 100);
+    const share = annual * (b.sharePercent / 100) * viewShare(b.ownerId);
     const exemptKinds: string[] = ["LLP", "Partnership", "HUF"];
     rows.push({
       label: `Business — ${b.name} (${b.legalKind})`,
@@ -131,7 +137,7 @@ const incomeRows = computed<IncomeRow[]>(() => {
     const vis = OTHER_INCOME_VIS[o.type] ?? { icon: "mdi-cash", color: "info" };
     rows.push({
       label: `${o.type} — ${o.label || (o.sourceEntityId ? household.data.businesses.find((b) => b.id === o.sourceEntityId)?.name : "Direct")}`,
-      amount: annual,
+      amount: annual * viewShare(o.ownerId),
       isTaxable: !o.isTaxExempt,
       icon: vis.icon,
       color: vis.color,
@@ -280,7 +286,8 @@ const monthlyTakeHome = computed(() => {
   const annualNonPfInvesting = scopedHousehold.value.investments
     .filter((i) => i.type !== "EPF_VPF")
     .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
-  const annualGrossPostTax = totalTaxable.value - activeResult.value.totalTax;
+  const annualCash = totalTaxable.value + totalExempt.value;
+  const annualGrossPostTax = annualCash - activeResult.value.totalTax;
   // gh #218 — the CASH figure: gross minus the PF the household's EPF_VPF rows already carry,
   // income tax and professional tax, from the ONE shared helper the dashboard headline and the
   // per-earner cards use.
@@ -289,13 +296,13 @@ const monthlyTakeHome = computed(() => {
     (m) => (m.salary?.annualCTC ?? 0) > 0,
   ).length;
   const annualTake = netCashSalary({
-    annualCTC: totalTaxable.value,
+    annualCTC: annualCash,
     annualPf,
     annualTax: activeResult.value.totalTax,
     professionalTax: earnerCount * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
   }).annual;
   return {
-    annualGross: totalTaxable.value,
+    annualGross: annualCash,
     annualTax: activeResult.value.totalTax,
     annualGrossPostTax,
     annualNonPfInvesting,
@@ -327,6 +334,40 @@ const monthlyTakeHome = computed(() => {
  * file on; it used to be salary CTC alone, so the card sum could never equal the household total
  * for a household with business or rental income. `Σ row.tax === kernel annualTax` is spec-locked.
  */
+/**
+ * The cash from business and other income that reaches one person: their own lines and their share
+ * of Joint ones. A line nobody with a card owns (a child's, say) follows whoever is taxed on it.
+ */
+function otherCashFor(memberId: string): number {
+  const split = assumptions.values.householdSplitPercent ?? 50;
+  const assessees = assesseesForView(perAssessee.value, mode.value);
+  const lines = [
+    ...fire.lensedBusinesses.value.map((b) => ({
+        key: `biz:${b.id}`,
+        ownerId: b.ownerId,
+        amount: toAnnual({ amount: b.annualProfit, period: b.frequency }) * (b.sharePercent / 100),
+      })),
+    // Exempt income is still cash in hand.
+    ...fire.lensedOtherIncome.value.map((o) => ({
+        key: `inc:${o.id}`,
+        ownerId: o.ownerId,
+        amount: toAnnual({ amount: o.amount, period: o.frequency }),
+      })),
+  ];
+  return lines.reduce((sum, line) => {
+    const owned = (id: string) => ownedRowShare(household.data, id, split, line.ownerId);
+    const claimed = assessees.reduce((s, a) => s + owned(a.memberId), 0);
+    // `claimed` is below 1 when a co-owner has no card (their half is taxed, and banked, here),
+    // and under a member view it is that member's share, so dividing by it must not apply twice.
+    if (claimed > 0) return sum + (line.amount * viewShare(line.ownerId) * owned(memberId)) / claimed;
+    const taxedOn = assessees.reduce((s, a) => s + Math.abs(a.incomeRows[line.key] ?? 0), 0);
+    const mine = assessees.find((a) => a.memberId === memberId)?.incomeRows[line.key] ?? 0;
+    if (taxedOn > 0) return sum + (line.amount * Math.abs(mine)) / taxedOn;
+    // Exempt money owned by someone without a card is taxed on nobody: share it between the cards.
+    return sum + line.amount / Math.max(1, assessees.length);
+  }, 0);
+}
+
 const perEarner = computed(() =>
   // #87 round 1 — every adult who FILES gets a card (an adult with only rent/interest income files
   // too), so the card sum equals the headline; earners keep their card even at ₹0.
@@ -372,7 +413,7 @@ const perEarner = computed(() =>
       rec: assessee.regime,
       effRate: assessee.grossIncome > 0 ? (tax / assessee.grossIncome) * 100 : 0,
       takeHome: netCashSalary({
-        annualCTC: ctc,
+        annualCTC: ctc + otherCashFor(m.id),
         annualPf: pf,
         annualTax: tax,
         professionalTax: ctc > 0 ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,
@@ -429,7 +470,7 @@ const donutSegments = computed(() =>
       { key: "take", value: monthlyTakeHome.value.annualTake, color: "success" },
       { key: "tax", value: activeResult.value.totalTax, color: "error" },
     ],
-    totalTaxable.value,
+    monthlyTakeHome.value.annualGross,
   ),
 );
 // The same take-home as the tile beside it (net of PF and professional tax), as a share of gross.

@@ -149,13 +149,13 @@ export function whatIf(input: WhatIfInput) {
   const extraSpend = moved(changes.annualExpenses, baseline.annualExpenses);
   const spent = extraSpend ? withSpending(household, extraSpend) : household;
   const saving = changes.monthlyContribution;
-  const solve = (h: Household, blendedReturnPinned?: number) => {
-    const plan = derive(h, next, lens, { currentYear, blendedReturnPinned });
+  const solve = (h: Household, blendedReturnPinned?: number, taxedAs?: Investment[]) => {
+    const plan = derive(h, next, lens, { currentYear, blendedReturnPinned, taxedAs });
     if (saving === undefined || saving < 0) return plan;
     const by = saving - plan.monthlyContribution;
     return by === 0
       ? plan
-      : derive(h, next, lens, { currentYear, blendedReturnPinned, monthlySavingShiftReal: by });
+      : derive(h, next, lens, { currentYear, blendedReturnPinned, taxedAs, monthlySavingShiftReal: by });
   };
 
   const lump = changes.lumpSum ?? 0;
@@ -164,7 +164,12 @@ export function whatIf(input: WhatIfInput) {
   const rate = solve(spent).blendedReturn;
   if (lump > 0) {
     const investments = withMoneyReceived(household.investments, lump);
-    return { ...solve({ ...spent, investments }, rate), unpaidBill: 0 };
+    // With no savings yet there is no tax mix to copy, so the planner's cautious one stays.
+    const nothingSaved = !household.investments.some(
+      (i) => i.value > 0 && !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+    );
+    const taxedAs = nothingSaved ? household.investments : undefined;
+    return { ...solve({ ...spent, investments }, rate, taxedAs), unpaidBill: 0 };
   }
   const paid = withMoneyPaidOut(household.investments, -lump);
   const afterBill = solve({ ...spent, investments: paid.investments }, rate);

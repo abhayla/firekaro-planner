@@ -76,6 +76,7 @@ export function useLifecycleDigest() {
       goalPostShift: detectGoalPostShift(),
       // Default lens is whole-household (#22), so fire.annualSavings is the household surplus.
       monthlySurplus: Math.round(fire.annualSavings.value / 12),
+      anchorAge: fire.anchorAge.value,
     }).map((n) => n.id);
   });
 

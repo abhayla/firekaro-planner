@@ -182,3 +182,28 @@ describe("the saving a scenario eats into is what is left after tax", () => {
     expect(delta(300_000)).toBeGreaterThan(delta(0));
   });
 });
+
+describe("the stress page never shows an earlier date than the planner", () => {
+  const args = {
+    annualExpenses: 1_200_000,
+    swr: 0.035,
+    expectedReturn: 0.1,
+    totalCorpus: 5_000_000,
+    annualIncomeTotal: 3_000_000,
+    annualTaxTotal: 400_000,
+  };
+  const own = runStressScenarios(args).baselineYears;
+
+  it("carries a later planner date onto the baseline and every scenario", () => {
+    const moved = runStressScenarios({ ...args, headlineYears: own + 3 });
+    const plain = runStressScenarios(args);
+    expect(moved.baselineYears).toBeCloseTo(own + 3);
+    moved.results.forEach((r, i) => expect(r.yearsToFire).toBeCloseTo(plain.results[i].yearsToFire + 3));
+  });
+
+  it("reaches nothing under stress when the planner says out of reach", () => {
+    const run = runStressScenarios({ ...args, headlineYears: Infinity });
+    expect(run.baselineYears).toBe(Infinity);
+    expect(run.summary.passed).toBe(0);
+  });
+});

@@ -160,7 +160,16 @@ export interface StressRunArgs extends StressBaseline {
   contributionSchedule?: ContributionSchedule;
   /** `derive().expectedReturnSchedule` — NOMINAL, glide-tapered. */
   expectedReturnSchedule?: ReturnSchedule;
+  /** `derive().yearsToRegular`: the figure the rest of the app prints. */
+  headlineYears?: number;
 }
+
+/**
+ * This module rebuilds the target from one growth rate, so it can differ from the planner's own
+ * figure. A LATER planner date (say the bridge moved it) is always carried onto every row; an
+ * earlier one only when the difference is this small.
+ */
+const MAX_ROUNDING_GAP_YEARS = 0.25;
 
 /** The corpus for a scenario's spending and rate, with the withdrawal tax when a profile is given. */
 function standaloneTarget(args: StressRunArgs, b: StressBaseline): number {
@@ -217,16 +226,19 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
       : (yearIndex: number) =>
           (typeof baseReturns === "function" ? baseReturns(yearIndex) : baseReturns) + returnDelta;
 
-  // The kernel's inflow already carries CPI + the step-up. A scenario that lifts expenses eats
-  // into the savings residual, so scale the schedule by the residual's own shift.
-  const baseMonthlyReal = Math.max(0, (takeHome - args.annualExpenses) / 12);
-  const inflowScale = baseMonthlyReal > 0 ? monthlyReal / baseMonthlyReal : 0;
+  // A scenario that lifts spending takes the extra out of each year's saving. Scaling the schedule
+  // by today's ratio instead kept saving money in years a stopped salary had left nothing over.
+  const extraMonthly = (shifted.annualExpenses - args.annualExpenses) / 12;
   const baseInflow = args.contributionSchedule as ContributionSchedule;
   const inflow: ContributionSchedule =
-    inflowScale <= 0
-      ? 0
+    extraMonthly === 0
+      ? baseInflow
       : (yearIndex: number) =>
-          (typeof baseInflow === "function" ? baseInflow(yearIndex) : baseInflow) * inflowScale;
+          Math.max(
+            0,
+            (typeof baseInflow === "function" ? baseInflow(yearIndex) : baseInflow) -
+              extraMonthly * Math.pow(1 + growth, yearIndex),
+          );
 
   return calculateYearsToTarget(args.totalCorpus, target, inflow, returns);
 }
@@ -241,6 +253,7 @@ export function baselineYearsToFire(args: StressRunArgs): number {
 }
 
 export function runStressScenarios(args: StressRunArgs): {
+  baselineYears: number;
   results: StressResult[];
   summary: StressSummary;
 } {
@@ -249,11 +262,18 @@ export function runStressScenarios(args: StressRunArgs): {
     swr: args.swr,
     expectedReturn: args.expectedReturn,
   };
-  const baselineYears = baselineYearsToFire(args);
+  const solved = baselineYearsToFire(args);
+  const headline = args.headlineYears ?? solved;
+  const outOfReach = !isReached(headline);
+  const gap = headline - solved;
+  const close = !outOfReach && isReached(solved) && gap >= -MAX_ROUNDING_GAP_YEARS ? gap : 0;
+  const baselineYears = outOfReach ? headline : solved + close;
 
   const results: StressResult[] = STRESS_SCENARIOS.map((s) => {
     const shifted = s.apply(base);
-    const years = yearsToFireFor(args, shifted);
+    const raw = yearsToFireFor(args, shifted);
+    // A plan the app calls out of reach cannot be reached under stress either.
+    const years = outOfReach ? headline : isReached(raw) ? Math.max(0, raw + close) : raw;
     const target =
       args.fireNumberToday != null && Number.isFinite(args.fireNumberToday)
         ? (args.fireNumberToday as number) * targetScale(args, shifted)
@@ -270,6 +290,7 @@ export function runStressScenarios(args: StressRunArgs): {
 
   const passed = results.filter((r) => r.passed).length;
   return {
+    baselineYears,
     results,
     summary: { passed, failed: results.length - passed, total: results.length },
   };
