@@ -183,6 +183,9 @@ export function memberToRow(m: Member, userId: string) {
 
 // ---------- Read ----------
 
+// Without an order Postgres moves an updated row, which changed who counted as the main earner.
+const SAVED_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+
 export async function readHousehold(
   prisma: PrismaClient,
   userId: string,
@@ -192,15 +195,15 @@ export async function readHousehold(
 
   const [members, businesses, otherIncome, investments, liabilities, insurance, recurring, planned, estate] =
     await Promise.all([
-      prisma.member.findMany({ where: { userId } }),
-      prisma.business.findMany({ where: { userId } }),
-      prisma.otherIncomeLine.findMany({ where: { userId } }),
-      prisma.investment.findMany({ where: { userId } }),
-      prisma.liability.findMany({ where: { userId }, include: { coBorrowers: true } }),
-      prisma.insurancePolicy.findMany({ where: { userId } }),
-      prisma.recurringExpenseLine.findMany({ where: { userId } }),
-      prisma.plannedFutureLine.findMany({ where: { userId } }),
-      prisma.estateChecklistItem.findMany({ where: { userId } }),
+      prisma.member.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.business.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.otherIncomeLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.investment.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.liability.findMany({ where: { userId }, include: { coBorrowers: { orderBy: SAVED_ORDER } }, orderBy: SAVED_ORDER }),
+      prisma.insurancePolicy.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.recurringExpenseLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.plannedFutureLine.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
+      prisma.estateChecklistItem.findMany({ where: { userId }, orderBy: SAVED_ORDER }),
     ]);
 
   return {
@@ -310,6 +313,17 @@ export async function readHousehold(
   };
 }
 
+// ---------- Revision ----------
+
+/** Names the saved copy a client is editing; "none" when nothing is saved yet. */
+export async function householdRevision(prisma: PrismaClient, userId: string): Promise<string> {
+  const row = await prisma.householdConfig.findUnique({ where: { userId }, select: { updatedAt: true } });
+  return row ? row.updatedAt.toISOString() : "none";
+}
+
+/** The saved household moved on since the client loaded it. */
+export class HouseholdConflictError extends Error {}
+
 // ---------- Apply ----------
 
 function configData(config: HouseholdConfigScalars) {
@@ -331,21 +345,43 @@ function configData(config: HouseholdConfigScalars) {
 
 /**
  * Apply a plan to Postgres in one transaction. Returns the household_config
- * updatedAt so the client can store an ETag (P2). LAST-WRITE-WINS for Phase 1.
+ * updatedAt, which is the household's revision. With `expectedRevision` the write happens only if
+ * the household is still at that revision; without it (an older client) the last write wins.
  */
 export async function applyHouseholdPlan(
   prisma: PrismaClient,
   userId: string,
   plan: HouseholdDiffPlan,
+  expectedRevision?: string,
 ): Promise<Date> {
   return prisma.$transaction(async (tx: Tx) => {
     // --- config singleton ---
     const cfg = configData(plan.config);
-    const saved = await tx.householdConfig.upsert({
-      where: { userId },
-      create: { userId, ...cfg },
-      update: cfg,
-    });
+    // The conditional write comes first: it locks the row, so two saves cannot both pass.
+    let saved: { updatedAt: Date };
+    if (expectedRevision === undefined) {
+      saved = await tx.householdConfig.upsert({
+        where: { userId },
+        create: { userId, ...cfg },
+        update: cfg,
+      });
+    } else if (expectedRevision === "none") {
+      if (await tx.householdConfig.findUnique({ where: { userId } })) throw new HouseholdConflictError();
+      saved = await tx.householdConfig.create({ data: { userId, ...cfg } }).catch((err: unknown) => {
+        // Two first saves at once: the second one lost.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          throw new HouseholdConflictError();
+        }
+        throw err;
+      });
+    } else {
+      const { count } = await tx.householdConfig.updateMany({
+        where: { userId, updatedAt: new Date(expectedRevision) },
+        data: cfg,
+      });
+      if (count !== 1) throw new HouseholdConflictError();
+      saved = await tx.householdConfig.findUniqueOrThrow({ where: { userId } });
+    }
 
     // --- members ---
     for (const m of plan.members.inserts) {

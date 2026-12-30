@@ -432,9 +432,11 @@ const donutSegments = computed(() =>
     totalTaxable.value,
   ),
 );
-const takeHomePctLabel = computed(() =>
-  formatPercent(Math.max(0, 100 - activeResult.value.effectiveRate), 0),
-);
+// The same take-home as the tile beside it (net of PF and professional tax), as a share of gross.
+const takeHomePctLabel = computed(() => {
+  const { annualTake, annualGross } = monthlyTakeHome.value;
+  return formatPercent(annualGross > 0 ? Math.max(0, (annualTake / annualGross) * 100) : 0, 0);
+});
 
 const regimeBars = computed<RankedBar[]>(() => {
   const oldTax = oldResult.value.totalTax;
@@ -556,7 +558,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
           hide-details
           prepend-inner-icon="mdi-calendar"
           label="Tax year"
-          style="min-width: 130px; max-width: 140px"
+          style="min-width: 170px; max-width: 180px"
         />
       </template>
     </LeafPageHeader>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lifeCoverAdequacy, healthCoverAdequacy, allocationByAge, educationAdequacy } from "./adequacy";
+import { lifeCoverAdequacy, householdLifeCover, healthCoverAdequacy, allocationByAge, educationAdequacy } from "./adequacy";
 
 describe("lifeCoverAdequacy", () => {
   it("returns advisory for non-earner (zero income)", () => {
@@ -170,5 +170,26 @@ describe("requiredSIP compounding (ADR-0006 Phase 1b) — the true monthly equiv
     const eff = Math.pow(1.11, 1 / 12) - 1;
     const exact = r.rows[0].futureValue / ((Math.pow(1 + eff, months) - 1) / eff);
     expect(r.rows[0].requiredMonthlySIP).toBe(Math.round(exact));
+  });
+});
+
+describe("householdLifeCover", () => {
+  const members = [
+    { id: "a", salary: { annualCTC: 2_000_000 } },
+    { id: "b", salary: { annualCTC: 1_000_000 } },
+    { id: "c" },
+  ];
+
+  it("does not let one earner's surplus cover another's gap", () => {
+    const r = householdLifeCover(members, [{ type: "Life", insuredPersonId: "a", sumAssured: 100_000_000 }]);
+    expect(r).toEqual({ target: 30_000_000, covered: 20_000_000, adequate: false });
+  });
+
+  it("is adequate when each earner has ten times their own pay", () => {
+    const r = householdLifeCover(members, [
+      { type: "Life", insuredPersonId: "a", sumAssured: 20_000_000 },
+      { type: "Life", insuredPersonId: "b", sumAssured: 10_000_000 },
+    ]);
+    expect(r.adequate).toBe(true);
   });
 });

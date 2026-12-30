@@ -44,8 +44,8 @@ watch(
   >
     <template #inputs>
       <v-row dense class="mb-3">
-        <v-col cols="6"><NumberField v-model="retireAge" label="Age you retire" testid="q-age" /></v-col>
-        <v-col cols="6">
+        <v-col cols="12" sm="6"><NumberField v-model="retireAge" label="Age you retire" testid="q-age" /></v-col>
+        <v-col cols="12" sm="6">
           <NumberField v-model="planToAge" label="Money must last to age" testid="q-plan-to" />
         </v-col>
       </v-row>

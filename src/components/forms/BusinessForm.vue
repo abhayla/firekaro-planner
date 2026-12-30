@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { formatINRCompact } from "@/lib/formatters";
@@ -187,7 +188,7 @@ function saveEdit() {
             <v-btn icon variant="text" size="x-small" aria-label="Edit" @click="startEdit(biz)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
-            <v-btn icon variant="text" size="x-small" aria-label="Delete" @click="household.removeBusiness(biz.id)">
+            <v-btn icon variant="text" size="x-small" aria-label="Delete" @click="confirmDelete('this business', () => household.removeBusiness(biz.id))">
               <v-icon icon="mdi-delete" />
             </v-btn>
           </template>
@@ -209,7 +210,7 @@ function saveEdit() {
             <v-btn icon variant="text" size="x-small" aria-label="Edit" @click="startEdit(biz)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
-            <v-btn icon variant="text" size="x-small" aria-label="Delete" @click="household.removeBusiness(biz.id)">
+            <v-btn icon variant="text" size="x-small" aria-label="Delete" @click="confirmDelete('this business', () => household.removeBusiness(biz.id))">
               <v-icon icon="mdi-delete" />
             </v-btn>
           </template>

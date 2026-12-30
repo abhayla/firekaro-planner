@@ -321,3 +321,181 @@ describe("ServerAdapter — write-behind cache (mocked fetch, no DB/network)", (
     expect(puts()).toBeGreaterThan(afterDirectBurst);
   });
 });
+
+describe("ServerAdapter — a save from an out-of-date copy is refused, not overwritten", () => {
+  const got = (revision: string) =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": revision }), json: async () => ({ data: null }) }) as unknown as Response;
+  const saved = (updatedAt: string) => okJson({ updatedAt });
+  const sent = (calls: unknown[][]) =>
+    calls
+      .filter((c) => (c[1] as RequestInit).method === "PUT")
+      .map((c) => ((c[1] as RequestInit).headers as Record<string, string>)["x-expected-revision"]);
+
+  it("sends the loaded revision, then the one each save returns, one save at a time", async () => {
+    let n = 0;
+    const fetchImpl = vi.fn(async (_u: unknown, init?: RequestInit) =>
+      init?.method === "PUT" ? saved(`r${++n}`) : got("r0"),
+    );
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await Promise.all([a.flush("household"), a.flush("household")]);
+    expect(sent(fetchImpl.mock.calls)).toEqual(["r0", "r1"]);
+  });
+
+  it("stops saving the household after a 409 and reports the conflict", async () => {
+    const fetchImpl = vi.fn(async (_u: unknown, init?: RequestInit) =>
+      init?.method === "PUT" ? httpError(409) : got("r0"),
+    );
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await a.flushAllPending();
+    a.set("household", { v: 2 });
+    await a.flushAllPending();
+    expect(sent(fetchImpl.mock.calls)).toEqual(["r0"]);
+    expect(statuses.at(-1)).toBe("conflict");
+    expect(a.hasUnsaved()).toBe(true);
+  });
+
+  it("says saved only after the server has answered", async () => {
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: (async () => okJson(null)) as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    a.set("household", { v: 1 });
+    expect(statuses.at(-1)).toBe("saving");
+    await a.flushAllPending();
+    expect(statuses.at(-1)).toBe("saved");
+  });
+});
+
+describe("ServerAdapter — save edge cases", () => {
+  const got = () =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": "r0" }), json: async () => ({ data: null }) }) as unknown as Response;
+  const rev = (init?: RequestInit) =>
+    (init?.headers as Record<string, string>)?.["x-expected-revision"];
+
+  it("recovers when a save was stored but its answer was lost, then a newer edit was made", async () => {
+    // The server: stores the first body, loses the answer; after that it checks the revision.
+    let stored = "";
+    let revision = "r0";
+    let lose = true;
+    const fetchImpl = async (_u: unknown, init?: RequestInit) => {
+      if (init?.method !== "PUT") return got();
+      const body = init.body as string;
+      if (body === stored) return okJson({ updatedAt: revision });
+      if (rev(init) !== revision) return httpError(409);
+      stored = body;
+      revision = `${revision}+`;
+      if (lose) {
+        lose = false;
+        a.set("household", { v: 2 });
+        throw new Error("network");
+      }
+      return okJson({ updatedAt: revision });
+    };
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u1", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    await a.flushAllPending();
+    await a.flushAllPending();
+    expect(stored).toBe(JSON.stringify({ v: 2 }));
+    expect(statuses).not.toContain("conflict");
+  });
+
+  it("a reset while a save is on its way does not leave a false conflict", async () => {
+    let answer: (r: Response) => void = () => {};
+    const sentRevisions: string[] = [];
+    let first = true;
+    const fetchImpl = (_u: unknown, init?: RequestInit) => {
+      if (init?.method === "DELETE") return Promise.resolve(okJson(null));
+      if (init?.method !== "PUT") return Promise.resolve(got());
+      sentRevisions.push(rev(init));
+      if (!first) return Promise.resolve(okJson({ updatedAt: "r2" }));
+      first = false;
+      return new Promise<Response>((r) => (answer = r));
+    };
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    await a.hydrateAll();
+    a.set("household", { v: 1 });
+    const inFlight = a.flush("household");
+    a.clearForCurrentUser();
+    a.set("household", { v: 2 });
+    answer(okJson({ updatedAt: "r1" }));
+    await inFlight;
+    await a.flushAllPending();
+    expect(sentRevisions).toEqual(["r0", "none"]);
+  });
+
+  it("warns on leaving only for the user's own data, and not after they chose to leave", async () => {
+    const a = new ServerAdapter("u1", { fetchImpl: (async () => okJson(null)) as unknown as typeof fetch });
+    a.set("ui", { theme: "light" });
+    expect(a.needsLeaveWarning()).toBe(false);
+    a.set("household", { v: 1 });
+    expect(a.needsLeaveWarning()).toBe(true);
+    a.abandon();
+    expect(a.needsLeaveWarning()).toBe(false);
+    await a.flushAllPending();
+  });
+});
+
+describe("ServerAdapter — a reset the server did not confirm", () => {
+  it("is retried, and no household save goes ahead of it", async () => {
+    vi.useFakeTimers();
+    let deletesFail = 3;
+    const calls: string[] = [];
+    const fetchImpl = async (_u: unknown, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(method);
+      if (method === "DELETE" && deletesFail-- > 0) return httpError(500);
+      return okJson(null);
+    };
+    const a = new ServerAdapter("u1", { fetchImpl: fetchImpl as unknown as typeof fetch });
+    a.clearForCurrentUser();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(a.isResetPending()).toBe(true);
+    a.set("household", { v: 1 });
+    a.set("assumptions", { v: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(a.isResetPending()).toBe(false);
+    expect(calls).toEqual(["DELETE", "DELETE", "DELETE", "DELETE", "PUT", "PUT"]);
+    vi.useRealTimers();
+  });
+});
+
+describe("ServerAdapter — settings and scenarios from an out-of-date copy", () => {
+  const got = (revision: string) =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": revision }), json: async () => ({ data: null }) }) as unknown as Response;
+
+  it.each(["assumptions", "scenarios", "features"])("stops saving %s after a 409", async (key) => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "GET" ? got("r1") : httpError(409),
+    );
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set(key, { n: 1 });
+    await a.flush(key);
+    a.set(key, { n: 2 });
+    await a.flushAllPending();
+
+    const puts = fetchImpl.mock.calls.filter((c) => c[1]?.method === "PUT");
+    expect(puts).toHaveLength(1);
+    expect((puts[0][1]?.headers as Record<string, string>)["x-expected-revision"]).toBe("r1");
+    expect(statuses.at(-1)).toBe("conflict");
+    expect(a.needsLeaveWarning()).toBe(true);
+  });
+});

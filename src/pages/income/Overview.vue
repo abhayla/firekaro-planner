@@ -60,7 +60,9 @@ const sourceBuckets = computed<SourceBucket[]>(() =>
 const kpis = computed<KpiTile[]>(() => {
   const tiles: KpiTile[] = [
     {
-      eyebrow: "Total household · per year",
+      eyebrow: fire.memberFinancials.value.isMemberView
+        ? `${fire.memberFinancials.value.memberName} · per year`
+        : "Total household · per year",
       value: formatINRCompact(grandTotal.value),
       accent: true,
       meta: `${fire.lensedEarners.value.length} ${fire.lensedEarners.value.length === 1 ? "earner" : "earners"}`,
@@ -117,7 +119,7 @@ const rankedBars = computed<RankedBar[]>(() =>
     </StatDashboard>
 
     <div class="section-eyebrow">Income vs expenses</div>
-    <IncomeVsExpenses :months="12" class="mb-6" />
+    <IncomeVsExpenses class="mb-6" />
 
     <div class="section-eyebrow">Per-earner breakdown</div>
     <v-card variant="outlined">

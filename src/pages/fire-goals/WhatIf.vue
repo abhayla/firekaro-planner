@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { corpusFor } from "@/lib/withdrawal-tax";
+import { confirmDelete } from "@/lib/confirm-delete";
+import { whatIf } from "@/lib/what-if";
+import { isReached } from "@/lib/stress-test";
 /**
  * Q8/Q8.1/Q8.2/Q8.3 (v3) — What-If sandbox replacing the old Calculators page.
  *
@@ -10,14 +12,12 @@ import { corpusFor } from "@/lib/withdrawal-tax";
  * - Optional chart in expansion panel: baseline vs what-if corpus curves.
  * - ScenarioManager inline: list/save/load/delete named scenarios.
  */
-import { computed, onMounted, ref, watch } from "vue";
-import { useFireDerive } from "@/lib/useFireDerive";
+import { computed, onMounted, ref } from "vue";
+import { useFireDerive, deflateProjectionPoints } from "@/lib/useFireDerive";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
 import { useScenariosStore, type LeverValues } from "@/stores/scenarios";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
-import { calculateYearsToTarget, projectCorpus, type ContributionSchedule } from "@/lib/fire-math";
-import { buildContributionResolver } from "@/lib/contribution-schedule";
 import {
   requiredMonthlyContributionFor,
   PRESCRIPTION_GROWTH_CLAUSE,
@@ -42,189 +42,192 @@ const ui = useUiStore();
 
 onMounted(() => scenarios.hydrate());
 
-// Baseline values pulled from the derived store.
-const baselineExpenses = computed(() => fire.annualExpensesToday.value || 600000);
-const baselineMonthly = computed(() => fire.monthlyContribution?.value ?? 50000);
-const baselineReturn = computed(() => fire.blendedReturn.value || 0.08);
-const baselineSWR = computed(() => fire.effectiveSWR.value || 0.035);
-const baselineRetirementAge = computed(() => fire.targetRetirementAge.value || 50);
-const baselineInflation = computed(() => assumptions.values.inflation || 0.06);
-const baselineHealthcareInflation = computed(() => assumptions.values.healthcareInflation || 0.08);
-const baselineEquityPct = computed(() => 60); // sensible mid for the lever
+// The planner stops counting at 100 years: a result that far out means never, not a date.
+const years = (n: number) => (isReached(n) ? n : Infinity);
 
-// Lever state — mutable. Initialised from baseline. Reset returns to baseline.
-const levers = ref<{
-  annualExpenses: number;
-  monthlyContribution: number;
-  expectedReturn: number;
-  swr: number;
-  retirementAge: number;
-  inflation: number;
+// The plan's own figures. Every lever starts here and the sandbox re-runs the planner itself.
+const baselineExpenses = computed(() => fire.annualExpensesToday.value);
+const baselineMonthly = computed(() => fire.monthlyContribution?.value ?? 0);
+const baselineReturn = computed(() => fire.blendedReturn.value);
+const baselineSWR = computed(() => fire.effectiveSWR.value);
+const baselineInflation = computed(() => assumptions.values.inflation);
+const baselineStepUp = computed(() => assumptions.values.householdSavingsStepUpPercent ?? 0);
+
+/** A lever left unset follows the plan. */
+type Levers = {
+  annualExpenses: number | null;
+  monthlyContribution: number | null;
+  expectedReturn: number | null;
+  swr: number | null;
+  inflation: number | null;
+  healthcareInflation: number | null;
   lumpSumWindfall: number;
-  healthcareInflation: number;
-  equityAllocationPct: number;
-  marriageYear: number;
-  // #46 — REAL household-savings step-up (%/yr). 0 = today's flat baseline.
-  householdStepUpPercentPerYear: number;
-}>({
-  annualExpenses: baselineExpenses.value,
-  monthlyContribution: baselineMonthly.value,
-  expectedReturn: baselineReturn.value,
-  swr: baselineSWR.value,
-  retirementAge: baselineRetirementAge.value,
-  inflation: baselineInflation.value,
+  householdStepUpPercentPerYear: number | null;
+};
+const untouched = (): Levers => ({
+  annualExpenses: null,
+  monthlyContribution: null,
+  expectedReturn: null,
+  swr: null,
+  inflation: null,
+  healthcareInflation: null,
   lumpSumWindfall: 0,
-  healthcareInflation: baselineHealthcareInflation.value,
-  equityAllocationPct: baselineEquityPct.value,
-  marriageYear: new Date().getFullYear() + 5,
-  householdStepUpPercentPerYear: 0,
+  householdStepUpPercentPerYear: null,
 });
-
-// Re-seed levers if the baseline changes (e.g. user toggles family view in another tab).
-watch(
-  [baselineExpenses, baselineMonthly, baselineReturn, baselineSWR, baselineRetirementAge, baselineInflation, baselineHealthcareInflation],
-  () => {
-    levers.value = {
-      ...levers.value,
-      annualExpenses: baselineExpenses.value,
-      monthlyContribution: baselineMonthly.value,
-      expectedReturn: baselineReturn.value,
-      swr: baselineSWR.value,
-      retirementAge: baselineRetirementAge.value,
-      inflation: baselineInflation.value,
-      healthcareInflation: baselineHealthcareInflation.value,
-    };
-  },
-);
+const levers = ref<Levers>(untouched());
 
 function resetLevers() {
-  levers.value.annualExpenses = baselineExpenses.value;
-  levers.value.monthlyContribution = baselineMonthly.value;
-  levers.value.expectedReturn = baselineReturn.value;
-  levers.value.swr = baselineSWR.value;
-  levers.value.retirementAge = baselineRetirementAge.value;
-  levers.value.inflation = baselineInflation.value;
-  levers.value.lumpSumWindfall = 0;
-  levers.value.healthcareInflation = baselineHealthcareInflation.value;
-  levers.value.equityAllocationPct = baselineEquityPct.value;
-  levers.value.marriageYear = new Date().getFullYear() + 5;
-  levers.value.householdStepUpPercentPerYear = 0;
+  levers.value = untouched();
 }
+
+const amount = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
+const whatIfPlan = computed(() => {
+  const l = levers.value;
+  return whatIf({
+    household: household.data,
+    assumptions: assumptions.values,
+    lens: fire.solverLens.value,
+    currentYear: new Date().getFullYear(),
+    baseline: {
+      annualExpenses: baselineExpenses.value,
+      expectedReturn: baselineReturn.value,
+      inflation: baselineInflation.value,
+    },
+    changes: {
+      annualExpenses: l.annualExpenses ?? undefined,
+      monthlyContribution: l.monthlyContribution ?? undefined,
+      expectedReturn: l.expectedReturn ?? undefined,
+      swr: l.swr ?? undefined,
+      inflation: l.inflation ?? undefined,
+      healthcareInflation: l.healthcareInflation ?? undefined,
+      lumpSum: l.lumpSumWindfall || 0,
+      stepUpPercent: l.householdStepUpPercentPerYear ?? undefined,
+    },
+  });
+});
+
+// What each control shows: the user's figure, or the plan's (saving follows the other levers).
+const shown = {
+  annualExpenses: computed({
+    get: () => levers.value.annualExpenses ?? Math.round(baselineExpenses.value),
+    set: (v: number) => (levers.value.annualExpenses = amount(v)),
+  }),
+  monthlyContribution: computed({
+    get: () => levers.value.monthlyContribution ?? Math.round(whatIfPlan.value.monthlyContribution),
+    set: (v: number) => (levers.value.monthlyContribution = amount(v)),
+  }),
+  expectedReturn: computed({
+    get: () => levers.value.expectedReturn ?? baselineReturn.value,
+    set: (v: number) => (levers.value.expectedReturn = v),
+  }),
+  swr: computed({
+    get: () => levers.value.swr ?? baselineSWR.value,
+    set: (v: number) => (levers.value.swr = v),
+  }),
+  inflation: computed({
+    get: () => levers.value.inflation ?? baselineInflation.value,
+    set: (v: number) => (levers.value.inflation = v),
+  }),
+  healthcare: computed({
+    get: () => levers.value.healthcareInflation ?? assumptions.values.healthcareInflation,
+    set: (v: number) => (levers.value.healthcareInflation = v),
+  }),
+  stepUp: computed({
+    get: () => levers.value.householdStepUpPercentPerYear ?? baselineStepUp.value,
+    set: (v: number) => (levers.value.householdStepUpPercentPerYear = v),
+  }),
+};
+const expensesLever = shown.annualExpenses;
+const savingLever = shown.monthlyContribution;
+const returnLever = shown.expectedReturn;
+const swrLever = shown.swr;
+const inflationLever = shown.inflation;
+const stepUpLever = shown.stepUp;
+const healthcareLever = shown.healthcare;
 
 // Baseline FIRE projection (read from useFireDerive).
 const baselineFireNumber = computed(() => fire.fireNumber.value);
-const baselineYearsToFire = computed(() => fire.yearsToRegular.value);
-const baselineFireYear = computed(() =>
-  Number.isFinite(baselineYearsToFire.value)
-    ? new Date().getFullYear() + Math.ceil(baselineYearsToFire.value)
-    : null,
-);
+const baselineYearsToFire = computed(() => years(fire.yearsToRegular.value));
+const fireYear = (years: number) =>
+  Number.isFinite(years) ? new Date().getFullYear() + Math.ceil(years) : null;
+const percent = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
+const baselineFireYear = computed(() => fireYear(baselineYearsToFire.value));
 
-// #46 — the What-If contribution as a (possibly time-varying) schedule. A positive household
-// step-up turns the flat monthly contribution into a REAL year-on-year ramp via the shared
-// resolver (no math duplicated here) → the FIRE date recomputes live below. 0% ⇒ the plain
-// scalar (byte-identical to the prior What-If). The household savings residual is the only
-// truthful corpus inflow (gh #11), so the step-up rides on monthlyContribution, not per-SIP.
-const whatIfContribution = computed<ContributionSchedule>(() => {
-  const stepUp = levers.value.householdStepUpPercentPerYear;
-  const monthly = levers.value.monthlyContribution;
-  if (stepUp > 0 && monthly > 0) {
-    const anchor = fire.anchorAge.value ?? 30;
-    return buildContributionResolver(
-      [{ amount: monthly, startAtAge: anchor, stepUpPercentPerYear: stepUp }],
-      anchor,
-    );
-  }
-  return monthly;
-});
-
-// What-If projection — recomputed from the levers.
-const whatIfFireNumber = computed(() =>
-  corpusFor(levers.value.annualExpenses, levers.value.swr, fire.taxProfile.value),
-);
-const whatIfYears = computed(() => {
-  const currentCorpus = fire.totalCorpus.value + (levers.value.lumpSumWindfall || 0);
-  return calculateYearsToTarget(
-    currentCorpus,
-    whatIfFireNumber.value,
-    whatIfContribution.value,
-    levers.value.expectedReturn,
-  );
-});
-const whatIfFireYear = computed(() =>
-  Number.isFinite(whatIfYears.value) ? new Date().getFullYear() + Math.ceil(whatIfYears.value) : null,
-);
+const unpaidBill = computed(() => whatIfPlan.value.unpaidBill);
+const whatIfFireNumber = computed(() => whatIfPlan.value.fireNumber);
+const whatIfYears = computed(() => years(whatIfPlan.value.yearsToRegular));
+const whatIfFireYear = computed(() => fireYear(whatIfYears.value));
 
 const deltaYears = computed(() => {
   if (!Number.isFinite(baselineYearsToFire.value) || !Number.isFinite(whatIfYears.value)) return null;
   return baselineYearsToFire.value - whatIfYears.value;
 });
+/** "2.1 years sooner", "No change", or nothing when either plan has no date. */
+const deltaText = computed(() => {
+  const d = deltaYears.value;
+  if (d === null) {
+    return Number.isFinite(whatIfYears.value) ? "The money now gets there" : "";
+  }
+  if (Math.abs(d) < 0.05) return "No change";
+  return `${Math.abs(d).toFixed(1)} years ${d > 0 ? "sooner" : "later"}`;
+});
+const deltaColor = computed(() => {
+  const d = deltaYears.value ?? 0;
+  return Math.abs(d) < 0.05 ? "grey" : d > 0 ? "success" : "warning";
+});
 const deltaCorpus = computed(() => whatIfFireNumber.value - baselineFireNumber.value);
 
-const leanShiftWhatIf = computed(() => Math.round(whatIfFireNumber.value * 0.6));
-const fatShiftWhatIf = computed(() => Math.round(whatIfFireNumber.value * 1.5));
-const baselineLean = computed(() => Math.round(baselineFireNumber.value * 0.6));
-const baselineFat = computed(() => Math.round(baselineFireNumber.value * 1.5));
+const leanShiftWhatIf = computed(() => whatIfPlan.value.variants.leanFIRE);
+const fatShiftWhatIf = computed(() => whatIfPlan.value.variants.fatFIRE);
+const baselineLean = computed(() => fire.variants.value.leanFIRE);
+const baselineFat = computed(() => fire.variants.value.fatFIRE);
 
-// Chart data (baseline vs what-if corpus over 40 years).
+// Corpus path (today's rupees), baseline against what-if, over at most 30 years.
 const showChart = ref(false);
-const projectionHorizon = 30;
-const baselineProjection = computed(() =>
-  projectCorpus({
-    currentCorpus: fire.totalCorpus.value,
-    monthlyContribution: baselineMonthly.value,
-    expectedReturns: baselineReturn.value,
-    inflation: baselineInflation.value,
-    annualExpensesToday: baselineExpenses.value,
-    startAge: fire.anchorAge.value,
-    swr: baselineSWR.value,
-    horizonYears: projectionHorizon,
-  }),
+const PROJECTION_YEARS = 30;
+const baselinePath = computed(() =>
+  deflateProjectionPoints(fire.projection.value, baselineInflation.value, true),
 );
-const whatIfProjection = computed(() =>
-  projectCorpus({
-    currentCorpus: fire.totalCorpus.value + (levers.value.lumpSumWindfall || 0),
-    monthlyContribution: whatIfContribution.value,
-    expectedReturns: levers.value.expectedReturn,
-    inflation: levers.value.inflation,
-    annualExpensesToday: levers.value.annualExpenses,
-    startAge: fire.anchorAge.value,
-    swr: levers.value.swr,
-    horizonYears: projectionHorizon,
-  }),
+const whatIfPath = computed(() =>
+  deflateProjectionPoints(
+    whatIfPlan.value.projection,
+    levers.value.inflation ?? baselineInflation.value,
+    true,
+  ),
 );
+// Both paths stop at the same year, so their end figures can be compared.
+const projectionYears = computed(() =>
+  Math.max(0, Math.min(PROJECTION_YEARS, baselinePath.value.length - 1, whatIfPath.value.length - 1)),
+);
+const baselineProjection = computed(() => baselinePath.value.slice(0, projectionYears.value + 1));
+const whatIfProjection = computed(() => whatIfPath.value.slice(0, projectionYears.value + 1));
 
-// Spark series — sample at ~5-year intervals (monthly projection → every 60 months).
-const baselineSparkData = computed(() =>
-  baselineProjection.value.length > 0
-    ? baselineProjection.value
-        .filter((_, i, arr) => i % 60 === 0 || i === arr.length - 1)
-        .map((p) => p.corpus)
-    : [0],
-);
-const whatIfSparkData = computed(() =>
-  whatIfProjection.value.length > 0
-    ? whatIfProjection.value
-        .filter((_, i, arr) => i % 60 === 0 || i === arr.length - 1)
-        .map((p) => p.corpus)
-    : [0],
-);
+// Spark series: one point a year, sampled every 5 years.
+const sample = (points: { corpus: number }[]) =>
+  points.length > 0
+    ? points.filter((_, i, arr) => i % 5 === 0 || i === arr.length - 1).map((p) => p.corpus)
+    : [0];
+const baselineSparkData = computed(() => sample(baselineProjection.value));
+const whatIfSparkData = computed(() => sample(whatIfProjection.value));
 
 // Scenario manager state.
 const newScenarioName = ref("");
 function saveCurrentAsScenario() {
   if (!newScenarioName.value.trim()) return;
+  const l = levers.value;
   const diff: LeverValues = {};
-  if (levers.value.annualExpenses !== baselineExpenses.value) diff.annualExpenses = levers.value.annualExpenses;
-  if (levers.value.monthlyContribution !== baselineMonthly.value) diff.monthlyContribution = levers.value.monthlyContribution;
-  if (Math.abs(levers.value.expectedReturn - baselineReturn.value) > 1e-4) diff.expectedReturn = levers.value.expectedReturn;
-  if (Math.abs(levers.value.swr - baselineSWR.value) > 1e-4) diff.swr = levers.value.swr;
-  if (levers.value.retirementAge !== baselineRetirementAge.value) diff.retirementAge = levers.value.retirementAge;
-  if (Math.abs(levers.value.inflation - baselineInflation.value) > 1e-4) diff.inflation = levers.value.inflation;
-  if (levers.value.lumpSumWindfall) diff.lumpSumWindfall = levers.value.lumpSumWindfall;
-  if (Math.abs(levers.value.healthcareInflation - baselineHealthcareInflation.value) > 1e-4) diff.healthcareInflation = levers.value.healthcareInflation;
-  if (levers.value.equityAllocationPct !== baselineEquityPct.value) diff.equityAllocationPct = levers.value.equityAllocationPct;
-  if (levers.value.householdStepUpPercentPerYear > 0) diff.householdStepUpPercentPerYear = levers.value.householdStepUpPercentPerYear;
+  if (l.annualExpenses !== null) diff.annualExpenses = l.annualExpenses;
+  if (l.monthlyContribution !== null) diff.monthlyContribution = l.monthlyContribution;
+  if (l.expectedReturn !== null) diff.expectedReturn = l.expectedReturn;
+  if (l.swr !== null) diff.swr = l.swr;
+  if (l.inflation !== null) diff.inflation = l.inflation;
+  if (l.healthcareInflation !== null) diff.healthcareInflation = l.healthcareInflation;
+  if (l.lumpSumWindfall) diff.lumpSumWindfall = l.lumpSumWindfall;
+  if (l.householdStepUpPercentPerYear !== null) {
+    diff.householdStepUpPercentPerYear = l.householdStepUpPercentPerYear;
+  }
   scenarios.addScenario(newScenarioName.value.trim(), diff);
   newScenarioName.value = "";
 }
@@ -232,18 +235,17 @@ function saveCurrentAsScenario() {
 function loadScenario(id: string) {
   const s = scenarios.scenarios.find((x) => x.id === id);
   if (!s) return;
-  resetLevers();
   const v = s.leverValues;
-  if (v.annualExpenses !== undefined) levers.value.annualExpenses = v.annualExpenses;
-  if (v.monthlyContribution !== undefined) levers.value.monthlyContribution = v.monthlyContribution;
-  if (v.expectedReturn !== undefined) levers.value.expectedReturn = v.expectedReturn;
-  if (v.swr !== undefined) levers.value.swr = v.swr;
-  if (v.retirementAge !== undefined) levers.value.retirementAge = v.retirementAge;
-  if (v.inflation !== undefined) levers.value.inflation = v.inflation;
-  if (v.lumpSumWindfall !== undefined) levers.value.lumpSumWindfall = v.lumpSumWindfall;
-  if (v.healthcareInflation !== undefined) levers.value.healthcareInflation = v.healthcareInflation;
-  if (v.equityAllocationPct !== undefined) levers.value.equityAllocationPct = v.equityAllocationPct;
-  if (v.householdStepUpPercentPerYear !== undefined) levers.value.householdStepUpPercentPerYear = v.householdStepUpPercentPerYear;
+  levers.value = {
+    annualExpenses: v.annualExpenses ?? null,
+    monthlyContribution: v.monthlyContribution ?? null,
+    expectedReturn: v.expectedReturn ?? null,
+    swr: v.swr ?? null,
+    inflation: v.inflation ?? null,
+    healthcareInflation: v.healthcareInflation ?? null,
+    lumpSumWindfall: v.lumpSumWindfall ?? 0,
+    householdStepUpPercentPerYear: v.householdStepUpPercentPerYear ?? null,
+  };
 }
 
 // ---- Retire-by-age reverse solver (gh-issue #30) ----
@@ -346,6 +348,11 @@ function resetTargetAge() {
 
     <WholeHouseholdBadge class="mb-4" />
 
+    <v-alert v-if="unpaidBill > 0" type="warning" variant="tonal" class="mb-4" data-testid="whatif-unpaid-bill">
+      This bill is {{ formatINRCompact(unpaidBill) }} more than your savings. It would have to be
+      borrowed, which What-If cannot work out, so no date is shown.
+    </v-alert>
+
     <!-- Prominent delta hero strip — 3 cards above the lever group -->
     <v-row dense class="mb-4 delta-hero">
       <v-col cols="12" md="4">
@@ -360,16 +367,11 @@ function resetTargetAge() {
           <div class="delta-card__sub text-medium-emphasis">
             baseline · {{ baselineFireYear ?? "—" }}
           </div>
-          <div class="d-flex align-center justify-space-between mt-2">
-            <DeltaChip
-              v-if="deltaYears !== null"
-              :value="Number(deltaYears.toFixed(1))"
-              format="raw"
-              size="x-small"
-            />
-            <span class="text-caption text-medium-emphasis font-mono">
-              {{ deltaYears !== null && deltaYears > 0 ? "yr saved" : deltaYears !== null && deltaYears < 0 ? "yr longer" : "" }}
-            </span>
+          <div v-if="deltaText" class="mt-2">
+            <v-chip :color="deltaColor" size="x-small" variant="tonal">{{ deltaText }}</v-chip>
+          </div>
+          <div v-else-if="unpaidBill === 0 && !Number.isFinite(whatIfYears)" class="text-caption text-warning mt-2">
+            No date: the money does not get there
           </div>
         </v-card>
       </v-col>
@@ -395,13 +397,13 @@ function resetTargetAge() {
           </div>
         </v-card>
       </v-col>
-      <v-col cols="12" md="4">
+      <v-col v-if="unpaidBill === 0" cols="12" md="4">
         <v-card variant="outlined" class="pa-4 interactive-card delta-card">
           <div class="d-flex align-start justify-space-between">
             <div>
               <div class="delta-card__label">
                 <v-icon icon="mdi-chart-line" size="16" class="mr-1" />
-                30-yr corpus
+                Corpus in {{ projectionYears }} years
               </div>
               <div class="delta-card__value text-currency">
                 {{ formatINRCompact(whatIfProjection[whatIfProjection.length - 1]?.corpus ?? 0) }}
@@ -430,7 +432,7 @@ function resetTargetAge() {
           <v-row dense>
             <v-col cols="12" md="6">
               <v-text-field
-                v-model.number="levers.annualExpenses"
+                v-model.number="expensesLever"
                 type="number"
                 label="Annual expenses (₹)"
                 prefix="₹"
@@ -441,12 +443,12 @@ function resetTargetAge() {
             </v-col>
             <v-col cols="12" md="6">
               <v-text-field
-                v-model.number="levers.monthlyContribution"
+                v-model.number="savingLever"
                 type="number"
                 label="Monthly contribution (₹)"
                 prefix="₹"
                 density="comfortable"
-                hint="What you save + invest each month"
+                hint="What you save and invest each month. Follows your spending until you type a figure."
                 persistent-hint
               />
             </v-col>
@@ -454,12 +456,12 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">
                   Annual savings step-up:
-                  <strong data-testid="whatif-stepup-value">{{ levers.householdStepUpPercentPerYear }}%</strong>
+                  <strong data-testid="whatif-stepup-value">{{ stepUpLever }}%</strong>
                   <span class="text-medium-emphasis"> / yr (real, above inflation)</span>
                 </span>
               </div>
               <v-slider
-                v-model="levers.householdStepUpPercentPerYear"
+                v-model="stepUpLever"
                 :min="0"
                 :max="15"
                 :step="1"
@@ -482,54 +484,50 @@ function resetTargetAge() {
           <v-row dense>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Expected return: <strong>{{ (levers.expectedReturn * 100).toFixed(1) }}%</strong></span>
+                <span class="text-caption">Expected return: <strong>{{ (returnLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="levers.expectedReturn" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption"><InfoTip term="swr">SWR</InfoTip>: <strong>{{ (levers.swr * 100).toFixed(2) }}%</strong></span>
+                <span class="text-caption"><InfoTip term="swr">SWR</InfoTip>: <strong>{{ (swrLever * 100).toFixed(2) }}%</strong></span>
               </div>
-              <v-slider v-model="levers.swr" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue, 2) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Inflation: <strong>{{ (levers.inflation * 100).toFixed(1) }}%</strong></span>
+                <span class="text-caption">Inflation: <strong>{{ (inflationLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="levers.inflation" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Healthcare inflation: <strong>{{ (levers.healthcareInflation * 100).toFixed(1) }}%</strong></span>
+                <span class="text-caption">Health cost rise: <strong>{{ (healthcareLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="levers.healthcareInflation" :min="0.03" :max="0.15" :step="0.0025" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
           </v-row>
         </v-card>
 
         <v-card variant="outlined" class="pa-4 mb-3">
-          <h2 class="text-subtitle-1 font-weight-bold mb-3">Allocation &amp; life events</h2>
+          <h2 class="text-subtitle-1 font-weight-bold mb-3">One-time money</h2>
           <v-row dense>
-            <v-col cols="12" md="6">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <span class="text-caption">Equity allocation: <strong>{{ levers.equityAllocationPct }}%</strong></span>
-              </div>
-              <v-slider v-model="levers.equityAllocationPct" :min="0" :max="100" :step="5" thumb-label="always" density="compact" hide-details />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field v-model.number="levers.retirementAge" type="number" label="Retirement age" density="comfortable" />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field v-model.number="levers.marriageYear" type="number" label="Marriage year" density="comfortable" />
-            </v-col>
             <v-col cols="12" md="6">
               <v-text-field
                 v-model.number="levers.lumpSumWindfall"
                 type="number"
-                label="Lump-sum windfall (₹, one-time)"
+                label="One-time money (₹)"
                 prefix="₹"
                 density="comfortable"
-                hint="Inheritance, ESOP cashout, business sale — added to corpus now"
+                hint="Received today, such as an inheritance. Enter a minus figure for a large bill."
                 persistent-hint
               />
             </v-col>
@@ -549,15 +547,8 @@ function resetTargetAge() {
               <div class="text-body-2">
                 What-if: <strong>{{ whatIfFireYear ?? "—" }}</strong> (in {{ Number.isFinite(whatIfYears) ? formatYearsMonths(whatIfYears) : "—" }})
               </div>
-              <v-chip
-                v-if="deltaYears !== null"
-                :color="deltaYears > 0 ? 'success' : deltaYears < 0 ? 'warning' : 'grey'"
-                size="small"
-                variant="tonal"
-                class="mt-2"
-              >
-                <v-icon :icon="deltaYears > 0 ? 'mdi-trending-down' : 'mdi-trending-up'" size="x-small" class="mr-1" />
-                {{ deltaYears > 0 ? `${deltaYears.toFixed(1)}y saved` : `${Math.abs(deltaYears).toFixed(1)}y longer` }}
+              <v-chip v-if="deltaText" :color="deltaColor" size="small" variant="tonal" class="mt-2">
+                {{ deltaText }}
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
@@ -743,7 +734,7 @@ function resetTargetAge() {
               class="scenario-chip"
               :title="`${Object.keys(s.leverValues).length} levers overridden — click to load`"
               @click="loadScenario(s.id)"
-              @click:close="scenarios.removeScenario(s.id)"
+              @click:close="confirmDelete('this saved scenario', () => scenarios.removeScenario(s.id))"
             >
               <v-icon icon="mdi-tray-arrow-up" size="14" class="mr-1" />
               {{ s.name }}
@@ -759,7 +750,7 @@ function resetTargetAge() {
       </v-col>
     </v-row>
 
-    <v-expansion-panels v-model="showChart" class="mt-3">
+    <v-expansion-panels v-if="unpaidBill === 0" v-model="showChart" class="mt-3">
       <v-expansion-panel value="chart">
         <v-expansion-panel-title>
           <v-icon icon="mdi-chart-multiline" size="18" class="mr-2" />
@@ -767,7 +758,7 @@ function resetTargetAge() {
         </v-expansion-panel-title>
         <v-expansion-panel-text>
           <div class="text-caption text-medium-emphasis mb-3">
-            30-year horizon · sampled at 5-year intervals. Each sparkline traces the path your corpus would take.
+            {{ projectionYears }} years, in today's rupees, sampled every 5 years. Each sparkline traces the path your corpus would take.
           </div>
           <div class="projection-grid">
             <div class="projection-row">

@@ -125,7 +125,12 @@ defineProps<{
   letter-spacing: -0.01em;
   color: rgba(var(--v-theme-on-surface), 0.92);
 }
-.kpi-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-trunc { overflow-wrap: anywhere; }
+/* On a phone the tiles are narrow: keep a figure on one line by shrinking it. */
+@media (max-width: 600px) {
+  .kpi-value { font-size: 1.2rem !important; white-space: nowrap; }
+  .kpi-value-row { font-size: 0.9rem; }
+}
 .kpi-meta {
   font-size: 0.74rem;
   color: rgba(var(--v-theme-on-surface), 0.55);

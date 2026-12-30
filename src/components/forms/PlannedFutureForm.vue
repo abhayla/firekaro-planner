@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { foreignTodayAmount, goalRise } from "@/lib/study-abroad";
+import { foreignTodayAmount } from "@/lib/study-abroad";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -7,7 +7,7 @@ import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import type { PlannedFutureLine, PlannedFutureKind, InflationBucket } from "@/types/household";
 import { expenseOwnerLabel, EXPENSE_OWNER_HOUSEHOLD } from "@/lib/expense-attribution";
-import { plannedGoalInflationBucket } from "@/lib/derived-records";
+import { plannedGoalInflationBucket, plannedGoalRise } from "@/lib/derived-records";
 import EmptyState from "@/components/shared/EmptyState.vue";
 import PanelCard from "@/components/shared/PanelCard.vue";
 import EntityRow from "@/components/shared/EntityRow.vue";
@@ -69,7 +69,7 @@ watch(
   },
 );
 
-function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
+function inflatedAt(amount: number, year: number, rise: number): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
   return Math.round(amount * Math.pow(1 + rise, yrs));
 }
@@ -110,6 +110,10 @@ function addPlanned() {
     ownerId: EXPENSE_OWNER_HOUSEHOLD,
   };
   resetAfterAdd();
+}
+
+function removeGoal(goal: PlannedFutureLine) {
+  if (window.confirm(`Delete "${goal.label}"? This cannot be undone.`)) household.removePlannedFuture(goal.id);
 }
 
 // Q4 (v3) — pencil-edit dialog pattern.
@@ -192,7 +196,8 @@ function saveEdit() {
         <v-col cols="6" md="2" v-if="plannedDraft.isMultiYear">
           <v-text-field v-model.number="plannedDraft.durationYears" type="number" label="Years" density="compact" />
         </v-col>
-        <v-col cols="6" md="1" class="text-right">
+        <!-- Last on a phone, so nobody adds before choosing who it is for. -->
+        <v-col cols="12" md="1" order="2" order-md="0" class="text-right">
           <v-btn size="small" variant="flat" color="primary" :disabled="!isAddValid" @click="addPlanned">
             <v-icon icon="mdi-plus" />
           </v-btn>
@@ -207,8 +212,8 @@ function saveEdit() {
         class="text-caption text-medium-emphasis mt-1"
       >
         {{ formatINRCompact(plannedDraft.todayAmount) }} today →
-        ~{{ formatINRCompact(inflatedAt(plannedDraft.todayAmount, plannedDraft.targetYear)) }}
-        in {{ plannedDraft.targetYear }} at {{ Math.round(assumptions.values.inflation * 100) }}% inflation.
+        ~{{ formatINRCompact(inflatedAt(plannedDraft.todayAmount, plannedDraft.targetYear, plannedGoalRise(plannedDraft, assumptions.values))) }}
+        in {{ plannedDraft.targetYear }} at {{ Math.round(plannedGoalRise(plannedDraft, assumptions.values) * 1000) / 10 }}% a year.
       </div>
       </v-form>
     </PanelCard>
@@ -238,13 +243,13 @@ function saveEdit() {
               {{ ownerLabelFor(p) }}
             </v-chip>
             {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
-            · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation))) }}
+            · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values))) }}
           </template>
           <template #trailing>
             <v-btn icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(p)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
-            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="household.removePlannedFuture(p.id)">
+            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="removeGoal(p)">
               <v-icon icon="mdi-delete" />
             </v-btn>
           </template>
@@ -291,8 +296,8 @@ function saveEdit() {
             class="text-caption text-medium-emphasis mt-1"
           >
             {{ formatINRCompact(asSaved(editing).todayAmount) }} today →
-            ~{{ formatINRCompact(inflatedAt(asSaved(editing).todayAmount, editing.targetYear, goalRise(asSaved(editing), assumptions.values.inflation))) }}
-            in {{ editing.targetYear }} at {{ +(goalRise(asSaved(editing), assumptions.values.inflation) * 100).toFixed(1) }}%
+            ~{{ formatINRCompact(inflatedAt(asSaved(editing).todayAmount, editing.targetYear, plannedGoalRise(asSaved(editing), assumptions.values))) }}
+            in {{ editing.targetYear }} at {{ +(plannedGoalRise(asSaved(editing), assumptions.values) * 100).toFixed(1) }}%
             {{ asSaved(editing).foreign ? "a year (fees and the rupee's fall)" : "inflation" }}.
           </div>
         </v-card-text>

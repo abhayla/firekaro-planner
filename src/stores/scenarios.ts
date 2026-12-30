@@ -57,70 +57,69 @@ function newId(): string {
   return `scn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Phase 4 Stage M — 6 audit-mandated seed scenarios (Entry #26 A26.1)
+// Phase 4 Stage M — audit-mandated seed scenarios (Entry #26 A26.1)
 // grouped into "Positive variations" + "Stress tests" per Entry #26 A26.3.
+// Fixed ids and order: two tabs seeding the same new account save the same document, so neither is
+// told the other changed it.
+const SEEDED_AT = Date.UTC(2026, 0, 1);
+
 function seedScenarios(): Scenario[] {
   return [
     // ---- Positive variations (3) ----
     {
-      id: newId(),
+      id: "scn-seed-1",
       name: "Positive · Aggressive savings",
       leverValues: {
-        monthlyContribution: 80000,
-        expectedReturn: 0.11,
-        equityAllocationPct: 75,
+        householdStepUpPercentPerYear: 10,
       },
-      createdAt: Date.now() - 86400000 * 6,
+      createdAt: SEEDED_AT + 1,
     },
     {
-      id: newId(),
+      id: "scn-seed-2",
       name: "Positive · Windfall received",
       leverValues: {
         lumpSumWindfall: 2500000,
       },
-      createdAt: Date.now() - 86400000 * 5,
+      createdAt: SEEDED_AT + 2,
     },
     {
-      id: newId(),
-      name: "Positive · Hike + promotion",
+      id: "scn-seed-3",
+      name: "Positive · Stronger returns",
       leverValues: {
-        // Conservative 15% hike per earner per Ch 02 §2.8.
-        perEarnerHikePct: { default: 15 },
+        expectedReturn: 0.12,
       },
-      createdAt: Date.now() - 86400000 * 4,
+      createdAt: SEEDED_AT + 3,
     },
     // ---- Stress tests (3) ----
     {
-      id: newId(),
+      id: "scn-seed-4",
       name: "Stress · Conservative outlook",
       leverValues: {
         expectedReturn: 0.07,
         inflation: 0.07,
         swr: 0.03,
-        equityAllocationPct: 35,
       },
-      createdAt: Date.now() - 86400000 * 3,
+      createdAt: SEEDED_AT + 4,
     },
     {
-      id: newId(),
+      id: "scn-seed-5",
       name: "Stress · Healthcare shock",
       leverValues: {
         healthcareInflation: 0.12,
         // Conservative one-time medical expense bump.
         lumpSumWindfall: -1500000,
       },
-      createdAt: Date.now() - 86400000 * 2,
+      createdAt: SEEDED_AT + 5,
     },
     {
-      id: newId(),
+      id: "scn-seed-6",
       name: "Stress · SORR + market correction",
       leverValues: {
         // Sequence-of-returns risk simulator — drop SWR + expected return.
         swr: 0.025,
         expectedReturn: 0.06,
-        equityAllocationPct: 40,
       },
-      createdAt: Date.now() - 86400000,
+      createdAt: SEEDED_AT + 6,
     },
   ];
 }

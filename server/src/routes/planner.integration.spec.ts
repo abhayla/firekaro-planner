@@ -138,6 +138,40 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     expect(body.data.expenses.recurring).toHaveLength(1); // auto-flow not duplicated
   });
 
+  it("refuses a save from an out-of-date copy, keeps the newer data and the member order", async () => {
+    const load = async () => {
+      const res = await app.request("/api/planner/household", { headers: H });
+      const body: any = await res.json();
+      return { revision: res.headers.get("x-revision")!, data: body.data };
+    };
+    const save = (data: unknown, revision: string) =>
+      app.request("/api/planner/household", {
+        method: "PUT",
+        headers: { ...H, "x-expected-revision": revision },
+        body: JSON.stringify(data),
+      });
+    await app.request("/api/planner/all", { method: "DELETE", headers: H });
+    expect((await save(sampleHousehold, "none")).status).toBe(200);
+    const deviceA = await load();
+    const deviceB = await load();
+
+    const renamed = structuredClone(deviceA.data);
+    renamed.members[0].name = "Edited on A";
+    expect((await save(renamed, deviceA.revision)).status).toBe(200);
+
+    const stale = structuredClone(deviceB.data);
+    stale.investments = [];
+    expect((await save(stale, deviceB.revision)).status).toBe(409);
+    const after = await load();
+    expect(after.data.investments).toHaveLength(1);
+    // The first-saved member stays first after being updated.
+    expect(after.data.members.map((m: any) => m.id)).toEqual(["you", "spouse"]);
+
+    // Re-sending what is already saved succeeds and does not move the revision.
+    expect((await save(after.data, deviceB.revision)).status).toBe(200);
+    expect((await load()).revision).toBe(after.revision);
+  });
+
   it("removing a member deletes the orphan row", async () => {
     const oneMember = { ...sampleHousehold, members: [sampleHousehold.members[0]] };
     await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify(oneMember) });

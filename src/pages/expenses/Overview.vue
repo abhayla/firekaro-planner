@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { goalRise } from "@/lib/study-abroad";
+import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -28,7 +28,7 @@ const annualBurn = computed(() => totalMonthlyBurn.value * 12);
 const recurringCount = computed(() => household.data.expenses.recurring.length);
 const plannedCount = computed(() => household.data.expenses.plannedFuture.length);
 
-function inflatedAt(amount: number, year: number, rise = assumptions.values.inflation): number {
+function inflatedAt(amount: number, year: number, rise: number): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
   return Math.round(amount * Math.pow(1 + rise, yrs));
 }
@@ -48,7 +48,7 @@ function inflatedAt(amount: number, year: number, rise = assumptions.values.infl
 
     <v-row dense class="mb-4">
       <v-col cols="12" md="6">
-        <IncomeVsExpenses :months="12" />
+        <IncomeVsExpenses />
       </v-col>
       <!-- P3 Stage (A29.3) — real YoY expense trend from monthly snapshots. -->
       <v-col cols="12" md="6">
@@ -127,7 +127,7 @@ function inflatedAt(amount: number, year: number, rise = assumptions.values.infl
         </template>
         <template #meta>
           {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
-          · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, goalRise(p, assumptions.values.inflation))) }}
+          · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values))) }}
         </template>
       </EntityRow>
     </PanelCard>

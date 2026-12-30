@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -284,7 +285,7 @@ function saveEdit() {
             <v-btn icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(l)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
-            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="household.removeLiability(l.id)">
+            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="confirmDelete('this loan', () => household.removeLiability(l.id))">
               <v-icon icon="mdi-delete" />
             </v-btn>
           </template>

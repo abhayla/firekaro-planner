@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, nextTick, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -208,8 +209,11 @@ function saveEdit() {
 }
 function deleteEditing() {
   if (!editing.value) return;
-  household.removeBusiness(editing.value.id);
-  editing.value = null;
+  const { id } = editing.value;
+  confirmDelete("this business", () => {
+    household.removeBusiness(id);
+    editing.value = null;
+  });
 }
 </script>
 

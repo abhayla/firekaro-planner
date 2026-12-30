@@ -3,7 +3,8 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { formatINRCompact, formatPercent } from "@/lib/formatters";
+import { formatINRCompact, formatPercent, formatYearsMonths } from "@/lib/formatters";
+import { isReached } from "@/lib/stress-test";
 import PanelCard from "@/components/shared/PanelCard.vue";
 import MemberLensBadge from "@/components/shared/MemberLensBadge.vue";
 import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
@@ -20,6 +21,9 @@ const fh = computed(() => fire.memberFinancials.value);
 const selectedAdult = computed(
   () => fire.individualFireByMember.value.find((r) => r.memberId === ui.viewingMemberId) ?? null,
 );
+
+// Net worth is everything owned less everything owed, home and home loan both.
+const totalAssets = computed(() => household.data.investments.reduce((s, i) => s + i.value, 0));
 
 const today = computed(() => new Date().toLocaleDateString("en-IN", { dateStyle: "long" }));
 
@@ -71,21 +75,22 @@ function printReport() {
       <div class="report-row"><span>FIRE number</span><span class="text-currency">{{ formatINRCompact(fire.fireNumber.value) }}</span></div>
       <div v-if="fire.withdrawalTaxAnnual.value >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.withdrawalTaxAnnual.value) }}</span></div>
       <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
-      <div class="report-row"><span>Progress</span><span class="font-mono">{{ fire.progressPercent.value }}%</span></div>
-      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ Number.isFinite(fire.yearsToRegular.value) ? fire.yearsToRegular.value.toFixed(1) : "—" }}</span></div>
+      <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ fire.householdProgressPercent.value }}%</span></div>
+      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value) ? formatYearsMonths(fire.yearsToRegular.value) : "Not reached" }}</span></div>
     </PanelCard>
 
     <PanelCard title="Income &amp; Expenses" icon="mdi-swap-vertical" icon-color="success" class="mb-4">
-      <div class="report-row"><span>Annual income (taxable)</span><span class="text-currency">{{ formatINRCompact(fire.annualIncome.value.salaryIncome + fire.annualIncome.value.businessShare + fire.annualIncome.value.otherTaxable) }}</span></div>
-      <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.annualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
+      <div class="report-row"><span>Annual income</span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualIncome.value) }}</span></div>
+      <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(ui.viewingMemberId && fire.householdAnnualIncome.value > 0 ? (fire.householdAnnualTax.value / fire.householdAnnualIncome.value) * 100 : fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
       <div class="report-row"><span>Annual expenses</span><span class="text-currency">{{ formatINRCompact(fire.annualExpensesToday.value) }}</span></div>
       <div class="report-row"><span>Savings rate</span><span class="font-mono">{{ Math.round(fire.savingsRate.value) }}%</span></div>
     </PanelCard>
 
     <PanelCard title="Investments &amp; Liabilities" icon="mdi-scale-balance" icon-color="info" class="mb-4">
-      <div class="report-row"><span>Total corpus</span><span class="text-currency">{{ formatINRCompact(fire.lensedTotalCorpus.value) }}</span></div>
-      <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.lensedTotalLiabilitiesValue.value) }}</span></div>
-      <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(fire.lensedTotalCorpus.value - fire.lensedTotalLiabilitiesValue.value) }}</span></div>
+      <div class="report-row"><span>Total assets, including your home</span><span class="text-currency">{{ formatINRCompact(totalAssets) }}</span></div>
+      <div class="report-row"><span>Counted towards FIRE</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
+      <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.totalLiabilitiesValue.value) }}</span></div>
+      <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(totalAssets - fire.totalLiabilitiesValue.value) }}</span></div>
     </PanelCard>
 
     <v-alert type="info" variant="tonal" density="compact" class="mt-4 no-print">
@@ -112,9 +117,13 @@ function printReport() {
   letter-spacing: -0.025em;
   line-height: 1.05;
 }
+.report-row .text-currency {
+  white-space: nowrap;
+}
 .report-row {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 6px;
   font-weight: var(--weight-medium);
 }

@@ -1,14 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useDisplay } from "vuetify";
 import { useUiStore } from "@/stores/ui";
 import { useHouseholdStore } from "@/stores/household";
 import { isAdultRole } from "@/types/household";
 import AssumptionsPanel from "@/components/shared/AssumptionsPanel.vue";
 import { SEED_META, loadSeed, getActiveSeed, type SeedName } from "@/seeds";
 import { authClient } from "@/lib/auth-client";
+import { getAdapter } from "@/lib/storage-adapter";
+import { ServerAdapter } from "@/lib/server-adapter";
+import { saveStatus } from "@/lib/save-status";
+
+function reloadPage() {
+  const adapter = getAdapter();
+  if (adapter instanceof ServerAdapter) adapter.abandon();
+  window.location.reload();
+}
 
 const ui = useUiStore();
+const display = useDisplay();
 const household = useHouseholdStore();
 const router = useRouter();
 
@@ -21,6 +32,13 @@ const isServerMode = computed(
 );
 
 async function signOut() {
+  const adapter = getAdapter();
+  // Send what is still waiting while the session can save it; never hold sign-out up for long.
+  if (adapter instanceof ServerAdapter) {
+    await Promise.race([adapter.flushAllPending(), new Promise((r) => setTimeout(r, 5000))]);
+    if (adapter.needsLeaveWarning() && !window.confirm("Your last change is not saved. Sign out anyway?")) return;
+    adapter.abandon();
+  }
   await authClient.signOut();
   // Full reload so the main.ts boot seam re-resolves /me (now 401) → router → /login.
   window.location.href = "/login";
@@ -54,16 +72,16 @@ async function onSwitchSeed(name: SeedName) {
 // #81 Phase 2 (decision 7): the "Viewing as" lens membership is Household + ALL ADULTS
 // (earning or not). DEPENDENTS are HIDDEN here — a child has no standalone financial view;
 // their costs are attributed to the household / the children ring in the expense owner picker
-// instead. The logged-in user (the first adult) is tagged "(you)" for orientation.
+// instead. The account holder is tagged "(you)" for orientation.
 const adultMembers = computed(() => household.members.filter((m) => isAdultRole(m.role)));
 const showMemberFilter = computed(() => adultMembers.value.length > 1);
 const memberOptions = computed(() => {
-  const youId = adultMembers.value[0]?.id;
+  // Only the wizard's own "you" row is known to be the account holder; list order is not.
   return [
     { value: "all", label: "Whole household" },
     ...adultMembers.value.map((m) => ({
       value: m.id,
-      label: (m.name || "Adult") + (m.id === youId ? " (you)" : ""),
+      label: (m.name || "Adult") + (m.id === "you" || m.id === "quick-self" ? " (you)" : ""),
     })),
   ];
 });
@@ -103,8 +121,26 @@ const savedLabel = computed(() => {
 <template>
   <div class="app-bar-inner d-flex align-center justify-space-between px-3 w-100">
     <div class="d-flex align-center ga-2">
+      <v-btn
+        v-if="saveStatus === 'conflict'"
+        size="small"
+        color="error"
+        variant="flat"
+        prepend-icon="mdi-refresh"
+        data-testid="save-conflict"
+        @click="reloadPage"
+      >
+        {{ display.xs.value ? "Reload" : "Not saved. Reload" }}
+      </v-btn>
+      <span v-else-if="saveStatus === 'error'" class="text-caption text-error d-flex align-center">
+        <v-icon icon="mdi-alert-circle" size="x-small" class="mr-1" />
+        Not saved. Trying again
+      </span>
+      <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis d-none d-sm-flex">
+        Saving…
+      </span>
       <span
-        v-if="household.lastSavedAt"
+        v-else-if="household.lastSavedAt"
         class="text-caption text-success d-none d-sm-flex align-center"
       >
         <v-icon icon="mdi-check-circle" size="x-small" class="mr-1" />
@@ -121,11 +157,13 @@ const savedLabel = computed(() => {
             v-bind="menuProps"
             size="small"
             variant="outlined"
-            :prepend-icon="activeSeedMeta.icon"
+            :prepend-icon="display.xs.value ? undefined : activeSeedMeta.icon"
             append-icon="mdi-chevron-down"
             class="seed-switcher-btn"
+            :aria-label="`Sample household: ${activeSeedMeta.label}`"
           >
-            {{ activeSeedMeta.label }}
+            <v-icon v-if="display.xs.value" :icon="activeSeedMeta.icon" />
+            <template v-else>{{ activeSeedMeta.label }}</template>
           </v-btn>
         </template>
         <v-list density="compact" min-width="280" rounded="md">
@@ -143,17 +181,6 @@ const savedLabel = computed(() => {
         </v-list>
       </v-menu>
 
-      <v-btn
-        v-if="!household.isSolo"
-        size="small"
-        :variant="ui.isFamilyView ? 'flat' : 'outlined'"
-        :color="ui.isFamilyView ? 'primary' : undefined"
-        @click="ui.toggleFamilyView()"
-        prepend-icon="mdi-account-group"
-      >
-        Family view
-      </v-btn>
-
       <v-select
         v-if="showMemberFilter"
         v-model="viewingValue"
@@ -163,8 +190,9 @@ const savedLabel = computed(() => {
         density="compact"
         hide-details
         prepend-inner-icon="mdi-eye"
-        label="Viewing as"
-        style="min-width: 180px; max-width: 200px"
+        :label="display.xs.value ? undefined : 'Viewing as'"
+        aria-label="Viewing as"
+        :style="display.xs.value ? 'min-width: 108px; max-width: 150px' : 'min-width: 210px; max-width: 220px'"
       />
 
       <!-- FY selector removed: the current FY is now auto-derived from the wall
@@ -173,6 +201,7 @@ const savedLabel = computed(() => {
 
       <!-- v4 E.8 — Cmd-K trigger -->
       <v-btn
+        v-if="!display.xs.value"
         size="small"
         variant="outlined"
         class="cmdk-trigger"

@@ -34,74 +34,77 @@ export interface StressScenario {
 
 export const STRESS_TOLERANCE_YEARS = 5;
 
+/** The solver stops after 100 years; a result that far out means the money never gets there. */
+export const isReached = (years: number): boolean => Number.isFinite(years) && years < 100;
+
 export const STRESS_SCENARIOS: StressScenario[] = [
   {
     id: "market-correction-3yr",
     name: "30% market correction in first 3 years",
-    description: "Equity allocation drops 30% as user enters retirement.",
+    description: "Modelled as 4 percentage points a year less return.",
     apply: (b) => ({ ...b, expectedReturn: b.expectedReturn - 0.04 }),
     remediation: "Build Bucket 1 (cash + breakable FDs) to cover the first 3 years of expenses. See /investments/buckets.",
   },
   {
     id: "high-inflation",
     name: "High inflation period (CPI 9-10%)",
-    description: "General inflation runs ~3pp above the 6% baseline.",
+    description: "Modelled as 50% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.5 }),
     remediation: "Increase equity allocation to outpace inflation; healthcare bucket especially. Review on /preferences#inflation.",
   },
   {
     id: "healthcare-shock",
     name: "Major healthcare event",
-    description: "₹15-20L one-time medical expense not covered by insurance.",
+    description: "Modelled as ₹2 lakh a year of extra spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses + 200_000 }),
     remediation: "Increase senior-citizen health-floater cover + healthcare corpus reservation (currently 20%). See /preferences#family.",
   },
   {
     id: "parents-care-escalation",
     name: "Parents needing in-home care",
-    description: "Parents healthcare expense doubles in next 5 years.",
+    description: "Modelled as 15% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.15 }),
     remediation: "Add a Parents-kind recurring line + healthcare inflation routing on /expenses/recurring.",
   },
   {
     id: "earner-job-loss",
     name: "Primary earner job loss for 12 months",
-    description: "Annual income drops by primary earner's share for one year.",
+    description: "Modelled as 5% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.05 }),
     remediation: "12-month emergency fund (audit-grounded sandwich-gen minimum). Currently most households target only 6mo.",
   },
   {
     id: "child-education-overseas",
     name: "Children's overseas higher-ed",
-    description: "Education target jumps from ₹50L to ₹1.5Cr per child.",
+    description: "Modelled as 8% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.08 }),
     remediation: "Earmark a dedicated Education goal (kind: 'education', planned-future line) with 10%/yr inflation.",
   },
   {
     id: "longevity-shock",
     name: "Living 10 years longer",
-    description: "Plan-to age extended by 10 years.",
+    description: "Modelled as a withdrawal rate 0.5 points lower.",
     apply: (b) => ({ ...b, swr: b.swr - 0.005 }),
     remediation: "Set per-member Plan-to age on Profile; revise SWR via the horizon-driven resolver on /preferences#core.",
   },
   {
     id: "swr-shock",
     name: "SWR drops to 3% (very conservative)",
-    description: "Research downgrade — SWR moves from 3.5% to 3%.",
-    apply: (b) => ({ ...b, swr: 0.03 }),
+    description: "Your withdrawal rate falls to 3% a year, if it is higher now.",
+    apply: (b) => ({ ...b, swr: Math.min(b.swr, 0.03) }),
     remediation: "Stress 3% is conservative; the FIRE engine accepts your own SWR on /preferences#core.",
   },
   {
     id: "equity-haircut-permanent",
     name: "Permanent 25% equity haircut",
-    description: "Long-run equity return drops 2pp permanently (8-10% to 6-8%).",
+    description: "Modelled as 2 percentage points a year less return.",
     apply: (b) => ({ ...b, expectedReturn: b.expectedReturn - 0.02 }),
     remediation: "Increase savings rate or extend horizon; rebalance via /preferences#returns.",
   },
   {
     id: "currency-depreciation",
     name: "INR depreciation 30% over horizon",
-    description: "Imports + foreign edu costs scale up due to weak INR.",
+    description: "Modelled as 7% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.07 }),
     remediation: "Add international-equity allocation (15-25%) as natural hedge. Enable via /preferences#features.",
   },
@@ -123,7 +126,9 @@ export interface StressSummary {
 
 export interface StressRunArgs extends StressBaseline {
   totalCorpus: number;
+  /** Whole-household income and the tax on it: what a scenario's spending comes out of. */
   annualIncomeTotal: number;
+  annualTaxTotal?: number;
   /**
    * ADR-0006 Phase 1b — the KERNEL TRIPLE. Supply all four and this module runs the SAME nominal
    * model the headline does, so its absolute `yearsToFire` agrees with the FIRE age on the hero
@@ -184,7 +189,8 @@ function targetScale(args: StressRunArgs, shifted: StressBaseline): number {
  * the nominal return schedule — so a scenario means the same thing in both modes.
  */
 function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
-  const monthlyReal = Math.max(0, (args.annualIncomeTotal - shifted.annualExpenses) / 12);
+  const takeHome = args.annualIncomeTotal - (args.annualTaxTotal ?? 0);
+  const monthlyReal = Math.max(0, (takeHome - shifted.annualExpenses) / 12);
   const kernelMode =
     args.fireNumberToday != null &&
     Number.isFinite(args.fireNumberToday) &&
@@ -213,7 +219,7 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
 
   // The kernel's inflow already carries CPI + the step-up. A scenario that lifts expenses eats
   // into the savings residual, so scale the schedule by the residual's own shift.
-  const baseMonthlyReal = Math.max(0, (args.annualIncomeTotal - args.annualExpenses) / 12);
+  const baseMonthlyReal = Math.max(0, (takeHome - args.annualExpenses) / 12);
   const inflowScale = baseMonthlyReal > 0 ? monthlyReal / baseMonthlyReal : 0;
   const baseInflow = args.contributionSchedule as ContributionSchedule;
   const inflow: ContributionSchedule =
@@ -258,7 +264,7 @@ export function runStressScenarios(args: StressRunArgs): {
       yearsToFire: years,
       fireNumber: target,
       delta,
-      passed: delta <= STRESS_TOLERANCE_YEARS,
+      passed: isReached(years) && delta <= STRESS_TOLERANCE_YEARS,
     };
   });
 

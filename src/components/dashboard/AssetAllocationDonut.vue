@@ -86,7 +86,15 @@ const chartOptions = computed(() => ({
   },
 }));
 
-const allocation = computed(() => allocationByAge(fire.anchorAge.value, buckets.value.equity, total.value));
+// Judged on the money counted towards FIRE, under the same member view, as the Investments summary.
+const countedCorpus = computed(() =>
+  fire.lensedInvestments.value
+    .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
+    .reduce((s, i) => s + i.value, 0),
+);
+const allocation = computed(() =>
+  allocationByAge(fire.anchorAge.value, buckets.value.equity, countedCorpus.value),
+);
 
 function pctOf(bucket: number): string {
   if (total.value === 0) return "0%";

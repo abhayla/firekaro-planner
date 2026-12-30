@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveStatus } from "@/lib/save-status";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
@@ -40,7 +41,7 @@ featuresStore.hydrate();
 
 // Ref to currently-rendered child component so we can call its commit()
 // when the user advances past a gating step.
-const currentStepRef = ref<{ commit?: () => void } | null>(null);
+const currentStepRef = ref<{ commit?: () => unknown } | null>(null);
 
 const currentStepKey = computed(() => String(route.params.step ?? "profile"));
 const currentIdx = computed(() => Math.max(0, STEPS.findIndex((s) => s.key === currentStepKey.value)));
@@ -70,9 +71,14 @@ function go(idx: number) {
   router.push({ name: "wizard", params: { step: STEPS[idx].key } });
 }
 
+const profileMissing = ref(false);
+
 function onNext() {
   if (currentStep.value.key === "profile") {
-    if (!household.profileComplete) return; // ProfileStep marks complete on save
+    if (currentStepRef.value?.commit?.() !== true) {
+      profileMissing.value = true;
+      return;
+    }
   }
   // Gating steps expose a commit() method via defineExpose — call it to
   // persist the user's checkbox choices into the features store before
@@ -134,7 +140,7 @@ const savedLabel = computed(() => {
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8">
         <!-- Header -->
-        <div class="d-flex align-center justify-space-between mb-2">
+        <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
           <div>
             <span class="text-overline text-medium-emphasis">
               Step {{ currentIdx + 1 }} of {{ STEPS.length }}
@@ -142,8 +148,13 @@ const savedLabel = computed(() => {
             <h1 class="text-h4 font-weight-bold font-display mb-0">{{ currentStep.label }}</h1>
           </div>
           <div class="d-flex align-center ga-2">
+            <span v-if="saveStatus === 'conflict'" class="text-caption text-error">Not saved. Reload</span>
+            <span v-else-if="saveStatus === 'error'" class="text-caption text-error">
+              Not saved. Trying again
+            </span>
+            <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis">Saving…</span>
             <span
-              v-if="household.lastSavedAt"
+              v-else-if="household.lastSavedAt"
               class="text-caption text-success"
             >
               <v-icon icon="mdi-check-circle" size="x-small" class="mr-1" />
@@ -187,12 +198,12 @@ const savedLabel = computed(() => {
         </v-card>
 
         <!-- Bottom nav -->
-        <div class="d-flex justify-space-between align-center">
+        <div class="d-flex justify-space-between align-center flex-wrap ga-2">
           <v-btn variant="outlined" @click="onBack">
             <v-icon icon="mdi-arrow-left" class="mr-1" />
             Back
           </v-btn>
-          <div class="d-flex ga-2">
+          <div class="d-flex ga-2 ml-auto">
             <v-btn v-if="canSkip" variant="text" @click="onSkip">
               Skip for now
             </v-btn>
@@ -204,6 +215,9 @@ const savedLabel = computed(() => {
         </div>
       </v-col>
     </v-row>
+    <v-snackbar v-model="profileMissing" color="warning" :timeout="6000">
+      Add at least one adult with a date of birth first. An earning adult also needs a retirement age.
+    </v-snackbar>
   </v-container>
 </template>
 

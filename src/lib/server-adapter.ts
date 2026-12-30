@@ -20,6 +20,18 @@
  */
 
 import { type StorageAdapter, LocalStorageAdapter } from "@/lib/storage-adapter";
+import type { SaveStatus } from "@/lib/save-status";
+
+/**
+ * The server refuses a save of these made from an out-of-date copy (another tab or device saved
+ * after this one loaded), because the save replaces the whole document and would delete the other
+ * device's changes. The other keys are written by the app itself as pages load.
+ */
+const REVISIONED_KEYS: ReadonlySet<string> = new Set(["household", "assumptions", "scenarios", "features"]);
+/** A reset is queued with these saves, so the save that follows it cannot overtake the delete. */
+const RESET_QUEUE = "household";
+/** Browsers cap the bytes a request may carry after the page is gone. */
+const KEEPALIVE_LIMIT = 60_000;
 
 /** The entityKeys persisted to the backend (mirror the /api/planner paths). */
 export const SERVER_KEYS: ReadonlySet<string> = new Set([
@@ -61,6 +73,8 @@ export interface ServerAdapterOptions {
   devBypass?: boolean;
   /** Called when a debounced flush fails (after logging). */
   onFlushError?: (key: string, err: unknown) => void;
+  /** Called whenever the saving/saved/failed state of the user's changes moves. */
+  onStatus?: (status: SaveStatus) => void;
 }
 
 export class ServerAdapter implements StorageAdapter {
@@ -77,6 +91,22 @@ export class ServerAdapter implements StorageAdapter {
   private readonly rng: () => number;
   private readonly devBypass: boolean;
   private readonly onFlushError?: (key: string, err: unknown) => void;
+  private readonly onStatus?: (status: SaveStatus) => void;
+  /** The server revision each copy came from; no entry = the server sent none. */
+  private readonly revisions = new Map<string, string>();
+  /** One save at a time per key, so a save never races the one that moves its revision. */
+  private readonly inflight = new Map<string, Promise<void>>();
+  private readonly failed = new Set<string>();
+  private readonly conflicted = new Set<string>();
+  private leaving = false;
+  /** Bodies sent without a readable answer; any of them may have been saved. */
+  private readonly unconfirmed = new Map<string, string[]>();
+  /** Moves on a reset, so the answer to an older save is ignored. */
+  private generation = 0;
+  private abandoned = false;
+  /** A reset the server has not confirmed; no household save may go ahead of it. */
+  private resetPending = false;
+  private resetting?: Promise<void>;
 
   constructor(userId: string, opts: ServerAdapterOptions = {}) {
     this.localFallback = new LocalStorageAdapter(userId);
@@ -88,6 +118,7 @@ export class ServerAdapter implements StorageAdapter {
     this.rng = opts.rng ?? Math.random;
     this.devBypass = opts.devBypass ?? false;
     this.onFlushError = opts.onFlushError;
+    this.onStatus = opts.onStatus;
   }
 
   // ---------- StorageAdapter (synchronous) ----------
@@ -103,7 +134,9 @@ export class ServerAdapter implements StorageAdapter {
       return;
     }
     this.cache.set(key, value);
-    this.scheduleFlush(key);
+    // After a conflict only a reload can save this document; retrying would overwrite.
+    if (!this.conflicted.has(key)) this.scheduleFlush(key);
+    this.emitStatus();
   }
 
   remove(key: string): void {
@@ -124,8 +157,14 @@ export class ServerAdapter implements StorageAdapter {
     this.timers.clear();
     this.requeueAttempts.clear();
     this.cache.clear();
+    this.failed.clear();
+    this.conflicted.clear();
+    this.unconfirmed.clear();
+    this.generation++;
+    this.resetPending = true;
     this.localFallback.clearForCurrentUser();
-    void this.safeRequest("DELETE", "/api/planner/all");
+    for (const k of this.revisions.keys()) this.revisions.set(k, "none");
+    this.enqueue(RESET_QUEUE, () => this.runReset());
   }
 
   // ---------- Async boot seam ----------
@@ -147,7 +186,33 @@ export class ServerAdapter implements StorageAdapter {
   async flushAllPending(): Promise<void> {
     const keys = [...this.timers.keys()];
     for (const key of keys) this.cancelTimer(key);
-    await Promise.all(keys.map((k) => this.flush(k)));
+    await Promise.all([...keys.map((k) => this.flush(k)), ...this.inflight.values()]);
+  }
+
+  /** The page is being hidden or closed: send what is waiting, in requests that outlive it. */
+  flushOnHide(): void {
+    this.leaving = true;
+    void this.flushAllPending().finally(() => (this.leaving = false));
+  }
+
+  /** True while a change has not reached the server. */
+  hasUnsaved(): boolean {
+    return this.conflicted.size > 0 || this.timers.size > 0 || this.inflight.size > 0 || this.failed.size > 0;
+  }
+
+  /** True when closing the page now would lose something the user typed. */
+  needsLeaveWarning(): boolean {
+    if (this.abandoned) return false;
+    // "ui" holds view settings, written while pages load; losing one is not worth a prompt.
+    const waiting = (keys: Iterable<string>) => [...keys].some((k) => k !== "ui");
+    return (
+      this.conflicted.size > 0 || waiting(this.timers.keys()) || waiting(this.inflight.keys()) || waiting(this.failed)
+    );
+  }
+
+  /** The user chose to leave (reload after a conflict, sign out): do not warn again. */
+  abandon(): void {
+    this.abandoned = true;
   }
 
   // ---------- internals ----------
@@ -155,6 +220,8 @@ export class ServerAdapter implements StorageAdapter {
   private async fetchKey(key: string): Promise<unknown> {
     const res = await this.request("GET", `/api/planner/${key}`);
     if (!res.ok) throw new Error(`hydrate ${key} failed: HTTP ${res.status}`);
+    const revision = REVISIONED_KEYS.has(key) ? res.headers?.get("x-revision") : null;
+    if (revision) this.revisions.set(key, revision);
     const body = (await res.json()) as { success?: boolean; data?: unknown };
     return body?.data ?? null;
   }
@@ -207,31 +274,74 @@ export class ServerAdapter implements StorageAdapter {
    * later backend recovery re-persists it (gh #37: a dropped flush previously
    * left the UI showing rows the server never saved → silent data loss on
    * reload). Never throws into the synchronous store mutation that triggered it.
+   *
+   * Saves of one key run one after another. A queued save sends whatever the cache
+   * holds when its turn comes, so no edit is skipped.
    */
-  async flush(key: string, attempt = 0): Promise<void> {
+  flush(key: string): Promise<void> {
+    return this.enqueue(key, () => this.send(key));
+  }
+
+  private enqueue(key: string, job: () => Promise<void>): Promise<void> {
+    const before = this.inflight.get(key);
+    const run = (before ? before.then(job) : job()).finally(() => {
+      if (this.inflight.get(key) === run) this.inflight.delete(key);
+      this.emitStatus();
+    });
+    this.inflight.set(key, run);
+    this.emitStatus();
+    return run;
+  }
+
+  private async send(key: string, attempt = 0): Promise<void> {
+    // Nothing is saved ahead of an unconfirmed reset: the reset would erase it afterwards.
+    if (this.resetPending) {
+      await this.runReset();
+      if (this.resetPending) {
+        if (this.cache.has(key)) this.scheduleRequeue(key);
+        return;
+      }
+    }
     if (!this.cache.has(key)) return;
-    // NB: flush() is deliberately NOT guarded against concurrent re-entry. A set()
-    // landing mid-flight always writes the LATEST value into the shared cache, and the
-    // PUT is an idempotent full-document replace — so a concurrent chain is benign (at
-    // worst a duplicate PUT of the same latest value). An in-flight "lock" would be
-    // WORSE: a set() during a soon-to-succeed flush would be skipped and then never
-    // re-armed (success schedules no timer) → the exact silent-data-loss this bug fixes.
+    if (this.conflicted.has(key)) return;
+    const generation = this.generation;
+    const value = this.cache.get(key);
+    const sent = REVISIONED_KEYS.has(key) ? JSON.stringify(value) : undefined;
     try {
-      const res = await this.request("PUT", `/api/planner/${key}`, this.cache.get(key));
+      const res = await this.request("PUT", `/api/planner/${key}`, value, key);
+      if (generation !== this.generation) return;
+      if (res.status === 409 && REVISIONED_KEYS.has(key)) {
+        // The revision may have moved because of an earlier save of ours whose answer was lost.
+        const adopted = await this.adoptLostSave(key);
+        if (generation !== this.generation) return;
+        if (adopted) return this.send(key, attempt);
+        this.conflicted.add(key);
+        this.failed.delete(key);
+        this.cancelTimer(key);
+        this.onFlushError?.(key, new Error(`${key} changed elsewhere`));
+        return;
+      }
       if (!res.ok) throw new Error(`PUT ${key} -> HTTP ${res.status}`);
+      if (this.revisions.has(key)) await this.takeRevision(key, res);
       // Success — clear any accumulated backoff so the next failure starts fresh.
       this.requeueAttempts.delete(key);
+      this.failed.delete(key);
     } catch (err) {
       // The key may have been cleared (clearForCurrentUser/remove) while the PUT was
       // in flight — if so there is nothing left to retry or re-queue.
-      if (!this.cache.has(key)) return;
+      if (!this.cache.has(key) || generation !== this.generation) return;
+      const held = this.unconfirmed.get(key) ?? [];
+      if (sent !== undefined && !held.includes(sent)) {
+        this.unconfirmed.set(key, [...held.slice(-4), sent]);
+      }
       if (attempt < MAX_INLINE_RETRIES) {
         await this.sleep(300 * 3 ** attempt); // 300ms, 900ms inline backoff
-        return this.flush(key, attempt + 1);
+        return this.send(key, attempt + 1);
       }
       // Inline retries exhausted. The cache still holds the value — DO NOT drop it.
       // Re-queue on a CAPPED exponential backoff so a sustained outage is retried at a
       // sane cadence (not a fixed hammer) yet never silently lost (gh #37 + follow-up).
+      this.failed.add(key);
       this.onFlushError?.(key, err);
       // eslint-disable-next-line no-console
       console.warn(
@@ -242,29 +352,96 @@ export class ServerAdapter implements StorageAdapter {
     }
   }
 
+  /** The revision a successful save left on the server. */
+  private async takeRevision(key: string, res: Response): Promise<void> {
+    const body = (await res.json()) as { data?: { revision?: string; updatedAt?: string } };
+    const revision = body?.data?.revision ?? body?.data?.updatedAt;
+    if (revision) this.revisions.set(key, revision);
+    this.unconfirmed.delete(key);
+  }
+
+  /**
+   * Offer the server each body it may already hold, newest first. With an old revision the server
+   * accepts one only if it matches what is stored, and then writes nothing and names the revision.
+   */
+  private async adoptLostSave(key: string): Promise<boolean> {
+    const generation = this.generation;
+    for (const body of [...(this.unconfirmed.get(key) ?? [])].reverse()) {
+      const res = await this.request("PUT", `/api/planner/${key}`, JSON.parse(body), key);
+      if (res.status === 409) continue;
+      if (!res.ok) throw new Error(`PUT ${key} -> HTTP ${res.status}`);
+      if (generation !== this.generation) return false;
+      await this.takeRevision(key, res);
+      return true;
+    }
+    return false;
+  }
+
+  /** One reset request at a time, however many saves are waiting on it. */
+  private runReset(): Promise<void> {
+    this.resetting ??= this.deleteAll().finally(() => (this.resetting = undefined));
+    return this.resetting;
+  }
+
+  /** Reset: erase the server copy. Until it succeeds it shows as "not saved" and is retried. */
+  private async deleteAll(attempt = 0): Promise<void> {
+    if (!this.resetPending) return;
+    try {
+      const res = await this.request("DELETE", "/api/planner/all");
+      if (!res.ok) throw new Error(`DELETE /all -> HTTP ${res.status}`);
+      this.resetPending = false;
+      this.failed.delete("reset");
+      this.requeueAttempts.delete(RESET_QUEUE);
+    } catch (err) {
+      if (attempt < MAX_INLINE_RETRIES) {
+        await this.sleep(300 * 3 ** attempt);
+        return this.deleteAll(attempt + 1);
+      }
+      this.failed.add("reset");
+      this.onFlushError?.("/api/planner/all", err);
+      // eslint-disable-next-line no-console
+      console.warn("[ServerAdapter] DELETE /api/planner/all failed, will retry", err);
+      this.scheduleRequeue(RESET_QUEUE);
+    }
+  }
+
+  /** True while the server has not confirmed a reset. */
+  isResetPending(): boolean {
+    return this.resetPending;
+  }
+
+  private emitStatus(): void {
+    this.onStatus?.(
+      this.conflicted.size > 0
+        ? "conflict"
+        : this.failed.size > 0
+          ? "error"
+          : this.timers.size > 0 || this.inflight.size > 0
+            ? "saving"
+            : "saved",
+    );
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private request(method: string, path: string, body?: unknown): Promise<Response> {
+  private request(method: string, path: string, body?: unknown, key?: string): Promise<Response> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.devBypass) headers["x-dev-bypass"] = "true";
+    const revision = method === "PUT" && key !== undefined ? this.revisions.get(key) : undefined;
+    if (revision !== undefined) headers["x-expected-revision"] = revision;
+    const payload = body !== undefined ? JSON.stringify(body) : undefined;
     return this.fetchImpl(`${this.baseUrl}${path}`, {
       method,
       headers,
       credentials: "include",
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: payload,
+      // A reset is followed by a page load at once, so its DELETE must outlive the page too.
+      ...((this.leaving || method === "DELETE") && (payload?.length ?? 0) < KEEPALIVE_LIMIT
+        ? { keepalive: true }
+        : {}),
     });
-  }
-
-  private async safeRequest(method: string, path: string): Promise<void> {
-    try {
-      await this.request(method, path);
-    } catch (err) {
-      this.onFlushError?.(path, err);
-      // eslint-disable-next-line no-console
-      console.warn(`[ServerAdapter] ${method} ${path} failed`, err);
-    }
   }
 }

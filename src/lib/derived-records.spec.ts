@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { derivedFamilyLayer } from "./derived-records";
+import { derivedFamilyLayer, plannedGoalRise } from "./derived-records";
 import type { Household, RecurringExpenseLine, PlannedFutureLine } from "@/types/household";
 
 // derivedFamilyLayer is a PURE read-time derivation: household → the
@@ -114,5 +114,15 @@ describe("derivedFamilyLayer — aggregate annual cost", () => {
     });
     const d = derivedFamilyLayer(household);
     expect(d.totalAnnualCost).toBe(500_000); // full amount amortized over 1 yr
+  });
+});
+
+describe("plannedGoalRise — screens and kernel price a goal the same way", () => {
+  const rates = { inflation: 0.06, healthcareInflation: 0.1, educationInflation: 0.09, housingInflation: 0.07 };
+  it("takes the rate the kind implies, and lets an explicit bucket override it", () => {
+    expect(plannedGoalRise({ kind: "education" }, rates)).toBe(0.09);
+    expect(plannedGoalRise({ kind: "medical" }, rates)).toBe(0.1);
+    expect(plannedGoalRise({ kind: "marriage" }, rates)).toBe(0.06);
+    expect(plannedGoalRise({ kind: "education", inflationBucket: "general" }, rates)).toBe(0.06);
   });
 });

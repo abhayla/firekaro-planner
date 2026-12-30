@@ -13,8 +13,8 @@
  */
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { runStressScenarios, baselineYearsToFire } from "@/lib/stress-test";
-import { formatINRCompact } from "@/lib/formatters";
+import { runStressScenarios, baselineYearsToFire, isReached } from "@/lib/stress-test";
+import { formatINRCompact, formatYearsMonths } from "@/lib/formatters";
 import DiscoveryFooter from "@/components/shared/DiscoveryFooter.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import PanelCard from "@/components/shared/PanelCard.vue";
@@ -34,7 +34,8 @@ const runArgs = computed(() => ({
   swr: fire.effectiveSWR.value,
   expectedReturn: fire.blendedReturn.value,
   totalCorpus: fire.totalCorpus.value,
-  annualIncomeTotal: fire.annualIncome.value.total,
+  annualIncomeTotal: fire.householdAnnualIncome.value,
+  annualTaxTotal: fire.householdAnnualTax.value,
   // ADR-0006 Phase 1b — the kernel triple, so the scenarios run the SAME nominal model as the
   // headline (headline target incl. family layer + reservation, nominal returns, the step-up
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
@@ -68,7 +69,7 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3">
           <div class="text-overline">Baseline</div>
           <div class="text-h5 font-weight-bold font-mono">
-            {{ baselineYears.toFixed(1) }} years
+            {{ isReached(baselineYears) ? formatYearsMonths(baselineYears) : "Not reached" }}
           </div>
           <div class="text-caption text-medium-emphasis">Current plan years-to-FIRE</div>
         </v-card>
@@ -110,7 +111,7 @@ const summary = computed(() => run.value.summary);
         <template #meta>
           {{ r.scenario.description }} ·
           New target {{ formatINRCompact(r.fireNumber) }} ·
-          {{ r.yearsToFire.toFixed(1) }}y to FIRE under scenario
+          {{ isReached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : "FIRE not reached under scenario" }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}
           </div>
@@ -121,7 +122,7 @@ const summary = computed(() => run.value.summary);
             :color="r.passed ? 'success' : 'warning'"
             variant="tonal"
           >
-            +{{ r.delta.toFixed(1) }}y
+            {{ isReached(r.yearsToFire) && isReached(baselineYears) ? `+${r.delta.toFixed(1)}y` : "—" }}
           </v-chip>
         </template>
       </EntityRow>

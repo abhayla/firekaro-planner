@@ -83,7 +83,7 @@ const axis = computed(() => {
   // The unlock tick only makes sense when it lies AFTER the FIRE age (a schematic axis,
   // but never a self-contradicting one — e.g. fireAge 62 with "60 unlock" mid-axis).
   if (props.fireAge == null || props.fireAge < props.lockedUntilAge) {
-    ticks.push({ x: W * 0.55, anchor: "middle", text: `${props.lockedUntilAge} (EPF/PPF/NPS unlock)` });
+    ticks.push({ x: W * 0.55, anchor: "middle", text: `${props.lockedUntilAge} (${props.lockedUntilAge === 60 ? "EPF/PPF/NPS unlock" : "first unlock"})` });
   }
   ticks.push({ x: W, anchor: "end", text: String(endAge) });
   return ticks;

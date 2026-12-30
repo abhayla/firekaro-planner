@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { saveStatus } from "@/lib/save-status";
+import { getAdapter } from "@/lib/storage-adapter";
+import { ServerAdapter } from "@/lib/server-adapter";
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useUiStore } from "@/stores/ui";
 import SidebarLayout from "@/layouts/SidebarLayout.vue";
@@ -39,6 +42,13 @@ const isDemo = computed(
     import.meta.env.VITE_USE_SERVER_ADAPTER !== "on" &&
     import.meta.env.VITE_USE_SERVER_ADAPTER !== "true",
 );
+
+function reloadPage() {
+  // The user chose the other device's copy, so the browser must not warn about leaving.
+  const adapter = getAdapter();
+  if (adapter instanceof ServerAdapter) adapter.abandon();
+  window.location.reload();
+}
 </script>
 
 <template>
@@ -62,12 +72,26 @@ const isDemo = computed(
       [DEMO]
     </v-chip>
 
+    <v-snackbar :model-value="saveStatus === 'conflict'" :timeout="-1" color="error" location="bottom">
+      Your plan was changed on another device or tab, so your last change was not saved.
+      <template #actions>
+        <v-btn variant="text" @click="reloadPage">Reload</v-btn>
+      </template>
+    </v-snackbar>
+
     <!-- v4 Stage E — Cmd-K command palette (global; opens on Cmd-K / Ctrl-K / `/`) -->
     <CommandPalette v-model="cmdkOpen" />
   </v-app>
 </template>
 
 <style scoped>
+/* On a phone the top right holds the settings button. */
+@media (max-width: 599px) {
+  .demo-chip {
+    top: auto !important;
+    bottom: 12px;
+  }
+}
 .demo-chip {
   position: fixed;
   top: 12px;

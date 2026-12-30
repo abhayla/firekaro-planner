@@ -112,7 +112,9 @@ export function buildAccelerationLevers(ctx: AccelerationContext): Lever[] {
   }
 
   // 2) Shift one realistic risk notch toward equity (bounded by the household's ceiling).
-  const equityNotch = Math.min(EQUITY_NOTCH_POINTS, ctx.maxEquityPct - ctx.currentEquityPct);
+  // Whole points only: the share comes in unrounded, and a fraction of a point is no move at all.
+  const equityNow = Math.round(ctx.currentEquityPct);
+  const equityNotch = Math.min(EQUITY_NOTCH_POINTS, ctx.maxEquityPct - equityNow);
   if (equityNotch > 0) {
     const returnDelta = equityNotch * ctx.nominalReturnPerEquityPoint;
     levers.push({
@@ -123,7 +125,7 @@ export function buildAccelerationLevers(ctx: AccelerationContext): Lever[] {
       // the risk-neutral surplus/trim levers. The years-saved here is the EXPECTED case only; the
       // added volatility/sequence risk (a wider range of FIRE dates, worse left tail) is real and is
       // disclosed in the note until per-lever confidence bands land (gh-48 follow-on).
-      note: `Raise equity ${ctx.currentEquityPct}% → ${ctx.currentEquityPct + equityNotch}% (+${(returnDelta * 100).toFixed(1)}% expected return) — adds market risk: a wider range of outcomes, not a guaranteed gain`,
+      note: `Raise equity ${equityNow}% → ${equityNow + equityNotch}% (+${(returnDelta * 100).toFixed(1)}% expected return) — adds market risk: a wider range of outcomes, not a guaranteed gain`,
       apply: (b) => ({ ...b, expectedReturn: b.expectedReturn + returnDelta }),
     });
   }
@@ -398,7 +400,7 @@ export function buildPlanLevers(
   );
   let noPrepayReason: string | undefined;
   if (ctx.memberLens) noPrepayReason = memberLensReason;
-  else if (loans.length === 0) noPrepayReason = "no home loan";
+  else if (loans.length === 0) noPrepayReason = "no loan";
   else if (loans.every((l) => l.interestRate / 100 >= assumptions.equityReturn))
     noPrepayReason = "your loan costs more than investing earns — prepay it";
   else if (qualifying.length === 0) noPrepayReason = "add the loan's end year to see this move";
@@ -406,7 +408,7 @@ export function buildPlanLevers(
   const emiTotal = qualifying.reduce((s, l) => s + l.monthlyEMI, 0);
   const noPrepay: PlanLever = {
     key: "no-prepay-roll-emi",
-    label: "Don't prepay the home loan — roll the EMI into investing when it ends",
+    label: "Don't prepay the loan — roll the EMI into investing when it ends",
     note:
       qualifying.length > 0
         ? `your loan rate is below what investing earns; keep it, and the day the ${formatINRCompact(emiTotal)}/month EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)`

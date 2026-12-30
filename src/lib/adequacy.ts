@@ -22,6 +22,29 @@ export function lifeCoverAdequacy(sumAssured: number, insuredAnnualIncome: numbe
   };
 }
 
+/**
+ * Life cover for a household: each salaried earner against 10× their own salary. One person's
+ * large policy does not protect the family if another earner dies, so spare cover does not carry
+ * over. `covered` counts each earner's cover only up to their own target.
+ */
+export function householdLifeCover(
+  members: { id: string; salary?: { annualCTC?: number } | null }[],
+  policies: { type: string; insuredPersonId: string; sumAssured: number }[],
+): { target: number; covered: number; adequate: boolean } {
+  let target = 0;
+  let covered = 0;
+  for (const m of members) {
+    const need = (m.salary?.annualCTC ?? 0) * 10;
+    if (need <= 0) continue;
+    const own = policies
+      .filter((p) => p.type === "Life" && p.insuredPersonId === m.id)
+      .reduce((sum, p) => sum + p.sumAssured, 0);
+    target += need;
+    covered += Math.min(own, need);
+  }
+  return { target, covered, adequate: target > 0 && covered >= target };
+}
+
 export function healthCoverAdequacy(
   sumAssured: number,
   isMetro: boolean = true,

@@ -158,7 +158,7 @@ export function useAcceleration() {
   // EQUITY_NOTCH_POINTS), computed by the pure `volatilityAfterEquityNotch` helper (the rebalance math
   // lives in the lib, not the composable — calculation-modules rule).
   const riskNotchPerturbedVolatility = computed<number | null>(() => {
-    const notch = Math.min(EQUITY_NOTCH_POINTS, DEFAULT_MAX_EQUITY_PCT - currentEquityPct.value);
+    const notch = Math.min(EQUITY_NOTCH_POINTS, DEFAULT_MAX_EQUITY_PCT - Math.round(currentEquityPct.value));
     return volatilityAfterEquityNotch(returnWeights.value, notch);
   });
 
