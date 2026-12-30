@@ -27,6 +27,8 @@ const TENANT_B_EMAIL = "tenant-b-isolation@firekaro-test.local";
 const TENANT_B_MARKER = "TenantB-Only-Member";
 
 const sampleHousehold = {
+  healthPremiumAfterJob: 42000,
+  healthPremiumRise: 0.1,
   name: "Integration",
   setupMode: "Couple",
   profileComplete: true,
@@ -102,6 +104,8 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     const get = await app.request("/api/planner/household", { headers: H });
     const body: any = await get.json();
     expect(body.data.members).toHaveLength(2);
+    expect(body.data.healthPremiumAfterJob).toBe(42000);
+    expect(body.data.healthPremiumRise).toBe(0.1);
     expect(body.data.liabilities[0].ownerId).toBe("Joint");
     expect(body.data.expenses.recurring[0].sourceRefId).toBe("loan-j");
   });

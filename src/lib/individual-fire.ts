@@ -288,6 +288,8 @@ export function computeIndividualFire(
     householdAnnualEps?: number;
     /** The household's withdrawal tax profile; its money mix is used for each member (ADR-0009). */
     taxProfile?: WithdrawalTaxProfile;
+    /** F10: the household's after-job health premium money; each member carries their share. */
+    premiumReserveNominalAt?: (t: number) => number;
   },
 ): IndividualFireResult | null {
   const member = household.members.find((m) => m.id === memberId);
@@ -462,12 +464,16 @@ export function computeIndividualFire(
   // per-member accessibility split and is a larger design question — the individual age below
   // still has no bridge check.
   const healthcareReservationPercent = household.healthcareCorpusReservationPercent ?? 0.2;
+  const premiumShare = jointShareFor(household, memberId, splitPercent);
+  const premiumNominalAt = (t: number): number =>
+    premiumShare * (conservation?.premiumReserveNominalAt?.(t) ?? 0);
+  const premiumToday = premiumNominalAt(0);
   const individualFireNumber = Math.round(
     calculateFireTarget({
       baseFireNumber: individualBaseFireNumber,
       familyLayerCorpus: 0,
       healthcareReservationPercent,
-    }),
+    }) + premiumToday,
   );
   /**
    * gh #162 part 2 §4.4 — THE TWO LEGS THE TARGET IS MADE OF, kept as components instead of
@@ -491,7 +497,7 @@ export function computeIndividualFire(
    * member-owned dated goal would make it three, which is why they are summed rather than hard-coded.
    */
   const targetReservationToday = individualBaseFireNumber * healthcareReservationPercent;
-  const targetBaseToday = individualFireNumber - targetReservationToday;
+  const targetBaseToday = individualFireNumber - targetReservationToday - premiumToday;
   /** NOMINAL ₹ in the member's target at fractional year `t` — base at the basket, reservation at
    *  medical inflation. Mirrors `derive.ts`'s `regularTargetSchedule`, on member quantities. */
   // The rate is snapshotted, NOT read live off `assumptions` inside the closure: the exposed
@@ -504,7 +510,8 @@ export function computeIndividualFire(
     const tt = Math.max(0, t);
     return (
       targetBaseToday * Math.pow(1 + householdBasket, tt) +
-      targetReservationToday * Math.pow(1 + memberHealthcareInflation, tt)
+      targetReservationToday * Math.pow(1 + memberHealthcareInflation, tt) +
+      premiumNominalAt(tt)
     );
   };
 

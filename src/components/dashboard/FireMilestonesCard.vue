@@ -111,14 +111,17 @@ const baristaIncome = computed(() => {
   return fire.annualIncome.value.total * 0.5;
 });
 
-const barista = computed(() =>
-  calculateBaristaFire({
+const barista = computed(() => {
+  const corpus = calculateBaristaFire({
     annualExpenses: fire.annualExpensesToday.value,
     baristaIncome: baristaIncome.value,
     swr: fire.effectiveSWR.value,
     taxProfile: fire.taxProfile.value,
-  }),
-);
+  });
+  // F10: health premiums start when the full-time job ends, part-time work or not.
+  const baristaCorpus = corpus.baristaCorpus + fire.healthPremiumReserve.value;
+  return { baristaCorpus, hasReachedBarista: (held: number) => held >= baristaCorpus };
+});
 
 const currentCorpus = computed(() => fire.totalCorpus.value);
 

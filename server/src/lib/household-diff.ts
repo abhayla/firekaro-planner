@@ -56,6 +56,8 @@ export interface HouseholdConfigScalars {
   expensesAvgMonthly: number;
   extendedFamilyContingencyPercent?: number;
   healthcareCorpusReservationPercent?: number;
+  healthPremiumAfterJob?: number;
+  healthPremiumRise?: number;
   glidePath?: GlidePathConfig;
 }
 
@@ -159,6 +161,8 @@ function configOf(h: Household): HouseholdConfigScalars {
     expensesAvgMonthly: h.expenses.avgMonthly,
     extendedFamilyContingencyPercent: h.extendedFamilyContingencyPercent,
     healthcareCorpusReservationPercent: h.healthcareCorpusReservationPercent,
+    healthPremiumAfterJob: h.healthPremiumAfterJob,
+    healthPremiumRise: h.healthPremiumRise,
     glidePath: h.glidePath,
   };
 }
@@ -254,6 +258,8 @@ export function simulateApply(
     },
     extendedFamilyContingencyPercent: c.extendedFamilyContingencyPercent,
     healthcareCorpusReservationPercent: c.healthcareCorpusReservationPercent,
+    healthPremiumAfterJob: c.healthPremiumAfterJob,
+    healthPremiumRise: c.healthPremiumRise,
     glidePath: c.glidePath,
     estateChecklist: apply(cur.estateChecklist ?? [], plan.estateChecklist, (e) => e.key),
   };
