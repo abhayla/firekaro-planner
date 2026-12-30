@@ -446,6 +446,8 @@ const savedPercent = computed(() => {
   const v = hh.value.progressPercent;
   return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
 });
+/** Phones fold the second-number line so the card fits the first screen. */
+const showMore = ref(false);
 const chartNeed = computed(() => req.value.needReal);
 /** Insets the slider so its thumb sits under the same age on the chart. */
 const sliderInset = computed(() => {
@@ -531,6 +533,7 @@ function yearsLabel(years: number): string {
           <v-btn color="primary" size="small" @click="ui.setWhatIfTargetAge(fire.reachableTargetAge.value)">
             Show the plan for {{ fire.reachableTargetAge.value }}
           </v-btn>
+          <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Assumptions</RouterLink>
         </div>
         <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
@@ -541,7 +544,7 @@ function yearsLabel(years: number): string {
             Review your assumptions
           </RouterLink>.
         </p>
-        <p v-else class="fire-hero__unreachable-body">
+        <p v-else class="fire-hero__unreachable-body fire-hero__unreachable-body--alt">
           Or change the <b>plan</b> (the moves further down) or your
           <RouterLink to="/preferences#pref-section-inflation">assumptions</RouterLink>.
         </p>
@@ -549,11 +552,16 @@ function yearsLabel(years: number): string {
 
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
-      <p v-if="req.hasTarget" class="fire-hero__pace" data-testid="fire-hero-pace">
+      <p
+        v-if="req.hasTarget"
+        class="fire-hero__pace"
+        :class="{ 'fire-hero__pace--folded': !showMore }"
+        data-testid="fire-hero-pace"
+      >
         <span v-html="paceLine"></span>
         <template v-if="expectedPaceCopy">
-          <span class="fire-hero__sep">·</span>
-          <span data-testid="fire-hero-expected">
+          <span class="fire-hero__sep fire-hero__extra">·</span>
+          <span class="fire-hero__extra" data-testid="fire-hero-expected">
             {{ expectedPaceCopy }}
             <v-tooltip location="bottom" max-width="380" aria-label="How the second number is modelled">
               <template #activator="{ props: tipProps }">
@@ -608,6 +616,16 @@ function yearsLabel(years: number): string {
           </button>
         </template>
       </p>
+
+      <button
+        v-if="expectedPaceCopy"
+        type="button"
+        class="fire-hero__more"
+        :aria-expanded="showMore"
+        @click="showMore = !showMore"
+      >
+        {{ showMore ? "Show less" : "If your pay keeps rising" }}
+      </button>
 
       <p v-if="bridgeSubline" class="fire-hero__subline" data-testid="fire-hero-bridge-subline">
         <v-icon icon="mdi-lock-clock" size="16" color="warning" class="mr-1" />
@@ -953,6 +971,10 @@ function yearsLabel(years: number): string {
 }
 .fire-hero__side {
   justify-content: center;
+  /* In one column (tablet) the chart would otherwise stretch to the full card and tower. */
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
 }
 .fire-hero__headline {
   display: flex;
@@ -1043,6 +1065,11 @@ function yearsLabel(years: number): string {
   .fire-hero__chart {
     display: none;
   }
+}
+
+.fire-hero__phone-link,
+.fire-hero__more {
+  display: none;
 }
 
 .fire-hero__eyebrow {
@@ -1209,6 +1236,77 @@ function yearsLabel(years: number): string {
   .hero-slider :deep(.v-slider) {
     margin-left: var(--slider-inset);
     margin-right: 0;
+  }
+}
+
+/* Phone: the whole top card fits the first screen. Nothing is dropped; one line folds. */
+@media (max-width: 600px) {
+  .fire-hero__main,
+  .fire-hero__side {
+    gap: 10px;
+  }
+  .fire-hero__grid {
+    gap: 10px;
+  }
+  .fire-hero__headline {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fire-hero__ring {
+    width: 80px;
+    height: 80px;
+  }
+  .fire-hero__ring-text b {
+    font-size: 17px;
+  }
+  .fire-hero__eyebrow,
+  .fire-hero__age {
+    display: inline;
+    font-size: 16px;
+  }
+  .fire-hero__age {
+    margin-left: 4px;
+  }
+  .fire-hero__verdict {
+    padding: 10px 14px;
+  }
+  .fire-hero__verdict > * + * {
+    margin-top: 6px;
+  }
+  .fire-hero__unreachable-body--alt {
+    display: none;
+  }
+  .fire-hero__phone-link {
+    display: inline;
+    margin-left: 14px;
+    font-size: var(--type-sm);
+    font-weight: var(--weight-bold);
+  }
+  .fire-hero__pace--folded .fire-hero__extra {
+    display: none;
+  }
+  .fire-hero__more {
+    display: block;
+    background: transparent;
+    border: none;
+    padding: 2px 0;
+    font-size: var(--type-xs);
+    font-weight: var(--weight-bold);
+    color: rgb(var(--v-theme-primary));
+    cursor: pointer;
+  }
+  .gap-tile {
+    padding: 8px 12px;
+  }
+  .gap-tile__v {
+    font-size: 19px;
+    margin-top: 0;
+  }
+  .gap-tile__s {
+    margin-top: 0;
+    line-height: 1.3;
   }
 }
 

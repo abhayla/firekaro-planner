@@ -208,6 +208,7 @@ onMounted(() => {
       </v-alert>
 
       <LeafPageHeader
+        class="dash-header"
         eyebrow="FIRE · Dashboard"
         title="FIRE Dashboard"
         description="Your whole FIRE picture at a glance — income, corpus, projection and every section in one view."
@@ -225,7 +226,7 @@ onMounted(() => {
       </LeafPageHeader>
 
       <!-- P5 (A5.x / A36) — horizon + estate-readiness chips beside the hero. -->
-      <div class="d-flex flex-wrap ga-2 mb-2">
+      <div class="d-none d-sm-flex flex-wrap ga-2 mb-2">
         <!-- D-2026-06-13-02: the WholeHouseholdBadge was REMOVED here — the FIRE headline now
              LENSES to the selected member, so a "does not change when you view X" badge would be
              actively false on this screen. The hero's member caveat carries the household anchor. -->
@@ -240,6 +241,13 @@ onMounted(() => {
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero />
+      <!-- Phones: the horizon note sits under the card so the card starts higher. -->
+      <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
+        <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
+          Planning horizon: {{ planningHorizonYears }} yrs
+          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
+        </v-chip>
+      </div>
 
       <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
@@ -447,5 +455,22 @@ onMounted(() => {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   color: var(--text-secondary);
+}
+
+@media (max-width: 600px) {
+  .dash-header {
+    margin-bottom: 10px !important;
+  }
+  .dash-header :deep(.page-eyebrow),
+  .dash-header :deep(p) {
+    display: none;
+  }
+  .dash-header :deep(.page-title-xl) {
+    font-size: 1.45rem;
+    margin-bottom: 0 !important;
+  }
+  .dash-header :deep(.page-header__row) {
+    align-items: center;
+  }
 }
 </style>
