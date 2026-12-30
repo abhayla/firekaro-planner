@@ -394,9 +394,14 @@ const guessLine = computed(() => {
   return `Your gut said ${formatINRCompact(guess)} · the math says ${formatINRCompact(req.value.needReal)} ${verdict}.`;
 });
 
+// An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
+// Under a member view the age is that person's own, already cut off at their own plan-to age.
+const withinPlan = (age: number | null) =>
+  age != null && (hh.value.isMember || age <= fire.planToAge.value) ? age : null;
+
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
-  const pace = req.value.paceFireAge;
+  const pace = withinPlan(req.value.paceFireAge);
   // The "do this" tile shows an amount only when there is one and it is more than today's.
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
@@ -656,7 +661,7 @@ function yearsLabel(years: number): string {
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
       <p v-if="req.hasTarget" class="fire-hero__pace" data-testid="fire-hero-pace">
         <span v-html="paceLine"></span>
-        <template v-if="expectedPaceCopy">
+        <template v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null">
           <span class="fire-hero__sep">·</span>
           <span data-testid="fire-hero-expected">
             {{ expectedPaceCopy }}

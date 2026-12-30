@@ -143,3 +143,26 @@ describe("rebate limit", () => {
     expect(taxOnDraw(25_000, 0, only("equity"), p)).toBe(taxOnDraw(0, 0, only("equity"), p));
   });
 });
+
+// Just past a surcharge threshold each extra rupee of interest goes in tax, and the solver used to
+// give up there and report that no amount was enough.
+describe("spending that lands on a surcharge threshold", () => {
+  const rate = 0.03902997270709204;
+
+  it("still finds an amount, and it covers the spending and its tax", () => {
+    const { draw, tax } = drawFor(7_551_756, rate, profile());
+    expect(Number.isFinite(draw)).toBe(true);
+    expect(draw - tax).toBeGreaterThanOrEqual(7_551_756 - 1);
+  });
+
+  it("never asks for less when spending rises, right across the range", () => {
+    let last = 0;
+    for (let spending = 1_000_000; spending <= 40_000_000; spending += 25_000) {
+      const { draw, tax } = drawFor(spending, rate, profile());
+      expect(Number.isFinite(draw), `no amount at spending ${spending}`).toBe(true);
+      expect(draw - tax).toBeGreaterThanOrEqual(spending - 1);
+      expect(draw).toBeGreaterThanOrEqual(last);
+      last = draw;
+    }
+  });
+});
