@@ -1,0 +1,217 @@
+/**
+ * F8: what renting or buying a home does to the FIRE number and date. Pure, no verdict.
+ * The planner is run without the current rent; each choice's housing costs are then laid on
+ * top of its savings and its target, so both sides are treated the same way.
+ */
+import type { Household, Investment } from "@/types/household";
+import type { Assumptions } from "@/types/assumptions";
+import { derive } from "@/lib/derive";
+import { impliedRealRate } from "@/lib/health-after-job";
+import { corpusFor } from "@/lib/withdrawal-tax";
+import { toMonthly } from "@/lib/cashflow";
+
+export interface OwnOrRentInput {
+  monthlyRent: number;
+  /** Yearly rent rise, fraction. */
+  rentRise: number;
+  /** True when today's spending figures already hold this rent. */
+  rentInSpending: boolean;
+  price: number;
+  downPayment: number;
+  loanRate: number;
+  loanYears: number;
+  stayYears: number;
+  buyingCost: number;
+  upkeep: number;
+  sellingCost: number;
+}
+
+export const OWN_OR_RENT_DEFAULTS = {
+  rentRise: 0.06,
+  buyingCost: 0.07,
+  upkeep: 0.01,
+  sellingCost: 0.02,
+  loanRate: 0.085,
+  loanYears: 20,
+} as const;
+
+export interface HousingOutcome {
+  /** Today's rupees. */
+  fireNumber: number;
+  /** Null when not reached before the plan-to age, or the money runs out on the way. */
+  fireAge: number | null;
+}
+
+export interface OwnOrRentResult {
+  rent: HousingOutcome;
+  /** Null when savings that can be spent do not cover the down payment and buying costs. */
+  buy: HousingOutcome | null;
+  upfront: number;
+  spendable: number;
+}
+
+const RENT_LINE = /\brent\b/i;
+/** Money that cannot pay a down payment today. */
+const LOCKED = new Set<Investment["type"]>(["PPF", "EPF_VPF", "NPS", "RealEstate"]);
+
+/** The household with today's rent taken out of its spending. */
+export function withoutRent(household: Household, input: OwnOrRentInput): Household {
+  const { expenses } = household;
+  const recurring = expenses.recurring.filter(
+    (r) => r.source !== "manual" && r.source !== undefined ? true : !RENT_LINE.test(r.label),
+  );
+  const removed = expenses.recurring
+    .filter((r) => !recurring.includes(r))
+    .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
+  // A rent line says what is paid today, whatever rent is being tried. Without one, the typed
+  // rent is taken to be inside the monthly figure.
+  const stillInLump = input.rentInSpending && removed === 0 ? input.monthlyRent : 0;
+  return {
+    ...household,
+    expenses: {
+      ...expenses,
+      avgMonthly: Math.max(0, expenses.avgMonthly - stillInLump),
+      recurring,
+    },
+  };
+}
+
+export function emiFor(loan: number, annualRate: number, years: number): number {
+  const n = Math.max(1, Math.round(years * 12));
+  const r = annualRate / 12;
+  if (!(loan > 0)) return 0;
+  return r > 0 ? (loan * r) / (1 - Math.pow(1 + r, -n)) : loan / n;
+}
+
+function balanceAfter(loan: number, annualRate: number, years: number, paidYears: number): number {
+  if (paidYears >= years) return 0;
+  const emi = emiFor(loan, annualRate, years);
+  const r = annualRate / 12;
+  const k = Math.round(paidYears * 12);
+  return r > 0
+    ? Math.max(0, loan * Math.pow(1 + r, k) - (emi * (Math.pow(1 + r, k) - 1)) / r)
+    : Math.max(0, loan - emi * k);
+}
+
+/** Cash from selling after `years`, after selling costs, the loan and tax on the gain. */
+export function saleProceeds(input: OwnOrRentInput, years: number, priceRise: number): number {
+  const sale = input.price * Math.pow(1 + priceRise, years) * (1 - input.sellingCost);
+  const gain = Math.max(0, sale - input.price * (1 + input.buyingCost));
+  // Long term after two years: 12.5% with cess, plus surcharge on large gains. Sooner: top slab.
+  const surcharge = gain > 1e7 ? 1.15 : gain > 5e6 ? 1.1 : 1;
+  const rate = years >= 2 ? 0.125 * 1.04 * surcharge : 0.312 * surcharge;
+  const loan = balanceAfter(
+    input.price - input.downPayment,
+    input.loanRate,
+    input.loanYears,
+    years,
+  );
+  return sale - loan - gain * rate;
+}
+
+export function ownOrRent(
+  household: Household,
+  assumptions: Assumptions,
+  input: OwnOrRentInput,
+  clock: { today: string; year: number; fy: string },
+): OwnOrRentResult {
+  const lens = {
+    isFamilyView: false,
+    viewingMemberId: null,
+    currentFY: clock.fy,
+    asOfDate: clock.today,
+  };
+  const run = (h: Household) => derive(h, assumptions, lens, { currentYear: clock.year });
+  const actual = run(household);
+  const base = run(withoutRent(household, input));
+
+  const horizon = Math.max(0, base.planToAge - base.anchorAge);
+  const rate = impliedRealRate(base.effectiveSWR, base.planToAge - base.targetRetirementAge);
+  const discount = (1 + rate) * (1 + assumptions.inflation);
+  // The medical buffer stays sized on today's full spending, rent included.
+  const buffer = Math.max(
+    0,
+    actual.healthcareReservation -
+      actual.healthPremiumReserve -
+      (base.healthcareReservation - base.healthPremiumReserve),
+  );
+
+  const rentIn = (year: number) =>
+    Math.max(0, input.monthlyRent) * 12 * Math.pow(1 + input.rentRise, year);
+  const priceRise = assumptions.realEstateReturn;
+  const loan = Math.max(0, input.price - input.downPayment);
+  const emi = emiFor(loan, input.loanRate, input.loanYears) * 12;
+  const sold = input.stayYears < horizon ? Math.max(1, Math.round(input.stayYears)) : null;
+  const proceeds = sold == null ? 0 : saleProceeds(input, sold, priceRise);
+  const buyIn = (year: number) =>
+    sold != null && year >= sold
+      ? rentIn(year)
+      : (year < input.loanYears ? emi : 0) +
+        input.price * input.upkeep * Math.pow(1 + priceRise, year);
+
+  const solve = (
+    costIn: (year: number) => number,
+    saleYear: number | null,
+    saleCash: number,
+    upfront: number,
+  ): HousingOutcome => {
+    const first = costIn(0);
+    // Tax on drawing the housing cost, at the margin above other spending.
+    const grossUp =
+      first > 0
+        ? Math.max(
+            1,
+            (corpusFor(base.retirementAnnualExpensesToday + first, base.effectiveSWR, base.taxProfile) -
+              base.baseFireNumber) /
+              (first / base.effectiveSWR),
+          )
+        : 1;
+    const presentValue = (from: number, to: number, at: number) => {
+      let total = 0;
+      for (let y = Math.floor(from); y < to; y++) {
+        const part = Math.min(y + 1, to) - Math.max(y, from);
+        if (part > 0) total += (part * costIn(y)) / Math.pow(discount, Math.max(0, y - at));
+      }
+      return total;
+    };
+    /** Nominal money needed at year `t` for the housing still to be paid. */
+    const reserve = (t: number) => {
+      if (saleYear == null || t >= saleYear) return grossUp * presentValue(t, horizon, t);
+      // The sale only pays for the rent that follows it, never for other spending.
+      const after = grossUp * presentValue(saleYear, horizon, t);
+      const cash = saleCash / Math.pow(discount, saleYear - t);
+      return grossUp * presentValue(t, saleYear, t) + Math.max(0, after - cash);
+    };
+    const target = (t: number) =>
+      base.regularTargetSchedule(t) +
+      buffer * Math.pow(1 + assumptions.healthcareInflation, t) +
+      reserve(t);
+    const fireNumber = target(0);
+
+    const contributions = base.nominalContributionSchedule;
+    const returns = base.expectedReturnSchedule;
+    let corpus = base.fireWithdrawableCorpus - upfront;
+    for (let month = 0; month < horizon * 12; month++) {
+      const year = Math.floor(month / 12);
+      if (saleYear != null && month === saleYear * 12) corpus += saleCash;
+      if (corpus < 0) break;
+      if (corpus >= target(month / 12)) return { fireNumber, fireAge: base.anchorAge + Math.ceil(month / 12) };
+      const annual = typeof returns === "function" ? returns(year) : returns;
+      const saving = typeof contributions === "function" ? contributions(year) : contributions;
+      corpus = corpus * Math.pow(1 + annual, 1 / 12) + saving - costIn(year) / 12;
+    }
+    return { fireNumber, fireAge: null };
+  };
+
+  const upfront = input.downPayment + input.price * input.buyingCost;
+  const spendable = household.investments
+    .filter((i) => !LOCKED.has(i.type))
+    .reduce((s, i) => s + Math.max(0, i.value || 0), 0);
+
+  return {
+    rent: solve(rentIn, null, 0, 0),
+    buy: upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null,
+    upfront,
+    spendable,
+  };
+}

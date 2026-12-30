@@ -1,0 +1,85 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { setActivePinia, createPinia } from "pinia";
+import { useHouseholdStore, emptyHousehold } from "@/stores/household";
+import { useAssumptionsStore } from "@/stores/assumptions";
+import { loadSeedPersona } from "@/lib/seed-persona";
+import { derive } from "@/lib/derive";
+import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
+import {
+  emiFor,
+  ownOrRent,
+  saleProceeds,
+  withoutRent,
+  OWN_OR_RENT_DEFAULTS,
+  type OwnOrRentInput,
+} from "./own-or-rent";
+
+const CLOCK = { today: "2026-12-29", year: 2026, fy: "2026-27" };
+const input: OwnOrRentInput = {
+  ...OWN_OR_RENT_DEFAULTS,
+  monthlyRent: 30_000,
+  rentInSpending: true,
+  price: 8_000_000,
+  downPayment: 1_600_000,
+  stayYears: 99,
+};
+const household = () => {
+  const store = useHouseholdStore();
+  store.hydrate();
+  loadSeedPersona(store, useAssumptionsStore());
+  return store.data;
+};
+const run = (change: Partial<OwnOrRentInput> = {}) =>
+  ownOrRent(household(), DEFAULT_ASSUMPTIONS, { ...input, ...change }, CLOCK);
+const age = (a: number | null | undefined) => a ?? Infinity;
+
+describe("own or rent (F8)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("matches the planner's own date when housing costs nothing", () => {
+    const h = household();
+    h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
+    const k = derive(h, DEFAULT_ASSUMPTIONS, { isFamilyView: false, viewingMemberId: null, currentFY: CLOCK.fy, asOfDate: CLOCK.today }, { currentYear: CLOCK.year });
+    const none = ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, monthlyRent: 0, rentInSpending: false }, CLOCK);
+    expect(none.rent.fireAge).toBe(k.anchorAge + Math.ceil(k.corpusOnlyYearsToRegular));
+  });
+
+  it("gets later with more rent, or a dearer house", () => {
+    expect(age(run({ monthlyRent: 60_000 }).rent.fireAge)).toBeGreaterThanOrEqual(age(run().rent.fireAge));
+    expect(run({ monthlyRent: 60_000 }).rent.fireNumber).toBeGreaterThan(run().rent.fireNumber);
+    const cheap = run({ price: 5_000_000, downPayment: 1_000_000 }).buy!;
+    const dear = run({ price: 12_000_000, downPayment: 1_000_000 }).buy!;
+    expect(dear.fireNumber).toBeGreaterThan(cheap.fireNumber);
+    expect(age(dear.fireAge)).toBeGreaterThanOrEqual(age(cheap.fireAge));
+  });
+
+  it("shows no buy figure when spendable savings cannot cover the down payment", () => {
+    const r = run({ price: 900_000_000, downPayment: 200_000_000 });
+    expect(r.buy).toBeNull();
+    expect(r.upfront).toBeGreaterThan(r.spendable);
+  });
+
+  it("takes rent out of spending once, from a rent line or the monthly figure", () => {
+    const base = { ...emptyHousehold(), expenses: { avgMonthly: 100_000, recurring: [], plannedFuture: [] } };
+    expect(withoutRent(base, input).expenses.avgMonthly).toBe(70_000);
+    expect(withoutRent(base, { ...input, rentInSpending: false }).expenses.avgMonthly).toBe(100_000);
+    const lined = { ...base, expenses: { ...base.expenses, recurring: [{ id: "r", label: "House rent", amount: 30_000, frequency: "M" as const }] } };
+    const out = withoutRent(lined as never, input);
+    expect(out.expenses.recurring).toHaveLength(0);
+    expect(out.expenses.avgMonthly).toBe(100_000);
+    // Trying a higher rent than the line takes nothing extra out of other spending.
+    expect(withoutRent(lined as never, { ...input, monthlyRent: 40_000 }).expenses.avgMonthly).toBe(100_000);
+  });
+
+  it("works out the loan and the sale", () => {
+    expect(emiFor(6_400_000, 0.085, 20)).toBeCloseTo(55_541, -1);
+    const soon = saleProceeds(input, 1, 0.06);
+    const later = saleProceeds(input, 25, 0.06);
+    // One year on: 83.1L after costs, less about 62.7L still owed; no gain, so no tax.
+    expect(soon).toBeGreaterThan(1_950_000);
+    expect(soon).toBeLessThan(2_100_000);
+    // No loan left after 25 years: price less 2% costs less tax on the gain.
+    const sale = 8_000_000 * Math.pow(1.06, 25) * 0.98;
+    expect(later).toBeCloseTo(sale - (sale - 8_560_000) * 0.125 * 1.04 * 1.15, 0);
+  });
+});
