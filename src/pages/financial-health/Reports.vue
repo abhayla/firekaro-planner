@@ -69,6 +69,7 @@ function printReport() {
     <PanelCard title="FIRE picture" icon="mdi-fire" icon-color="warning" class="mb-4">
       <WholeHouseholdBadge class="mb-2" />
       <div class="report-row"><span>FIRE number</span><span class="text-currency">{{ formatINRCompact(fire.fireNumber.value) }}</span></div>
+      <div v-if="fire.withdrawalTaxAnnual.value >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.withdrawalTaxAnnual.value) }}</span></div>
       <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
       <div class="report-row"><span>Progress</span><span class="font-mono">{{ fire.progressPercent.value }}%</span></div>
       <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ Number.isFinite(fire.yearsToRegular.value) ? fire.yearsToRegular.value.toFixed(1) : "—" }}</span></div>

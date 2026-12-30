@@ -372,8 +372,11 @@ const guessLine = computed(() => {
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
   const pace = req.value.paceFireAge;
+  // The "do this" tile shows an amount only when there is one and it is more than today's.
+  const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
-    return `At today's pace you would <b>not</b> reach this number within your plan horizon — the "do this" amount is what closes it.`;
+    const close = showsAmount ? ` — the "do this" amount is what closes it` : "";
+    return `At today's pace you would <b>not</b> reach this number within your plan horizon${close}.`;
   }
   if (pace <= targetAge.value) {
     const early = targetAge.value - pace;
@@ -382,7 +385,9 @@ const paceLine = computed(() => {
       : `At today's pace you'd get there at <b>${pace}</b> — ${early} year${early === 1 ? "" : "s"} early.`;
   }
   const late = pace - targetAge.value;
-  return `At today's pace you'd get there at <b>${pace}</b> — <b>${late} year${late === 1 ? "" : "s"} later</b> than you'd like. The "do this" amount closes that gap.`;
+  // With no monthly amount on the "do this" tile, there is nothing to point at.
+  const close = showsAmount ? ` The "do this" amount closes that gap.` : "";
+  return `At today's pace you'd get there at <b>${pace}</b> — <b>${late} year${late === 1 ? "" : "s"} later</b> than you'd like.${close}`;
 });
 
 /**
@@ -448,6 +453,15 @@ function yearsLabel(years: number): string {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p
+        v-if="req.hasTarget && !hh.isMember && req.withdrawalTaxAnnualReal >= 1000"
+        class="fire-hero__frame-note"
+        data-testid="fire-hero-tax-note"
+      >
+        includes about {{ formatINRCompact(req.withdrawalTaxAnnualReal) }} a year of tax on what you
+        withdraw, under today's tax rules with the limits rising with prices.
+      </p>
+
       <!-- ADR-0006: the today's-rupee figure is the target AT {{ targetAge }}, not today's target.
            It is larger than today's number because your spending basket grows a little faster than
            general inflation, so the target creeps up even after deflating. Saying "today's money"
@@ -469,7 +483,7 @@ function yearsLabel(years: number): string {
         </div>
         <p class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
-          Two things can change it: the <b>plan</b> (drag the age above, or switch on a move below),
+          Two things can change it: the <b>plan</b> (drag the age below, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
           your savings step-up.
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">

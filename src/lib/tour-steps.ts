@@ -20,7 +20,7 @@ export const TOUR_STEPS: Partial<Record<SeedName, TourStepDef[]>> = {
       target: ".fire-hero",
       title: "Your FIRE number",
       copy:
-        "This is what your corpus needs to be — 28× annual expenses — to retire and live off withdrawals indefinitely. The progress bar shows how close you are today.",
+        "This is what your corpus needs to be — your spending and the tax on withdrawing it — to retire and live off withdrawals indefinitely. The progress bar shows how close you are today.",
       placement: "bottom",
     },
     {

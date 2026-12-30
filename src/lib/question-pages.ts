@@ -3,7 +3,7 @@
  *
  * Nothing here is a second model. Every answer is read off the planner's own tested modules:
  * `derive()` for the FIRE number, safe rate, locked-money bridge and returns;
- * `computeReadiness` for the verdict; `postTaxLiquidation` / `computeTax` for tax;
+ * `computeReadiness` for the verdict; `withdrawal-tax.ts` for tax;
  * `sequenceRiskWarning` / `simulateDrawdown` for the drawdown tests.
  *
  * PURE: the caller passes an empty household (the store's `emptyHousehold()`), so the planner's
@@ -13,9 +13,7 @@ import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/types/assumptions";
 import type { Household, Investment, InvestmentType } from "@/types/household";
 import { derive } from "@/lib/derive";
 import { computeReadiness } from "@/lib/readiness";
-import { postTaxLiquidation, ASSUMED_GAIN_FRACTION, CESS_RATE } from "@/lib/liquidation-tax";
-import { LTCG_LISTED_EXEMPTION } from "@/lib/esop-tax";
-import { calculateSlabTax, computeTax, getTaxConfigForFY } from "@/lib/tax";
+import { corpusFor, taxOnDraw } from "@/lib/withdrawal-tax";
 import { sequenceRiskWarning, simulateDrawdown, DECUMULATION_EARLY_SHOCK } from "@/lib/decumulation";
 import { getHorizonSWR } from "@/lib/fire-math";
 import { resolveHouseholdInflation } from "@/lib/assumption-math";
@@ -105,7 +103,7 @@ function planFor(
     household,
     assumptions,
     { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
-    { currentYear: clock.year, targetRetirementAge: input.age },
+    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true },
   );
 }
 
@@ -114,7 +112,7 @@ function planFor(
 // ---------------------------------------------------------------------------
 
 export interface EnoughResult {
-  verdict: "enough" | "short-after-tax" | "locked-money" | "short" | "unknown";
+  verdict: "enough" | "locked-money" | "short" | "unknown";
   /** Monthly spending money this corpus gives after tax (page 2's figure). */
   monthlyAfterTax: number;
   have: number;
@@ -156,7 +154,7 @@ export function isItEnough(
   if (!(need > 0) || input.planToAge <= input.age) verdict = "unknown";
   else if (have < need) verdict = "short";
   else if (readiness.state !== "ready-now") verdict = "locked-money";
-  else verdict = monthlyAfterTax >= clean(input.monthlySpend) ? "enough" : "short-after-tax";
+  else verdict = "enough";
   return {
     verdict,
     monthlyAfterTax,
@@ -197,45 +195,10 @@ export interface WithdrawalResult {
   later: { years: number; monthly: number }[];
   /** The locked-money check failed for this monthly spend. */
   lockedMoneyShort: boolean;
-  /** Taxable income is high enough for a surcharge, which is not included. */
-  surchargeNotIncluded: boolean;
 }
 
-/**
- * Tax for one resident under the new regime on a year's equity sale plus deposit interest.
- * Sec 112A / 198: 12.5% over ₹1.25L, any unused basic exemption set off first, and no rebate
- * against the gain itself. The slab rebate is lost once interest plus gain passes its limit.
- */
-export function yearlyWithdrawalTax(
-  equitySale: number,
-  depositInterest: number,
-  fy: string = QUESTION_TAX_FY,
-): { equity: number; interest: number; total: number; surchargeNotIncluded: boolean } {
-  const sale = clean(equitySale);
-  const interest = clean(depositInterest);
-  const regime = getTaxConfigForFY(fy).newRegime;
-  const basicExemption = regime.slabs[0].max;
-  const gain = sale * ASSUMED_GAIN_FRACTION;
-  const equity = postTaxLiquidation(
-    { id: "equity", type: "MutualFunds", label: "Equity funds", value: sale, monthlyContribution: 0, ownerId: "you" },
-    sale,
-    {
-      marginalSlabRate: 0,
-      equityLtcgExemptionRemaining:
-        LTCG_LISTED_EXEMPTION + Math.max(0, basicExemption - interest),
-    },
-  ).taxOwed;
-  const rebateLost = gain > 0 && interest + gain > regime.rebateLimit;
-  const interestTax = rebateLost
-    ? Math.round(calculateSlabTax(interest, regime.slabs) * (1 + CESS_RATE))
-    : computeTax({ grossIncome: interest, regime: "NEW", fy, isSalaried: false }).totalTax;
-  return {
-    equity,
-    interest: interestTax,
-    total: equity + interestTax,
-    surchargeNotIncluded: gain > 0 && interest + gain > 5_000_000,
-  };
-}
+/** Only used to read the rate, buffers and tax profile off the planner. */
+const REFERENCE_MONTHLY_SPEND = 100_000;
 
 export function monthlyWithdrawal(
   base: Household,
@@ -247,41 +210,56 @@ export function monthlyWithdrawal(
   const plan = (monthlySpend: number) =>
     planFor(base, { age: input.retireAge, planToAge: input.planToAge, monthlySpend, savings: input.savings }, clock, assumptions);
 
-  // The planner's FIRE number is linear in spending, so one reference run gives the multiple of a
-  // year's spending it asks for. Inverting it keeps this page and page 1 in exact agreement.
-  const reference = 100_000;
-  const k = plan(reference);
-  const rupeesPerMonthlyRupee = k.fireNumber / reference;
-  const usable = input.planToAge > input.retireAge && rupeesPerMonthlyRupee > 0;
-  const monthlyBeforeTax = usable ? total / rupeesPerMonthlyRupee : 0;
-  const yearlyBeforeTax = monthlyBeforeTax * 12;
+  // One reference run gives the planner's safe rate, buffers and tax profile; none of the three
+  // depends on the spending.
+  const k = plan(REFERENCE_MONTHLY_SPEND);
   const safeRate = k.effectiveSWR;
-
-  // Before 60 nothing comes out of EPF/PPF, so the whole draw is from reachable money.
-  const drawnFrom =
-    input.retireAge < 60 ? clean(input.savings.equity) + clean(input.savings.deposits) : total;
-  const equityShare = drawnFrom > 0 ? clean(input.savings.equity) / drawnFrom : 0;
-  const tax = yearlyWithdrawalTax(
-    yearlyBeforeTax * equityShare,
-    clean(input.savings.deposits) * assumptions.debtReturn,
-  );
+  const contingency =
+    ((k.familyLayer.extendedContingency?.amount ?? 0) * 12) / (REFERENCE_MONTHLY_SPEND * 12);
+  const corpusAt = (yearly: number) => corpusFor(yearly, safeRate, k.taxProfile);
+  /** Page 1's number for a yearly spend: the corpus, its family buffer and its medical buffer. */
+  const needFor = (yearly: number) =>
+    corpusAt(yearly * (1 + contingency)) + k.healthcareReservationPercent * corpusAt(yearly);
+  const usable = input.planToAge > input.retireAge && safeRate > 0 && total > 0;
+  // The tax does not rise in a straight line with spending, so page 1 is inverted by halving.
+  let low = 0;
+  let high = usable ? total * safeRate : 0;
+  for (let i = 0; i < 60 && usable; i++) {
+    const mid = (low + high) / 2;
+    if (needFor(mid) > total) high = mid;
+    else low = mid;
+  }
+  const corpus = usable ? corpusAt(low) : 0;
+  const yearlyBeforeTax = corpus * safeRate;
+  const taxTotal = Math.max(0, yearlyBeforeTax - low);
+  // With money locked until 60 there are two mixes; the one that pays more tax decides the split.
+  const interest = k.taxProfile.mixes
+    .map((mix) => ({
+      total: taxOnDraw(yearlyBeforeTax, corpus, mix, k.taxProfile),
+      interest: taxOnDraw(0, corpus, mix, k.taxProfile),
+    }))
+    .reduce((worst, t) => (t.total > worst.total ? t : worst), { total: 0, interest: 0 }).interest;
+  const tax = {
+    equity: Math.max(0, taxTotal - interest),
+    interest: Math.min(interest, taxTotal),
+    total: taxTotal,
+  };
   const yearlyAfterTax = Math.max(0, yearlyBeforeTax - tax.total);
   const monthlyAfterTax = yearlyAfterTax / 12;
   const inflation = resolveHouseholdInflation(assumptions);
 
   return {
     safeRate,
-    setAside: usable ? Math.max(0, total - yearlyBeforeTax / safeRate) : 0,
+    setAside: usable ? total - corpus : 0,
     yearlyBeforeTax,
-    tax: { equity: tax.equity, interest: tax.interest, total: tax.total },
+    tax,
     yearlyAfterTax,
-    monthlyBeforeTax,
+    monthlyBeforeTax: yearlyBeforeTax / 12,
     monthlyAfterTax,
     inflation,
     later: [10, 20].map((years) => ({ years, monthly: monthlyAfterTax * (1 + inflation) ** years })),
     lockedMoneyShort:
-      monthlyBeforeTax > 0 && plan(monthlyBeforeTax * 0.999).bridgeCoverage?.covered === false,
-    surchargeNotIncluded: tax.surchargeNotIncluded,
+      monthlyAfterTax > 0 && plan(monthlyAfterTax * 0.999).bridgeCoverage?.covered === false,
   };
 }
 

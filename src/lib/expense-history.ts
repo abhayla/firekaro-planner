@@ -19,6 +19,7 @@
 import type { Household, InflationBucket } from "@/types/household";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
+import { FRAME_VERSION } from "@/lib/plan-variance";
 
 export interface ExpenseSnapshot {
   /**
@@ -51,6 +52,11 @@ export interface ExpenseSnapshot {
    * period's snapshot with the real number on mount (A29.x net-worth trend).
    */
   netWorth?: number;
+  /**
+   * The calculation method behind `fireNumber` and `fireTargetYear` (`FRAME_VERSION`). Points made
+   * by different methods are never compared: the change would look like the user's own doing.
+   */
+  method?: string;
 }
 
 export interface CaptureSnapshotOpts {
@@ -147,6 +153,8 @@ export function captureSnapshot(
     fireTargetYear: opts.fireTargetYear,
     fireNumber: opts.fireNumber,
     netWorth: opts.netWorth,
+    method:
+      opts.fireNumber !== undefined || opts.fireTargetYear !== undefined ? FRAME_VERSION : undefined,
   };
 
   const existing = loadAllSnapshots();
@@ -159,6 +167,11 @@ export function captureSnapshot(
 }
 
 /** Load all snapshots in chronological (period) order, oldest first. */
+/** True when saved history holds a FIRE number worked out by an earlier method. */
+export function hasOlderMethodSnapshot(): boolean {
+  return loadAllSnapshots().some((s) => s.fireNumber !== undefined && s.method !== FRAME_VERSION);
+}
+
 export function loadAllSnapshots(): ExpenseSnapshot[] {
   const adapter = makeAdapter(getAuthProvider());
   return adapter.get<ExpenseSnapshot[]>(ENTITY_KEY) ?? [];
@@ -243,7 +256,9 @@ export function analyzeLifestyleInflation(
  * snapshots — a behavioral red-flag.
  */
 export function detectGoalPostShift(): { shiftCount: number; totalYearsAdded: number } {
-  const snapshots = loadAllSnapshots().filter((s) => s.fireTargetYear !== undefined);
+  const snapshots = loadAllSnapshots().filter(
+    (s) => s.fireTargetYear !== undefined && s.method === FRAME_VERSION,
+  );
   let shiftCount = 0;
   let totalYearsAdded = 0;
   for (let i = 1; i < snapshots.length; i++) {

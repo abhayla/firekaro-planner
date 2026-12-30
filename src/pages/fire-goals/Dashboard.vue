@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useUiStore } from "@/stores/ui";
+import { hasOlderMethodSnapshot } from "@/lib/expense-history";
 import { computed, onMounted } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
@@ -160,6 +162,7 @@ const planningHorizonYears = computed(() =>
 // number + target year so the trajectory chart has a real point. Idempotent
 // per period — replaces, never duplicates. The target year is today + the
 // years-to-regular-FIRE estimate (used by the goal-post-shift detector).
+const ui = useUiStore();
 onMounted(() => {
   if (household.members.length === 0) return;
   const years = fire.yearsToRegular.value;
@@ -168,6 +171,8 @@ onMounted(() => {
     : undefined;
   // Net worth = FIRE corpus − liabilities (A29.x real net-worth trend series).
   const netWorth = fire.totalCorpus.value - fire.totalLiabilitiesValue.value;
+  // Read before this month's point is replaced by one worked out the current way.
+  if (hasOlderMethodSnapshot()) ui.raiseTaxNote();
   household.recordFireSnapshot(fire.fireNumber.value, targetYear, netWorth);
 });
 </script>
@@ -184,6 +189,20 @@ onMounted(() => {
     </div>
 
     <template v-else>
+      <v-alert
+        v-if="ui.taxNote === 'show'"
+        type="info"
+        variant="tonal"
+        closable
+        close-label="Dismiss the note about tax"
+        class="mb-4"
+        data-testid="tax-on-withdrawals-note"
+        @click:close="ui.dismissTaxNote()"
+      >
+        Your FIRE number now includes tax on your withdrawals, so it may be higher than before. Nothing
+        about your money has changed.
+      </v-alert>
+
       <LeafPageHeader
         eyebrow="FIRE · Dashboard"
         title="FIRE Dashboard"

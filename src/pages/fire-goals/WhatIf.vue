@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { corpusFor } from "@/lib/withdrawal-tax";
 /**
  * Q8/Q8.1/Q8.2/Q8.3 (v3) — What-If sandbox replacing the old Calculators page.
  *
@@ -15,7 +16,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
 import { useScenariosStore, type LeverValues } from "@/stores/scenarios";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
-import { calculateFIRENumber, calculateYearsToTarget, projectCorpus, type ContributionSchedule } from "@/lib/fire-math";
+import { calculateYearsToTarget, projectCorpus, type ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver } from "@/lib/contribution-schedule";
 import {
   requiredMonthlyContributionFor,
@@ -138,7 +139,9 @@ const whatIfContribution = computed<ContributionSchedule>(() => {
 });
 
 // What-If projection — recomputed from the levers.
-const whatIfFireNumber = computed(() => calculateFIRENumber(levers.value.annualExpenses, levers.value.swr));
+const whatIfFireNumber = computed(() =>
+  corpusFor(levers.value.annualExpenses, levers.value.swr, fire.taxProfile.value),
+);
 const whatIfYears = computed(() => {
   const currentCorpus = fire.totalCorpus.value + (levers.value.lumpSumWindfall || 0);
   return calculateYearsToTarget(

@@ -1634,3 +1634,8 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 - Blocked-on-Abhay register: `docs/comms-go-live-handoff.md`
 - Cross-session facts/feedback: `MEMORY.md` + `memory/`
 - The governance rule: `.claude/rules/documentation-management.md`
+
+## 2026-12-29: tax on withdrawals is inside the FIRE number (ADR-0009)
+
+Built as step B of the feature plan. Sample households retire 14 months (Sharmas) to 4 years (Mauryas)
+later than before. Not merged: needs Abhay's approval, and `prisma:migrate:deploy` at release.

@@ -1,6 +1,6 @@
 # ADR-0003: Tax-modelling scope for a FIRE *planner* (not a tax-return tracker)
 
-- Status: Accepted
+- Status: Accepted; the withdrawal-tax assumption is superseded by ADR-0009 (2026-12-29)
 - Date: 2026-06-02
 - Deciders: Abhay (delegated the scope calls), Claude (Systems Architect role)
 - Supersedes/relates: gh-issues #6, #7, #8 (the FinTech-domain-analyst correctness sweep, 2026-06-02)

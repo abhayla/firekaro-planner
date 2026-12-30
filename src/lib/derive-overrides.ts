@@ -37,6 +37,11 @@ export interface DeriveOverrides {
    */
   extraContributionSegments?: ContributionSegments;
   /**
+   * ADR-0009: tax PPF rows as EPF (interest taxed after work ends). The public pages ask for
+   * "EPF and PPF" as one figure and hold it as PPF, so the cautious reading applies.
+   */
+  lockedMoneyTaxedAsEpf?: boolean;
+  /**
    * ADR-0006 Phase 1d — the calendar year the plan is being evaluated in, used to turn a dated
    * goal's `targetYear` into "years from now".
    *

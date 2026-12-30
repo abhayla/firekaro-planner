@@ -40,6 +40,7 @@ const runArgs = computed(() => ({
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
   // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
   // actually solved at, not at the raw spending basket (only the base leg's rate).
+  taxProfile: fire.taxProfile.value,
   fireNumberToday: fire.fireNumber.value,
   targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
   contributionSchedule: fire.nominalContributionSchedule.value,
