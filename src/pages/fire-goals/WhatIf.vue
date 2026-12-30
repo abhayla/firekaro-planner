@@ -383,7 +383,7 @@ function resetTargetAge() {
           </div>
         </v-card>
       </v-col>
-      <v-col cols="12" md="4">
+      <v-col v-if="unpaidBill === 0" cols="12" md="4">
         <v-card variant="outlined" class="pa-4 interactive-card delta-card">
           <div class="d-flex align-start justify-space-between">
             <div>
@@ -735,7 +735,7 @@ function resetTargetAge() {
       </v-col>
     </v-row>
 
-    <v-expansion-panels v-model="showChart" class="mt-3">
+    <v-expansion-panels v-if="unpaidBill === 0" v-model="showChart" class="mt-3">
       <v-expansion-panel value="chart">
         <v-expansion-panel-title>
           <v-icon icon="mdi-chart-multiline" size="18" class="mr-2" />
