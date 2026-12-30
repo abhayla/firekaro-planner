@@ -89,6 +89,7 @@ import {
   realAnnualSurplusAt,
   realIncomeScaleAt,
   type EarnerIncomePath,
+  salaryStopAges,
 } from "@/lib/income-path";
 
 /**
@@ -738,24 +739,27 @@ function deriveWithNpsExit(
     const taperAge = assumptions.salaryGrowthTaperAge ?? 50;
     const generalInflationForPath = assumptions.inflation;
     /** Build this scope's earner income paths at a given real growth rate per earner. */
+    const salaried = scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
+    const stopAges = salaryStopAges(
+      salaried.map((m) => ({
+        id: m.id,
+        age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
+        targetRetirementAge: m.targetRetirementAge,
+      })),
+    );
+    const ownTaxRate = (memberId: string): number | undefined => {
+      const own = perAssesseeTax.perAssessee.find((r) => r.memberId === memberId);
+      return own && own.grossIncome > 0 ? own.tax / own.grossIncome : undefined;
+    };
     const buildEarnerPaths = (growthFor: (m: (typeof scopeEarners)[number]) => number): EarnerIncomePath[] =>
-      scopeEarners
-        .filter((m) => (m.salary?.annualCTC ?? 0) > 0)
-        .map((m) => {
-          const age = ageFromDOB(m.dateOfBirth, pinnedAsOf);
-          return {
-            annualAmount: m.salary?.annualCTC ?? 0,
-            ageAtYear0: age,
-            realGrowthPercent: growthFor(m),
-            taperAge,
-            // The solver moves the main earner's date; an older partner's salary cannot run on past
-            // their own retirement while it does (60, or later if they chose later).
-            stopAge:
-              m.id === scopeEarners[0]?.id
-                ? undefined
-                : Math.max(60, m.targetRetirementAge ?? 60, age + 1),
-          };
-        });
+      salaried.map((m) => ({
+        annualAmount: m.salary?.annualCTC ?? 0,
+        ageAtYear0: ageFromDOB(m.dateOfBirth, pinnedAsOf),
+        realGrowthPercent: growthFor(m),
+        taperAge,
+        stopAge: stopAges.get(m.id),
+        ownTaxRate: ownTaxRate(m.id),
+      }));
     const conservativePaths = buildEarnerPaths(() => conservativeGrowthPct);
     // The EXPECTED band reads the user's OWN typed nominal `salary.hikePercent`, de-inflated to real
     // and clamped to [0, INCOME_GROWTH_MAX_PERCENT] — floored at ZERO, not at the conservative
@@ -1057,10 +1061,11 @@ function deriveWithNpsExit(
     adultIds.includes(id) && (householdEarners.length === 0 || householdEarners.some((e) => e.id === id))
       ? id
       : anchorOwnerId;
-  const taxedHoldings =
-    overrides?.taxedAs?.filter(
-      (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
-    ) ?? fireCorpusInvestments;
+  const taxedHoldings = overrides?.taxedAs
+    ? withoutEpsShare(overrides.taxedAs, householdEarners).filter(
+        (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+      )
+    : fireCorpusInvestments;
   const retirementHoldings: RetirementHolding[] = taxedHoldings.map((inv) => {
     const annualReturn = expectedReturn(inv, assumptions);
     let value = inv.value;

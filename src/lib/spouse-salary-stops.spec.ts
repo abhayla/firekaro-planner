@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { derive } from "./derive";
-import { realIncomeAt } from "./income-path";
+import { realAnnualSurplusAt, realIncomeAt, salaryStopAges } from "./income-path";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -35,5 +35,33 @@ describe("an older partner's salary stops at their own retirement", () => {
 
   it("gives a later date than the same salary lasting longer", () => {
     expect(years(1972, 60)).toBeGreaterThan(years(1972, 75));
+  });
+});
+
+describe("which salaries stop", () => {
+  const older = { id: "older", age: 56, targetRetirementAge: 58 };
+  const younger = { id: "younger", age: 35, targetRetirementAge: 50 };
+
+  it("does not depend on which partner was typed in first", () => {
+    expect([...salaryStopAges([older, younger])]).toEqual([["older", 60]]);
+    expect([...salaryStopAges([younger, older])]).toEqual([["older", 60]]);
+  });
+
+  it("leaves a sole earner's salary alone", () => {
+    expect(salaryStopAges([older]).size).toBe(0);
+  });
+
+  it("taxes the salary that is left at its own rate, not the blended one", () => {
+    const paths = [
+      { annualAmount: 4_000_000, ageAtYear0: 40, realGrowthPercent: 0, taperAge: 50, ownTaxRate: 0.2 },
+      { annualAmount: 1_200_000, ageAtYear0: 55, realGrowthPercent: 0, taperAge: 50, ownTaxRate: 0, stopAge: 60 },
+    ];
+    const at = (year: number) =>
+      realAnnualSurplusAt(
+        { paths, nonSalaryIncome0: 0, effectiveTaxRate0: 800_000 / 5_200_000, annualExpenses0: 0, realExpenseDrift: 0 },
+        year,
+      );
+    expect(at(0)).toBeCloseTo(4_400_000);
+    expect(at(5)).toBeCloseTo(3_200_000);
   });
 });

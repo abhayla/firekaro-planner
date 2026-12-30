@@ -383,9 +383,17 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
     if (counted > 0) {
       const currentEquityPct = (equityValue / counted) * 100;
       const expected = ctx.household.glidePath.startEquityPercent;
+      // Close to retiring, the age bands are too wide to overrule the warning.
+      const anchor = ctx.anchorAge;
+      const farFromRetiring =
+        anchor !== undefined &&
+        ctx.household.members.every(
+          (m) => m.targetRetirementAge === undefined || m.targetRetirementAge - anchor > 10,
+        );
       const fineForAge =
-        ctx.anchorAge !== undefined &&
-        allocationByAge(ctx.anchorAge, equityValue, counted).status === "adequate";
+        anchor !== undefined &&
+        farFromRetiring &&
+        allocationByAge(anchor, equityValue, counted).status === "adequate";
       if (!fineForAge && Math.abs(currentEquityPct - expected) > 15) {
         out.push({
           id: "glide-path-warning",

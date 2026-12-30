@@ -33,6 +33,26 @@ export interface EarnerIncomePath {
   taperAge: number;
   /** Age from which this salary no longer comes in. Absent = it lasts as long as the plan looks. */
   stopAge?: number;
+  /** This earner's own year-0 tax rate, used once another salary has stopped. */
+  ownTaxRate?: number;
+}
+
+/**
+ * The solver moves one date, so the YOUNGEST earner is taken to work until then. An older earner's
+ * salary cannot run on past their own retirement meanwhile (60, or later if they chose later).
+ * Picking by age keeps the answer the same whichever partner was typed in first.
+ */
+export function salaryStopAges(
+  earners: { id: string; age: number; targetRetirementAge?: number }[],
+): Map<string, number> {
+  const stops = new Map<string, number>();
+  if (earners.length < 2) return stops;
+  const youngest = earners.reduce((y, e) => (e.age < y.age ? e : y));
+  for (const e of earners) {
+    if (e.id === youngest.id) continue;
+    stops.set(e.id, Math.max(60, e.targetRetirementAge ?? 60, e.age + 1));
+  }
+  return stops;
 }
 
 /** Real growth cap, percentage points per year. Above this a headline is not defensible (#46/#185). */
@@ -172,7 +192,17 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
   if (!Number.isFinite(yearIndex)) return 0;
   const t = Math.max(0, yearIndex);
   const income = householdRealIncomeAt(input.paths, t) + input.nonSalaryIncome0;
-  const tax = income * input.effectiveTaxRate0;
+  let tax = income * input.effectiveTaxRate0;
+  // The blended household rate is too low for whoever is left once a salary stops: tax each
+  // running salary at its owner's own rate instead, and never below the blended figure.
+  const stopped = input.paths.some((p) => p.stopAge !== undefined && p.ageAtYear0 + t >= p.stopAge);
+  if (stopped) {
+    const running = input.paths.reduce(
+      (s, p) => s + realIncomeAt(p, t) * (p.ownTaxRate ?? input.effectiveTaxRate0),
+      input.nonSalaryIncome0 * input.effectiveTaxRate0,
+    );
+    tax = Math.max(tax, running);
+  }
   const expense = input.annualExpenses0 * Math.pow(1 + input.realExpenseDrift, t);
   const surplus = income - tax - expense - (input.annualNonCorpusPf ?? 0);
   return Number.isFinite(surplus) ? surplus : 0;

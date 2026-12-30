@@ -286,7 +286,8 @@ const monthlyTakeHome = computed(() => {
   const annualNonPfInvesting = scopedHousehold.value.investments
     .filter((i) => i.type !== "EPF_VPF")
     .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
-  const annualGrossPostTax = totalTaxable.value - activeResult.value.totalTax;
+  const annualCash = totalTaxable.value + totalExempt.value;
+  const annualGrossPostTax = annualCash - activeResult.value.totalTax;
   // gh #218 — the CASH figure: gross minus the PF the household's EPF_VPF rows already carry,
   // income tax and professional tax, from the ONE shared helper the dashboard headline and the
   // per-earner cards use.
@@ -295,13 +296,13 @@ const monthlyTakeHome = computed(() => {
     (m) => (m.salary?.annualCTC ?? 0) > 0,
   ).length;
   const annualTake = netCashSalary({
-    annualCTC: totalTaxable.value,
+    annualCTC: annualCash,
     annualPf,
     annualTax: activeResult.value.totalTax,
     professionalTax: earnerCount * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
   }).annual;
   return {
-    annualGross: totalTaxable.value,
+    annualGross: annualCash,
     annualTax: activeResult.value.totalTax,
     annualGrossPostTax,
     annualNonPfInvesting,
@@ -341,16 +342,13 @@ function otherCashFor(memberId: string): number {
   const split = assumptions.values.householdSplitPercent ?? 50;
   const assessees = assesseesForView(perAssessee.value, mode.value);
   const lines = [
-    ...fire.lensedBusinesses.value
-      .filter((b) => !["LLP", "Partnership", "HUF"].includes(b.legalKind))
-      .map((b) => ({
+    ...fire.lensedBusinesses.value.map((b) => ({
         key: `biz:${b.id}`,
         ownerId: b.ownerId,
         amount: toAnnual({ amount: b.annualProfit, period: b.frequency }) * (b.sharePercent / 100),
       })),
-    ...fire.lensedOtherIncome.value
-      .filter((o) => !o.isTaxExempt)
-      .map((o) => ({
+    // Exempt income is still cash in hand.
+    ...fire.lensedOtherIncome.value.map((o) => ({
         key: `inc:${o.id}`,
         ownerId: o.ownerId,
         amount: toAnnual({ amount: o.amount, period: o.frequency }),
@@ -359,7 +357,9 @@ function otherCashFor(memberId: string): number {
   return lines.reduce((sum, line) => {
     const owned = (id: string) => ownedRowShare(household.data, id, split, line.ownerId);
     const claimed = assessees.reduce((s, a) => s + owned(a.memberId), 0);
-    if (claimed > 0) return sum + line.amount * owned(memberId) * viewShare(line.ownerId);
+    // `claimed` is below 1 when a co-owner has no card (their half is taxed, and banked, here),
+    // and under a member view it is that member's share, so dividing by it must not apply twice.
+    if (claimed > 0) return sum + (line.amount * viewShare(line.ownerId) * owned(memberId)) / claimed;
     const taxedOn = assessees.reduce((s, a) => s + Math.abs(a.incomeRows[line.key] ?? 0), 0);
     const mine = assessees.find((a) => a.memberId === memberId)?.incomeRows[line.key] ?? 0;
     return taxedOn > 0 ? sum + (line.amount * Math.abs(mine)) / taxedOn : sum;
@@ -468,7 +468,7 @@ const donutSegments = computed(() =>
       { key: "take", value: monthlyTakeHome.value.annualTake, color: "success" },
       { key: "tax", value: activeResult.value.totalTax, color: "error" },
     ],
-    totalTaxable.value,
+    monthlyTakeHome.value.annualGross,
   ),
 );
 // The same take-home as the tile beside it (net of PF and professional tax), as a share of gross.
