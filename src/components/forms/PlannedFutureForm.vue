@@ -112,6 +112,10 @@ function addPlanned() {
   resetAfterAdd();
 }
 
+function removeGoal(goal: PlannedFutureLine) {
+  if (window.confirm(`Delete "${goal.label}"? This cannot be undone.`)) household.removePlannedFuture(goal.id);
+}
+
 // Q4 (v3) — pencil-edit dialog pattern.
 const editing = ref<PlannedFutureLine | null>(null);
 const showEdit = computed({
@@ -192,7 +196,8 @@ function saveEdit() {
         <v-col cols="6" md="2" v-if="plannedDraft.isMultiYear">
           <v-text-field v-model.number="plannedDraft.durationYears" type="number" label="Years" density="compact" />
         </v-col>
-        <v-col cols="6" md="1" class="text-right">
+        <!-- Last on a phone, so nobody adds before choosing who it is for. -->
+        <v-col cols="12" md="1" order="2" order-md="0" class="text-right">
           <v-btn size="small" variant="flat" color="primary" :disabled="!isAddValid" @click="addPlanned">
             <v-icon icon="mdi-plus" />
           </v-btn>
@@ -244,7 +249,7 @@ function saveEdit() {
             <v-btn icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(p)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
-            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="household.removePlannedFuture(p.id)">
+            <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="removeGoal(p)">
               <v-icon icon="mdi-delete" />
             </v-btn>
           </template>

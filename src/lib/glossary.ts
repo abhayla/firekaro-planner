@@ -131,7 +131,7 @@ export const TERM_GLOSSARY = {
   elss: {
     label: "ELSS",
     explanation:
-      "Equity Linked Savings Scheme — equity mutual funds with 3-year lock-in, eligible for ₹1.5L 80C deduction. LTCG above ₹1L/year taxed at 10%.",
+      "Equity Linked Savings Scheme — equity mutual funds with 3-year lock-in, eligible for ₹1.5L 80C deduction. LTCG above ₹1.25L/year taxed at 12.5%.",
   },
   esop: {
     label: "ESOP",
@@ -215,7 +215,7 @@ export const TERM_GLOSSARY = {
   "education-target": {
     label: "Education Target",
     explanation:
-      "Lump-sum goal for child's higher education. ~₹50L for domestic UG; ~₹1.5Cr for overseas Masters. Auto-routes to education inflation (10%).",
+      "Lump-sum goal for child's higher education. ~₹50L for domestic UG; ~₹1.5Cr for overseas Masters. Auto-routes to education inflation (9%).",
   },
   "glide-path": {
     label: "Glide Path (Pfau-Kitces)",
@@ -240,7 +240,7 @@ export const TERM_GLOSSARY = {
   "healthcare-corpus": {
     label: "Healthcare Corpus Reservation",
     explanation:
-      "Earmark ~20% of FIRE corpus specifically for healthcare expenses. Healthcare inflation (8%) outpaces general inflation (6%), so this slice needs its own protection.",
+      "Earmark ~20% of FIRE corpus specifically for healthcare expenses. Healthcare inflation (9%) outpaces general inflation (6%), so this slice needs its own protection.",
   },
   "joint-loan-deduction": {
     label: "Joint Home Loan Deduction",

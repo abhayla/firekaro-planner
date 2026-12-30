@@ -229,7 +229,7 @@ onMounted(() => {
         <!-- D-2026-06-13-02: the WholeHouseholdBadge was REMOVED here — the FIRE headline now
              LENSES to the selected member, so a "does not change when you view X" badge would be
              actively false on this screen. The hero's member caveat carries the household anchor. -->
-        <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand">
+        <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
           Planning horizon: {{ planningHorizonYears }} yrs
           (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>

@@ -480,14 +480,14 @@ function yearsLabel(years: number): string {
            It is larger than today's number because your spending basket grows a little faster than
            general inflation, so the target creeps up even after deflating. Saying "today's money"
            without that read as a target standing still — the optimism gh #167 removed. -->
-      <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
-        The ages for the whole household are <b>{{ agesOwner }}'s</b>.
-      </p>
       <p v-if="req.hasTarget" class="fire-hero__frame-note" data-testid="fire-hero-frame-note">
         today's rupees, at age {{ targetAge }} — the target rises with your
         <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
         ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
         deflate by.
+      </p>
+      <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
+        The ages for the whole household are <b>{{ agesOwner }}'s</b>.
       </p>
 
       <!-- ADR-0006 item 4 — the honest headline-level state when no monthly amount closes the gap.

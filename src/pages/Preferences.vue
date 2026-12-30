@@ -348,8 +348,8 @@ const featuresBySection = computed(() => {
               <v-text-field
                 label="SWR override (%)"
                 type="number"
-                :model-value="((v.swrOverride ?? 0) * 100).toFixed(2)"
-                hint="Default: 3.5% (resolved per anchor age). Leave empty to use the age table."
+                :model-value="v.swrOverride != null ? (v.swrOverride * 100).toFixed(2) : ''"
+                hint="Leave empty to use the age table: the rate then depends on how long the money must last."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"

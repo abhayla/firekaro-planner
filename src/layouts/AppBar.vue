@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useDisplay } from "vuetify";
 import { useUiStore } from "@/stores/ui";
 import { useHouseholdStore } from "@/stores/household";
 import { isAdultRole } from "@/types/household";
@@ -16,6 +17,7 @@ function reloadPage() {
 }
 
 const ui = useUiStore();
+const display = useDisplay();
 const household = useHouseholdStore();
 const router = useRouter();
 
@@ -183,8 +185,9 @@ const savedLabel = computed(() => {
         density="compact"
         hide-details
         prepend-inner-icon="mdi-eye"
-        label="Viewing as"
-        style="min-width: 180px; max-width: 200px"
+        :label="display.xs.value ? undefined : 'Viewing as'"
+        aria-label="Viewing as"
+        style="min-width: 210px; max-width: 220px"
       />
 
       <!-- FY selector removed: the current FY is now auto-derived from the wall

@@ -76,16 +76,16 @@ function printReport() {
     </PanelCard>
 
     <PanelCard title="Income &amp; Expenses" icon="mdi-swap-vertical" icon-color="success" class="mb-4">
-      <div class="report-row"><span>Annual income (taxable)</span><span class="text-currency">{{ formatINRCompact(fire.annualIncome.value.salaryIncome + fire.annualIncome.value.businessShare + fire.annualIncome.value.otherTaxable) }}</span></div>
-      <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.annualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
+      <div class="report-row"><span>Annual income</span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualIncome.value) }}</span></div>
+      <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(selectedAdult && fire.householdAnnualIncome.value > 0 ? (fire.householdAnnualTax.value / fire.householdAnnualIncome.value) * 100 : fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
       <div class="report-row"><span>Annual expenses</span><span class="text-currency">{{ formatINRCompact(fire.annualExpensesToday.value) }}</span></div>
       <div class="report-row"><span>Savings rate</span><span class="font-mono">{{ Math.round(fire.savingsRate.value) }}%</span></div>
     </PanelCard>
 
     <PanelCard title="Investments &amp; Liabilities" icon="mdi-scale-balance" icon-color="info" class="mb-4">
-      <div class="report-row"><span>Total corpus</span><span class="text-currency">{{ formatINRCompact(fire.lensedTotalCorpus.value) }}</span></div>
-      <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.lensedTotalLiabilitiesValue.value) }}</span></div>
-      <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(fire.lensedTotalCorpus.value - fire.lensedTotalLiabilitiesValue.value) }}</span></div>
+      <div class="report-row"><span>Total corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
+      <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.totalLiabilitiesValue.value) }}</span></div>
+      <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(fire.totalCorpus.value - fire.totalLiabilitiesValue.value) }}</span></div>
     </PanelCard>
 
     <v-alert type="info" variant="tonal" density="compact" class="mt-4 no-print">
@@ -112,9 +112,13 @@ function printReport() {
   letter-spacing: -0.025em;
   line-height: 1.05;
 }
+.report-row .text-currency {
+  white-space: nowrap;
+}
 .report-row {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 6px;
   font-weight: var(--weight-medium);
 }

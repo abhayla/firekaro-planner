@@ -556,7 +556,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
           hide-details
           prepend-inner-icon="mdi-calendar"
           label="Tax year"
-          style="min-width: 130px; max-width: 140px"
+          style="min-width: 170px; max-width: 180px"
         />
       </template>
     </LeafPageHeader>
