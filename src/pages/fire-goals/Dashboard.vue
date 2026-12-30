@@ -230,7 +230,7 @@ onMounted(() => {
              actively false on this screen. The hero's member caveat carries the household anchor. -->
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand">
           Planning horizon: {{ planningHorizonYears }} yrs
-          (retire @{{ fire.targetRetirementAge.value }} → plan-to {{ fire.planToAge.value }})
+          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
 

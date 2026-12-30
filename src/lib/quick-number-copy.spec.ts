@@ -180,7 +180,7 @@ describe("quick-number copy — QN-4 explainers", () => {
     expect(line).toContain("12.0% return");
     expect(line).toContain("3.70% safe withdrawal");
     expect(line).toContain("40-yr drawdown");
-    expect(line).toContain("live to 90");
+    expect(line).toContain("money lasts to age 90");
   });
 
   it("the five steps reconcile to the headline they explain", () => {

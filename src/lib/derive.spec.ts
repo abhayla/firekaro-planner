@@ -111,7 +111,7 @@ describe("derive() — pure kernel", () => {
     h.data.expenses.avgMonthly = 80_000;
 
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
-    expect(k.planToAge).toBe(95);
+    expect(k.planToAge).toBe(97); // 95, plus the 2 years the spouse is younger (issue 260)
   });
 
   // gh #34 substance lock: extending the horizon to the longer-lived non-earning spouse must
@@ -142,7 +142,7 @@ describe("derive() — pure kernel", () => {
     setActivePinia(createPinia());
     const ignoringSpouse = build("DEPENDENT");
 
-    expect(withSpouse.planToAge).toBe(98);
+    expect(withSpouse.planToAge).toBe(100); // 98 + 2 years younger (issue 260)
     expect(ignoringSpouse.planToAge).toBe(85);
     // The honest plan funds the surviving spouse to 98 → a strictly larger FIRE number.
     expect(withSpouse.fireNumber).toBeGreaterThan(ignoringSpouse.fireNumber);

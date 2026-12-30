@@ -297,7 +297,7 @@ export function assumptionsLine(input: ExplainerInput): string {
   )}) · ${pct(input.expectedReturn)} return · ${pct(
     input.swrUsed,
     2,
-  )} safe withdrawal (for a ${drawdown}-yr drawdown) · live to ${input.planToAge}. Honest defaults, not sales defaults — every one is editable in the full planner.`;
+  )} safe withdrawal (for a ${drawdown}-yr drawdown) · money lasts to age ${input.planToAge}. Honest defaults, not sales defaults — every one is editable in the full planner.`;
 }
 
 /** C7 — the honesty framing under the plan summary. */
