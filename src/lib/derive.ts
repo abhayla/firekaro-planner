@@ -741,12 +741,21 @@ function deriveWithNpsExit(
     const buildEarnerPaths = (growthFor: (m: (typeof scopeEarners)[number]) => number): EarnerIncomePath[] =>
       scopeEarners
         .filter((m) => (m.salary?.annualCTC ?? 0) > 0)
-        .map((m) => ({
-          annualAmount: m.salary?.annualCTC ?? 0,
-          ageAtYear0: ageFromDOB(m.dateOfBirth, pinnedAsOf),
-          realGrowthPercent: growthFor(m),
-          taperAge,
-        }));
+        .map((m) => {
+          const age = ageFromDOB(m.dateOfBirth, pinnedAsOf);
+          return {
+            annualAmount: m.salary?.annualCTC ?? 0,
+            ageAtYear0: age,
+            realGrowthPercent: growthFor(m),
+            taperAge,
+            // The solver moves the main earner's date; an older partner's salary cannot run on past
+            // their own retirement while it does (60, or later if they chose later).
+            stopAge:
+              m.id === scopeEarners[0]?.id
+                ? undefined
+                : Math.max(60, m.targetRetirementAge ?? 60, age + 1),
+          };
+        });
     const conservativePaths = buildEarnerPaths(() => conservativeGrowthPct);
     // The EXPECTED band reads the user's OWN typed nominal `salary.hikePercent`, de-inflated to real
     // and clamped to [0, INCOME_GROWTH_MAX_PERCENT] — floored at ZERO, not at the conservative

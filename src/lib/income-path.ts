@@ -31,6 +31,8 @@ export interface EarnerIncomePath {
   realGrowthPercent: number;
   /** Age at which real growth stops compounding; income holds flat (real) thereafter. */
   taperAge: number;
+  /** Age from which this salary no longer comes in. Absent = it lasts as long as the plan looks. */
+  stopAge?: number;
 }
 
 /** Real growth cap, percentage points per year. Above this a headline is not defensible (#46/#185). */
@@ -55,6 +57,7 @@ export function realIncomeAt(path: EarnerIncomePath, yearIndex: number): number 
   if (!Number.isFinite(yearIndex)) return 0;
   const base = Number.isFinite(path.annualAmount) && path.annualAmount > 0 ? path.annualAmount : 0;
   if (base === 0) return 0;
+  if (path.stopAge !== undefined && path.ageAtYear0 + Math.max(0, yearIndex) >= path.stopAge) return 0;
   const rate = clampIncomeGrowthRate(path.realGrowthPercent);
   if (rate === 0) return base;
   const taperAge = Number.isFinite(path.taperAge) ? path.taperAge : 50;
