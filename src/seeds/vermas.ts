@@ -1,7 +1,7 @@
 // The Verma Family — single-income mid-40s accumulator with a homemaker spouse.
 // An invented household for the sample switcher: one
-// salaried earner (~₹42L CTC) + a spouse who left the corporate workforce in 2023
-// (her 18-year EPF + investments live on), one school-age child, a full-spread
+// salaried earner (~₹42L CTC) + a spouse who is not in paid work now
+// (her earlier EPF + investments live on), one school-age child, a full-spread
 // portfolio that exercises ALL 12 investment types, a side Pvt-Ltd entity, two
 // loans, and the family-layer education/marriage goals. Owns its primary home in
 // Pune + a second let-out flat. Target retire age 50 is an ASPIRATION — the honest
@@ -83,17 +83,17 @@ export function loadVermasSeed(
   });
 
   // ----- EPF/VPF (type 1 of 12) -----
-  // Auto-flow creates Abhay's EPF line (12%+12% of basic); then set the accrued balance.
+  // Auto-flow creates Arjun's EPF line (12%+12% of basic); then set the accrued balance.
   household.autoFlowSalaryToEPF();
   const arjunEPF = household.data.investments.find(
     (i) => i.type === "EPF_VPF" && i.ownerId === "arjun",
   );
-  if (arjunEPF) arjunEPF.value = 4500000; // ~22 yrs (two employers)
-  // Meera's EPF is frozen — 18 corporate years (until 2023),
+  if (arjunEPF) arjunEPF.value = 4500000; // accrued balance
+  // Meera's EPF is frozen from earlier employment,
   // no ongoing contribution. Added manually (no salary ⇒ auto-flow skips her).
   household.addInvestment({
     type: "EPF_VPF",
-    label: "EPF (frozen — corporate years)",
+    label: "EPF (frozen — earlier years)",
     value: 3000000,
     monthlyContribution: 0,
     ownerId: "meera",
@@ -120,7 +120,7 @@ export function loadVermasSeed(
   });
   household.addInvestment({
     type: "MutualFunds",
-    label: "Meera's mutual funds (corporate years)",
+    label: "Meera's mutual funds (earlier years)",
     value: 3500000,
     monthlyContribution: 0,
     ownerId: "meera",
@@ -207,7 +207,7 @@ export function loadVermasSeed(
   });
 
   // ----- Side entity + other income -----
-  const pifs = household.addBusiness({
+  const sideCo = household.addBusiness({
     name: "Side Ventures Pvt Ltd",
     legalKind: "PvtLtd",
     annualProfit: 500000,
@@ -227,8 +227,8 @@ export function loadVermasSeed(
   });
   household.addOtherIncome({
     type: "Dividend",
-    source: pifs.id,
-    sourceEntityId: pifs.id,
+    source: sideCo.id,
+    sourceEntityId: sideCo.id,
     label: "Side Ventures Pvt Ltd dividend",
     amount: 50000,
     frequency: "A",
@@ -261,7 +261,7 @@ export function loadVermasSeed(
   });
   // Sandwich-gen parents support → healthcare inflation bucket (grows at the 14% medical rate).
   household.addRecurring({
-    label: "Parents support (Abhay's parents)",
+    label: "Parents support (Arjun's parents)",
     amount: 25000,
     frequency: "M",
     source: "manual",

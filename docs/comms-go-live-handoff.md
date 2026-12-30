@@ -18,7 +18,7 @@ keep one source of truth).
 ### A1. Zoho OAuth → refresh token  ✅ DONE (2026-06-02)
 Self Client created (Abhay), grant code exchanged → `ZOHO_CLIENT_ID/SECRET/REFRESH_TOKEN` in LOCAL
 `server/.env` (scope `ZohoCRM.modules.ALL`, India DC). **Verified live:** `upsertLead` created Lead
-`475281000040523001` in company CRM with `Lead_Source=FireKaro`, confirmed via getRecord, then deleted.
+`<record-id>` in company CRM with `Lead_Source=FireKaro`, confirmed via getRecord, then deleted.
 *Carry-over:* the same `ZOHO_*` values must also go into the **VPS** `server/.env` (part of A4).
 
 ### A2. Zoho `FireKaro` Lead_Source value  ✅ SELF-RESOLVED (2026-06-02)
@@ -42,7 +42,7 @@ submitted all 7 (#2–8) from the manifest `docs/wati-templates.json` via the gl
   the test allowlist until A6).
 
 ### A4. VPS env + redeploy  ✅ DONE (2026-06-02 — Claude has SSH after all)
-The "no SSH" was stale — key `~/.ssh/firekaro_v6_vps` works (root@srv1707492). Done in **safe mode**:
+The "no SSH" was stale — key `~/.ssh/firekaro_v6_vps` works (root@<server-host>). Done in **safe mode**:
 - Backed up the VPS code (`/root/firekaro-backup-precomms-*.tgz`), provisioned `WATI_*` + `ZOHO_*` +
   `WATI_WEBHOOK_SECRET` into the VPS `server/.env` (`WATI_ALLOW_ALL_RECIPIENTS=false` — A6 still gates spend).
 - Shipped HEAD via `git archive | ssh tar` (the box isn't a git checkout), `npm ci` + `npm run build`

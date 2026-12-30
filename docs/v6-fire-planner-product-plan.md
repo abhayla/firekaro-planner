@@ -101,7 +101,7 @@ the same frontend is the eventual product (nothing thrown away).
 > VPS) is **superseded** — DB is Supabase, app host is Hostinger.
 >
 > **TARGET ENV (confirmed 2026-05-31 via Hostinger MCP):** existing Hostinger **KVM 2 VPS** — Ubuntu
-> 24.04 LTS, 2 vCPU / 8 GB RAM / 100 GB disk, IP **`<server-ip>`** (hostname `srv1707492.hstgr.cloud`),
+> 24.04 LTS, 2 vCPU / 8 GB RAM / 100 GB disk, IP **`<server-ip>`** (hostname `<server-host>`),
 > **Mumbai DC** (same region as the Supabase DB → minimal latency). Deploy stack: **Node + PM2 + nginx**
 > reverse proxy + HTTPS, pointing at Supabase. (Also on the account: a Premium shared-hosting plan — for
 > the static frontend if wanted; backend goes on the VPS.)

@@ -25,7 +25,7 @@ function deps(over: Partial<RunnerDeps> = {}): RunnerDeps {
   return {
     listUsers: vi.fn(async () => [{ userId: "u1", whatsappNumber: "919999900001" }]),
     loadSignals: vi.fn(async () => onTrack),
-    getFirstName: vi.fn(async () => "Abhay"),
+    getFirstName: vi.fn(async () => "Arjun"),
     alreadySent: vi.fn(async (_u: string, key: string) => sent.has(key)),
     fire: vi.fn(async (_k, _t, _v, dedupeKey: string) => {
       sent.add(dedupeKey);
@@ -45,14 +45,14 @@ describe("runLifecycle", () => {
     expect(r.sent).toBe(2);
     expect(d.fire).toHaveBeenCalledWith(
       "milestone",
-      expect.objectContaining({ userId: "u1", toNumber: "919999900001", firstName: "Abhay" }),
-      ["Abhay", "₹1.25Cr", "62%"],
+      expect.objectContaining({ userId: "u1", toNumber: "919999900001", firstName: "Arjun" }),
+      ["Arjun", "₹1.25Cr", "62%"],
       "milestone:50",
     );
     expect(d.fire).toHaveBeenCalledWith(
       "annual_review",
       expect.anything(),
-      ["Abhay"],
+      ["Arjun"],
       "annual_review:2026-27",
     );
   });

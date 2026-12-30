@@ -26,7 +26,7 @@ Retention (loop), Full-Stack (channel), Privacy/Compliance DPDP (consent). · **
 WhatsApp business-initiated messages require prior opt-in (Meta policy + DPDP Act 2023). Because
 contacts also land in **the company's** CRM, onboarding consent copy MUST disclose:
 > "I agree to receive FireKaro updates on WhatsApp, and that my contact details are processed by
-> Passive Income Financial Solutions Pvt Ltd (the company) for FireKaro and related financial-product
+> the company (the company) for FireKaro and related financial-product
 > communication. I can opt out anytime."
 
 Consent model: opt-in checkbox at onboarding + a per-channel preference centre with a hard frequency

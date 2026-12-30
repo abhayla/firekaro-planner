@@ -101,7 +101,7 @@ describe("sendTemplateMessage", () => {
         whatsappNumber: "+91 98765-43210",
         templateName: "firekaro_milestone",
         parameters: [
-          { name: "1", value: "Abhay" },
+          { name: "1", value: "Arjun" },
           { name: "2", value: "₹1 Cr" },
         ],
       },

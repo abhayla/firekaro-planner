@@ -150,7 +150,7 @@ const INVESTMENTS = [
   { type: "EPF · VPF (auto)", value: 4500000, owner: "Arjun Verma", epf: true, vpf: 5 },
   { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Arjun Verma", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
   { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Arjun Verma", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
-  { type: "PPF", label: "PPF (Abhay)", value: 2500000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
+  { type: "PPF", label: "PPF (Arjun)", value: 2500000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
   { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Opening year": 2016 } },
   { type: "Real Estate", label: "3BHK Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
   { type: "Real Estate", label: "2BHK (let out)", value: 6000000, owner: "Joint", reRole: "Investment (counts toward corpus)", det: { "Purchase year": 2019 } },
@@ -164,7 +164,7 @@ const INVESTMENTS = [
 const RECURRING = [
   { label: "Society maintenance", amount: 7000, freq: "Monthly", kind: "General" },
   { label: "Property tax", amount: 25000, freq: "Annual", kind: "General" },
-  { label: "Parents support (Abhay's parents)", amount: 25000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
+  { label: "Parents support (Arjun's parents)", amount: 25000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
   { label: "Tara's school fees", amount: 15000, freq: "Monthly", kind: "General" },
 ];
 const GOALS = [
@@ -184,7 +184,7 @@ const POLICIES = [
 ];
 const OTHER_INCOME = [
   { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Arjun Verma" },
-  { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Arjun Verma", source: "the company" },
+  { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Arjun Verma", source: "Side Ventures" },
   { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Arjun Verma" },
 ];
 
