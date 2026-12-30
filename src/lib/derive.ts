@@ -219,6 +219,7 @@ export function derive(
   return {
     ...later,
     yearsToRegular: to60,
+    salaryStops: later.salaryStops.filter((x) => x.inYears < to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
     householdFireAge: 60,
     expectedFireAgeBasis:
@@ -864,6 +865,13 @@ function deriveWithNpsExit(
       conservativePaths,
       expectedPaths,
       expectedBasisPercent,
+      /** Salaries the plan stops before it reaches FIRE, so the screen can say why the date moved. */
+      salaryStops: salaried.flatMap((m) => {
+        const stopAge = stopAges.get(m.id);
+        return stopAge === undefined
+          ? []
+          : [{ memberId: m.id, name: m.name, stopAge, inYears: stopAge - ageFromDOB(m.dateOfBirth, pinnedAsOf) }];
+      }),
       realExpenseDrift,
       fireCorpusInvestments,
       totalCorpus,
@@ -1955,6 +1963,8 @@ function deriveWithNpsExit(
     annualSavings,
     monthlyContribution,
     monthlyTakeHome,
+    // Only a salary that ends before the FIRE date (or with none in reach) changes the answer.
+    salaryStops: householdScope.salaryStops.filter((x) => x.inYears < yearsToRegular),
     savingsRate,
     effectiveSWR,
     planToAge,

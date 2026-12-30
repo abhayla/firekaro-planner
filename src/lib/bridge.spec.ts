@@ -989,7 +989,8 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // (tax is worked out for the date reached, not the hoped-for age of 50).
     mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
     iyers: { propertyLabel: null, saleAge: null },
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 72 },
+    // Sample figures re-invented (2026-12-31): 68 reached + 3 years.
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 71 },
     ravi: { propertyLabel: null, saleAge: null },
   };
 

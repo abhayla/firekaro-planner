@@ -1,12 +1,12 @@
-// The Verma Family — single-income mid-40s accumulator with a homemaker spouse.
+// The Verma Family (every name and figure here is invented) — single-income mid-40s accumulator with a homemaker spouse.
 // An invented household for the sample switcher: one
-// salaried earner (~₹42L CTC) + a spouse who is not in paid work now
+// salaried earner (~₹36L CTC) + a spouse who is not in paid work now
 // (her earlier EPF + investments live on), one school-age child, a full-spread
 // portfolio that exercises ALL 12 investment types, a side Pvt-Ltd entity, two
 // loans, and the family-layer education/marriage goals. Owns its primary home in
 // Pune + a second let-out flat. Target retire age 50 is an ASPIRATION — the honest
-// derived FIRE age lands in the mid-60s (~23 yrs out): one ₹42L income supporting a
-// homemaker spouse + child + parents, carrying ₹1.6Cr of education/wedding goals on
+// derived FIRE age lands in the mid-60s (~23 yrs out): one ₹36L income supporting a
+// homemaker spouse + child + parents, carrying ₹1.3Cr of education/wedding goals on
 // top of the retirement corpus, genuinely can't FIRE at 50 — and the planner says so
 // (objective 1: tell the truth, not a flattering number).
 import type { useHouseholdStore } from "@/stores/household";
@@ -41,10 +41,10 @@ export function loadVermasSeed(
     // Hike is a blended long-run average (good-year-8 / lean-year-5 / no-hike-0
     // years average out) — the model carries one forward rate, not a per-year sequence.
     salary: {
-      annualCTC: 4200000,
+      annualCTC: 3600000,
       hikePercent: 5,
-      employerNpsAnnual: 120000, // corporate-NPS 80CCD(2) line (deductible in both regimes)
-      basicAnnual: 1680000, // 40% of CTC — caps the 80CCD(2) deduction
+      employerNpsAnnual: 100000, // corporate-NPS 80CCD(2) line (deductible in both regimes)
+      basicAnnual: 1440000, // 40% of CTC — caps the 80CCD(2) deduction
       employerSector: "private",
       epsMembership: "before2026",
     },
@@ -88,69 +88,69 @@ export function loadVermasSeed(
   const arjunEPF = household.data.investments.find(
     (i) => i.type === "EPF_VPF" && i.ownerId === "arjun",
   );
-  if (arjunEPF) arjunEPF.value = 4500000; // accrued balance
+  if (arjunEPF) arjunEPF.value = 3000000; // accrued balance
   // Meera's EPF is frozen from earlier employment,
   // no ongoing contribution. Added manually (no salary ⇒ auto-flow skips her).
   household.addInvestment({
     type: "EPF_VPF",
     label: "EPF (frozen — earlier years)",
-    value: 3000000,
+    value: 2000000,
     monthlyContribution: 0,
     ownerId: "meera",
   });
 
   // ----- The other 11 investment types -----
-  // SIP amounts sized so total household contributions (incl. the ₹33.6k EPF
+  // SIP amounts sized so total household contributions (incl. the ₹28.8k EPF
   // auto-flow) stay within the single-income surplus — the #12 invariant: a
   // household cannot invest more than it saves.
   household.addInvestment({
     type: "Stocks",
     label: "Direct equity portfolio",
-    value: 2500000,
-    monthlyContribution: 20000,
+    value: 2000000,
+    monthlyContribution: 15000,
     ownerId: "arjun",
     holdingsCount: 25,
   });
   household.addInvestment({
     type: "MutualFunds",
     label: "Mutual fund SIPs (multi-cap)",
-    value: 6000000,
-    monthlyContribution: 25000,
+    value: 4000000,
+    monthlyContribution: 20000,
     ownerId: "arjun",
   });
   household.addInvestment({
     type: "MutualFunds",
     label: "Meera's mutual funds (earlier years)",
-    value: 3500000,
+    value: 2500000,
     monthlyContribution: 0,
     ownerId: "meera",
   });
   household.addInvestment({
     type: "PPF",
     label: "PPF account",
-    value: 2500000,
-    monthlyContribution: 12500,
+    value: 2000000,
+    monthlyContribution: 10000,
     ownerId: "arjun",
   });
   household.addInvestment({
     type: "PPF",
     label: "PPF account",
-    value: 1800000,
-    monthlyContribution: 12500,
+    value: 1500000,
+    monthlyContribution: 10000,
     ownerId: "meera",
   });
   household.addInvestment({
     type: "NPS",
     label: "NPS Tier-I",
-    value: 1200000,
-    monthlyContribution: 10000,
+    value: 1000000,
+    monthlyContribution: 8000,
     ownerId: "arjun",
     npsTier: "I",
   });
   household.addInvestment({
     type: "RealEstate",
     label: "3BHK Pune",
-    value: 13000000,
+    value: 10000000,
     ownerId: "Joint",
     realEstateRole: "PrimaryResidence",
     city: "Metro",
@@ -158,7 +158,7 @@ export function loadVermasSeed(
   household.addInvestment({
     type: "RealEstate",
     label: "2BHK (let out)",
-    value: 6000000,
+    value: 4000000,
     ownerId: "Joint",
     realEstateRole: "Investment",
     city: "Metro",
@@ -166,43 +166,43 @@ export function loadVermasSeed(
   household.addInvestment({
     type: "Gold",
     label: "Family gold + SGB",
-    value: 1500000,
+    value: 1200000,
     ownerId: "Joint",
     subtype: "Physical",
   });
   household.addInvestment({
     type: "FD",
     label: "Emergency fund FD",
-    value: 1000000,
+    value: 800000,
     ownerId: "Joint",
   });
   household.addInvestment({
     type: "Crypto",
     label: "Crypto (BTC/ETH)",
-    value: 200000,
+    value: 150000,
     ownerId: "arjun",
     coin: "BTC/ETH",
   });
   household.addInvestment({
     type: "ESOP",
     label: "Employer RSUs",
-    value: Math.round((2000000 * 60) / 100), // 60% vested of ₹20L
+    value: Math.round((1500000 * 60) / 100), // 60% vested of ₹15L
     ownerId: "arjun",
-    totalGrantValue: 2000000,
+    totalGrantValue: 1500000,
     vestedPercent: 60,
     grantorCountry: "US",
   });
   household.addInvestment({
     type: "International",
     label: "US index FoF (LRS)",
-    value: 800000,
+    value: 600000,
     ownerId: "arjun",
     internationalRoute: "FoF",
   });
   household.addInvestment({
     type: "REIT",
     label: "Listed REIT",
-    value: 300000,
+    value: 200000,
     ownerId: "arjun",
   });
 
@@ -210,7 +210,7 @@ export function loadVermasSeed(
   const sideCo = household.addBusiness({
     name: "Side Ventures Pvt Ltd",
     legalKind: "PvtLtd",
-    annualProfit: 500000,
+    annualProfit: 400000,
     frequency: "A",
     sharePercent: 100,
     ownerId: "arjun",
@@ -220,7 +220,7 @@ export function loadVermasSeed(
     type: "Rental",
     source: "Direct",
     label: "Let-out flat rental",
-    amount: 18000,
+    amount: 15000,
     frequency: "M",
     ownerId: "Joint",
     isTaxExempt: false,
@@ -230,7 +230,7 @@ export function loadVermasSeed(
     source: sideCo.id,
     sourceEntityId: sideCo.id,
     label: "Side Ventures Pvt Ltd dividend",
-    amount: 50000,
+    amount: 40000,
     frequency: "A",
     ownerId: "arjun",
     isTaxExempt: false, // Pvt Ltd dividend taxed at slab post-DDT abolition
@@ -239,30 +239,30 @@ export function loadVermasSeed(
     type: "Interest",
     source: "Direct",
     label: "Savings + FD interest",
-    amount: 40000,
+    amount: 30000,
     frequency: "A",
     ownerId: "Joint",
     isTaxExempt: false,
   });
 
   // ----- Expenses (avg discretionary EXCLUDES rent/EMI/insurance/SIPs) -----
-  household.setAvgMonthly(85000);
+  household.setAvgMonthly(70000);
   household.addRecurring({
     label: "Society maintenance",
-    amount: 7000,
+    amount: 5000,
     frequency: "M",
     source: "manual",
   });
   household.addRecurring({
     label: "Property tax",
-    amount: 25000,
+    amount: 20000,
     frequency: "A",
     source: "manual",
   });
   // Sandwich-gen parents support → healthcare inflation bucket (grows at the 14% medical rate).
   household.addRecurring({
     label: "Parents support (Arjun's parents)",
-    amount: 25000,
+    amount: 20000,
     frequency: "M",
     source: "manual",
     kind: "parents",
@@ -270,7 +270,7 @@ export function loadVermasSeed(
   });
   household.addRecurring({
     label: "Tara's school fees",
-    amount: 15000,
+    amount: 12000,
     frequency: "M",
     source: "manual",
     inflationBucket: "education",
@@ -279,7 +279,7 @@ export function loadVermasSeed(
   // ----- Family-layer goals -----
   household.addPlannedFuture({
     label: "Tara's higher education",
-    todayAmount: 12000000,
+    todayAmount: 10000000,
     targetYear: 2032, // Tara ~18
     isMultiYear: true,
     durationYears: 4,
@@ -288,20 +288,20 @@ export function loadVermasSeed(
   });
   household.addPlannedFuture({
     label: "Tara's wedding",
-    todayAmount: 4000000,
+    todayAmount: 3000000,
     targetYear: 2040,
     isMultiYear: false,
     kind: "marriage",
   });
   household.addPlannedFuture({
     label: "Car replacement",
-    todayAmount: 1500000,
+    todayAmount: 1200000,
     targetYear: 2029,
     isMultiYear: false,
   });
   household.addPlannedFuture({
     label: "Foreign vacation",
-    todayAmount: 400000,
+    todayAmount: 300000,
     targetYear: 2027,
     isMultiYear: false,
   });
@@ -311,8 +311,8 @@ export function loadVermasSeed(
   // month), never `new Date()` — so this seed's endYears are deterministic for a given FY.
   const loanStartYear = financialYearStartYear(currentFY) ?? new Date().getFullYear();
   const loanStartMonth = 4;
-  const homeBalance = 3500000;
-  const homeEMI = 45000;
+  const homeBalance = 2500000;
+  const homeEMI = 38000;
   const homeRate = 8.5;
   household.addLiability({
     name: "SBI Home Loan",
@@ -325,8 +325,8 @@ export function loadVermasSeed(
     derivedEndYear:
       derivedEndYear(homeBalance, homeEMI, homeRate, loanStartYear, loanStartMonth) ?? undefined,
   });
-  const carBalance = 600000;
-  const carEMI = 18000;
+  const carBalance = 500000;
+  const carEMI = 15000;
   const carRate = 9.5;
   household.addLiability({
     name: "Car Loan",
@@ -344,15 +344,15 @@ export function loadVermasSeed(
   household.addInsurance({
     type: "Health",
     provider: "Family floater",
-    sumAssured: 1500000,
-    annualPremium: 35000,
+    sumAssured: 1200000,
+    annualPremium: 25000,
     insuredPersonId: "arjun",
   });
   household.addInsurance({
     type: "Life",
     provider: "HDFC Click2Protect (term)",
-    sumAssured: 30000000,
-    annualPremium: 25000,
+    sumAssured: 25000000,
+    annualPremium: 20000,
     insuredPersonId: "arjun",
   });
   // Token term on the homemaker spouse — intentionally trips the "cover for a
@@ -360,15 +360,15 @@ export function loadVermasSeed(
   household.addInsurance({
     type: "Life",
     provider: "LIC term",
-    sumAssured: 5000000,
-    annualPremium: 8000,
+    sumAssured: 4000000,
+    annualPremium: 6000,
     insuredPersonId: "meera",
   });
   household.addInsurance({
     type: "Vehicle",
     provider: "HDFC Ergo Comprehensive",
-    sumAssured: 800000,
-    annualPremium: 18000,
+    sumAssured: 600000,
+    annualPremium: 15000,
     insuredPersonId: "arjun",
   });
 

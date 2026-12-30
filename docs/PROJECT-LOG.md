@@ -339,7 +339,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
   `calculateFamilyLayerCorpus`'s arg renamed `educationMarriageLumpToday` → `plannedGoalsLumpToday`
   (spec-mandated). The FamilyLayerCard/NudgeStack display aggregate is UNCHANGED (still
   education+marriage only — out of this stage's scope). Golden-master headlines moved for 3 of 4
-  personas, matching their kind-less lines exactly: Vermas +₹19L ("Car replacement" ₹15L + "Foreign
+  personas, matching their kind-less lines exactly: Vermas ("Car replacement" + "Foreign
   vacation" ₹4L, FIRE age 67.08→67.5), Mehtas +₹40L ("Retirement world tour" ₹15L + "Switzerland
   residency" ₹25L, FIRE age 49.42→50.33), Sharmas +₹5L ("Foreign vacation every 3yrs" ₹5L, FIRE age
   55.58→55.67); Iyers unchanged (no kind-less lines). No persona moved >1 year — expected, not a red

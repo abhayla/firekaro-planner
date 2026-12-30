@@ -77,7 +77,7 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       //
       // PER-PERSONA EXPECTATION, named so a future reader does not "fix" it by moving the bound:
       // sharmas 56, mehtas 51, iyers 58, vermas 68–69 DISPLAYED. The Vermas are the tight one —
-      // single income, age 44, a ~₹11.9 Cr target, an 8.7% portfolio and a 3.25% SWR over a
+      // single income, age 44, a ~₹9.4 Cr target, an 8.7% portfolio and a 3.25% SWR over a
       // 48-year drawdown. If they ever cross 70, the answer is the ADR item-4 "unreachable at
       // these assumptions" state on the hero, NOT a re-baseline of this bound.
       expect(Number.isFinite(k.yearsToRegular), `${ctx} — yearsToRegular finite`).toBe(true);
@@ -949,15 +949,15 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
   //   sharmas  tax 11,65,840 -> 7,16,560  (-4,49,280) => savings 19,27,164 -> 23,76,444 (+4,49,280)
   //   iyers    tax  8,81,400 -> 6,31,800  (-2,49,600) => savings 14,75,608 -> 17,25,208 (+2,49,600)
   //   mehtas   tax 19,99,140 -> 13,57,200 (-6,41,940) => savings 27,65,864 -> 34,07,804 (+6,41,940)
-  //   vermas  RE-RECORDED at #87 round 1: tax 10,44,014 -> 10,14,187 (-29,827) => savings
-  //            15,10,982 -> 15,40,809 (+29,827). Meera (non-earning) co-owns the Joint rental + FD;
-  //            her half is now taxed on HER return (below the exemption) instead of Abhay's 30% slab.
+  //   vermas  RE-RECORDED at #87 round 1: tax fell and savings rose by the same amount. Meera (non-earning) co-owns the Joint rental + FD;
+  //            her half is now taxed on HER return (below the exemption) instead of the earner's 30% slab.
   const SAVINGS_BASELINE: Record<string, { annualSavings: number; monthlyContribution: number }> = {
     sharmas: { annualSavings: 2_376_444, monthlyContribution: 193_872 },
     iyers: { annualSavings: 1_725_208, monthlyContribution: 139_602 },
     mehtas: { annualSavings: 3_407_804, monthlyContribution: 279_819 },
     // #87 round 3: Meera's Joint share is clubbed to Abhay (§64(1)(iv)) — tax +₹29,827, savings −₹29,827.
-    vermas: { annualSavings: 1_510_982, monthlyContribution: 123_833 },
+    // Re-recorded when the sample figures were re-invented (2026-12-31); matches the golden master.
+    vermas: { annualSavings: 1_426_248, monthlyContribution: 116_771 },
   };
 
   for (const persona of PERSONAS) {
