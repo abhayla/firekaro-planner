@@ -17,7 +17,7 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { computeIndividualFire } from "@/lib/individual-fire";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
 import { isAdultRole, type Household } from "@/types/household";
@@ -31,7 +31,7 @@ const SEEDS: Record<string, (h: HStore, a: AStore) => void> = {
   Sharmas: (h, a) => loadSeedPersona(h, a),
   Iyers: (h, a) => loadIyersSeed(h, a),
   Mehtas: (h, a) => loadMehtasSeed(h, a),
-  Mauryas: (h, a) => loadMauryasSeed(h, a),
+  Vermas: (h, a) => loadVermasSeed(h, a),
   Ravi: (h, a) => loadRaviSeed(h, a),
 };
 const SPLITS = [30, 50, 60, 70];

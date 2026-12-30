@@ -22,7 +22,7 @@ The 10/10 vision per pillar (one line each):
 | Social | Strong family bonds, community, 5–10 trusted peers, reliable in crisis |
 | Mental | Clear dharma, daily practice, emotional resilience, contentment |
 | Physical | Body composition + cardio + strength + sleep + 150 min exercise/week |
-| Financial | $100M net worth (in April 2026 dollars) for self and family |
+| Financial | A long-term net worth target (kept outside this repository) |
 
 This product repo lives under the **Financial Wealth** pillar (every code project Abhay builds is currently a Financial Wealth project — they generate income or compound capital).
 

@@ -13,21 +13,21 @@ describe("firekaroUserToZohoLead", () => {
   });
 
   it("splits a multi-word name into First/Last", () => {
-    const p = firekaroUserToZohoLead({ name: "Abhay Kumar Maurya" });
-    expect(p.First_Name).toBe("Abhay Kumar");
-    expect(p.Last_Name).toBe("Maurya");
+    const p = firekaroUserToZohoLead({ name: "Arjun Kumar Verma" });
+    expect(p.First_Name).toBe("Arjun Kumar");
+    expect(p.Last_Name).toBe("Verma");
   });
 
   it("uses a single-word name as Last_Name with no First_Name", () => {
-    const p = firekaroUserToZohoLead({ name: "Abhay" });
-    expect(p.Last_Name).toBe("Abhay");
+    const p = firekaroUserToZohoLead({ name: "Arjun" });
+    expect(p.Last_Name).toBe("Arjun");
     expect(p.First_Name).toBeUndefined();
   });
 
   it("falls back to the email local-part when no name", () => {
-    const p = firekaroUserToZohoLead({ name: "", email: "abhay@firekaro.com" });
-    expect(p.Last_Name).toBe("abhay");
-    expect(p.Email).toBe("abhay@firekaro.com");
+    const p = firekaroUserToZohoLead({ name: "", email: "user@firekaro.com" });
+    expect(p.Last_Name).toBe("user");
+    expect(p.Email).toBe("user@firekaro.com");
   });
 
   it("falls back to phone, then a literal, when no name or email", () => {
@@ -48,7 +48,7 @@ describe("firekaroUserToZohoLead", () => {
   });
 
   it("NEVER includes financial PII — only the whitelisted keys are present", () => {
-    const p = firekaroUserToZohoLead({ name: "Abhay Kumar", email: "a@b.com", phone: "9199" });
+    const p = firekaroUserToZohoLead({ name: "Arjun Kumar", email: "a@b.com", phone: "9199" });
     expect(new Set(Object.keys(p))).toEqual(
       new Set(["Last_Name", "First_Name", "Email", "Phone", "Lead_Source", "Description"]),
     );

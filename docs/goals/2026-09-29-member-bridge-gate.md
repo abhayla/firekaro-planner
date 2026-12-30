@@ -48,12 +48,12 @@ seed — Δ = 0 years everywhere.**
 | mehtas | aanya | 59 | 59 | **0** | ₹372L | ₹116L | 0 | 59→60 (PPF) | 1.859 |
 | iyers | ashwin | 47 | 47 | **0** | ₹0 | ₹382L | 0 | none | 2.776 |
 | iyers | lakshmi | 77 | 77 | **0** | ₹0 | ₹254L | 0 | none | 10.621 |
-| mauryas | abhay | 55 | 55 | **0** | ₹145L | ₹442L | 0 | 55→60 (PPF) | 2.645 |
-| mauryas | madhu | ∞ (unreachable) | ∞ | n/a | — | — | — | — | — |
+| vermas | abhay | 55 | 55 | **0** | ₹145L | ₹442L | 0 | 55→60 (PPF) | 2.645 |
+| vermas | meera | ∞ (unreachable) | ∞ | n/a | — | — | — | — | — |
 | ravi | ravi | 40 | 40 | **0** | ₹0 | ₹1L | 0 | none | 1.000 |
 
 Household bridge on the same run, for contrast: **covered on all five seeds too** (sharmas eff=50
-corpusOnly=50; mehtas 50/50; iyers 55/55; mauryas 65/65; ravi 63/63).
+corpusOnly=50; mehtas 50/50; iyers 55/55; vermas 65/65; ravi 63/63).
 
 **Why the estimate was wrong (the mechanism, measured).** §2's estimate assumed the member's ₹76L
 liquid pool faced ~₹7.5L/yr for 13 years. Two reads were wrong:
@@ -77,9 +77,9 @@ liquidity really is short. The zero deltas above are a property of the seeds, no
 - **§7's acceptance criterion "Rohit's member age ≥ his pre-change age, delta matching step 1's
   printed gate" is satisfied trivially at Δ0.** There is no seed on which this change moves a
   single rendered number. The gate would ship as pure insurance.
-- **T4 (the strongest instrument) cannot be written as specified.** The spec names the Mauryas as
-  "single-earner ⇒ member gate === household gate", but the Mauryas have **two adults**
-  (single-*income*, not single-*adult*): Madhu owns ₹83L and the Joint holdings split 50/50, so the
+- **T4 (the strongest instrument) cannot be written as specified.** The spec names the Vermas as
+  "single-earner ⇒ member gate === household gate", but the Vermas have **two adults**
+  (single-*income*, not single-*adult*): Meera owns holdings and the Joint holdings split 50/50, so the
   member path is correctly a strict subset of the household and the two ages differ (abhay 55 vs
   household 65). **Ravi** is the only true single-adult household — and Ravi holds **zero locked
   money**, so both bridges are trivially covered and T4 would assert `47 === 47` on two no-ops.
@@ -99,7 +99,7 @@ prototype's expense repricer — it fed the bridge the member's **nominal two-le
 real-frame base-leg ratio `((1+basket)/(1+CPI))^t`. At t=18 the ratio was 3.26 instead of 1.04, so
 the 13-year bill was ≈₹820L instead of ≈₹178L. With the §4.2 formula restored the re-run gives
 **Δ = 0 for every adult on every seed again** (Rohit pre=48 gated=48, locked ₹36.7L, reachable
-₹471L, covered; Priya 47; Vikram 45; Aanya 63; Ashwin 47; Lakshmi 84; Abhay 56; Ravi 41; Madhu
+₹471L, covered; Priya 47; Vikram 45; Aanya 63; Ashwin 47; Lakshmi 84; Abhay 56; Ravi 41; Meera
 unreachable). Households all covered. The §2 finding stands: the gate moves no current seed. Two
 notes for whoever builds §4.1–4.3 later: (1) T2 must assert the expense repricer's FRAME
 (`annualExpensesAt(t)/annualExpenses ≤ ((1+basket)/(1+CPI))^t + ε`) — that assertion would have gone
@@ -180,7 +180,7 @@ with `base_today = individualBaseFireNumber` and `reservation_today = base_today
 | T1 | **Diagnostic print (throwaway)** — every seed × every adult: pre-gate age, gated age, `lockedCorpus`, `shortfallYears`, `shortfallAmount`, bridge window | scratch script, not committed | The §2 real numbers. Run FIRST; amend §2 from its output. |
 | T2 | **Per-seed member bounds** — one row per (seed, adult): gated age inside a named band, `lockedCorpus ≥ 0`, `shortfallYears` an integer ≥ 0, no `NaN`/`Infinity` reaching any field | `src/lib/individual-fire.spec.ts` | The fixed-fixture substance lock. Bands **derived from T2's own red run**, never invented (D-2026-09-29-03: a lock is never widened to admit a number). |
 | T3 | **Property — `memberGatedAge ≥ memberNoGateAge`** — fast-check over perturbations of the real seeds (values, split %, target ages, PPF `openingYear` present/absent) | `src/lib/kernel-invariants.property.spec.ts` | The gate is monotone-later, never earlier — §3 rule 1 made machine-checked. |
-| T4 | **Coherence — single-earner household ⇒ member gate === household gate.** Mauryas (single-income, full-spread portfolio): where the sole adult owns the whole attributed corpus and expenses, the member `effectiveFireAge` must **equal** the household `bridge.effectiveFireAge` | `src/lib/individual-fire.spec.ts` | The member path is the household path restricted to one person, not a second methodology. **The strongest instrument here** — it would have caught the original omission. |
+| T4 | **Coherence — single-earner household ⇒ member gate === household gate.** Vermas (single-income, full-spread portfolio): where the sole adult owns the whole attributed corpus and expenses, the member `effectiveFireAge` must **equal** the household `bridge.effectiveFireAge` | `src/lib/individual-fire.spec.ts` | The member path is the household path restricted to one person, not a second methodology. **The strongest instrument here** — it would have caught the original omission. |
 | T5 | **Catch-test for 4.4** — the two-leg member schedule equals the single-rate one at `t = 0` and exceeds it at `t > 0` by exactly the reservation leg's rate gap | `src/lib/individual-fire.spec.ts` | Byte-identical now, correctly steeper later. |
 | T6 | **Covered ⇒ unchanged** — a member holding only liquid + EPF reproduces the pre-change age exactly | `src/lib/individual-fire.spec.ts` | §3 rule 2: no collateral movement outside the class. |
 | T7 | **Headline plausibility** — the member gated age within persona-sane bounds on the default lens | `src/lib/headline-plausibility.spec.ts` | rule 31; the member hero is a flagship surface. |
@@ -242,7 +242,7 @@ Steps 3 + 4 land as **one PR** (4 depends on 3's adequacy age) with both review 
   numbers from the T1 prototype across all five seeds × every adult. **The core did not prove as
   the spec predicted: the gate is covered (Δ0) for every adult on every seed.** Three blockers
   raised for the owner: (a) the gate ships as pure insurance with no seed moving, (b) T4 as written
-  is unwritable (Mauryas is two-adult; Ravi has no locked money) so a new fixture is needed, and
+  is unwritable (Vermas is two-adult; Ravi has no locked money) so a new fixture is needed, and
   (c) a separate illiquid-investment-property optimism surfaced that affects the household path
   too. Steps 2–6 are **HELD** pending that ruling; §4.4 (the reservation-leg inflation fix) is
   unaffected and remains buildable on its own arithmetic. Per the Prove-the-core-first rule R3, no

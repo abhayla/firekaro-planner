@@ -40,7 +40,7 @@ Measured on the seeds (default lens, FY 2025-26, `asOfDate` 2026-04-01):
 | Sharmas | 2 | ₹11,65,840 | ₹7,16,560 | ₹4,49,280 |
 | Iyers | 2 | ₹8,81,400 | ₹6,31,800 | ₹2,49,600 |
 | Mehtas | 2 | ₹19,99,140 | ₹13,57,200 | ₹6,41,940 |
-| Mauryas | 1 | ₹10,44,014 | ₹10,44,014 | ₹0 (byte-identical) |
+| Vermas | 1 | ₹10,44,014 | ₹10,44,014 | ₹0 (byte-identical) |
 | Ravi | 1 | ₹0 | ₹0 | ₹0 (byte-identical) |
 
 A second, related incoherence: `/tax-planning` rendered per-earner cards from its own per-member
@@ -84,7 +84,7 @@ dual-earner household and quietly over-taxed both the NPS annuity offset and the
 ## Consequences
 
 **Single-earner households are byte-identical** — one assessee is one `computeTax` over the same
-gross. Mauryas and Ravi do not move at all, which is the no-op guarantee the specs assert.
+gross. Vermas and Ravi do not move at all, which is the no-op guarantee the specs assert.
 
 **Dual-earner headlines move, all in the honest direction** (tax down ⇒ savings up ⇒ FIRE earlier ⇒
 prescription lower). `fireNumber`, `totalCorpus` and `anchorAge` are UNCHANGED for every seed — the

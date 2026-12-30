@@ -28,7 +28,7 @@ plus that tax at the same safe withdrawal rate.
 ## Consequences
 
 - Numbers rise and dates move later. Sample households, default view: Sharmas +14 months, Mehtas
-  +2 years 1 month, Iyers +2 years 8 months, Mauryas +3 years 3 months.
+  +2 years 1 month, Iyers +2 years 8 months, Vermas +3 years 3 months.
 - Money held mostly in deposits needs much more, since all its interest is taxed.
 - Saved history and locked plans from the earlier method are not compared with new ones
   (`FRAME_VERSION = "adr-0009"`, `ExpenseSnapshot.method`).
@@ -55,8 +55,8 @@ Rebalancing advice, the old regime, short-term gains, and moving money between s
   fall on different sides of 60, the plan is solved again for the date reached.
 - **A non-earning adult's money is taxed on an earner's return**, as in the salary years. This is
   cautious: money bought from that adult's own earnings would be taxed on their own return. On the
-  Mauryas sample, filing it separately would show FIRE two years earlier.
-- **Where the Mauryas' 39 months come from:** tax on selling 15, on deposit interest 23, on buying
+  Vermas sample, filing it separately would show FIRE two years earlier.
+- **Where the Vermas' 39 months come from:** tax on selling 15, on deposit interest 23, on buying
   goals 2, and netting the NPS pension before tax −1.
 - **Known gaps:** Coast, Barista, Lean and what-if use the headline's mix even for ages on the other
   side of 60; holdings and EPS pension are still projected to the hoped-for age; retirement spending

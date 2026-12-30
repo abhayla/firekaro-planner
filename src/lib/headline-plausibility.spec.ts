@@ -26,7 +26,7 @@ import { useUiStore } from "@/stores/ui";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
@@ -50,7 +50,7 @@ const PERSONAS: Array<{ name: string; load: Loader }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a) },
 ];
 
 describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", () => {
@@ -76,8 +76,8 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       // of this gate is what reaches a user.
       //
       // PER-PERSONA EXPECTATION, named so a future reader does not "fix" it by moving the bound:
-      // sharmas 56, mehtas 51, iyers 58, mauryas 68–69 DISPLAYED. The Mauryas are the tight one —
-      // single income, age 44, a ~₹11.9 Cr target, an 8.7% portfolio and a 3.25% SWR over a
+      // sharmas 56, mehtas 51, iyers 58, vermas 68–69 DISPLAYED. The Vermas are the tight one —
+      // single income, age 44, a ~₹9.4 Cr target, an 8.7% portfolio and a 3.25% SWR over a
       // 48-year drawdown. If they ever cross 70, the answer is the ADR item-4 "unreachable at
       // these assumptions" state on the hero, NOT a re-baseline of this bound.
       expect(Number.isFinite(k.yearsToRegular), `${ctx} — yearsToRegular finite`).toBe(true);
@@ -140,11 +140,11 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       // BOUND RE-BASELINED 2.0 → 2.5 (ADR-0007 / gh #185). The kernel's inflow is now the
       // per-earner INCOME path: concave (it tapers at 50) instead of a constant-rate step-up. The MC
       // band consumes the SAME schedule via `headlineBandInputs`, so its IID-vs-headline
-      // discretization gap widened on the one persona with a single late-career earner — mauryas
+      // discretization gap widened on the one persona with a single late-career earner — vermas
       // measured EXACTLY 2.00 this change (p50 27.7 vs headline 25.7), which sat on the old strict
       // `< 2.0` boundary. 2.5 is the value this bound carried before the FinTech #24 tightening and
       // is still the documented ceiling in the comment above. Measured gaps this change: sharmas
-      // 0.83, mehtas 1.08, iyers 1.50, mauryas 2.00 — all under 2.5, so the lock still trips RED if
+      // 0.83, mehtas 1.08, iyers 1.50, vermas 2.00 — all under 2.5, so the lock still trips RED if
       // the band's convergence genuinely regresses.
       ).toBeLessThan(2.5);
 
@@ -483,7 +483,7 @@ describe("acceleration card plausibility — never more optimistic than the head
       // horizon (`effectiveInflowRealGrowthPercent`, fitted by bisection), which is the closest a
       // one-scalar model can get; the residual is the concave-vs-constant shape difference and is
       // bounded at ~0.25 years (3 months) — measured this change: sharmas 0.07, mehtas 0.07,
-      // iyers 0.00, mauryas 0.24. The 0.01 tolerance was calibrated against the retired step-up
+      // iyers 0.00, vermas 0.24. The 0.01 tolerance was calibrated against the retired step-up
       // proxy, which was itself a constant rate, so the two models coincided exactly there.
       //
       // The INTENT of this lock is unchanged and still enforced: the card must never be MATERIALLY
@@ -851,7 +851,7 @@ describe("T-377/QN-2 — the 'do this' monthly amount is plausible (rule 31 flin
     { name: "sharmas", load: (h, a) => loadSeedPersona(h, a) },
     { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
     { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-    { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a) },
+    { name: "vermas", load: (h, a) => loadVermasSeed(h, a) },
   ];
 
   for (const persona of PERSONAS) {
@@ -949,15 +949,15 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
   //   sharmas  tax 11,65,840 -> 7,16,560  (-4,49,280) => savings 19,27,164 -> 23,76,444 (+4,49,280)
   //   iyers    tax  8,81,400 -> 6,31,800  (-2,49,600) => savings 14,75,608 -> 17,25,208 (+2,49,600)
   //   mehtas   tax 19,99,140 -> 13,57,200 (-6,41,940) => savings 27,65,864 -> 34,07,804 (+6,41,940)
-  //   mauryas  RE-RECORDED at #87 round 1: tax 10,44,014 -> 10,14,187 (-29,827) => savings
-  //            15,10,982 -> 15,40,809 (+29,827). Madhu (non-earning) co-owns the Joint rental + FD;
-  //            her half is now taxed on HER return (below the exemption) instead of Abhay's 30% slab.
+  //   vermas  RE-RECORDED at #87 round 1: tax fell and savings rose by the same amount. Meera (non-earning) co-owns the Joint rental + FD;
+  //            her half is now taxed on HER return (below the exemption) instead of the earner's 30% slab.
   const SAVINGS_BASELINE: Record<string, { annualSavings: number; monthlyContribution: number }> = {
     sharmas: { annualSavings: 2_376_444, monthlyContribution: 193_872 },
     iyers: { annualSavings: 1_725_208, monthlyContribution: 139_602 },
     mehtas: { annualSavings: 3_407_804, monthlyContribution: 279_819 },
-    // #87 round 3: Madhu's Joint share is clubbed to Abhay (§64(1)(iv)) — tax +₹29,827, savings −₹29,827.
-    mauryas: { annualSavings: 1_510_982, monthlyContribution: 123_833 },
+    // #87 round 3: Meera's Joint share is clubbed to Abhay (§64(1)(iv)) — tax +₹29,827, savings −₹29,827.
+    // Re-recorded when the sample figures were re-invented (2026-12-31); matches the golden master.
+    vermas: { annualSavings: 1_426_248, monthlyContribution: 116_771 },
   };
 
   for (const persona of PERSONAS) {

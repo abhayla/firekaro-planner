@@ -13,7 +13,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import fc from "fast-check";
@@ -587,7 +587,7 @@ const IDENTITY_PERSONAS: Array<{ name: string; load: (h: IH, a: IA) => void }> =
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a, IDENTITY_LENS.currentFY) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, IDENTITY_LENS.currentFY) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a, IDENTITY_LENS.currentFY) },
   { name: "ravi", load: (h, a) => loadRaviSeed(h, a) },
 ];
 
@@ -966,7 +966,7 @@ describe("#211 investment property — a dated sale tranche, never pre-sale liqu
 //
 //   seed     | reachableCorpus   | lockedCorpus      | timeline (property)
 //   mehtas   | 599.3L → 599.3L   | 424.9L → 361.2L   | absent → Bandra flat @54
-//   mauryas  | 992.8L → 992.8L   | 60.0L  → 49.1L    | absent → let-out flat @69
+//   vermas  | 992.8L → 992.8L   | 60.0L  → 49.1L    | absent → let-out flat @69
 //   sharmas / iyers / ravi: every field byte-identical (no investment property).
 //
 // `reachableCorpus` is UNCHANGED on both property seeds, which is the fix's
@@ -989,7 +989,8 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // (tax is worked out for the date reached, not the hoped-for age of 50).
     mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
     iyers: { propertyLabel: null, saleAge: null },
-    mauryas: { propertyLabel: "2BHK (let out)", saleAge: 72 },
+    // Sample figures re-invented (2026-12-31): 68 reached + 3 years.
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 71 },
     ravi: { propertyLabel: null, saleAge: null },
   };
 

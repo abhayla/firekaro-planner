@@ -14,7 +14,7 @@ import type { WatiSendResult } from "./wati-client";
  * dep (typed) and assert the templateName/params it receives.
  */
 
-const target = { userId: "u1", toNumber: "919999900001", firstName: "Abhay" };
+const target = { userId: "u1", toNumber: "919999900001", firstName: "Arjun" };
 
 type SendInput = Parameters<SenderDeps["send"]>[0];
 
@@ -43,7 +43,7 @@ describe("whatsapp-triggers", () => {
     await triggerMilestone(target, { amount: "1 Cr", percent: "25%" }, deps);
     const arg = send.mock.calls[0][0];
     expect(arg.templateName).toContain("milestone");
-    expect((arg.parameters ?? []).map((p) => p.value)).toEqual(["Abhay", "1 Cr", "25%"]);
+    expect((arg.parameters ?? []).map((p) => p.value)).toEqual(["Arjun", "1 Cr", "25%"]);
     expect((arg.parameters ?? []).map((p) => p.name)).toEqual(["1", "2", "3"]);
   });
 
@@ -51,7 +51,7 @@ describe("whatsapp-triggers", () => {
     const { deps, send } = captureDeps();
     await triggerOffTrack(target, { fireYear: "2043", driver: "higher expenses" }, deps);
     expect((send.mock.calls[0][0].parameters ?? []).map((p) => p.value)).toEqual([
-      "Abhay",
+      "Arjun",
       "2043",
       "higher expenses",
     ]);
@@ -65,7 +65,7 @@ describe("whatsapp-triggers", () => {
 
   it("fireNudge resolves the template name from the catalog", async () => {
     const { deps, send } = captureDeps();
-    await fireNudge("monthly_digest", target, ["Abhay", "1.8 Cr", "42%", "Aug 2041"], deps);
+    await fireNudge("monthly_digest", target, ["Arjun", "1.8 Cr", "42%", "Aug 2041"], deps);
     expect(send.mock.calls[0][0].templateName).toContain("monthly_digest");
   });
 });

@@ -471,7 +471,7 @@ awaits a live DB: `migrate deploy`, endpoint integration, the Rule 25 curl round
 reads, the Rule 26 live fidelity + cross-page check — and pointing at
 `mvp/server/VERIFY-AFTER-PROVISION.md`. Plus the two hand-off docs' paths and an explicit "**VPS
 provisioning is a hand-off — Abhay must run `mvp/server/DEPLOY-VPS-firekaro_v6.md` on
-`103.118.16.189`, THEN run VERIFY-AFTER-PROVISION.md, to make this live + prove persistence**". DoD
+`<old-server-ip>`, THEN run VERIFY-AFTER-PROVISION.md, to make this live + prove persistence**". DoD
 green/amber/red tally; DEFERRED entries with rule status. **Honesty (Rule 20): state plainly the
 backend's data round-trip is NOT proven in-session — only schema, migration SQL, diff-engine, and
 frontend tests are. No local DB existed.**

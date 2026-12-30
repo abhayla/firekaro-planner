@@ -84,7 +84,7 @@ the same frontend is the eventual product (nothing thrown away).
 > **DB DECISION (2026-05-31): Supabase, NOT the VPS.** A sizing test (300 synthetic households,
 > measured on live Supabase Postgres 17) gave **~33 KB/user → 5k users ≈ 174 MB, 10k ≈ 338 MB**
 > (uncapped snapshots; 10k/5yr worst case ≈ 485 MB) — under Supabase's 500 MB free-tier limit.
-> Project **`firekaro-planner`** (`ap-south-1`, ref `zymbhuwuguzeueslwhyz`) created; the 22-table
+> Project **`firekaro-planner`** (`ap-south-1`, ref `<project-ref>`) created; the 22-table
 > schema is applied to `public`. The Windows-VPS path (`DEPLOY-VPS-firekaro_v6.md`) is **dropped**.
 >
 > **Tier-2 live verification CLOSED (2026-05-31):** the 6 endpoint integration tests pass against
@@ -101,7 +101,7 @@ the same frontend is the eventual product (nothing thrown away).
 > VPS) is **superseded** — DB is Supabase, app host is Hostinger.
 >
 > **TARGET ENV (confirmed 2026-05-31 via Hostinger MCP):** existing Hostinger **KVM 2 VPS** — Ubuntu
-> 24.04 LTS, 2 vCPU / 8 GB RAM / 100 GB disk, IP **`72.61.240.224`** (hostname `srv1707492.hstgr.cloud`),
+> 24.04 LTS, 2 vCPU / 8 GB RAM / 100 GB disk, IP **`<server-ip>`** (hostname `<server-host>`),
 > **Mumbai DC** (same region as the Supabase DB → minimal latency). Deploy stack: **Node + PM2 + nginx**
 > reverse proxy + HTTPS, pointing at Supabase. (Also on the account: a Premium shared-hosting plan — for
 > the static frontend if wanted; backend goes on the VPS.)
@@ -109,7 +109,7 @@ the same frontend is the eventual product (nothing thrown away).
 > **DOMAIN = `firekaro.com` (apex) via a Phase-4 CUTOVER.** Abhay is OK retiring the old live Next.js
 > app. **SEQUENCING (non-negotiable): deploy + verify v6 on the VPS IP FIRST, then flip firekaro.com.**
 > The domain is **not in the Hostinger account** (Cloudflare-fronted), so the cutover is an **A-record
-> change at Cloudflare** → `72.61.240.224` (+ handle Cloudflare proxy/SSL). No DNS change until the app
+> change at Cloudflare** → `<server-ip>` (+ handle Cloudflare proxy/SSL). No DNS change until the app
 > is live — pointing early = pure downtime. Retiring firekaro.com is a **5W/portfolio commitment** —
 > `TODO(5W)` record in `FW-FireKaro\DECISIONS.md`.
 
@@ -140,7 +140,7 @@ the same frontend is the eventual product (nothing thrown away).
   (130 tables, wrong tracker model — being retired) and NOT this repo's root `src/`+`server/`
   58-model schema (same tracker DNA, never deployed). A fresh schema lets the model be exactly
   the planner's domain instead of inheriting legacy baggage.
-- **DB host: the SAME VPS** (`103.118.16.189`, existing Postgres 16) — a **new database**
+- **DB host: the SAME VPS** (`<old-server-ip>`, existing Postgres 16) — a **new database**
   (e.g. `firekaro_v6`) alongside the old `firekaro`. Reuses existing infra; migration becomes a
   fast same-server copy, no network hop. (Abhay: "create on VPS only".)
 - **Old `firekaro` DB role = read-only MIGRATION SOURCE only.** One-time export of the
@@ -253,7 +253,7 @@ Verified by read-only HTTP probe + repo inspection (not by accessing the live ap
   `deploy.yml`**, **no deploy job in `ci.yml`**, and **no deploy/release commits** in git. The
   Vue app was prepared for deploy but never shipped. So firekaro.com is a **separate/legacy**
   FireKaro.
-- VPS `103.118.16.189:3003` does not respond on a direct external probe (consistent with
+- VPS `<old-server-ip>:3003` does not respond on a direct external probe (consistent with
   Cloudflare proxying + a firewalled origin port — not evidence either way).
 
 **Therefore §6's "most likely no real live users" assumption is WRONG — there IS a live app
@@ -328,7 +328,7 @@ and let the product stay opinionated around them:
 
 - Age **20–60**, **salaried** (any sector)
 - Household income **₹2.5L–₹1Cr+** (no city, sector, language, or equity-comfort filter)
-- Often **DINK or young-family / sandwich-gen** — the seeded **Sharmas / Iyers / Mehtas / Mauryas**
+- Often **DINK or young-family / sandwich-gen** — the seeded **Sharmas / Iyers / Mehtas / Vermas**
   sit in the ₹18L–₹45L band of this range; **no seed yet represents the ₹2.5L–₹10L band**
 
 > **Revised 2026-09-13 (Abhay, D-2026-09-13-02).** Was: age 28–45, IT/finance/consulting, metro /

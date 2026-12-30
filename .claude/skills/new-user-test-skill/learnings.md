@@ -41,9 +41,9 @@ _No entries yet._
 
 ### 2026-04-24 — DB unreachable surfaces as Stage 1 /api/me 401, not as preflight-BLOCKED
 
-- **Symptom:** Stage 1 fails with `expect(meRes.ok()).toBeTruthy()` → "received: false"; Playwright stderr prints "Can't reach database server at `103.118.16.189:5432`". 39 subsequent tests cascade as "did not run".
+- **Symptom:** Stage 1 fails with `expect(meRes.ok()).toBeTruthy()` → "received: false"; Playwright stderr prints "Can't reach database server at `<old-server-ip>:5432`". 39 subsequent tests cascade as "did not run".
 - **Root cause:** Preflight §6 step 3 uses `npm run db:generate` to check DB health. That command only regenerates the Prisma client from `prisma/schema.prisma` — it does NOT open a network connection to the DB. So a remote Postgres being down (TCP 5432 closed, though ICMP may still succeed) passes preflight and then surfaces as a confusing 401 on /api/me deep in Stage 1.
-- **Diagnosis steps that worked:** `Test-NetConnection -ComputerName 103.118.16.189 -Port 5432` → `TcpTestSucceeded: False` while `ping` succeeded at ~51ms (host up, port closed).
+- **Diagnosis steps that worked:** `Test-NetConnection -ComputerName <old-server-ip> -Port 5432` → `TcpTestSucceeded: False` while `ping` succeeded at ~51ms (host up, port closed).
 - **Fix applied:** None (environment, not code). Emitted `result: BLOCKED` per §7 Step 1.
 - **Proposed preflight upgrade:** Add SKILL.md §6 step 3.5 that parses `host:port` from `DATABASE_URL` and runs a TCP probe (Windows: `Test-NetConnection`, Unix: `nc -vz -w 5`). Fails fast in <2s instead of cascading into a 4s spec-run. NOT auto-applied — awaits user approval per `rules/claude-behavior.md` §5.
 - **Retest result:** BLOCKED (not FAILED).
@@ -81,7 +81,7 @@ _No entries yet._
 
 - **User invocation:** autonomous /new-user-test-skill with requirements "tests the App from all aspects as a new App user / no data should be demo / all data must be entered only from UI" (matches the existing v0.3.0 B1 directive).
 - **Two blockers surfaced and cleared in-session:**
-  1. DB at 103.118.16.189:5432 was transiently unreachable (ICMP ping succeeded, TCP 5432 closed). Emitted BLOCKED verdict the first pass. On retry ~20 min later, connectivity restored. **Preflight gap** — see Common Failure Modes entry for the proposed §6 step 3.5 TCP probe upgrade.
+  1. DB at <old-server-ip>:5432 was transiently unreachable (ICMP ping succeeded, TCP 5432 closed). Emitted BLOCKED verdict the first pass. On retry ~20 min later, connectivity restored. **Preflight gap** — see Common Failure Modes entry for the proposed §6 step 3.5 TCP probe upgrade.
   2. Stage 2 failed with `cardCount > 0` assertion even though dashboard renders 8 `.v-card` elements (confirmed via isolated debug probe). Root cause: `waitUntil: "domcontentloaded"` + `.waitForSelector('#app[data-hydrated="true"]').catch(() => {})` raced with Vue Query's initial `/api/me`, `/api/fire/metrics`, `/api/expenses/summary` fetches on a fresh-wipe dashboard. The silent-catch meant hydration-wait failures went undetected.
 - **Fix applied (test-side, not product):** `e2e/tests/journey/00-new-user-to-fire.spec.ts` Stage 2 — switched to `waitUntil: "networkidle"` + enforced hydration wait (removed the `.catch(() => {})` swallow). Matches `rules/e2e-documented-flags.md` — documented signals must be enforced, not best-effort.
 - **Diagnosis recipe (works for any "element count is 0 but ARIA snapshot shows it rendered" failure):** Write a throwaway `_debug-*.spec.ts` with `waitUntil: "networkidle"` + `waitForTimeout(2000)` + `page.locator('X').count()` log. If that count matches expectations, the original test's wait strategy is the bug, not the product.

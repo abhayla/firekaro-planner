@@ -109,3 +109,26 @@ describe("after the only salary stops", () => {
     expect(schedule(5)).toBeGreaterThan(0);
   });
 });
+
+describe("what the FIRE screen is told about stopped salaries", () => {
+  const withPartner = (born: string, stopsAt: number) =>
+    derive(
+      {
+        ...seeded,
+        members: seeded.members.map((m) =>
+          m.id === "priya" ? { ...m, dateOfBirth: born, targetRetirementAge: stopsAt } : m,
+        ),
+      },
+      DEFAULT_ASSUMPTIONS,
+      lens,
+      { currentYear: 2026 },
+    ).salaryStops;
+
+  it("names the salary that ends before the FIRE date, and the age", () => {
+    expect(withPartner("1970-04-01", 60)).toMatchObject([{ memberId: "priya", stopAge: 60, inYears: 4 }]);
+  });
+
+  it("says nothing when the salary outlasts the FIRE date", () => {
+    expect(withPartner("1993-04-01", 90)).toEqual([]);
+  });
+});

@@ -9,7 +9,7 @@ import { notifyOwner } from "./owner-notify";
  * databaseHooks.user.create.after), seed a default WhatsApp consent row (marketing
  * OFF — DPDP opt-in is explicit). Best-effort — a DB hiccup must NEVER break the signup flow.
  *
- * Nothing is copied to the PIFS Zoho CRM here: that waits until users can clearly consent
+ * Nothing is copied to the company Zoho CRM here: that waits until users can clearly consent
  * (decided 2026-12-24). The client and mapping (zoho-*.ts) are kept for that consent step.
  */
 

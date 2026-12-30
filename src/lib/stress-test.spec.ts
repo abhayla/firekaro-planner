@@ -91,7 +91,7 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
     ["sharmas", async () => (await import("@/lib/seed-persona")).loadSeedPersona],
     ["mehtas", async () => (await import("@/seeds/mehtas")).loadMehtasSeed],
     ["iyers", async () => (await import("@/seeds/iyers")).loadIyersSeed],
-    ["mauryas", async () => (await import("@/seeds/mauryas")).loadMauryasSeed],
+    ["vermas", async () => (await import("@/seeds/vermas")).loadVermasSeed],
   ])("%s: baselineYearsToFire == the kernel's own solve when the triple is supplied", async (name, getLoader) => {
     const { setActivePinia, createPinia } = await import("pinia");
     const { useHouseholdStore } = await import("@/stores/household");

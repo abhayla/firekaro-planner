@@ -54,7 +54,7 @@ async function main() {
 
   const parameters = (chosen.customParams ?? []).map((p) => ({
     name: p.paramName,
-    value: p.paramValue && p.paramValue.length > 0 ? p.paramValue : "Abhay",
+    value: p.paramValue && p.paramValue.length > 0 ? p.paramValue : "Arjun",
   }));
 
   console.log(`\nSending template "${chosen.elementName}" to ${TO} …`);

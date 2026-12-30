@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { derive } from "@/lib/derive";
 
@@ -14,11 +14,11 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
   it("a target of 50 that is only reached after 60 is taxed with nothing locked", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
-    loadMauryasSeed(h, a, LENS.currentFY);
+    loadVermasSeed(h, a, LENS.currentFY);
     const k = derive(h.data, a.values, LENS);
     expect(k.anchorAge + k.yearsToRegular).toBeGreaterThanOrEqual(60);
     expect(k.taxProfile.mixes).toHaveLength(1);
-    expect(Math.round(k.baseFireNumber / 1e5)).toBe(761);
+    expect(Math.round(k.baseFireNumber / 1e5)).toBe(612);
   });
 
   it("a target past 60 that is reached before 60 keeps the locked money out of what is sold", () => {
@@ -44,7 +44,7 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
   it("a higher return never shows a later date when the two passes flip across 60", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
-    loadMauryasSeed(h, a);
+    loadVermasSeed(h, a);
     const lens = { ...LENS, currentFY: "2025-26" };
     const scaled = (f: number) => {
       const next = { ...a.values };

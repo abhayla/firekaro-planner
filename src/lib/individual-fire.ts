@@ -376,7 +376,7 @@ export function computeIndividualFire(
    * members' surpluses sum to the HOUSEHOLD surplus (derive passes it; any remainder — dependants'
    * own costs, the per-assessee tax model's difference — is spread the same way). Flooring the
    * non-earner at 0 while the earner kept their whole surplus made Σ member savings exceed the
-   * household's (Mauryas ₹24.85L vs ₹15.11L/yr) and every earner's member age optimistic.
+   * household's (by a wide margin) and every earner's member age optimistic.
    */
   const adults = household.members.filter((m) => isAdultRole(m.role));
   const flows = adults.map((a) => ({

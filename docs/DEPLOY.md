@@ -209,12 +209,12 @@ runs.
 > **The VPS `/var/www/firekaro` is NOT a git checkout** (no `.git`) — it's a `git archive | tar`
 > extraction of a tracked-files snapshot (the repo is private; no clone/`git pull` on the box). So the
 > redeploy ships from your **local** clone via git-archive over SSH. Verified working 2026-06-09 with
-> the key `~/.ssh/firekaro_v6_vps` (root@72.61.240.224). `.env.production`, `server/.env`,
+> the key `~/.ssh/firekaro_v6_vps` (root@<server-ip>). `.env.production`, `server/.env`,
 > `node_modules`, and `dist` are gitignored ⇒ NOT shipped ⇒ prod secrets/build are preserved.
 
 ```bash
 # from your LOCAL clone, on the commit you want live (main, CI-green):
-KEY=~/.ssh/firekaro_v6_vps; VPS=root@72.61.240.224
+KEY=~/.ssh/firekaro_v6_vps; VPS="root@${VPS_IP:?set VPS_IP first}"
 # 1. backup current prod code (rollback safety — the box has no .git):
 ssh -i $KEY $VPS 'cd /var/www && tar czf firekaro-pre-deploy-$(date +%Y%m%d-%H%M%S).tar.gz --exclude=node_modules --exclude=dist.bak firekaro'
 # 2. ship tracked files (overwrites tracked; preserves gitignored .env/node_modules/dist):
@@ -267,7 +267,7 @@ profile dir deleted). Verified 2026-06-10 (`plan-baseline` authed round-trip + t
 The box has **no `.git`**, so rollback = restore the pre-deploy backup tar (step 1 above), then
 rebuild + reload:
 ```bash
-KEY=~/.ssh/firekaro_v6_vps; VPS=root@72.61.240.224
+KEY=~/.ssh/firekaro_v6_vps; VPS="root@${VPS_IP:?set VPS_IP first}"
 ssh -i $KEY $VPS 'cd /var/www && tar xzf firekaro-pre-deploy-<TS>.tar.gz \
   && cd firekaro && npm ci && npm run build && cd server && npm ci && pm2 reload firekaro-api'
 ```
@@ -278,8 +278,8 @@ backup if a migration must be reverted. Take a backup before a schema-changing d
 
 ## Access (verified 2026-06-09)
 
-Deploy is runnable from a local clone over SSH — key **`~/.ssh/firekaro_v6_vps`** → `root@72.61.240.224`
-(VPS hostname `srv1707492`; app at `/var/www/firekaro`, PM2 process `firekaro-api`, Node 22). The
+Deploy is runnable from a local clone over SSH — key **`~/.ssh/firekaro_v6_vps`** → `root@<server-ip>`
+(VPS hostname `<server-host>`; app at `/var/www/firekaro`, PM2 process `firekaro-api`, Node 22). The
 Hostinger MCP (when connected) is managed-hosting + VM-lifecycle only — it does NOT do SSH command-exec
 for this self-managed VPS, so the deploy uses the SSH key above, not the MCP. (Supersedes the prior
 "no SSH credentials" blocker note.)

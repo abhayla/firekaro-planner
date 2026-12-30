@@ -125,7 +125,7 @@ describe("salaryEditPercents — EXISTING record (no default resurrection)", () 
   });
 
   it("off-grid amounts snap once to the 0.1% grid with drift bounded by 0.05% of the basis, then stay stable", () => {
-    // Mauryas-like: CTC 42L, basic 16.8L (40.0%), NPS 1.2L (7.1428…% → snaps to 7.1%)
+    // CTC 42L, basic 16.8L (40.0%), NPS 1.2L (7.1428…% → snaps to 7.1%)
     const ctc = 4200000;
     const first = salaryEditPercents({ annualCTC: ctc, basicAnnual: 1680000, employerNpsAnnual: 120000 });
     const basic1 = basicAnnualFromPercent(ctc, first.basicPercent);

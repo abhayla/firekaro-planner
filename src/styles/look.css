@@ -9,7 +9,7 @@
   box-shadow: var(--shadow-md) !important;
 }
 /* Low specificity on purpose, so a component's own highlight, accent or tint still wins. */
-:where(.v-application) .v-card:where(.v-card--variant-outlined:not([class*="text-"])) {
+:where(.v-application) .v-card:where(.v-card--variant-outlined:not(.text-primary, .text-secondary, .text-success, .text-warning, .text-error, .text-info)) {
   box-shadow: var(--shadow-md);
   border-color: var(--border-subtle);
   background: rgb(var(--v-theme-surface));
@@ -129,4 +129,9 @@
     min-height: var(--v-chip-height);
     white-space: normal;
   }
+}
+
+/* The desktop menu stays on screen while the page scrolls. */
+.v-application .v-navigation-drawer {
+  position: fixed !important;
 }
