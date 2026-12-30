@@ -395,7 +395,9 @@ const guessLine = computed(() => {
 });
 
 // An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
-const withinPlan = (age: number | null) => (age != null && age <= fire.planToAge.value ? age : null);
+// Under a member view the age is that person's own, already cut off at their own plan-to age.
+const withinPlan = (age: number | null) =>
+  age != null && (hh.value.isMember || age <= fire.planToAge.value) ? age : null;
 
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
@@ -428,11 +430,7 @@ const paceLine = computed(() => {
 const expectedPaceCopy = computed(() =>
   hh.value.isMember
     ? null
-    : expectedHeadlineCopy(
-        withinPlan(req.value.paceFireAge),
-        withinPlan(fire.expectedFireAge.value),
-        fire.expectedFireAgeBasis.value,
-      ),
+    : expectedHeadlineCopy(req.value.paceFireAge, fire.expectedFireAge.value, fire.expectedFireAgeBasis.value),
 );
 const expectedHeadlineCaveat = EXPECTED_HEADLINE_CAVEAT;
 
@@ -663,7 +661,7 @@ function yearsLabel(years: number): string {
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
       <p v-if="req.hasTarget" class="fire-hero__pace" data-testid="fire-hero-pace">
         <span v-html="paceLine"></span>
-        <template v-if="expectedPaceCopy">
+        <template v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null">
           <span class="fire-hero__sep">·</span>
           <span data-testid="fire-hero-expected">
             {{ expectedPaceCopy }}
