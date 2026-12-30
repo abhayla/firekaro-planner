@@ -75,6 +75,8 @@ async function dismissTour(page: Page) {
 
 /** Load the Sharma sample seed via the splash CTA, landing on the dashboard. */
 async function loadSampleSeed(page: Page) {
+  // Deletes ask "are you sure" with window.confirm; Playwright says no by default.
+  page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/", { waitUntil: "networkidle", timeout: 20000 });
   // One-shot localStorage clear so a prior test's state can't leak in.
   await page.evaluate(() => {
@@ -91,7 +93,9 @@ async function loadSampleSeed(page: Page) {
   await page.waitForURL(/\/fire-goals\/dashboard/, { timeout: 15000 });
   await waitHydrated(page);
   // The tour auto-launches on the dashboard for a freshly-loaded seed — dismiss
-  // it so AppBar / card clicks aren't intercepted by its overlay.
+  // it so AppBar / card clicks aren't intercepted by its overlay. It starts a
+  // moment after the page is ready, and isVisible() does not wait, so wait here.
+  await page.locator(".tour-overlay").first().waitFor({ timeout: 5000 }).catch(() => {});
   await dismissTour(page);
 }
 
@@ -135,6 +139,25 @@ function collectConsoleErrors(page: Page) {
 async function deleteButtonCount(page: Page): Promise<number> {
   return page.getByRole("button", { name: /^Delete$/i }).count();
 }
+
+// =======================================================================
+// 0. WELCOME TOUR — the page must still scroll while the tour is open
+// =======================================================================
+
+test.describe("welcome tour", () => {
+  test("scrolling while the tour is open does not snap the page back", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Try the sample/i }).click();
+    await page.locator(".tour-overlay").first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(1000); // the one scroll to the first step has finished
+    const start = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 900);
+    // Wait before reading: a snap-back happens just after the scroll.
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(start + 600);
+  });
+});
 
 // =======================================================================
 // 1. SIDEBAR NAVIGATION — accordion mechanism + every leaf navigates
@@ -236,7 +259,7 @@ test.describe("sidebar navigation (accordion mechanism)", () => {
       ["Investments", "Overview", /\/investments\/overview/],
       ["Liabilities", "Loans", /\/liabilities\/loans/],
       ["Insurance", "Policies", /\/insurance\/policies/],
-      ["Health", "Net Worth", /\/financial-health\/net-worth/],
+      ["Financial Health", "Net Worth", /\/financial-health\/net-worth/],
       ["FIRE", "What-If", /\/fire-goals\/what-if/],
     ];
 
@@ -719,18 +742,17 @@ test.describe("fire-goals what-if screen", () => {
     await loadSampleSeed(page);
     await gotoSeeded(page, "/fire-goals/what-if");
 
-    // Capture the baseline FIRE-date hero value.
+    // Baseline: the FIRE-date card says nothing has changed yet.
     const fireDateCard = page.locator(".delta-card").filter({ hasText: /FIRE date/i }).first();
-    const before = (await fireDateCard.locator(".delta-card__value").textContent())?.trim() ?? "";
+    await expect(fireDateCard).toContainText(/No change/i);
 
-    // Change a number lever that materially shifts the date.
+    // Change a number lever that materially shifts the date. The year alone can
+    // stay the same for a move of a few months, so check the difference line.
     const monthly = page.getByLabel(/Monthly contribution \(₹\)/i).first();
-    await monthly.fill("200000");
+    await monthly.fill("500000");
     await monthly.blur();
-    await page.waitForTimeout(400);
-    const after = (await fireDateCard.locator(".delta-card__value").textContent())?.trim() ?? "";
-    expect(after, "FIRE-date hero must change after a big monthly-contribution lever move").not.toBe(
-      before,
+    await expect(fireDateCard, "a much bigger monthly saving brings FIRE sooner").toContainText(
+      /sooner/i,
     );
 
     // A slider also responds — nudge the expected-return slider with keyboard.
@@ -767,7 +789,7 @@ test.describe("fire-goals what-if screen", () => {
 
     const panel = page.getByRole("button", { name: /Side-by-side corpus projection/i }).first();
     await panel.click();
-    await expect(page.getByText(/30-year horizon/i)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/[1-9]\d* years, in today's rupees/i)).toBeVisible({ timeout: 5000 });
 
     guard.assertClean("what-if-projection-panel");
   });

@@ -16,6 +16,7 @@ import { docRevision, saveIfCurrent } from "../lib/doc-revision";
 import { mapAssumptionsRow, buildAssumptionsWriteData } from "../lib/planner-read";
 import { diffHousehold, isNoopPlan } from "../lib/household-diff";
 import { onAuthenticatedMe, onPlannerDocumentWrite } from "../lib/activation-triggers";
+import { retryWriteConflict } from "../lib/retry-write-conflict";
 import {
   scenariosBodySchema,
   featuresBodySchema,
@@ -339,14 +340,16 @@ app.put("/ui", async (c) => {
     // fields onto the existing prefs so a co-resident sub-blob survives. The read-modify-write runs
     // in a SERIALIZABLE transaction so a concurrent /plan-baseline write to the same row can't
     // lost-update (the ServerAdapter flushes keys independently — code-reviewer H2).
-    const saved = await prisma.$transaction(
-      async (tx) => {
-        const existing = await tx.userUiPrefs.findUnique({ where: { userId } });
-        const existingPrefs = (existing?.prefs as Record<string, unknown> | null) ?? {};
-        const merged = { ...existingPrefs, ...parsed.data } as Prisma.InputJsonValue;
-        return tx.userUiPrefs.upsert({ where: { userId }, create: { userId, prefs: merged }, update: { prefs: merged } });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    const saved = await retryWriteConflict(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.userUiPrefs.findUnique({ where: { userId } });
+          const existingPrefs = (existing?.prefs as Record<string, unknown> | null) ?? {};
+          const merged = { ...existingPrefs, ...parsed.data } as Prisma.InputJsonValue;
+          return tx.userUiPrefs.upsert({ where: { userId }, create: { userId, prefs: merged }, update: { prefs: merged } });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
     return apiSuccess(c, { updatedAt: saved.updatedAt });
   } catch (err) {
@@ -384,14 +387,16 @@ app.put("/plan-baseline", async (c) => {
   try {
     // Read-modify-write the prefs blob so the ui sub-fields (isFamilyView/currentFY/…) survive.
     // SERIALIZABLE so a concurrent /ui write to the same row can't lost-update the baseline (H2).
-    const saved = await prisma.$transaction(
-      async (tx) => {
-        const existing = await tx.userUiPrefs.findUnique({ where: { userId } });
-        const existingPrefs = (existing?.prefs as Record<string, unknown> | null) ?? {};
-        const merged = { ...existingPrefs, planBaseline: parsed.data } as Prisma.InputJsonValue;
-        return tx.userUiPrefs.upsert({ where: { userId }, create: { userId, prefs: merged }, update: { prefs: merged } });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    const saved = await retryWriteConflict(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.userUiPrefs.findUnique({ where: { userId } });
+          const existingPrefs = (existing?.prefs as Record<string, unknown> | null) ?? {};
+          const merged = { ...existingPrefs, planBaseline: parsed.data } as Prisma.InputJsonValue;
+          return tx.userUiPrefs.upsert({ where: { userId }, create: { userId, prefs: merged }, update: { prefs: merged } });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
     return apiSuccess(c, { updatedAt: saved.updatedAt });
   } catch (err) {

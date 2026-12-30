@@ -95,7 +95,9 @@ async function bootstrapSample(page: Page) {
   // Dismiss the demo tour — its `.tour-overlay` intercepts pointer events on first dashboard entry
   // (documented in ui-verification.md), which otherwise blocks the "Viewing as" dropdown click on the
   // dashboard + financial-health routes. "Skip tour" sets the persistent tour-dismissed flag so it
-  // never re-pops for the rest of the sweep.
+  // never re-pops for the rest of the sweep. It starts a moment after the dashboard is ready,
+  // and isVisible() does not wait, so wait for it here once.
+  await page.getByRole("button", { name: /skip tour/i }).waitFor({ timeout: 5000 }).catch(() => {});
   await dismissTour(page);
 }
 
