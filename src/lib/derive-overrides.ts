@@ -26,6 +26,11 @@ export interface DeriveOverrides {
    * of zero changes nothing. Household scope only; ignored when the level above is set.
    */
   monthlySavingShiftReal?: number;
+  /**
+   * Earn this blended rate instead of the one worked out from the holdings. What-If uses it so
+   * that adding or spending money does not change the rate the whole plan earns.
+   */
+  blendedReturnPinned?: number;
   /** Evaluate the plan as if retirement were targeted at this age (the hero slider). */
   targetRetirementAge?: number;
   /**

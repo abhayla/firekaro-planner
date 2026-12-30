@@ -18,7 +18,7 @@ export interface WhatIfChanges {
   swr?: number;
   /**
    * One-time money today: received (positive) or paid out (negative). Money received is held like
-   * the household's funds, shares, gold and deposits, and never raises the rate the plan earns.
+   * the household's funds, shares, gold and deposits. Either way the plan earns the same rate.
    */
   lumpSum?: number;
   healthcareInflation?: number;
@@ -74,11 +74,14 @@ const SPREAD_OVER: ReadonlySet<Investment["type"]> = new Set([
 
 const total = (rows: Investment[]) => rows.reduce((sum, i) => sum + i.value, 0);
 
-/** Adds money in the household's own mix; with nothing to copy it goes into a fixed deposit. */
+/** Adds money in the household's own mix; with nothing to copy it goes into mutual funds. */
 function withMoneyReceived(investments: Investment[], amount: number): Investment[] {
   const held = total(investments.filter((i) => SPREAD_OVER.has(i.type)));
   if (held <= 0) {
-    return [...investments, { id: "what-if-lump-sum", type: "FD", value: amount, ownerId: "Joint" }];
+    return [
+      ...investments,
+      { id: "what-if-lump-sum", type: "MutualFunds", value: amount, ownerId: "Joint" },
+    ];
   }
   const factor = 1 + amount / held;
   return investments.map((i) => (SPREAD_OVER.has(i.type) ? { ...i, value: i.value * factor } : i));
@@ -102,32 +105,6 @@ function withMoneyPaidOut(investments: Investment[], amount: number) {
     left -= taken;
   }
   return { investments: rows, unpaid: Math.max(0, left) };
-}
-
-/** A one-time bill on a copy of the household; the part savings cannot cover is still owed. */
-function withBill(household: Household, investments: Investment[], amount: number, year: number): Household {
-  const paid = withMoneyPaidOut(investments, amount);
-  if (paid.unpaid <= 0) return { ...household, investments: paid.investments };
-  return {
-    ...household,
-    investments: paid.investments,
-    expenses: {
-      ...household.expenses,
-      plannedFuture: [
-        ...household.expenses.plannedFuture,
-        {
-          id: "what-if-unpaid-bill",
-          label: "Unpaid part of a one-time bill",
-          todayAmount: paid.unpaid,
-          targetYear: year,
-          isMultiYear: false,
-          kind: "general",
-          inflationBucket: "general",
-          ownerId: "Household",
-        },
-      ],
-    },
-  };
 }
 
 /** Changes today's spending; a cut deeper than the everyday figure comes out of the regular bills. */
@@ -171,30 +148,29 @@ export function whatIf(input: WhatIfInput) {
 
   const extraSpend = moved(changes.annualExpenses, baseline.annualExpenses);
   const spent = extraSpend ? withSpending(household, extraSpend) : household;
-  const lump = changes.lumpSum ?? 0;
-  const changed: Household =
-    lump > 0
-      ? { ...spent, investments: withMoneyReceived(household.investments, lump) }
-      : lump < 0
-        ? withBill(spent, household.investments, -lump, currentYear)
-        : spent;
-
   const saving = changes.monthlyContribution;
-  const solve = (h: Household, a: Assumptions) => {
-    const plan = derive(h, a, lens, { currentYear });
+  const solve = (h: Household, blendedReturnPinned?: number) => {
+    const plan = derive(h, next, lens, { currentYear, blendedReturnPinned });
     if (saving === undefined || saving < 0) return plan;
     const by = saving - plan.monthlyContribution;
-    return by === 0 ? plan : derive(h, a, lens, { currentYear, monthlySavingShiftReal: by });
+    return by === 0
+      ? plan
+      : derive(h, next, lens, { currentYear, blendedReturnPinned, monthlySavingShiftReal: by });
   };
 
-  let result = solve(changed, next);
-  if (!lump) return result;
-  // Money in or out must not make the whole plan earn more just because of where it sat. The
-  // blend is not quite linear in the rates (EPF is taxed), so the correction is repeated.
-  const before = solve(spent, next).blendedReturn;
-  for (let round = 0; round < 4 && result.blendedReturn - before > 1e-9; round++) {
-    shift(RETURN_KEYS, -(result.blendedReturn - before) * 1.05);
-    result = solve(changed, next);
+  const lump = changes.lumpSum ?? 0;
+  if (!lump) return { ...solve(spent), unpaidBill: 0 };
+  // Money in or out changes how much there is, not what the plan earns on it.
+  const rate = solve(spent).blendedReturn;
+  if (lump > 0) {
+    const investments = withMoneyReceived(household.investments, lump);
+    return { ...solve({ ...spent, investments }, rate), unpaidBill: 0 };
   }
-  return result;
+  const paid = withMoneyPaidOut(household.investments, -lump);
+  const result = solve({ ...spent, investments: paid.investments }, rate);
+  // A bill bigger than the savings would mean borrowing, which the planner cannot model:
+  // no date is better than a flattering one.
+  return paid.unpaid > 0
+    ? { ...result, yearsToRegular: Infinity, projection: [], unpaidBill: paid.unpaid }
+    : { ...result, unpaidBill: 0 };
 }

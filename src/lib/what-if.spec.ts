@@ -65,15 +65,26 @@ describe("What-If runs the planner on a changed plan", () => {
     expect(run({ lumpSum: 10_000_000 }).blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
   });
 
-  it("counts a bill bigger than the savings, and never brings the date nearer", () => {
-    const big = run({ lumpSum: -20_000_000 });
-    const bigger = run({ lumpSum: -50_000_000 });
-    expect(bigger.fireNumber).toBeGreaterThan(big.fireNumber);
-    for (const r of [big, bigger]) {
-      expect(r.blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
-      expect(r.yearsToRegular).toBeGreaterThan(plan.yearsToRegular);
+  it("a bigger bill never gives an earlier date, and one beyond the savings gives none", () => {
+    const sellable = household.investments
+      .filter((i) => i.type !== "RealEstate")
+      .reduce((sum, i) => sum + i.value, 0);
+    let previous = plan.yearsToRegular;
+    for (let step = 1; step <= 25; step++) {
+      const bill = (sellable * step) / 20;
+      const r = run({ lumpSum: -bill });
+      expect(r.yearsToRegular).toBeGreaterThanOrEqual(previous);
+      expect(r.unpaidBill > 0).toBe(bill > sellable + 1);
+      if (bill > sellable + 1) expect(r.yearsToRegular).toBe(Infinity);
+      previous = r.yearsToRegular;
     }
-    expect(bigger.yearsToRegular).toBeGreaterThanOrEqual(big.yearsToRegular);
+  });
+
+  it("money received never delays, even with nothing invested yet", () => {
+    const empty = { ...household, investments: [] };
+    const at = (lumpSum: number) =>
+      whatIf({ household: empty, assumptions: DEFAULT_ASSUMPTIONS, lens, currentYear, baseline, changes: { lumpSum } });
+    expect(at(10_000_000).yearsToRegular).toBeLessThanOrEqual(at(0).yearsToRegular);
   });
 
   it("applies a spending cut deeper than the everyday figure", () => {

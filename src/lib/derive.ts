@@ -938,12 +938,9 @@ function deriveWithNpsExit(
     returnWeights[returnBucketKey(inv)] += inv.value;
     contributionWeights[returnBucketKey(inv)] += inv.monthlyContribution ?? 0;
   }
-  const blendedReturn = blendPortfolioReturn(
-    assumptions,
-    returnWeights,
-    epfAfterTaxReturn,
-    contributionWeights,
-  );
+  const blendedReturn =
+    usableOverride(overrides?.blendedReturnPinned, 0) ??
+    blendPortfolioReturn(assumptions, returnWeights, epfAfterTaxReturn, contributionWeights);
 
   // M1 (#9): when the glide path is enabled, the corpus must compound each year
   // at a DE-RISKED return reflecting that year's equity allocation, not one static

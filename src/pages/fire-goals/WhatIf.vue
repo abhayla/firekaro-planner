@@ -149,6 +149,7 @@ const fireYear = (years: number) =>
   Number.isFinite(years) ? new Date().getFullYear() + Math.ceil(years) : null;
 const baselineFireYear = computed(() => fireYear(baselineYearsToFire.value));
 
+const unpaidBill = computed(() => whatIfPlan.value.unpaidBill);
 const whatIfFireNumber = computed(() => whatIfPlan.value.fireNumber);
 const whatIfYears = computed(() => whatIfPlan.value.yearsToRegular);
 const whatIfFireYear = computed(() => fireYear(whatIfYears.value));
@@ -327,6 +328,11 @@ function resetTargetAge() {
     </LeafPageHeader>
 
     <WholeHouseholdBadge class="mb-4" />
+
+    <v-alert v-if="unpaidBill > 0" type="warning" variant="tonal" class="mb-4" data-testid="whatif-unpaid-bill">
+      This bill is {{ formatINRCompact(unpaidBill) }} more than your savings. It would have to be
+      borrowed, which What-If cannot work out, so no date is shown.
+    </v-alert>
 
     <!-- Prominent delta hero strip — 3 cards above the lever group -->
     <v-row dense class="mb-4 delta-hero">
