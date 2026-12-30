@@ -17,6 +17,7 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
+import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
@@ -40,6 +41,7 @@ import {
 import InfoTip from "@/components/shared/InfoTip.vue";
 import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
+import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
 
 const fire = useFireDerive();
 const h = useHouseholdStore();
@@ -68,6 +70,7 @@ const hh = computed(() => fire.heroHeadline.value);
 
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
+const { xs } = useDisplay();
 const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
@@ -629,25 +632,7 @@ function yearsLabel(years: number): string {
       </p>
 
       <!-- Beside the date it qualifies: a partner's salary stopping can move it. -->
-      <p
-        v-for="stop in salaryStops"
-        :key="stop.memberId"
-        class="fire-hero__frame-note"
-        data-testid="fire-hero-salary-stop"
-      >
-        <template v-if="stop.chosenAge !== undefined">
-          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted until age {{ stop.stopAge }}, though
-          their <RouterLink to="/profile">retirement age</RouterLink> is {{ stop.chosenAge }}. If they really
-          stop at {{ stop.chosenAge }}, <template v-if="planReaches">this FIRE date is hopeful and the real one
-          would be later</template><template v-else>you are further from FIRE than this shows</template>.
-        </template>
-        <template v-else>
-          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
-          }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
-          they will work longer,
-          <RouterLink to="/profile">change their retirement age</RouterLink>.
-        </template>
-      </p>
+      <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
 
       <button
         v-if="expectedPaceCopy"
@@ -780,6 +765,13 @@ function yearsLabel(years: number): string {
 
     <div class="fire-hero__body">
     <div class="text-center">
+      <!-- On phones it sits just under the blue card, so the card still fits the first screen. -->
+      <SalaryStopNotes
+        v-if="xs && req.hasTarget && salaryStops.length"
+        class="mb-2"
+        :stops="salaryStops"
+        :plan-reaches="planReaches"
+      />
       <p
         v-if="req.hasTarget && !hh.isMember && req.withdrawalTaxAnnualReal >= 1000"
         class="fire-hero__frame-note"
@@ -1099,6 +1091,14 @@ function yearsLabel(years: number): string {
   }
 }
 
+/* 360px phones: tighten the edges so the whole blue card stays on the first screen. */
+@media (max-width: 380px) {
+  .fire-hero__top {
+    padding-top: 12px;
+    padding-bottom: 8px;
+  }
+}
+
 .fire-hero__phone-link,
 .fire-hero__more {
   display: none;
@@ -1130,11 +1130,6 @@ function yearsLabel(years: number): string {
 .fire-hero__top .fire-hero__frame-note b,
 .fire-hero__top .fire-hero__when a {
   color: #ffffff;
-}
-/* The verdict card inside the blue is white, so its notes go back to dark text. */
-.fire-hero__top .fire-hero__verdict .fire-hero__frame-note,
-.fire-hero__top .fire-hero__verdict .fire-hero__frame-note b {
-  color: var(--text-secondary);
 }
 .fire-hero__headline-text .fire-hero__when b:first-of-type {
   display: block;
