@@ -53,7 +53,7 @@ const chartData = computed((): ChartData<"line"> => {
     datasets.push({
       label: "Old regime",
       data: series.value.map((p) => ({ x: p.income, y: p.oldTax })),
-      borderColor: "#ffb020",
+      borderColor: "#b45309",
       backgroundColor: "transparent",
       fill: false,
       borderWidth: 2,

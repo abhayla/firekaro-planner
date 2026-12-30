@@ -80,7 +80,7 @@ const chartData = computed(() => ({
     {
       label: targetLabel.value,
       data: points.value.map((p) => p.fireTarget),
-      borderColor: "#ffb020",
+      borderColor: "#b45309",
       backgroundColor: "transparent",
       fill: false,
       borderWidth: 2,

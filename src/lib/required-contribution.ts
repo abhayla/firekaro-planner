@@ -111,8 +111,6 @@ export interface RequiredContributionInput {
    * numbers the chart never draws). Default `true`.
    */
   solve?: boolean;
-  /** Extend `savingsPath` to this age (the hero chart's right edge). Omitted ⇒ no path. */
-  pathToAge?: number;
 }
 
 /** One year of the hero chart, both figures in today's rupees. */
@@ -120,8 +118,6 @@ export interface SavingsPathPoint {
   age: number;
   /** Savings at today's pace. At the target age this is `haveAtTargetReal`. */
   haveReal: number;
-  /** The number needed if retiring at this age. At the target age this is `needReal`. */
-  needReal: number;
 }
 
 export interface RequiredContributionResult {
@@ -184,7 +180,7 @@ export interface RequiredContributionResult {
    * It is 0 when there is no feasible headroom (and `requiredMonthlyReal` is then Infinity).
    */
   feasibleMonthlyCeilingReal: number;
-  /** Year by year, from today. Empty unless `pathToAge` was passed and there is a target. */
+  /** Savings year by year from today to the target age. Empty without a target. */
   savingsPath: SavingsPathPoint[];
 }
 
@@ -374,25 +370,14 @@ export function requiredMonthlyContributionFor(
     Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears)),
   );
 
-  // ---- the hero chart: the same two figures as above, for every year up to `pathToAge` ----
-  const pathYears =
-    input.pathToAge != null && needReal > 0
-      ? Math.min(80, Math.max(wholeYears, Math.round(input.pathToAge - anchorAge)))
-      : 0;
+  // ---- the hero chart: the same projection as "what you'll have", year by year up to the target ----
+  // Stops at the target on purpose: other ages have their own need, NPS exit and tax rules.
   const savingsPath: SavingsPathPoint[] =
-    pathYears > 0
-      ? project(pathYears).map((pt, t) => {
-          const parts = atTarget.regularTargetComponentsRealAt(t);
-          const drift =
-            atTarget.fireNumber > 0 && Number.isFinite(parts.total)
-              ? parts.total / atTarget.fireNumber
-              : Math.pow(1 + safe(atTarget.realTargetDriftRate, 0), t);
-          return {
-            age: anchorAge + t,
-            haveReal: Math.max(0, Math.round(safe(pt.corpus) / Math.pow(1 + inflation, t))),
-            needReal: Math.max(0, Math.round(safe(needRealToday * drift))),
-          };
-        })
+    needReal > 0
+      ? points.map((pt, t) => ({
+          age: anchorAge + t,
+          haveReal: Math.max(0, Math.round(safe(pt.corpus) / Math.pow(1 + inflation, t))),
+        }))
       : [];
 
   // ---- binary search on the real monthly contribution ----

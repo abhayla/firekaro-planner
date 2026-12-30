@@ -1,88 +1,70 @@
 <script setup lang="ts">
 /**
- * The hero's savings curve: savings at today's pace against the number needed, by age, in today's
- * rupees. Draws `requiredContribution.savingsPath` only, so its two dots-on-the-target-age figures
- * are the ones the hero prints. Drawn on the blue hero; text is white.
+ * The hero's savings curve: savings at today's pace from now to the target age, against the one
+ * number needed at that age, in today's rupees. Both end figures are the ones the hero prints.
+ * It claims nothing about other ages, whose need and tax rules differ. Text is white on blue.
  */
-import { computed, useId } from "vue";
+import { computed } from "vue";
 import type { SavingsPathPoint } from "@/lib/required-contribution";
 import { formatINRCompact } from "@/lib/formatters";
 
 const props = defineProps<{
   points: SavingsPathPoint[];
-  targetAge: number;
-  /** Age today's pace reaches the number; null = never within the plan. */
-  paceAge: number | null;
+  needReal: number;
+  /** Right edge of the frame: the slider's last age, so the two line up. */
+  maxAge: number;
 }>();
 
 const W = 560;
 const H = 300;
 const TOP = 26;
 const BASE = H - 28;
-const clipId = useId();
 
 const first = computed(() => props.points[0]);
-const last = computed(() => props.points[props.points.length - 1]);
-const at = (age: number) => props.points.find((p) => p.age === age);
-const target = computed(() => at(props.targetAge));
-
-// Compounding runs far above the need by the last age, so the frame is set by the figures on the
-// card and the curve leaves it at the top.
-const yMax = computed(() => {
-  const t = target.value;
-  return Math.max(1, t ? Math.max(t.needReal, t.haveReal) * 1.6 : 1);
-});
+const target = computed(() => props.points[props.points.length - 1]);
+const lastAge = computed(() => Math.max(props.maxAge, target.value?.age ?? 0));
+const yMax = computed(() =>
+  Math.max(1, props.needReal * 1.15, ...props.points.map((p) => p.haveReal * 1.15)),
+);
 const x = (age: number) => {
-  const span = Math.max(1, (last.value?.age ?? 1) - (first.value?.age ?? 0));
-  return ((age - (first.value?.age ?? 0)) / span) * W;
+  const from = first.value?.age ?? 0;
+  return ((age - from) / Math.max(1, lastAge.value - from)) * W;
 };
 const y = (v: number) => BASE - (Math.max(0, v) / yMax.value) * (BASE - TOP);
 
-const line = (key: "haveReal" | "needReal") =>
-  props.points.map((p) => `${x(p.age).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
-const area = computed(() => `0,${BASE} ${line("haveReal")} ${W},${BASE}`);
+const line = computed(() =>
+  props.points.map((p) => `${x(p.age).toFixed(1)},${y(p.haveReal).toFixed(1)}`).join(" "),
+);
+const area = computed(() => `0,${BASE} ${line.value} ${x(target.value?.age ?? 0).toFixed(1)},${BASE}`);
 
 /** Keeps a label centred on `age` inside the frame. */
 const anchorFor = (age: number) => (x(age) < 90 ? "start" : x(age) > W - 90 ? "end" : "middle");
-const pacePoint = computed(() =>
-  props.paceAge != null && props.paceAge !== props.targetAge ? at(props.paceAge) : undefined,
-);
 
 const description = computed(() => {
   const t = target.value;
   if (!t) return "Savings by age";
-  const pace = props.paceAge != null ? ` At today's pace you reach the number at ${props.paceAge}.` : "";
-  return `By age ${t.age} your savings reach ${formatINRCompact(t.haveReal)} against ${formatINRCompact(t.needReal)} needed, in today's rupees.${pace}`;
+  return `By age ${t.age} your savings reach ${formatINRCompact(t.haveReal)} against ${formatINRCompact(props.needReal)} needed, in today's rupees.`;
 });
 </script>
 
 <template>
-  <figure v-if="first && last && target" class="savings-path" data-testid="hero-savings-path">
+  <figure v-if="first && target && points.length > 1" class="savings-path" data-testid="hero-savings-path">
     <figcaption class="savings-path__legend">
       <span><i class="savings-path__key savings-path__key--have" />Your savings at today's pace</span>
-      <span><i class="savings-path__key savings-path__key--need" />What you'd need at each age</span>
+      <span><i class="savings-path__key savings-path__key--need" />Needed to stop at {{ target.age }}</span>
     </figcaption>
     <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="description">
-      <clipPath :id="clipId"><rect x="0" y="0" :width="W" :height="BASE" /></clipPath>
-      <g :clip-path="`url(#${clipId})`">
-        <polygon :points="area" class="savings-path__area" />
-        <polyline :points="line('needReal')" class="savings-path__need" />
-        <polyline :points="line('haveReal')" class="savings-path__have" />
-      </g>
+      <polygon :points="area" class="savings-path__area" />
+      <line x1="0" :x2="x(target.age)" :y1="y(needReal)" :y2="y(needReal)" class="savings-path__need" />
+      <polyline :points="line" class="savings-path__have" />
       <line :x1="x(target.age)" :x2="x(target.age)" :y1="TOP" :y2="BASE" class="savings-path__marker" />
-      <circle :cx="x(target.age)" :cy="y(target.needReal)" r="6" class="savings-path__dot savings-path__dot--need" />
+      <circle :cx="x(target.age)" :cy="y(needReal)" r="6" class="savings-path__dot savings-path__dot--need" />
       <circle :cx="x(target.age)" :cy="y(target.haveReal)" r="7" class="savings-path__dot savings-path__dot--have" />
       <text :x="x(target.age)" :y="16" :text-anchor="anchorFor(target.age)">
-        At {{ target.age }}: {{ formatINRCompact(target.haveReal) }} of {{ formatINRCompact(target.needReal) }}
+        At {{ target.age }}: {{ formatINRCompact(target.haveReal) }} of {{ formatINRCompact(needReal) }}
       </text>
-      <template v-if="pacePoint">
-        <circle :cx="x(pacePoint.age)" :cy="Math.max(TOP, y(pacePoint.haveReal))" r="7" class="savings-path__dot savings-path__dot--pace" />
-        <text :x="x(pacePoint.age)" :y="BASE - 8" :text-anchor="anchorFor(pacePoint.age)">
-          {{ pacePoint.age }} at today's pace
-        </text>
-      </template>
       <text x="0" :y="H - 6" text-anchor="start">Age {{ first.age }}, today</text>
-      <text :x="W" :y="H - 6" text-anchor="end">{{ last.age }}</text>
+      <text :x="W" :y="H - 6" text-anchor="end">{{ lastAge }}</text>
     </svg>
   </figure>
 </template>
@@ -149,9 +131,6 @@ const description = computed(() => {
 }
 .savings-path__dot--have {
   fill: #ffb020;
-}
-.savings-path__dot--pace {
-  fill: #2ee6a0;
 }
 .savings-path text {
   fill: #ffffff;

@@ -439,17 +439,15 @@ function resetTargetAge() {
 
 // ---- Version 3 hero: the saved ring, the next-step button, and where the slider sits on the chart ----
 const RING = 2 * Math.PI * 52;
+/** The money the percentage counts (NPS is partly locked), so the ring's two figures match. */
+const ringSaved = computed(() =>
+  hh.value.isMember ? hh.value.corpusForProgress : fire.fireWithdrawableCorpus.value,
+);
 const savedPercent = computed(() => {
   const v = hh.value.progressPercent;
   return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
 });
-/** A later age that works at today's pace, offered when the chosen one does not. */
-const laterAge = computed(() => {
-  const pace = req.value.paceFireAge;
-  return !unreachableAtAssumptions.value && pace != null && pace > targetAge.value && pace <= HERO_AGE_MAX
-    ? pace
-    : null;
-});
+const chartNeed = computed(() => req.value.needReal);
 /** Insets the slider so its thumb sits under the same age on the chart. */
 const sliderInset = computed(() => {
   const first = req.value.savingsPath[0]?.age;
@@ -482,7 +480,7 @@ function yearsLabel(years: number): string {
               v-if="req.hasTarget"
               class="fire-hero__ring"
               role="img"
-              :aria-label="`${formatINRCompact(hh.corpusForProgress)} saved, ${hh.progressPercent}% of what you need`"
+              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
               data-testid="hero-ring"
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -497,7 +495,7 @@ function yearsLabel(years: number): string {
               </svg>
               <div class="fire-hero__ring-text">
                 <b>{{ hh.progressPercent }}%</b>
-                <span>{{ formatINRCompact(hh.corpusForProgress) }} saved</span>
+                <span>{{ formatINRCompact(ringSaved) }} saved</span>
               </div>
             </div>
             <div class="fire-hero__headline-text">
@@ -617,16 +615,6 @@ function yearsLabel(years: number): string {
         {{ bridgeSubline }}
       </p>
 
-            <v-btn
-              v-if="laterAge"
-              color="primary"
-              size="small"
-              class="mt-3"
-              data-testid="hero-show-later-age"
-              @click="ui.setWhatIfTargetAge(laterAge)"
-            >
-              Show the plan for {{ laterAge }}
-            </v-btn>
           </div>
 
       <!-- The four numbers: need (above) · have by target · gap · do this. -->
@@ -692,8 +680,8 @@ function yearsLabel(years: number): string {
           <SavingsPathChart
             class="fire-hero__chart"
             :points="req.savingsPath"
-            :target-age="targetAge"
-            :pace-age="req.paceFireAge"
+            :need-real="chartNeed"
+            :max-age="HERO_AGE_MAX"
           />
       <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
       <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">

@@ -23,7 +23,7 @@ function toggleExpand(id: string): void {
 
 // Per-member colour coding (family-hub pattern) — each person gets a stable hue so
 // they're individually identifiable. Role is conveyed by section + avatar badge.
-const PALETTE = ["primary", "fire-orange", "success", "info", "secondary", "fire-blue", "warning", "fire-gold"];
+const PALETTE = ["primary", "success", "secondary", "warning", "error"];
 function memberColor(id: string): string {
   const idx = members.value.findIndex((m) => m.id === id);
   return PALETTE[(idx < 0 ? 0 : idx) % PALETTE.length];

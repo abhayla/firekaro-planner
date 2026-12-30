@@ -34,8 +34,8 @@ const chartData = computed(() => ({
     {
       label: "FIRE target",
       data: points.value.map((s) => s.fireNumber as number),
-      borderColor: "#ffb020",
-      backgroundColor: "rgba(249, 115, 22, 0.10)",
+      borderColor: "#b45309",
+      backgroundColor: "rgba(180, 83, 9, 0.10)",
       fill: true,
       borderWidth: 2,
       pointRadius: 3,
