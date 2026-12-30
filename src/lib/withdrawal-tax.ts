@@ -164,6 +164,36 @@ export function corpusFor(spending: number, rate: number, profile: WithdrawalTax
   return Number.isFinite(draw) ? draw / rate : Infinity;
 }
 
+/**
+ * The yearly spend that `total` supports: the corpus for the spend and its family buffer, plus the
+ * medical buffer, add up to the money. Tax does not rise in a straight line, so it is found by
+ * halving. Zero when there is no money or no rate.
+ */
+export function spendSupportedBy(
+  total: number,
+  plan: {
+    rate: number;
+    profile: WithdrawalTaxProfile;
+    /** Family buffer as a share of spending. */
+    contingency: number;
+    /** Medical buffer as a share of the corpus for the spend. */
+    healthcarePercent: number;
+  },
+): number {
+  if (!(total > 0) || !(plan.rate > 0)) return 0;
+  const corpusAt = (yearly: number) => corpusFor(yearly, plan.rate, plan.profile);
+  const needFor = (yearly: number) =>
+    corpusAt(yearly * (1 + plan.contingency)) + plan.healthcarePercent * corpusAt(yearly);
+  let low = 0;
+  let high = total * plan.rate;
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    if (needFor(mid) > total) high = mid;
+    else low = mid;
+  }
+  return low;
+}
+
 /** How much to hold for each rupee of a one-off purchase that is paid for by selling. */
 export function saleTaxGrossUp(mix: WithdrawalMix): number {
   const taxShare =

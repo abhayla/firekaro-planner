@@ -17,6 +17,7 @@ import FireHero from "@/components/dashboard/FireHero.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
 import LeverPicker from "@/components/quick/LeverPicker.vue";
 import { useFireDerive } from "@/lib/useFireDerive";
+import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
@@ -225,6 +226,8 @@ watch(fireAge, applyOgTags);
       <div class="hero">
         <FireHero />
       </div>
+
+      <IncomeTodayCard class="mb-4" />
 
       <!-- The express path collapses every holding into one equity line to stay at ten cards. That
            makes the projection optimistic for anyone holding PF/PPF/FD money, so it is stated on

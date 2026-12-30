@@ -1,0 +1,147 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { setActivePinia, createPinia } from "pinia";
+import { useHouseholdStore, emptyHousehold } from "@/stores/household";
+import { useAssumptionsStore } from "@/stores/assumptions";
+import { loadSeedPersona } from "@/lib/seed-persona";
+import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadMehtasSeed } from "@/seeds/mehtas";
+import { loadIyersSeed } from "@/seeds/iyers";
+import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
+import type { Household, Investment } from "@/types/household";
+import { monthlyWithdrawal } from "@/lib/question-pages";
+import { incomeIfYouStopToday } from "./income-today";
+
+const CLOCK = { today: "2026-12-29", year: 2026, fy: "2026-27" };
+
+function household(investments: Investment[], age = 45): Household {
+  return {
+    ...emptyHousehold(),
+    members: [
+      {
+        id: "you",
+        name: "You",
+        dateOfBirth: `${CLOCK.year - age}-01-01`,
+        role: "ADULT",
+        targetRetirementAge: 60,
+        planToAge: 90,
+        city: "Metro",
+        health: "Healthy",
+        riskAppetite: "Moderate",
+        marital: "Single",
+      },
+    ],
+    investments,
+    expenses: { avgMonthly: 0, recurring: [], plannedFuture: [] },
+  };
+}
+const hold = (type: Investment["type"], value: number): Investment => ({
+  id: type,
+  type,
+  label: type,
+  value,
+  monthlyContribution: 0,
+  ownerId: "you",
+});
+const run = (h: Household) => incomeIfYouStopToday(h, DEFAULT_ASSUMPTIONS, CLOCK);
+
+describe("income if you stop today (F4)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("equals the public withdrawal page for the same money", () => {
+    const planner = run(household([hold("MutualFunds", 30_000_000), hold("FD", 10_000_000)]));
+    const page = monthlyWithdrawal(
+      emptyHousehold(),
+      { retireAge: 45, planToAge: 90, savings: { equity: 30_000_000, deposits: 10_000_000, locked: 0 } },
+      CLOCK,
+    );
+    expect(planner.monthlyAfterTax).toBeCloseTo(page.monthlyAfterTax, 0);
+    expect(planner.lastsToAge).toBe(90);
+  });
+
+  it("does not count PF, NPS or property before 60, and says how much", () => {
+    const base = run(household([hold("MutualFunds", 10_000_000)]));
+    const more = run(
+      household([
+        hold("MutualFunds", 10_000_000),
+        hold("EPF_VPF", 5_000_000),
+        hold("NPS", 2_000_000),
+        hold("RealEstate", 9_000_000),
+      ]),
+    );
+    expect(more.monthlyAfterTax).toBeCloseTo(base.monthlyAfterTax, 0);
+    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000, lockedMixed: 0 });
+  });
+
+  it("counts PF from 60", () => {
+    expect(run(household([hold("EPF_VPF", 10_000_000)], 60)).status).toBe("ok");
+    expect(run(household([hold("EPF_VPF", 10_000_000)], 45)).status).toBe("no-money");
+  });
+
+  it("locks PF by its owner's age, not the main earner's", () => {
+    const h = household([hold("MutualFunds", 1_000_000)], 61);
+    h.members.push({ ...h.members[0]!, id: "sp", name: "Spouse", dateOfBirth: "1986-01-01" });
+    h.investments.push({ ...hold("EPF_VPF", 10_000_000), id: "sp-pf", ownerId: "sp" });
+    expect(run(h).leftOut.lockedPf).toBe(10_000_000);
+  });
+
+  it("does not call the quick form's mixed figure PPF", () => {
+    const h = household([{ ...hold("PPF", 5_000_000), quickSource: true }]);
+    const r = run(h);
+    expect(r.status).toBe("no-money");
+    expect(r.leftOut).toMatchObject({ lockedPf: 0, lockedMixed: 5_000_000 });
+  });
+
+  it("taxes the quick form's mixed figure as a deposit from 60", () => {
+    const big = 100_000_000;
+    const mixedRun = run(household([{ ...hold("PPF", big), quickSource: true }], 62));
+    const deposit = run(household([hold("FD", big)], 62));
+    expect(mixedRun.monthlyAfterTax).toBeCloseTo(deposit.monthlyAfterTax, 0);
+  });
+
+  it("gives no figure past the age the plan runs to", () => {
+    expect(run(household([hold("FD", 10_000_000)], 92)).status).toBe("past-plan");
+  });
+
+  it("sets a loan aside before anything is spent", () => {
+    const h = household([hold("MutualFunds", 10_000_000)]);
+    const without = run(h).monthlyAfterTax;
+    h.liabilities = [
+      {
+        id: "l",
+        name: "Home",
+        type: "HomeLoan",
+        outstandingBalance: 4_000_000,
+        monthlyEMI: 40_000,
+        interestRate: 8.5,
+        ownerId: "you",
+        isSharedWithSpouse: false,
+      },
+    ];
+    expect(run(h).monthlyAfterTax).toBeLessThan(without);
+    h.liabilities[0]!.outstandingBalance = 20_000_000;
+    expect(run(h).status).toBe("all-set-aside");
+  });
+
+  it("says what the money would pay without the goals when they use it all", () => {
+    const h = household([hold("MutualFunds", 10_000_000)]);
+    h.expenses.plannedFuture = [
+      { id: "g", label: "College", todayAmount: 20_000_000, targetYear: 2035, isMultiYear: false },
+    ];
+    const r = run(h);
+    expect(r.status).toBe("all-set-aside");
+    expect(r.monthlyWithoutGoals).toBeGreaterThan(0);
+  });
+
+  it("stays finite and under the safe rate for the sample households", () => {
+    for (const load of [loadSeedPersona, loadMauryasSeed, loadMehtasSeed, loadIyersSeed]) {
+      setActivePinia(createPinia());
+      const h = useHouseholdStore();
+      const a = useAssumptionsStore();
+      load(h, a);
+      const r = incomeIfYouStopToday(h.data, a.values, CLOCK);
+      expect(Number.isFinite(r.monthlyAfterTax)).toBe(true);
+      expect(r.monthlyAfterTax).toBeGreaterThanOrEqual(0);
+      expect(r.monthlyAfterTax).toBeLessThanOrEqual((r.moneyUsed * 0.05) / 12);
+    }
+  });
+});
