@@ -34,4 +34,7 @@ defineProps<{
   color: var(--text-secondary);
   margin: 2px 0 0;
 }
+.salary-stops p + p {
+  margin-top: 6px;
+}
 </style>
