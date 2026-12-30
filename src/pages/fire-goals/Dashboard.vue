@@ -11,6 +11,8 @@ import { computeFreedomScore } from "@/lib/freedom-score";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
+import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
+import { computeRunway } from "@/lib/runway";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
@@ -128,6 +130,23 @@ const monthlyEMI = computed(() =>
 const dtiPercent = computed(() =>
   fire.monthlyTakeHome.value > 0 ? (monthlyEMI.value / fire.monthlyTakeHome.value) * 100 : 0,
 );
+// What a closed group must still say (the runway and bridge warnings live inside it).
+const stopWarning = computed(() => {
+  const bridge = fire.bridgeCoverage.value;
+  if (bridge && !bridge.covered) return "Locked savings open too late, so your FIRE age moves later.";
+  const runway = computeRunway({
+    investments: household.data.investments,
+    monthlyBurn: monthlyBurn.value,
+    marginalRate: fire.householdMarginalRate.value,
+  });
+  if (runway.volatilePortion <= 0) return "";
+  return `${Math.round(runway.volatilePortion * 100)}% of the money you can reach moves with markets.`;
+});
+const healthNote = computed(() =>
+  fire.healthPremiumReserve.value > 0
+    ? `Health cover adds ${formatINRCompact(fire.healthPremiumReserve.value)} to your number.`
+    : "",
+);
 const primaryIncome = computed(() => household.earners[0]?.salary?.annualCTC ?? 0);
 const totalLifeCover = computed(() =>
   household.data.insurance.filter((p) => p.type === "Life").reduce((s, p) => s + p.sumAssured, 0),
@@ -240,10 +259,23 @@ onMounted(() => {
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero />
 
-      <IncomeTodayCard class="mb-4" />
-      <HealthAfterJobCard class="mb-4" />
-      <OwnOrRentCard class="mb-4" />
+      <DashboardGroup title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
+      <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
+      <v-row dense>
+        <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
+        <v-col cols="12" md="6">
+          <PlanVarianceCard class="h-100" />
+        </v-col>
+        <!-- #48 obj-2 — ranked accelerator impact bars + the save-more what-if. -->
+        <v-col cols="12" md="6">
+          <AccelerationCard class="h-100" />
+        </v-col>
+      </v-row>
 
+      </DashboardGroup>
+
+      <DashboardGroup title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
+      <IncomeTodayCard class="mb-4" />
       <!-- Honesty pair: is my money actually reachable when I need it? -->
       <v-row dense>
         <!-- #15 — accessible-money bridge (compact, #74/#76): honest verdict + the unlock
@@ -259,18 +291,18 @@ onMounted(() => {
         </v-col>
       </v-row>
 
-      <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
-      <v-row dense>
-        <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
-        <v-col cols="12" md="6">
-          <PlanVarianceCard class="h-100" />
-        </v-col>
-        <!-- #48 obj-2 — ranked accelerator impact bars + the save-more what-if. -->
-        <v-col cols="12" md="6">
-          <AccelerationCard class="h-100" />
-        </v-col>
-      </v-row>
+      </DashboardGroup>
 
+      <DashboardGroup title="Health cover, and own or rent" note="Add health premiums after the job, or compare buying a home." :warning="healthNote">
+      <HealthAfterJobCard class="mb-4" />
+      <OwnOrRentCard class="mb-4" />
+
+      <v-btn variant="text" color="primary" class="mb-2" :to="{ path: '/fire-goals/goals' }">
+        Child studying abroad? Add it under Goals
+      </v-btn>
+      </DashboardGroup>
+
+      <DashboardGroup :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).
            Whole-household-only — hidden under a member lens (D-2026-06-13-02 option B). -->
       <v-row v-if="!memberLensActive" dense>
@@ -297,14 +329,15 @@ onMounted(() => {
         </v-col>
       </v-row>
 
-      <v-row dense>
-        <!-- Whole-household-only projection — hidden under a member lens (option B). -->
-        <v-col v-if="!memberLensActive" cols="12" md="8">
+      </DashboardGroup>
+
+      <!-- Suggestions stay outside the groups: some are warnings. -->
+      <NudgeStack class="mb-4" />
+
+      <DashboardGroup title="Charts and all sections" note="Projection over the years, and every part of your plan.">
+      <v-row v-if="!memberLensActive" dense>
+        <v-col cols="12">
           <FireProjectionChart />
-        </v-col>
-        <!-- Severity-coded suggestions (incl. the relocated estate + stress entries). -->
-        <v-col cols="12" :md="memberLensActive ? 12 : 4">
-          <NudgeStack />
         </v-col>
       </v-row>
 
@@ -389,6 +422,8 @@ onMounted(() => {
           />
         </v-col>
       </v-row>
+
+      </DashboardGroup>
 
       <!-- Phase 7 Stage U — extended 4-claim trust pill. -->
       <TrustPill variant="footer" />

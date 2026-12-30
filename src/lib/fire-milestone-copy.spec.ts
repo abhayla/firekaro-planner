@@ -36,13 +36,19 @@ describe("coastFireBlurb", () => {
 
 describe("baristaFireBlurb", () => {
   it("with a real FIRE target: shows the part-time framing with the corpus", () => {
-    const s = baristaFireBlurb(true, "₹1.20 Cr");
+    const s = baristaFireBlurb(true, "₹1.20 Cr", "₹21.50 L");
     expect(s).toContain("₹1.20 Cr");
     expect(s).toMatch(/part-time/i);
   });
 
+  it("does not say spending is covered when the money cannot be reached (issue 267)", () => {
+    const s = baristaFireBlurb(true, "₹1.20 Cr", "₹21.50 L", true);
+    expect(s).not.toMatch(/covers spending/i);
+    expect(s).toMatch(/reach/i);
+  });
+
   it("gh #39: NO target → honest prompt, never the false 'corpus + half-time income covers expenses'", () => {
-    const s = baristaFireBlurb(false, "₹0");
+    const s = baristaFireBlurb(false, "₹0", "₹0");
     expect(s).not.toMatch(/covers expenses/i);
     expect(s).not.toContain("₹0");
     expect(s).toMatch(/add your income/i);

@@ -481,7 +481,15 @@ function yearsLabel(years: number): string {
         <div class="fire-hero__unreachable-title">
           At these assumptions you don't get there by {{ targetAge }}.
         </div>
-        <p class="fire-hero__unreachable-body">
+        <div v-if="fire.reachableTargetAge.value" class="mb-2" data-testid="fire-hero-next-step">
+          <p class="mb-2">
+            At today's pace you get there at <b>{{ fire.reachableTargetAge.value }}</b>.
+          </p>
+          <v-btn color="primary" size="small" @click="ui.setWhatIfTargetAge(fire.reachableTargetAge.value)">
+            Show the plan for {{ fire.reachableTargetAge.value }}
+          </v-btn>
+        </div>
+        <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
           Two things can change it: the <b>plan</b> (drag the age below, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
@@ -489,6 +497,10 @@ function yearsLabel(years: number): string {
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">
             Review your assumptions
           </RouterLink>.
+        </p>
+        <p v-else class="fire-hero__unreachable-body">
+          Or change the <b>plan</b> (the moves further down) or your
+          <RouterLink to="/preferences#pref-section-inflation">assumptions</RouterLink>.
         </p>
       </div>
 

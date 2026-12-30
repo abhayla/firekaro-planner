@@ -19,6 +19,12 @@ const emit = defineEmits<{
 const targetRect = ref<DOMRect | null>(null);
 const tooltipRef = ref<HTMLElement | null>(null);
 
+/** Open the dashboard group that holds the target, then measure it. */
+function revealTarget() {
+  window.dispatchEvent(new CustomEvent("fire:reveal", { detail: props.step.target }));
+  void nextTick(() => void nextTick(measureTarget));
+}
+
 function measureTarget() {
   const el = document.querySelector(props.step.target);
   if (!el) {
@@ -34,11 +40,11 @@ function measureTarget() {
 }
 
 watch(() => props.step.target, () => {
-  void nextTick(measureTarget);
+  revealTarget();
 }, { immediate: false });
 
 onMounted(() => {
-  void nextTick(measureTarget);
+  revealTarget();
   window.addEventListener("resize", measureTarget);
   window.addEventListener("scroll", measureTarget, { passive: true });
 });

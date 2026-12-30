@@ -13,9 +13,17 @@ export function coastFireBlurb(hasFireTarget: boolean, coastCorpusFormatted: str
     : "Add your income, expenses and investments to see your Coast FIRE point — the corpus that would coast to your FIRE number with no further saving.";
 }
 
-export function baristaFireBlurb(hasFireTarget: boolean, baristaCorpusFormatted: string): string {
+export function baristaFireBlurb(
+  hasFireTarget: boolean,
+  baristaCorpusFormatted: string,
+  partTimeIncomeFormatted: string,
+  reachableShort = false,
+): string {
+  if (hasFireTarget && reachableShort) {
+    return `Part-time alternative — you would need ${baristaCorpusFormatted} saved, with part-time income of ${partTimeIncomeFormatted} a year (half of today's), and enough of it where you can reach it before retiring.`;
+  }
   return hasFireTarget
-    ? `Part-time alternative — at ${baristaCorpusFormatted}, your corpus + half-time income covers expenses. You stop the full-time grind but keep light income.`
+    ? `Part-time alternative — with ${baristaCorpusFormatted} saved, part-time income of ${partTimeIncomeFormatted} a year (half of today's) plus your savings covers spending, and you can still retire at your target age.`
     : "Add your income and expenses to see your Barista FIRE point — the corpus where part-time income would cover the rest.";
 }
 

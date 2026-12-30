@@ -167,7 +167,7 @@ export const TERM_GLOSSARY = {
   "barista-fire": {
     label: "Barista FIRE",
     explanation:
-      "An alternative FIRE path: hit a smaller corpus, then transition to part-time / passion work that covers half of expenses while the corpus covers the rest. Lower-target than Regular FIRE.",
+      "An alternative FIRE path: hit a smaller corpus, then move to part-time or passion work at about half your work income. Your savings fill any shortfall and must still grow enough for full retirement.",
   },
   "swr-horizon": {
     label: "Horizon-driven SWR",
