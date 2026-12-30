@@ -22,7 +22,7 @@ import { derive } from "@/lib/derive";
 import { evaluateNudges, type NudgeSeverity } from "@/lib/nudge-engine";
 import { derivedFamilyLayer } from "@/lib/derived-records";
 import { analyzeLifestyleInflation, detectGoalPostShift } from "@/lib/expense-history";
-import { runStressScenarios } from "@/lib/stress-test";
+import { runStressScenarios, isReached } from "@/lib/stress-test";
 import { useDismissedNudges } from "@/composables/useDismissedNudges";
 import type { RouteLocationRaw } from "vue-router";
 
@@ -112,7 +112,7 @@ const estateRedFlag = computed(
 // target — gh #39: a zero-data plan "survives" vacuously).
 const stressEnabled = computed(() => features.isEnabled("fire.stressTest"));
 const hasFireTarget = computed(() => fire.fireNumber.value > 0);
-const stressSummary = computed(() =>
+const stressRun = computed(() =>
   runStressScenarios({
     annualExpenses: fire.annualExpensesToday.value,
     swr: fire.effectiveSWR.value,
@@ -132,7 +132,12 @@ const stressSummary = computed(() =>
     expectedReturnSchedule: fire.expectedReturnSchedule.value,
     headlineYears: fire.yearsToRegular.value,
     planYears: fire.planToAge.value - fire.anchorAge.value,
-  }).summary,
+  }),
+);
+const stressSummary = computed(() => stressRun.value.summary);
+// A plan that never gets there is not "failing under stress"; the FIRE screen says that itself.
+const stressBaselineReached = computed(() =>
+  isReached(stressRun.value.baselineYears, fire.planToAge.value - fire.anchorAge.value),
 );
 
 interface SuggestionEntry {
@@ -169,7 +174,12 @@ const entries = computed<SuggestionEntry[]>(() => {
     });
   }
 
-  if (stressEnabled.value && hasFireTarget.value && stressSummary.value.failed > 0) {
+  if (
+    stressEnabled.value &&
+    hasFireTarget.value &&
+    stressBaselineReached.value &&
+    stressSummary.value.failed > 0
+  ) {
     out.push({
       id: "synthetic-stress",
       severity: "alert",

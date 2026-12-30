@@ -82,16 +82,16 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3" color="success">
           <div class="text-overline text-success">Passed</div>
           <div class="text-h5 font-weight-bold">
-            {{ summary.passed }} / {{ summary.total }}
+            {{ reached(baselineYears) ? `${summary.passed} / ${summary.total}` : "—" }}
           </div>
-          <div class="text-caption">≤5 years delta from baseline</div>
+          <div class="text-caption">{{ reached(baselineYears) ? "≤5 years delta from baseline" : "Nothing to compare until the plan gets there" }}</div>
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
         <v-card variant="outlined" class="pa-3" :color="summary.failed > 0 ? 'warning' : ''">
           <div class="text-overline">Failed</div>
-          <div class="text-h5 font-weight-bold">{{ summary.failed }}</div>
-          <div class="text-caption">add >5 years to FIRE</div>
+          <div class="text-h5 font-weight-bold">{{ reached(baselineYears) ? summary.failed : "—" }}</div>
+          <div class="text-caption">{{ reached(baselineYears) ? "add >5 years to FIRE" : "Your plan is not there even without a shock" }}</div>
         </v-card>
       </v-col>
     </v-row>

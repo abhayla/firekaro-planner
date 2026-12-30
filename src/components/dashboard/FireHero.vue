@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isReached } from "@/lib/stress-test";
 import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
  * FireHero — the Option-D verdict hero (design SSOT:
@@ -65,9 +66,14 @@ const otherProperty = computed(() =>
 const hh = computed(() => fire.heroHeadline.value);
 
 // Household view only: a member's own plan does not stop another salary.
-const salaryStops = computed(() => (hh.value.isMember ? [] : fire.salaryStops.value));
+// Nothing to say once the money is already enough.
+const salaryStops = computed(() =>
+  hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
+);
 
-const planReaches = computed(() => Number.isFinite(fire.yearsToRegular.value));
+const planReaches = computed(() =>
+  isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
+);
 
 const finiteYears = computed(() => Number.isFinite(hh.value.yearsToFire));
 // "Achieved" is a household-plan verdict — under a member lens the headline renders the
