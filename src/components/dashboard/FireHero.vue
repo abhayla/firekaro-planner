@@ -439,10 +439,9 @@ function resetTargetAge() {
 
 // ---- Version 3 hero: the saved ring, the next-step button, and where the slider sits on the chart ----
 const RING = 2 * Math.PI * 52;
-/** The money the percentage counts (NPS is partly locked), so the ring's two figures match. */
-const ringSaved = computed(() =>
-  hh.value.isMember ? hh.value.corpusForProgress : fire.fireWithdrawableCorpus.value,
-);
+/** The money the percentage counts (NPS is partly locked), so the ring's two figures match.
+ *  Household view only: a member's percentage is measured against a different target. */
+const ringSaved = computed(() => fire.fireWithdrawableCorpus.value);
 const savedPercent = computed(() => {
   const v = hh.value.progressPercent;
   return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
@@ -477,7 +476,7 @@ function yearsLabel(years: number): string {
         <div class="fire-hero__main">
           <div class="fire-hero__headline">
             <div
-              v-if="req.hasTarget"
+              v-if="req.hasTarget && !hh.isMember"
               class="fire-hero__ring"
               role="img"
               :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
