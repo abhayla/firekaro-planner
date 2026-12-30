@@ -77,7 +77,7 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       //
       // PER-PERSONA EXPECTATION, named so a future reader does not "fix" it by moving the bound:
       // sharmas 56, mehtas 51, iyers 58, vermas 68–69 DISPLAYED. The Vermas are the tight one —
-      // single income, age 44, a ~₹11.9 Cr target, an 8.7% portfolio and a 3.25% SWR over a
+      // single income, age 44, a ~₹9.4 Cr target, an 8.7% portfolio and a 3.25% SWR over a
       // 48-year drawdown. If they ever cross 70, the answer is the ADR item-4 "unreachable at
       // these assumptions" state on the hero, NOT a re-baseline of this bound.
       expect(Number.isFinite(k.yearsToRegular), `${ctx} — yearsToRegular finite`).toBe(true);
