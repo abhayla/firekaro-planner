@@ -44,7 +44,7 @@ describe("POST /api/events — body validation (#44)", () => {
     ).toBe(false);
     // No free-text: a would-be PII smuggler cannot store an email in the anonId column.
     expect(
-      activationEventSchema.safeParse({ event: "quick_opened", anonId: "abhay@example.com" }).success,
+      activationEventSchema.safeParse({ event: "quick_opened", anonId: "arjun@example.com" }).success,
     ).toBe(false);
   });
 

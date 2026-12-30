@@ -105,7 +105,7 @@ phase.
   full ₹50k** (the ₹50k itself, if from existing surplus, is already invested); (c) the composable
   MUST assert the net-of-existing-contributions surplus contract in its spec.
 - Port **5175**, demo localStorage adapter by default. Seed via "Try the sample" then switch to the
-  **Mauryas** persona (the full-spread verification fixture) before Rule 24/26.
+  **Vermas** persona (the full-spread verification fixture) before Rule 24/26.
 - This is **read-only on the user's data** — the card computes from `derive()` and the only interactive
   input is an ephemeral "save ₹X more/mo" stepper (component state, **NOT persisted**). ⇒ **Rule 25
   has no write path to verify** (state it explicitly; do not fabricate a persistence check).
@@ -142,7 +142,7 @@ phase.
 ### Stage A acceptance
 - Red-first specs added and passing: 80CCD lever present iff headroom > 0; impact uses tax-saved-only
   (a test pins that the ₹50k itself is NOT added to savings — the double-count guard); `makeSaveMoreLever`
-  perturbs only `monthlySavings`; both produce a positive years-saved on a reachable Mauryas-like baseline.
+  perturbs only `monthlySavings`; both produce a positive years-saved on a reachable Vermas-like baseline.
 - **FinTech Domain Analyst** validates the 80CCD tax-saved model + double-count guard against Indian
   tax law BEFORE Stage A's commit (financial math, rules 29/31). Block on any HIGH finding.
 - **Stage gate sweep:** static (§4) green. Rule 24/25 N/A (pure lib) — note "skipped: no UI change".
@@ -247,7 +247,7 @@ field (additive, non-breaking) — do this ONLY if cleaner than a sidecar; defau
    save) — otherwise always render (it's the obj-2 flagship surface).
 
 ### Stage D acceptance (run the §6 gate sweep before committing)
-- The card renders on the FIRE dashboard with the Mauryas persona: ranked levers visible, the
+- The card renders on the FIRE dashboard with the Vermas persona: ranked levers visible, the
   risk-notch row shows a RANGE, the save-more stepper recomputes live, copy is decision-support not advice.
 - **Rule 24 (MANDATORY):** Playwright MCP on the dashboard route (confirm the route in
   `src/router/index.ts` — `Dashboard.vue`): navigate → screenshot → ARIA snapshot → console. ALL three:
@@ -278,7 +278,7 @@ field (additive, non-breaking) — do this ONLY if cleaner than a sidecar; defau
 
 **Rule 24 — UI screenshot verification (Stage D):** self-heal the dev server once (`npm run dev`,
 capture PID) if down; drive Playwright MCP (navigate → screenshot → ARIA snapshot → console) against
-the dashboard route after seeding the Mauryas persona; ALL three signals pass; read the PNG; ≤3
+the dashboard route after seeding the Vermas persona; ALL three signals pass; read the PNG; ≤3
 iterations → `/fix-loop` → `/systematic-debugging`. Graceful degradation → "UI verification skipped
 because <reason>" + `completed (deferred — Rule 24)`, never claim complete.
 

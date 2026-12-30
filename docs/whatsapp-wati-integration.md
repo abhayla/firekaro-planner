@@ -12,21 +12,21 @@ Retention (loop), Full-Stack (channel), Privacy/Compliance DPDP (consent). · **
 
 ## Decisions (locked 2026-06-01)
 - **Channel first:** WhatsApp via **Wati.io** (existing subscription — reuse, Principle 4). Email later.
-- **CRM sync target:** FireKaro users go into the **existing PIFS Zoho CRM** (org `60019670093`,
+- **CRM sync target:** FireKaro users go into the **existing company Zoho CRM** (org `60019670093`,
   plan crmplus), in the **same database/module as broker contacts**, distinguished by a **filter
   value** (a `Lead Source` / custom field = `FireKaro`). Abhay's explicit call.
-  - `TODO(5W):` ratify "FireKaro user contacts live in PIFS's CRM under a FireKaro source filter"
+  - `TODO(5W):` ratify "FireKaro user contacts live in the company's CRM under a FireKaro source filter"
     in `5Wealths\Financial Wealth\FW-FireKaro\DECISIONS.md` — it's a cross-entity data + funnel
     decision (FireKaro → AP demat lead funnel), portfolio-tier per L-042.
 - **SSOT unchanged:** FireKaro's own DB remains SSOT for all user + financial data. Only a **minimal
   marketing contact** (name, WhatsApp number, consent flags, lifecycle stage, source=`FireKaro`) is
-  synced to PIFS CRM — **no salary/PAN/financial values** (DPDP minimisation).
+  synced to company CRM — **no salary/PAN/financial values** (DPDP minimisation).
 
 ## DPDP consent (gates every send — build before any message goes out)
 WhatsApp business-initiated messages require prior opt-in (Meta policy + DPDP Act 2023). Because
-contacts also land in **PIFS's** CRM, onboarding consent copy MUST disclose:
+contacts also land in **the company's** CRM, onboarding consent copy MUST disclose:
 > "I agree to receive FireKaro updates on WhatsApp, and that my contact details are processed by
-> Passive Income Financial Solutions Pvt Ltd (PIFS) for FireKaro and related financial-product
+> Passive Income Financial Solutions Pvt Ltd (the company) for FireKaro and related financial-product
 > communication. I can opt out anytime."
 
 Consent model: opt-in checkbox at onboarding + a per-channel preference centre with a hard frequency
@@ -75,7 +75,7 @@ verify via `GET /api/v1/getMessages/{number}` → `statusString` + `failedDetail
 
 First live test to `<owner-test-number — see GLOBAL.md>` returned 200 but the message **FAILED**:
 `"Message undeliverable as Meta has restricted it for higher quality messaging - retry again in a
-few days"` — and so did the PIFS broker MARKETING broadcasts to that number going back to April. Cause:
+few days"` — and so did the the company broker MARKETING broadcasts to that number going back to April. Cause:
 **Meta's per-recipient MARKETING-template frequency cap** (quality throttle). Implications:
 - **Prefer UTILITY templates** for FireKaro lifecycle (welcome/milestone/off-track are legitimately
   account-update/utility) — utility is NOT subject to the marketing cap and delivers reliably.
@@ -92,7 +92,7 @@ few days"` — and so did the PIFS broker MARKETING broadcasts to that number go
    Pure HTTP, fully unit-testable with a mocked fetch (no creds needed to test the adapter logic).
 3. **Trigger layer:** reuse `src/lib/nudge-engine.ts` to decide *which* nudge fires; map nudge →
    template + params; gate on consent + frequency cap; write the send-log; call the adapter.
-4. **CRM sync** (`server/src/lib/zoho-crm-sync.ts`): upsert a minimal contact into PIFS CRM with
+4. **CRM sync** (`server/src/lib/zoho-crm-sync.ts`): upsert a minimal contact into company CRM with
    `Lead Source = FireKaro` on opt-in. Built behind the same consent gate. (Phase 1b — after sends.)
 5. **Scheduler:** digest cadence via cron/queue (Phase 1b).
 
@@ -101,7 +101,7 @@ few days"` — and so did the PIFS broker MARKETING broadcasts to that number go
   adapter (mocked-fetch unit tests) + nudge→template mapping + send-log schema. Zero spend, no creds.
 - **Blocked on Wati creds + template approval:** live send + end-to-end verification (rules 24/25/26).
 - **Escalation (Abhay's go):** flipping on real outbound sends (spend + publishes to users);
-  writing real contacts into the PIFS production CRM.
+  writing real contacts into the the company production CRM.
 
 ## Runtime architecture — production sends vs the dev skill (decided 2026-06-02)
 **The deployed app sends WhatsApp from its own backend — NOT the skill.** Three separate layers:
@@ -129,4 +129,4 @@ few days"` — and so did the PIFS broker MARKETING broadcasts to that number go
 - `docs/retention-engagement-features.md` — parent backlog
 - `src/lib/nudge-engine.ts` — nudge generation (reuse target)
 - `.claude/rules/engineering-roles.md` — Growth / Privacy(DPDP) roles
-- `5W-GLOSSARY.md` — Wati.io; PIFS entity
+- `5W-GLOSSARY.md` — Wati.io; the company entity

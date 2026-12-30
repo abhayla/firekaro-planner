@@ -13,7 +13,7 @@ can move it. That is the cleanest evidence that what changed is the target's TRA
 | Sharmas (anchor 30, target 47) | **56 → 55** | 73 | ₹10.60 Cr | ₹10.60 Cr → **₹11.01 Cr** (+3.9%) | ₹28.54 Cr → **₹29.66 Cr** | Infinity → Infinity |
 | Mehtas (45, 47) | **51 → 51** | 55 | ₹10.23 Cr | ₹10.23 Cr → **₹10.28 Cr** (+0.5%) | ₹11.50 Cr → **₹11.55 Cr** | Infinity → Infinity |
 | Iyers (38, 55) | **57 → 57** | 71 | ₹8.03 Cr | ₹8.03 Cr → **₹8.35 Cr** (+3.9%) | ₹21.63 Cr → **₹22.48 Cr** | ₹1,48,264 → **₹1,46,273** |
-| Mauryas (44, 50) | **68 → 69** | 95 | ₹11.33 Cr | ₹11.33 Cr → **₹11.49 Cr** (+1.4%) | ₹16.07 Cr → **₹16.29 Cr** | Infinity → Infinity |
+| Vermas (44, 50) | **68 → 69** | 95 | ₹11.33 Cr | ₹11.33 Cr → **₹11.49 Cr** (+1.4%) | ₹16.07 Cr → **₹16.29 Cr** | Infinity → Infinity |
 
 Two-frame agreement (ADR §6 assertion 3) is now **exact** — `householdFireAge == crossovers.regular.age`
 for all four (55/51/57/69). Before this change it was off by 4–8 years on every persona, with the
@@ -26,7 +26,7 @@ Both move every persona LATER, so the deviation is entirely in the conservative 
 also lands later than FinTech's 57/55/58/69 (73/55/71/95) for the same reason.
 
 **Plausibility.** `fireAge <= 70` holds for all four on the fractional value the gate reads
-(54.42 / 50.58 / 56.83 / 68.33). Mauryas has ~1.7y of margin. The bound was **not** widened.
+(54.42 / 50.58 / 56.83 / 68.33). Vermas has ~1.7y of margin. The bound was **not** widened.
 
 ## 2. Files changed
 
@@ -55,7 +55,7 @@ also lands later than FinTech's 57/55/58/69 (73/55/71/95) for the same reason.
    so deflating the nominal path month by month reproduces the real path exactly.
 2. **Continuous target resolution.** The target was resolved at `floor(months/12)` while the corpus
    was checked monthly, so eleven months of corpus growth raced a target frozen in January. It pulled
-   the Mauryas headline 2 years ahead of the projection's own crossover. Now resolved at `months/12`.
+   the Vermas headline 2 years ahead of the projection's own crossover. Now resolved at `months/12`.
 
 Both are inside the ADR's mandate ("the headline, the solver, the individual-FIRE path, the Monte
 Carlo band and the chart all read the same frame") and both move every number later.
@@ -92,7 +92,7 @@ The claimed triple-count is (1) the healthcare bucket RATE inflating ongoing med
 | `required-contribution.spec.ts` member lens | `needReal` is the today's-₹ number AT the target age, so it carries `(1+g)^T`. Asserting against the undrifted figure would re-assert the optimism gh #167 removed. |
 | `useFireDerive.deflation.spec.ts` flat-target line | The deflated Regular target is no longer a flat line — that was true only while the target grew at the same CPI this view deflates by, and a flat line would now mean the collapse had come back. The origin-alignment guard it exists for is preserved and sharper: every point must sit on `(1+g)^i`. |
 | `lever-bands.spec.ts` p50 anchor | Was a symmetric `abs(p50 − det) < 0.5`, which held only because `r/12` was cancelling the σ²/2 geometric drag. With correct compounding p50 sits ~1.5y LATER (conservative). Now one-sided (`p50 >= det − 0.5`) plus a divergence ceiling. |
-| `seeds/seed-consistency.spec.ts` (2) | Mehtas `maxYearsToFire` 5.4→5.7, Mauryas 24→24.5 — the seeds' own "compelling accumulator" bands re-tightened around the new values. NOT the #22 `fireAge ≤ 70` gate, which still passes untouched with ~1.7y of margin on the worst persona. |
+| `seeds/seed-consistency.spec.ts` (2) | Mehtas `maxYearsToFire` 5.4→5.7, Vermas 24→24.5 — the seeds' own "compelling accumulator" bands re-tightened around the new values. NOT the #22 `fireAge ≤ 70` gate, which still passes untouched with ~1.7y of margin on the worst persona. |
 
 **No substance assertion was loosened without being named above.** The one bound that was widened
 (`seed-consistency` maxYearsToFire) is a seed-realism band, not an honesty gate.

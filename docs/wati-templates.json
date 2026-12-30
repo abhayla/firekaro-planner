@@ -51,7 +51,7 @@
       "body": "Hi {{1}}, a reminder about your FireKaro goal \"{{2}}\": its target date is {{3}} and you're at {{4}} of the target. Review it at firekaro.com.",
       "variables": [
         { "position": 1, "name": "name", "sample": "Abhay" },
-        { "position": 2, "name": "goal_name", "sample": "Myra's Education" },
+        { "position": 2, "name": "goal_name", "sample": "Tara's Education" },
         { "position": 3, "name": "target_date", "sample": "Mar 2032" },
         { "position": 4, "name": "goal_pct", "sample": "60%" }
       ]

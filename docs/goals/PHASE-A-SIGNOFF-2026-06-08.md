@@ -24,7 +24,7 @@ Engine generalized to a `PERSONAS` registry; each persona hand-entered from scra
 
 | Persona | Setup | Members | Investments | Corpus (ex-home) | FIRE age | Result |
 |---|---|---|---|---|---|---|
-| Mauryas | Solo, single-income full-spread | 3 | 15 | ₹3.30Cr | 68 | ✅ (+ 10 CRUD edit/delete + validation) |
+| Vermas | Solo, single-income full-spread | 3 | 15 | ₹3.30Cr | 68 | ✅ (+ 10 CRUD edit/delete + validation) |
 | Sharmas | Couple+Children, dual-income (LOCKED target) | 4 | 11 | ₹1.10Cr | 56 | ✅ |
 | Iyers | Couple+Children, sandwich-gen (2 parents) | 6 | 8 | ₹2.50Cr | 54 | ✅ |
 | Mehtas | Couple, DINK near-FIRE, no loans | 2 | 11 | ₹4.56Cr | 56 | ✅ |

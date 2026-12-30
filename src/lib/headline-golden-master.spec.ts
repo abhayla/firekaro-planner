@@ -18,14 +18,14 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 
 type H = ReturnType<typeof useHouseholdStore>;
 type A = ReturnType<typeof useAssumptionsStore>;
-// #176 round 3: the two loan-carrying seeds (sharmas, mauryas) take `currentFY` to pin their
+// #176 round 3: the two loan-carrying seeds (sharmas, vermas) take `currentFY` to pin their
 // `derivedEndYear`. Passing NO argument here left them defaulting to `getCurrentFinancialYear()`
 // — the WALL CLOCK — even though `LENS.currentFY` below already pins which FY the kernel itself
 // resolves against. The two must agree: a seed's loan-end-year math and the kernel's own
@@ -36,7 +36,7 @@ const PERSONAS: Array<{ name: string; load: (h: H, a: A) => void }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a, LENS.currentFY) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, LENS.currentFY) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a, LENS.currentFY) },
 ];
 
 /**
@@ -60,7 +60,7 @@ const r = (x: number, dp = 4) => (Number.isFinite(x) ? Math.round(x * 10 ** dp) 
 //   (2) −3.34y, 56.42→53.08 — the ₹42k/mo home-loan EMI (`seed-persona.ts`), which ends in 2037,
 //       is now correctly excluded from the retirement expense base once it's paid off, instead
 //       of being capitalised forever.
-// mauryas' `anchorAge` is unchanged (explicit DOBs, not `dobFromAge`), so only the EMI-exclusion
+// vermas' `anchorAge` is unchanged (explicit DOBs, not `dobFromAge`), so only the EMI-exclusion
 // term applies there (FIRE age 68.92→66.58). iyers (loan has no endYear) and mehtas (no loan)
 // snapshots are unchanged — the no-op guarantee for lines that don't end early.
 // gh #218 — `monthlyTakeHome` is ADDED to the snapshot below; NO existing field moves. The cash
@@ -72,7 +72,7 @@ const r = (x: number, dp = 4) => (Number.isFinite(x) ? Math.round(x * 10 ** dp) 
 // PF. sharmas: EPF ₹4.128L→₹5.16L/yr, take-home ₹3,36,303→₹3,27,703/mo, FIRE age 50.08→50.17 (more
 // of the same residual sits in lower-returning EPF). iyers: EPF ₹4.128L→₹5.16L/yr, take-home
 // ₹2,70,867→₹2,62,267/mo, FIRE age unchanged.
-// mehtas: EPF ₹7.008L→₹8.76L/yr, take-home ₹4,36,417→₹4,21,817/mo, fat-FIRE 7.50→7.58y. mauryas
+// mehtas: EPF ₹7.008L→₹8.76L/yr, take-home ₹4,36,417→₹4,21,817/mo, fat-FIRE 7.50→7.58y. vermas
 // records basic ₹16.8L explicitly, so nothing moves.
 describe("A7.2 golden-master — per-persona headline (DEFAULT lens)", () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -118,7 +118,7 @@ describe("A7.2 golden-master — per-persona headline (DEFAULT lens)", () => {
  * loaded on 2026-09-29 vs 2027-01-15 vs 2027-05-02 computed a DIFFERENT loan end-year for the
  * exact same fixture data, because `getCurrentFinancialYear()`'s default crossed an FY boundary
  * (1 April) between calls — silently moving `baseFireNumber` with the calendar, not with any
- * user action. Only sharmas (`loadSeedPersona`) and mauryas (`loadMauryasSeed`) carry a loan with
+ * user action. Only sharmas (`loadSeedPersona`) and vermas (`loadVermasSeed`) carry a loan with
  * an `endYear`, so only they are wall-clock-sensitive; this pins `derive()`'s headline byte-
  * identical across three real dates straddling both an FY boundary (2026-09-29 → 2027-01-15,
  * same FY 2026-27) and a full FY crossover (2027-01-15 → 2027-05-02, FY 2026-27 → 2027-28).
@@ -130,7 +130,7 @@ describe("#176 time-travel — seed headline does not drift with the wall clock"
 
   const TIME_SENSITIVE: Array<{ name: string; load: (h: H, a: A) => void }> = [
     { name: "sharmas", load: (h, a) => loadSeedPersona(h, a, LENS.currentFY) },
-    { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, LENS.currentFY) },
+    { name: "vermas", load: (h, a) => loadVermasSeed(h, a, LENS.currentFY) },
   ];
 
   for (const persona of TIME_SENSITIVE) {

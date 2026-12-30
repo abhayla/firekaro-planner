@@ -43,11 +43,11 @@ never credited back). A goal falling beyond the horizon inflates throughout.
 | Sharmas | 55.42 | **55.42** | 0.00 | **56 -> 56** |
 | Mehtas | 51.00 | **51.00** | 0.00 | **51 -> 51** |
 | Iyers | 57.83 | **57.83** | 0.00 | **57 -> 58** |
-| Mauryas | 68.92 | **68.92** | 0.00 | **68 -> 69** |
+| Vermas | 68.92 | **68.92** | 0.00 | **68 -> 69** |
 
-So the DISPLAYED headline moves for two of the four personas (Iyers +1, Mauryas +1) and holds for
+So the DISPLAYED headline moves for two of the four personas (Iyers +1, Vermas +1) and holds for
 the other two; the raw years move for all four. Guards: every persona <= 70 on BOTH the raw age and
-the displayed age (Mauryas 68.92 raw / 69 displayed, **1.08 y** of raw margin) and <= `planToAge`.
+the displayed age (Vermas 68.92 raw / 69 displayed, **1.08 y** of raw margin) and <= `planToAge`.
 Every persona is **LATER than the pre-ADR headline** on the raw measure — the one apparent
 exception is the Sharmas (raw 25.67 -> 25.42 years), and that is the step-up leg: the frame leg
 alone puts them at 73, locked separately as assertion 4 of `inflation-frame-invariant.spec.ts`. No
@@ -83,7 +83,7 @@ Default product lens, stored target age. `needReal` / `needNominal` / `requiredM
 | | needNominal | Rs 21.63 Cr | Rs 22.48 Cr | **Rs 23.54 Cr** | |
 | | requiredMonthlyReal | Rs 1,48,264 | Rs 1,46,273 | **Rs 1,58,421** | +8.3%, **upward** = conservative. Re-recorded in the live-defaults lock with this reason; the +/-8% allowance was NOT widened. |
 | | MC p50 | — | 20.58 | **21.58** | gap to deterministic 1.75 y. |
-| **Mauryas** (44 -> 50) | fireAge (raw; displayed 68 -> **69**) | 67.50 | 68.33 | **68.92** | +0.59 y only. The reservation leg alone is worth ~+2 y here; (b)'s goal cap claws most of it back — this persona has the largest education goals of the four. That interaction is exactly why the two halves had to land together. |
+| **Vermas** (44 -> 50) | fireAge (raw; displayed 68 -> **69**) | 67.50 | 68.33 | **68.92** | +0.59 y only. The reservation leg alone is worth ~+2 y here; (b)'s goal cap claws most of it back — this persona has the largest education goals of the four. That interaction is exactly why the two halves had to land together. |
 | | needReal | Rs 11.33 Cr | Rs 11.49 Cr | **Rs 11.90 Cr** | +3.6% on Phase 1. |
 | | needNominal | Rs 16.07 Cr | Rs 16.29 Cr | **Rs 16.88 Cr** | |
 | | requiredMonthlyReal | Inf | Inf | **Inf** | |
@@ -158,7 +158,7 @@ seed-consistency bands were re-tightened just above their new values.
 3. **Two consumers moved off `realTargetDriftRate` beyond the brief's letter**: the coast-corpus
    discount in `FireMilestonesCard` and the Monte Carlo band's `targetGrowthRate`. Both take one
    scalar and both were reading the base leg only, i.e. under-stating the target — the optimistic
-   direction, which is Tier-0. They now read the effective drift. Without the MC move the Mauryas
+   direction, which is Tier-0. They now read the effective drift. Without the MC move the Vermas
    p50 sat 3.25 y from the headline it brackets (the plausibility spec's pre-measured failure).
 4. **`src/lib/lever-impact.ts`'s `targetGrowthRate` doc contract was updated** (no behaviour
    change) so the next caller does not repeat the base-leg mistake.

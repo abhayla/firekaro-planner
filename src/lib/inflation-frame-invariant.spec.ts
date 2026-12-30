@@ -19,7 +19,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import type { Assumptions } from "@/types/assumptions";
@@ -52,7 +52,7 @@ const PERSONAS: Array<{ name: string; load: (h: Store, a: ASt) => void }> = [
   { name: "sharmas", load: (h, a) => loadSeedPersona(h, a, DEFAULT_PRODUCT_LENS.currentFY) },
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a, TEST_AS_OF) },
   { name: "iyers", load: (h, a) => loadIyersSeed(h, a, TEST_AS_OF) },
-  { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, DEFAULT_PRODUCT_LENS.currentFY) },
+  { name: "vermas", load: (h, a) => loadVermasSeed(h, a, DEFAULT_PRODUCT_LENS.currentFY) },
 ];
 
 /**
@@ -65,7 +65,7 @@ const PRE_ADR_0006 = {
   sharmas: { householdFireAge: 56, needReal: 105_982_068, requiredMonthlyReal: Number.POSITIVE_INFINITY },
   mehtas: { householdFireAge: 51, needReal: 102_333_391, requiredMonthlyReal: Number.POSITIVE_INFINITY },
   iyers: { householdFireAge: 57, needReal: 80_319_726, requiredMonthlyReal: 148_264 },
-  mauryas: { householdFireAge: 68, needReal: 113_310_486, requiredMonthlyReal: Number.POSITIVE_INFINITY },
+  vermas: { householdFireAge: 68, needReal: 113_310_486, requiredMonthlyReal: Number.POSITIVE_INFINITY },
 } as const;
 
 /**
@@ -147,7 +147,7 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   //   commitment, honestly phased. Re-recorded, not widened: the +/-8% allowance below is unchanged.
   // ADR-0009: 1,44,460 -> 2,04,343. About half the money is in deposits, whose interest is taxed.
   iyers: 204_343,
-  mauryas: Number.POSITIVE_INFINITY,
+  vermas: Number.POSITIVE_INFINITY,
 } as const;
 /**
  * How far the live figure may move before someone has to explain it. The step-up leg is worth

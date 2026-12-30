@@ -15,7 +15,7 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { jointAnchorMemberId } from "@/lib/tax-deductions";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
@@ -28,7 +28,7 @@ const SEEDS: Record<string, (h: Loader[0], a: Loader[1]) => void> = {
   Sharmas: loadSeedPersona,
   Iyers: loadIyersSeed,
   Mehtas: loadMehtasSeed,
-  Mauryas: loadMauryasSeed,
+  Vermas: loadVermasSeed,
   Ravi: loadRaviSeed,
 };
 
@@ -102,8 +102,8 @@ describe("#232 member lens — Σ member savings == household savings", () => {
     }
   }
 
-  it("Mauryas: the earner carries the non-earner's shortfall (not ₹24.85L/yr on ₹15.11L)", () => {
-    const { h, a } = load("Mauryas", 50);
+  it("Vermas: the earner carries the non-earner's shortfall (not ₹24.85L/yr on ₹15.11L)", () => {
+    const { h, a } = load("Vermas", 50);
     const k = derive(h.data, a.values, LENS);
     const earner = k.individualFireByMember.reduce((best, r) =>
       r.attributableAnnualIncome > best.attributableAnnualIncome ? r : best,

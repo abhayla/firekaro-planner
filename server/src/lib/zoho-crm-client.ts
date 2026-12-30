@@ -2,7 +2,7 @@ import { logger } from "./logger";
 import type { ZohoLeadPayload } from "./zoho-lead-mapping";
 
 /**
- * Thin Zoho CRM client — upserts a FireKaro lead into the PIFS Zoho CRM Leads
+ * Thin Zoho CRM client — upserts a FireKaro lead into the company Zoho CRM Leads
  * module. Mirrors the Wati adapter: env-driven, injectable fetch, degrades
  * gracefully (returns a result, never throws) so a CRM hiccup never breaks the
  * signup request. Defaults to the **India** data centre (.in). The OAuth token is

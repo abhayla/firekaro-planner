@@ -11,7 +11,7 @@
 **What this rules out**
 
 - Hard-coded values that only make sense for Abhay's accounts, IDs, addresses, broker keys, or family names.
-- Special-case branches like `if user.email === "abhayinfosys@gmail.com"`.
+- Special-case branches like `if user.email === "owner@example.com"`.
 - Manual SQL fixes or one-off scripts that never get committed as a feature.
 - "Just for now" workarounds with no follow-up ticket.
 
@@ -32,7 +32,7 @@ This mirrors L-026 in the 5Wealths plan.
 **What this rules out**
 
 - Single-tenant schemas that mix Abhay's data with shared reference data in the same tables.
-- Storing personal identifiers (Abhay's name, Madhu's ARN, family birthdays) anywhere except as a row in a generalized `users` / `profiles` table.
+- Storing personal identifiers (Abhay's name, Meera's ARN, family birthdays) anywhere except as a row in a generalized `users` / `profiles` table.
 - Auth flows that assume one user.
 - Reports / dashboards / exports that hard-code specific account numbers, brokers, or amounts.
 

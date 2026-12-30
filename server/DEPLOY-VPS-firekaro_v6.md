@@ -3,7 +3,7 @@
 **Status:** hand-off. The autonomous run produced + validated the schema and the
 migration SQL but **cannot SSH the VPS unattended** (no credentials in-session,
 per the 2026-05-31 auth saga). Abhay runs the keystrokes below on
-`103.118.16.189` (Postgres 16, alongside the existing `firekaro` DB).
+`<old-server-ip>` (Postgres 16, alongside the existing `firekaro` DB).
 
 > **Secrets:** every password / secret below is a **placeholder**. Generate real
 > ones and keep them out of git. The committed `.env.example` carries placeholders
@@ -12,7 +12,7 @@ per the 2026-05-31 auth saga). Abhay runs the keystrokes below on
 ---
 
 ## 0. Prereqs
-- SSH access to `103.118.16.189`.
+- SSH access to `<old-server-ip>`.
 - The existing Postgres 16 server is up (it already hosts `firekaro`).
 - `mvp/server/` is on the box (or deployed via your usual path) with `node`/`npm`.
 

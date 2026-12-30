@@ -255,7 +255,7 @@ export function calculateYearsToTarget(
     // ADR-0006: the target is resolved CONTINUOUSLY (fractional years), not at the year index.
     // The corpus is checked monthly, so quantising the target to the start of the year would let
     // eleven months of corpus growth race a target frozen in January — the household would be
-    // declared FIRE-ready against last year's number (measured: it pulled the Mauryas headline
+    // declared FIRE-ready against last year's number (measured: it pulled the Vermas headline
     // ~2 years ahead of the projection's own crossover). A scalar target resolves identically at
     // any index ⇒ byte-identical to the prior `while (corpus < targetCorpus)` loop.
     if (corpus >= resolveTarget(targetCorpus, months / 12)) break;
@@ -395,7 +395,7 @@ export function projectCorpus(args: {
    * `derive()`'s `fireNumber` = base + family layer (#165) + healthcare reservation — NOT
    * `annualExpensesToday / swr`. Before ADR-0006 this projection built its regular target from
    * expenses alone, so the chart crossover sat 4–8 years EARLIER than the headline on every seed
-   * persona (measured: Sharmas 52 vs 56, Mehtas 45 vs 51, Iyers 52 vs 57, Mauryas 60 vs 68) —
+   * persona (measured: Sharmas 52 vs 56, Mehtas 45 vs 51, Iyers 52 vs 57, Vermas 60 vs 68) —
    * an optimistic divergence in the one place `#20` claimed the two frames agreed. Passing the
    * headline target here makes them agree by construction (locked by
    * `inflation-frame-invariant.spec.ts` assertion 3). Omitted ⇒ the legacy expenses-only basis.

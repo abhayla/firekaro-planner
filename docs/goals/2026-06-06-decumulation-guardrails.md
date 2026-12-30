@@ -141,7 +141,7 @@ demo localStorage. **Decision-support, never advice.** **Rule 25 N/A** (read-onl
 5. No new deps; reuse the design system; `<script setup lang="ts">`, typed.
 
 ### Stage C acceptance (Rule 24 + 26 MANDATORY)
-- **Rule 24:** Playwright MCP on `/fire-goals/drawdown` for a near-FIRE persona (e.g. Mauryas) + an
+- **Rule 24:** Playwright MCP on `/fire-goals/drawdown` for a near-FIRE persona (e.g. Vermas) + an
   accumulating persona: navigate → screenshot → ARIA → console. The bands + the sequence-risk verdict are
   visible in screenshot AND ARIA; zero NEW console errors. Read the PNG. ≤3 iterations → `/fix-loop`.
 - **Rule 26:** the bands' corpus/SWR + the sequence-risk inputs MUST match the headline's

@@ -115,7 +115,7 @@ const verdict =
   checks.authed && !bounced.length && !perr.length && checks.acceleration?.present && checks.readiness?.onPage
     ? "PASS"
     : "CHECK";
-const report = { authed: checks.authed, account: "abhayfaircent@gmail.com", bounced, consoleErrors: cerr, pageErrors: perr, checks, screenshots: OUT, verdict };
+const report = { authed: checks.authed, account: "prod-test@example.com", bounced, consoleErrors: cerr, pageErrors: perr, checks, screenshots: OUT, verdict };
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 console.log("VERDICT:", verdict);

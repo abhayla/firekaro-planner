@@ -37,12 +37,12 @@ describe("businessPersonalShare", () => {
 describe("buildBusinessKindColumns — the #158 reachability invariant", () => {
   it("a ZERO-profit business still gets its kind's column (must stay visible/editable/deletable)", () => {
     const cols = buildBusinessKindColumns([
-      biz({ id: "pifs", name: "PIFS", legalKind: "PvtLtd", annualProfit: 0, sharePercent: 75 }),
+      biz({ id: "sidecorp", name: "SideCorp", legalKind: "PvtLtd", annualProfit: 0, sharePercent: 75 }),
     ]);
     expect(cols).toHaveLength(1);
     expect(cols[0].kind).toBe("PvtLtd");
     expect(cols[0].total).toBe(0);
-    expect(cols[0].entries.map((e) => e.id)).toEqual(["pifs"]);
+    expect(cols[0].entries.map((e) => e.id)).toEqual(["sidecorp"]);
   });
 
   it("EVERY active business appears in exactly one column, regardless of share", () => {

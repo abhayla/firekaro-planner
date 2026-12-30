@@ -104,7 +104,7 @@ await p.goto("https://firekaro.com/fire-goals/dashboard", { waitUntil: "networki
 await new Promise((f) => setTimeout(f, 1200)); await clean();
 checks.demoAffordancesAbsent = await p.evaluate(() => {
   const txt = document.body.innerText;
-  return !document.querySelector(".seed-switcher-btn") && !/Explore with sample|Try the sample|Switch to (the )?(Sharma|Iyer|Mehta|Maurya)/i.test(txt);
+  return !document.querySelector(".seed-switcher-btn") && !/Explore with sample|Try the sample|Switch to (the )?(Sharma|Iyer|Mehta|Verma)/i.test(txt);
 });
 checks.fireHeadline = await p.evaluate(() => {
   const t = (document.querySelector("main, .v-main")?.innerText || "").replace(/\s+/g, " ");

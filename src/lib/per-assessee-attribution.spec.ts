@@ -25,7 +25,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { computeTax } from "@/lib/tax";
@@ -179,7 +179,7 @@ describe("#87 — conservation: Σ per-person taxable gross === household taxabl
     ["sharmas", (h, a) => loadSeedPersona(h, a, FY)],
     ["iyers", (h, a) => loadIyersSeed(h, a)],
     ["mehtas", (h, a) => loadMehtasSeed(h, a)],
-    ["mauryas", (h, a) => loadMauryasSeed(h, a, FY)],
+    ["vermas", (h, a) => loadVermasSeed(h, a, FY)],
     ["ravi", (h, a) => loadRaviSeed(h, a)],
   ];
   for (const [name, load] of PERSONAS) {

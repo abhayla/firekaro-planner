@@ -95,7 +95,7 @@ with `education → education`, `medical → healthcare`, everything else → ge
 Report and ADR prose state BOTH: displayed (ceiled) `householdFireAge` pre→post 56→56, 51→51,
 57→58, 68→69, with the raw years alongside. `headline-plausibility.spec.ts:62` keeps the raw
 measurement and ADDS an explicit `householdFireAge ≤ 70` assertion plus the named per-persona
-expectation — Mauryas sits at 68–69 displayed; crossing 70 means the ADR item-4 unreachable state,
+expectation — Vermas sits at 68–69 displayed; crossing 70 means the ADR item-4 unreachable state,
 never a re-baseline.
 
 ### F7 / F8 / F9 — comments and one fixture

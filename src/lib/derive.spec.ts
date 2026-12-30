@@ -15,7 +15,7 @@ import { useUiStore } from "@/stores/ui";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { loadMehtasSeed } from "@/seeds/mehtas";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadEmptySeed } from "@/seeds/empty";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { computeTax } from "@/lib/tax";
@@ -1080,15 +1080,15 @@ describe("#87 -- per-assessee household tax (direction locks)", () => {
   });
 
   it("a homemaker SPOUSE's Joint share is clubbed to the earning spouse: ONE return (#87 round 3)", () => {
-    // Mauryas: one salaried adult + a homemaker spouse co-owning a Joint rental and a Joint FD.
+    // Vermas: one salaried adult + a homemaker spouse co-owning a Joint rental and a Joint FD.
     // §64(1)(iv)/§27(i), D-2026-10-08-02: a spouse with no own income source does not file on her
     // share while the other spouse earns; it is taxed on Abhay. (Round 1 filed her separately and
     // lowered the household tax by ₹29,827 — optimistic for this persona.)
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
-    loadMauryasSeed(h, a, LENS87.currentFY);
+    loadVermasSeed(h, a, LENS87.currentFY);
     const k = derive(h.data, a.values, LENS87);
-    expect(k.perAssesseeTax.perAssessee.map((x) => x.memberId)).toEqual(["abhay"]);
+    expect(k.perAssesseeTax.perAssessee.map((x) => x.memberId)).toEqual(["arjun"]);
     expect(k.annualTax).toBe(k.perAssesseeTax.perAssessee.reduce((s, x) => s + x.tax, 0));
   });
 
@@ -1097,7 +1097,7 @@ describe("#87 -- per-assessee household tax (direction locks)", () => {
       (h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) =>
         loadSeedPersona(h, a, LENS87.currentFY),
       (h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) =>
-        loadMauryasSeed(h, a, LENS87.currentFY),
+        loadVermasSeed(h, a, LENS87.currentFY),
     ]) {
       setActivePinia(createPinia());
       const h = useHouseholdStore();
@@ -1351,7 +1351,7 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
       { name: "Sharmas", load: loadSeedPersona },
       { name: "Iyers", load: loadIyersSeed },
       { name: "Mehtas", load: loadMehtasSeed },
-      { name: "Mauryas", load: loadMauryasSeed },
+      { name: "Vermas", load: loadVermasSeed },
       { name: "Empty", load: loadEmptySeed },
     ];
 
@@ -1377,7 +1377,7 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
 
         if (expectedEnded > 0) {
           // A seed WITH an ending line: the retirement base is strictly lower than the
-          // accumulation total (the class this fix targets — Sharmas' + Mauryas' home loans).
+          // accumulation total (the class this fix targets — Sharmas' + Vermas' home loans).
           expect(k.retirementAnnualExpensesToday).toBeLessThan(k.annualExpensesToday);
         } else {
           // A seed with NO ending lines (Iyers' loan has no endYear; Mehtas/Empty carry none):
@@ -1466,7 +1466,7 @@ describe("gh #218 — take-home is cash; savings is the residual (identity locks
     { name: "sharmas", load: (h, a) => loadSeedPersona(h, a, LENS_176.currentFY) },
     { name: "iyers", load: (h, a) => loadIyersSeed(h, a) },
     { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a) },
-    { name: "mauryas", load: (h, a) => loadMauryasSeed(h, a, LENS_176.currentFY) },
+    { name: "vermas", load: (h, a) => loadVermasSeed(h, a, LENS_176.currentFY) },
   ];
 
   for (const seed of SEEDS) {

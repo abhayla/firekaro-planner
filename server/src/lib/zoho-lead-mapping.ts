@@ -2,7 +2,7 @@
  * Pure mapping: a FireKaro signup ("lead") → a Zoho CRM Leads payload.
  *
  * Decision (docs/whatsapp-wati-integration.md + retention-engagement-features.md):
- * FireKaro users are synced into the EXISTING PIFS Zoho CRM (same DB as broker
+ * FireKaro users are synced into the EXISTING company Zoho CRM (same DB as broker
  * leads), distinguished by `Lead_Source = "FireKaro"`, with MINIMAL data only —
  * name + contact handle. NEVER financial PII (salary/PAN/plan) — DPDP minimisation.
  *

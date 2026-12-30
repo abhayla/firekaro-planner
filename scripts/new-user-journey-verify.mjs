@@ -145,47 +145,47 @@ const sel = async (labelRe, optionName) => {
   await page.getByRole("option", { name: optionName, exact: true }).click();
 };
 
-// ───── data (mirrors enter-persona-via-ui.mjs Maurya household) ─────
+// ───── data (mirrors enter-persona-via-ui.mjs Verma household) ─────
 const INVESTMENTS = [
-  { type: "EPF · VPF (auto)", value: 4500000, owner: "Abhay Maurya", epf: true, vpf: 5 },
-  { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Abhay Maurya", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
-  { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Abhay Maurya", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
-  { type: "PPF", label: "PPF (Abhay)", value: 2500000, monthly: 12500, owner: "Abhay Maurya", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
-  { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Abhay Maurya", bucket: "Bucket 4", det: { "Opening year": 2016 } },
-  { type: "Real Estate", label: "3BHK Wakad, Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
+  { type: "EPF · VPF (auto)", value: 4500000, owner: "Arjun Verma", epf: true, vpf: 5 },
+  { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Arjun Verma", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
+  { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Arjun Verma", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
+  { type: "PPF", label: "PPF (Abhay)", value: 2500000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
+  { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Opening year": 2016 } },
+  { type: "Real Estate", label: "3BHK Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
   { type: "Real Estate", label: "2BHK (let out)", value: 6000000, owner: "Joint", reRole: "Investment (counts toward corpus)", det: { "Purchase year": 2019 } },
   { type: "Gold", label: "Family gold + SGB", value: 1500000, owner: "Joint", bucket: "Bucket 3", det: { Grams: 250, "Price/gram": 6000 } },
   { type: "FD / Bonds", label: "Emergency fund FD", value: 1000000, owner: "Joint", bucket: "Bucket 1", det: { Principal: 1000000, "Interest %": 7, "Maturity year": 2028, Bank: "SBI" } },
-  { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 200000, owner: "Abhay Maurya", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 4000000 } },
-  { type: "ESOP", esopGrant: 2000000, esopVested: 60, label: "Cognizant RSUs", owner: "Abhay Maurya", esopExercise: 100, esopFmv: 800 },
-  { type: "International Equity", label: "US index FoF (LRS)", value: 800000, owner: "Abhay Maurya", bucket: "Bucket 3" },
-  { type: "REIT", label: "Listed REIT", value: 300000, owner: "Abhay Maurya", bucket: "Bucket 3" },
+  { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 200000, owner: "Arjun Verma", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 4000000 } },
+  { type: "ESOP", esopGrant: 2000000, esopVested: 60, label: "Employer RSUs", owner: "Arjun Verma", esopExercise: 100, esopFmv: 800 },
+  { type: "International Equity", label: "US index FoF (LRS)", value: 800000, owner: "Arjun Verma", bucket: "Bucket 3" },
+  { type: "REIT", label: "Listed REIT", value: 300000, owner: "Arjun Verma", bucket: "Bucket 3" },
 ];
 const RECURRING = [
   { label: "Society maintenance", amount: 7000, freq: "Monthly", kind: "General" },
   { label: "Property tax", amount: 25000, freq: "Annual", kind: "General" },
   { label: "Parents support (Abhay's parents)", amount: 25000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
-  { label: "Myra's school fees", amount: 15000, freq: "Monthly", kind: "General" },
+  { label: "Tara's school fees", amount: 15000, freq: "Monthly", kind: "General" },
 ];
 const GOALS = [
-  { label: "Myra's higher education", kind: "Education", today: 12000000, year: 2032, multi: 4 },
-  { label: "Myra's wedding", kind: "Marriage", today: 4000000, year: 2040 },
+  { label: "Tara's higher education", kind: "Education", today: 12000000, year: 2032, multi: 4 },
+  { label: "Tara's wedding", kind: "Marriage", today: 4000000, year: 2040 },
   { label: "Car replacement", kind: "General", today: 1500000, year: 2029 },
   { label: "Foreign vacation", kind: "General", today: 400000, year: 2027 },
 ];
 const LOANS = [
-  { name: "SBI Home Loan", type: "Home Loan", outstanding: 3500000, emi: 45000, rate: 8.5, owner: "Abhay Maurya", shared: true },
-  { name: "Car Loan", type: "Car Loan", outstanding: 600000, emi: 18000, rate: 9.5, owner: "Abhay Maurya", shared: false },
+  { name: "SBI Home Loan", type: "Home Loan", outstanding: 3500000, emi: 45000, rate: 8.5, owner: "Arjun Verma", shared: true },
+  { name: "Car Loan", type: "Car Loan", outstanding: 600000, emi: 18000, rate: 9.5, owner: "Arjun Verma", shared: false },
 ];
 const POLICIES = [
-  { type: "Health", provider: "Family floater", sum: 1500000, prem: 35000, insured: "Abhay Maurya" },
-  { type: "Life", provider: "HDFC Click2Protect (term)", sum: 30000000, prem: 25000, insured: "Abhay Maurya" },
-  { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 800000, prem: 18000, insured: "Abhay Maurya" },
+  { type: "Health", provider: "Family floater", sum: 1500000, prem: 35000, insured: "Arjun Verma" },
+  { type: "Life", provider: "HDFC Click2Protect (term)", sum: 30000000, prem: 25000, insured: "Arjun Verma" },
+  { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 800000, prem: 18000, insured: "Arjun Verma" },
 ];
 const OTHER_INCOME = [
-  { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Abhay Maurya" },
-  { typeChip: "Dividend", label: "PIFS Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Abhay Maurya", source: "PIFS" },
-  { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Abhay Maurya" },
+  { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Arjun Verma" },
+  { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Arjun Verma", source: "the company" },
+  { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Arjun Verma" },
 ];
 
 const started = new Date().toISOString();
@@ -212,11 +212,11 @@ try {
   try {
     await page.getByLabel("Setup mode").click({ force: true });
     await page.getByRole("option", { name: "Solo" }).click();
-    await page.getByLabel(/household name/i).fill("The Maurya Family");
+    await page.getByLabel(/household name/i).fill("The Verma Family");
     const ec = page.locator(".person-card").first();
-    await ec.getByLabel("Name").fill("Abhay Maurya");
+    await ec.getByLabel("Name").fill("Arjun Verma");
     await ec.locator('[aria-label="Edit details"]').click().catch(() => {});
-    await ec.getByLabel("Date of birth").fill("1981-12-28");
+    await ec.getByLabel("Date of birth").fill("1981-11-19");
     await ec.getByTestId("member-retire-age").locator("input").fill("50");
     await ec.getByTestId("member-plan-to-age").locator("input").fill("90");
     // city / employment / risk / health / marital — fill if present (optional fields)
@@ -225,8 +225,8 @@ try {
       if (val && await f.isVisible({ timeout: 200 }).catch(() => false)) await f.fill(val).catch(() => {});
     }
     const deps = [
-      { name: "Madhu Kushwaha", dob: "1981-04-15", relation: "Spouse" },
-      { name: "Myra Maurya", dob: "2014-09-01", relation: "Child", edu: "Secondary" },
+      { name: "Meera Verma", dob: "1981-04-15", relation: "Spouse" },
+      { name: "Tara Verma", dob: "2014-07-15", relation: "Child", edu: "Secondary" },
     ];
     for (let i = 0; i < deps.length; i++) {
       const d = deps[i];
@@ -567,11 +567,11 @@ try {
   try {
     await page.getByRole("button", { name: /pvt ltd|private limited/i }).first().click();
     await page.waitForTimeout(600);
-    await page.getByLabel(/business name/i).first().fill("PIFS Pvt Ltd");
+    await page.getByLabel(/business name/i).first().fill("Side Ventures Pvt Ltd");
     await page.getByLabel(/^profit/i).first().fill("500000");
     await page.getByLabel(/share %/i).first().fill("100");
     await page.getByLabel("Owner").first().click({ force: true });
-    await page.getByRole("option", { name: "Abhay Maurya", exact: true }).first().click();
+    await page.getByRole("option", { name: "Arjun Verma", exact: true }).first().click();
     await page.getByRole("button", { name: /add business/i }).first().click();
     await page.waitForTimeout(700);
     const hh = await getHouseholdAfterFlush();

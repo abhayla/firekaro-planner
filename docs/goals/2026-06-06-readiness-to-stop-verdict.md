@@ -85,7 +85,7 @@ should retire." **Rule 25 N/A** (read-only surface; no writes).
    not here (lib returns data, not copy) — return the fields, let the card phrase them.
 
 ### Stage A acceptance
-- Red-first specs across the 5 states using real seed personas (Mauryas/Iyers/Sharmas via `loadSeedPersona`/`loadIyersSeed`/`loadMauryasSeed` + `derive`/`useFireDerive` for the bridge) — at minimum: a corpus-rich-but-bridge-limited persona → `"bridge-limited"`; a still-accumulating persona → `"corpus-short"` with a finite `gapYears`; zero-data → `"unplannable"`.
+- Red-first specs across the 5 states using real seed personas (Vermas/Iyers/Sharmas via `loadSeedPersona`/`loadIyersSeed`/`loadVermasSeed` + `derive`/`useFireDerive` for the bridge) — at minimum: a corpus-rich-but-bridge-limited persona → `"bridge-limited"`; a still-accumulating persona → `"corpus-short"` with a finite `gapYears`; zero-data → `"unplannable"`.
 - **`readyAtAge` MUST equal `bridge.effectiveFireAge`** and be coherent with `fire.yearsToRegular` (the #20 frame; same lesson as #48 526e100 — never more optimistic than the headline).
 - **FinTech Domain Analyst** validates the state thresholds (especially: never report `"ready-now"` when the bridge has an early-years shortfall — the optimistic-honesty trap).
 - Stage gate: static (§4) green; Rule 24/25 N/A (pure lib).

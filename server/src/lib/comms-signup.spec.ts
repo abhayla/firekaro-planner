@@ -4,10 +4,10 @@ import { onUserCreated, maybeSendWelcome, type SignupDeps, type WelcomeDeps } fr
 
 /**
  * Signup side-effects — seeds consent, is fail-safe (never throws: signup must not break), and
- * copies nothing to the PIFS CRM without consent.
+ * copies nothing to the company CRM without consent.
  */
 
-const user = { id: "u1", email: "a@b.com", name: "Abhay Kumar" };
+const user = { id: "u1", email: "a@b.com", name: "Arjun Kumar" };
 
 describe("onUserCreated", () => {
   it("seeds default consent", async () => {

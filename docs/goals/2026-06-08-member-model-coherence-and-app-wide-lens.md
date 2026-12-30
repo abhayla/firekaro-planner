@@ -113,7 +113,7 @@ real stores / UI, not raw kernel calls.
 UI (`src/components/wizard/ProfileStep.vue`, `src/components/forms/MembersForm.vue`,
 `src/pages/profile/Index.vue`, `src/pages/income/Salary.vue`,
 `src/components/forms/InsurancePolicyForm.vue`, `src/pages/tax-planning/Index.vue`),
-seeds (`src/seeds/{iyers,mauryas,mehtas}.ts` + empty), `server/prisma/schema.prisma` + a migration.
+seeds (`src/seeds/{iyers,vermas,mehtas}.ts` + empty), `server/prisma/schema.prisma` + a migration.
 **Keep untouched:** all of Phase 2's lens-consumer screens (Stage B) until Stage A is green; the
 FIRE/adequacy math semantics (only the *earner predicate* changes, not the math).
 

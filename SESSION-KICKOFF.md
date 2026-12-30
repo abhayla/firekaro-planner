@@ -19,7 +19,7 @@ memory (`MEMORY.md` + `project_standalone_repo.md`, `project_v6_db_supabase.md`,
   git — you must `npm install` in BOTH `.` and `server/`).
 - **DB:** Supabase project `firekaro-planner` (ap-south-1, Postgres 17). The connection string is
   already in **`server/.env`** (gitignored, carried over) — **session pooler**
-  `aws-1-ap-south-1.pooler.supabase.com:5432`, user `postgres.zymbhuwuguzeueslwhyz`. The direct
+  `aws-1-ap-south-1.pooler.supabase.com:5432`, user `postgres.<project-ref>`. The direct
   `db.*.supabase.co` host is IPv6-only (P1001 over IPv4) — do NOT switch to it.
 - **`server/.env`** already contains: `DATABASE_URL` (Supabase pooler), `BETTER_AUTH_SECRET`,
   `BETTER_AUTH_URL=http://localhost:3100`, `ALLOWED_ORIGINS=http://localhost:5175`,
@@ -112,7 +112,7 @@ These MCPs are for *management* work (sizing/deploy), NOT for Phases 1–2. Do t
    - **[HUMAN — the only required interaction]** Ask Abhay to open that URL and authorize. If the
      redirect page errors, have him paste the `http://localhost:.../callback?...` URL back; call
      `mcp__plugin_supabase_supabase__complete_authentication` with it.
-   - Verify: `list_projects` shows `firekaro-planner` (ref `zymbhuwuguzeueslwhyz`).
+   - Verify: `list_projects` shows `firekaro-planner` (ref `<project-ref>`).
 2. **Hostinger MCP** (OPTIONAL — only needed when deployment starts, which is LATER):
    - Re-add: `claude mcp add hostinger-api -e HOSTINGER_API_TOKEN=<Abhay's hPanel API token> -- hostinger-api-mcp`
      (the package is already installed globally; a Claude Code restart loads its tools). Skip unless

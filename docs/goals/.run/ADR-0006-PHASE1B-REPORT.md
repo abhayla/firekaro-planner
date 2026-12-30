@@ -15,7 +15,7 @@ Playwright. Baseline for every figure below is HEAD `eb3af7e` (Phase 1 kernel + 
 > IN NOMINAL RUPEES**; a goal falling beyond the horizon inflates throughout.
 >
 > That combination is the last row of the table below — Sharmas 55.42 / Mehtas 51.00 / Iyers 57.83
-> / **Mauryas 68.92**, all under the `fireAge <= 70` guard, every persona LATER than Phase 1, and
+> / **Vermas 68.92**, all under the `fireAge <= 70` guard, every persona LATER than Phase 1, and
 > every `fireNumber` unchanged. The "positive control broken" note on that row was **not a model
 > defect but a mis-stated control**: it asserted the AGGREGATE target has zero drift at all-CPI,
 > which the goal cap correctly falsifies (a paid bill stops inflating while the deflator keeps
@@ -26,13 +26,13 @@ Playwright. Baseline for every figure below is HEAD `eb3af7e` (Phase 1 kernel + 
 
 Implemented exactly as briefed (component target: base at the basket, each planned goal at its own
 `inflationBucket` rate, the healthcare reservation at `healthcareInflation`), measured, and then
-**reverted** — because it pushes the Mauryas past the `fireAge <= 70` hard guard on every variant
+**reverted** — because it pushes the Vermas past the `fireAge <= 70` hard guard on every variant
 that also keeps the ADR positive control. The instruction is explicit: *"if a fix pushes one over,
 STOP that item and report."*
 
-### Measured FIRE age per variant (Mauryas is the binding persona; baseline 68.33, 1.7 y of margin)
+### Measured FIRE age per variant (Vermas is the binding persona; baseline 68.33, 1.7 y of margin)
 
-| Variant | Sharmas | Mehtas | Iyers | Mauryas | Positive control (all buckets = CPI, g = 0) |
+| Variant | Sharmas | Mehtas | Iyers | Vermas | Positive control (all buckets = CPI, g = 0) |
 |---|---|---|---|---|---|
 | Phase 1 (whole target at the basket) | 54.42 | 50.58 | 56.83 | **68.33** | holds |
 | Goals at bucket rate, reservation at basket | 57.42 | 50.58 | 58.50 | **71.00** FAIL | holds |
@@ -40,10 +40,10 @@ STOP that item and report."*
 | Goals capped at their due year, then held at the basket | 57.83 | 51.25 | 59.33 | **72.42** FAIL | holds |
 | Goals capped at their due year, then held NOMINAL-FLAT | 55.42 | 51.00 | 57.83 | **68.92** OK | **broken** (g = -0.32%) |
 
-`needReal` under the briefed formula: Sharmas +14.4%, Mehtas +0.8%, Iyers +14.3%, Mauryas +3.9%.
+`needReal` under the briefed formula: Sharmas +14.4%, Mehtas +0.8%, Iyers +14.3%, Vermas +3.9%.
 The brief predicted Iyers about +3%; the extra ~11 pp is the **healthcare reservation**, not the
 goals — it is 20% of the base, and moving it from 6.24% to 9% over 17-30 years nearly doubles it in
-real terms. The goals leg alone is worth only +1.7% on the Mauryas `needReal` yet still costs **two
+real terms. The goals leg alone is worth only +1.7% on the Vermas `needReal` yet still costs **two
 years** of FIRE age, because that persona sits close to the asymptote where their corpus barely
 out-earns the target.
 
@@ -88,7 +88,7 @@ the due-year cap, and decision item (7) — the reservation triple-count audit �
 | Sharmas | 55 -> **55** | Rs 11.01 Cr -> **unchanged** | Rs 29.66 Cr -> **unchanged** | Inf -> **Inf** | 25.25 -> **25.83** |
 | Mehtas | 51 -> **51** | Rs 10.28 Cr -> **unchanged** | Rs 11.55 Cr -> **unchanged** | Inf -> **Inf** | 5.83 -> **6.00** |
 | Iyers | 57 -> **57** | Rs 8.35 Cr -> **unchanged** | Rs 22.48 Cr -> **unchanged** | Rs 1,46,273 -> **unchanged** | 20.08 -> **20.58** |
-| Mauryas | 69 -> **69** | Rs 11.49 Cr -> **unchanged** | Rs 16.29 Cr -> **unchanged** | Inf -> **Inf** | 25.58 -> **25.92** |
+| Vermas | 69 -> **69** | Rs 11.49 Cr -> **unchanged** | Rs 16.29 Cr -> **unchanged** | Inf -> **Inf** | 25.58 -> **25.92** |
 
 **Every deterministic headline field is unchanged**, and that is the correct outcome once HIGH-1 is
 stopped: nothing else in this round touches the target or the solver. The only measured movement is

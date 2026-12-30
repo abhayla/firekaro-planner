@@ -57,7 +57,7 @@ Samples: `Abhay` · `2043` · `higher monthly expenses`
 ### 4. `firekaro_goal_reminder` — a financial goal's target date nears  (vars: name, goal, date, %)
 > Hi {{1}}, a reminder about your FireKaro goal "{{2}}": its target date is {{3}} and you're at {{4}} of the target. Review it at firekaro.com.
 
-Samples: `Abhay` · `Myra's Education` · `Mar 2032` · `60%`
+Samples: `Abhay` · `Tara's Education` · `Mar 2032` · `60%`
 
 ### 5. `firekaro_annual_review` — new financial year, figures stale  (vars: name)
 > Hi {{1}}, a new financial year has started. Your FireKaro plan still uses last year's income and investment figures. Update them at firekaro.com so your FIRE projection stays accurate.

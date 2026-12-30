@@ -31,7 +31,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { JOINT_DEDUCTION_OWNER, perAssesseeHouseholdTax } from "@/lib/tax-deductions";
 import {
@@ -55,7 +55,7 @@ const SEEDS: Array<[string, (h: H, a: A) => void]> = [
   ["sharmas", (h, a) => loadSeedPersona(h, a, FY)],
   ["iyers", (h, a) => loadIyersSeed(h, a)],
   ["mehtas", (h, a) => loadMehtasSeed(h, a)],
-  ["mauryas", (h, a) => loadMauryasSeed(h, a, FY)],
+  ["vermas", (h, a) => loadVermasSeed(h, a, FY)],
   ["ravi", (h, a) => loadRaviSeed(h, a, AS_OF)],
 ];
 
@@ -68,8 +68,8 @@ function seed(load: (h: H, a: A) => void, mutate?: (d: Household) => void): Hous
   mutate?.(d);
   return d;
 }
-const mauryas = (mutate?: (d: Household) => void) =>
-  seed((h, a) => loadMauryasSeed(h, a, FY), mutate);
+const vermas = (mutate?: (d: Household) => void) =>
+  seed((h, a) => loadVermasSeed(h, a, FY), mutate);
 
 const tax = (d: Household, split = 50) =>
   perAssesseeHouseholdTax(
@@ -362,7 +362,7 @@ function build(base: Household, g: Gen): Household {
 describe("#87 round 4 — properties over generated households", () => {
   let base: Household;
   beforeEach(() => {
-    base = mauryas();
+    base = vermas();
   });
 
   it("household tax under the rule ≥ every adult filing separately (AUTO, OLD, NEW)", () => {
@@ -394,14 +394,14 @@ describe("#87 round 4 — properties over generated households", () => {
   });
 });
 
-describe("#87 round 4 — the round-3 reviewer's Mauryas fixture", () => {
+describe("#87 round 4 — the round-3 reviewer's Vermas fixture", () => {
   beforeEach(() => setActivePinia(createPinia()));
   // Earner with no own 80C; homemaker with her own ₹1.5L PPF + ₹20k FD interest.
   const fixture = (ctc: number) =>
-    mauryas((x) => {
-      x.members.find((m) => m.id === "abhay")!.salary!.annualCTC = ctc;
-      x.investments = [ppf("madhu-ppf", "madhu", 12_500)];
-      x.otherIncome = [interest("madhu-fd", "madhu", 20_000)];
+    vermas((x) => {
+      x.members.find((m) => m.id === "arjun")!.salary!.annualCTC = ctc;
+      x.investments = [ppf("meera-ppf", "meera", 12_500)];
+      x.otherIncome = [interest("meera-fd", "meera", 20_000)];
       x.insurance = [];
       x.liabilities = [];
     });
@@ -410,10 +410,10 @@ describe("#87 round 4 — the round-3 reviewer's Mauryas fixture", () => {
     it(`₹${ctc / 100_000}L CTC: AUTO and forced OLD never below the no-clubbing figure`, () => {
       const d = fixture(ctc);
       const r = tax(d);
-      expect(r.perAssessee.map((x) => x.memberId)).toEqual(["abhay"]);
-      expect(who(r, "abhay")!.deductionRows["inv:madhu-ppf"]).toBeUndefined();
+      expect(r.perAssessee.map((x) => x.memberId)).toEqual(["arjun"]);
+      expect(who(r, "arjun")!.deductionRows["inv:meera-ppf"]).toBeUndefined();
       expect(r.attributedNonEarners).toEqual([
-        { memberId: "madhu", name: "Madhu Kushwaha", toMemberId: "abhay", toName: "Abhay Maurya", droppedHouseLoss: 0 },
+        { memberId: "meera", name: "Meera Verma", toMemberId: "arjun", toName: "Arjun Verma", droppedHouseLoss: 0 },
       ]);
       for (const pick of ["AUTO", "OLD"] as const) {
         expect(ruleTax(d, pick)).toBeGreaterThanOrEqual(separateFilingTaxReference(d, pick));
@@ -421,43 +421,43 @@ describe("#87 round 4 — the round-3 reviewer's Mauryas fixture", () => {
     });
   }
 
-  it("Mauryas with the two labels swapped: same tax", () => {
-    const d = mauryas();
-    const swapped = mauryas((x) => {
-      const a = x.members.find((m) => m.id === "abhay")!;
-      const m = x.members.find((mm) => mm.id === "madhu")!;
+  it("Vermas with the two labels swapped: same tax", () => {
+    const d = vermas();
+    const swapped = vermas((x) => {
+      const a = x.members.find((m) => m.id === "arjun")!;
+      const m = x.members.find((mm) => mm.id === "meera")!;
       [a.relation, m.relation] = [m.relation, a.relation];
     });
     expect(tax(swapped).totalTax).toBe(tax(d).totalTax);
   });
 
   it("a minor's ₹3L interest lands 100% on the target earner; nothing dropped", () => {
-    const b = tax(mauryas());
-    const r = tax(mauryas((x) => x.otherIncome.push(interest("myra-int", "myra", 300_000))));
-    expect(who(r, "abhay")!.grossIncome - who(b, "abhay")!.grossIncome).toBe(300_000);
+    const b = tax(vermas());
+    const r = tax(vermas((x) => x.otherIncome.push(interest("tara-int", "tara", 300_000))));
+    expect(who(r, "arjun")!.grossIncome - who(b, "arjun")!.grossIncome).toBe(300_000);
     expect(r.totalTax).toBeGreaterThan(b.totalTax);
   });
 
   it("nobody earns → every adult with income files on their own share", () => {
     const r = tax(
-      mauryas((x) => {
-        x.members.find((m) => m.id === "abhay")!.salary!.annualCTC = 0;
+      vermas((x) => {
+        x.members.find((m) => m.id === "arjun")!.salary!.annualCTC = 0;
         x.businesses = [];
       }),
     );
     expect(r.attributedNonEarners).toEqual([]);
-    expect(who(r, "madhu")!.grossIncome).toBeGreaterThan(0);
+    expect(who(r, "meera")!.grossIncome).toBeGreaterThan(0);
   });
 
   it("the highest-gross earner carries the non-earner, whatever the member order", () => {
-    const d = mauryas((x) => {
-      x.members.find((m) => m.id === "madhu")!.salary = { annualCTC: 600_000, hikePercent: 5 } as never;
-      x.members.push({ ...x.members.find((m) => m.id === "madhu")!, id: "nana", name: "Nana", salary: undefined } as never);
+    const d = vermas((x) => {
+      x.members.find((m) => m.id === "meera")!.salary = { annualCTC: 600_000, hikePercent: 5 } as never;
+      x.members.push({ ...x.members.find((m) => m.id === "meera")!, id: "nana", name: "Nana", salary: undefined } as never);
       x.otherIncome.push(interest("nana-int", "nana", 400_000));
     });
     const r = tax(d);
-    expect(r.perAssessee.map((p) => p.memberId).sort()).toEqual(["abhay", "madhu"]);
-    expect(who(r, "abhay")!.incomeRows["inc:nana-int"]).toBe(400_000);
+    expect(r.perAssessee.map((p) => p.memberId).sort()).toEqual(["arjun", "meera"]);
+    expect(who(r, "arjun")!.incomeRows["inc:nana-int"]).toBe(400_000);
   });
 });
 
@@ -506,8 +506,8 @@ describe("#87 round 4 — conservation PER ROW against the returns, real seeds a
   }
 
   it("a dual-earner household with a Joint 80C row: claimed exactly once across the two returns", () => {
-    const d = mauryas((x) => {
-      x.members.find((m) => m.id === "madhu")!.salary = { annualCTC: 900_000, hikePercent: 5 } as never;
+    const d = vermas((x) => {
+      x.members.find((m) => m.id === "meera")!.salary = { annualCTC: 900_000, hikePercent: 5 } as never;
       x.investments.push(ppf("joint-ppf", JOINT_DEDUCTION_OWNER, 10_000));
     });
     const r = tax(d, 70);
@@ -518,11 +518,11 @@ describe("#87 round 4 — conservation PER ROW against the returns, real seeds a
 });
 
 describe("#87 round 5 — house-property losses get no set-off a separate return would not get", () => {
-  // ₹15L earner (Abhay) + non-earner (Madhu); flat let at ₹1.2L with ₹4L §24(b) interest:
+  // ₹15L earner (Abhay) + non-earner (Meera); flat let at ₹1.2L with ₹4L §24(b) interest:
   // net HP = 1.2L × 0.7 − 4L = −₹3.16L.
   const withFlat = (ownerId: string) =>
-    mauryas((x) => {
-      x.members.find((m) => m.id === "abhay")!.salary!.annualCTC = 1_500_000;
+    vermas((x) => {
+      x.members.find((m) => m.id === "arjun")!.salary!.annualCTC = 1_500_000;
       x.otherIncome = ownerId ? [rental("flat", ownerId, 120_000, 400_000)] : [];
       x.investments = []; // round 6: the independent reference models 80C/80CCD only
       x.insurance = [];
@@ -531,37 +531,37 @@ describe("#87 round 5 — house-property losses get no set-off a separate return
 
   it("a non-earner's sole let-out loss is claimed by nobody: tax equals the no-flat household", () => {
     for (const pick of ["AUTO", "OLD", "NEW"] as const) {
-      expect(ruleTax(withFlat("madhu"), pick)).toBe(ruleTax(withFlat(""), pick));
+      expect(ruleTax(withFlat("meera"), pick)).toBe(ruleTax(withFlat(""), pick));
     }
-    const r = tax(withFlat("madhu"));
-    expect(r.attributedNonEarners.find((a) => a.memberId === "madhu")!.droppedHouseLoss).toBe(316_000);
+    const r = tax(withFlat("meera"));
+    expect(r.attributedNonEarners.find((a) => a.memberId === "meera")!.droppedHouseLoss).toBe(316_000);
   });
 
   it("a Joint flat: the earner keeps their half of the loss (OLD set-off); the non-earner's half is dropped", () => {
     const d = withFlat(JOINT_DEDUCTION_OWNER);
     const r = tax(d);
-    expect(who(r, "abhay")!.incomeRows["inc:flat"]).toBeCloseTo(-158_000, 6);
-    expect(r.attributedNonEarners.find((a) => a.memberId === "madhu")!.droppedHouseLoss).toBe(158_000);
+    expect(who(r, "arjun")!.incomeRows["inc:flat"]).toBeCloseTo(-158_000, 6);
+    expect(r.attributedNonEarners.find((a) => a.memberId === "meera")!.droppedHouseLoss).toBe(158_000);
     for (const pick of ["AUTO", "OLD", "NEW"] as const) {
       expect(ruleTax(d, pick)).toBe(separateFilingTaxReference(d, pick));
     }
   });
 
   it("a non-earner's PROFITABLE flat still moves to the earner", () => {
-    const d = mauryas((x) => {
-      x.otherIncome = [rental("flat", "madhu", 600_000, 100_000)];
+    const d = vermas((x) => {
+      x.otherIncome = [rental("flat", "meera", 600_000, 100_000)];
     });
     const r = tax(d);
-    expect(who(r, "abhay")!.incomeRows["inc:flat"]).toBeCloseTo(320_000, 6);
-    expect(r.attributedNonEarners.find((a) => a.memberId === "madhu")!.droppedHouseLoss).toBe(0);
+    expect(who(r, "arjun")!.incomeRows["inc:flat"]).toBeCloseTo(320_000, 6);
+    expect(r.attributedNonEarners.find((a) => a.memberId === "meera")!.droppedHouseLoss).toBe(0);
   });
 
   it("NEW regime: an assessee's own let-out loss is not set off; tax on salary as if HP were 0 (#236)", () => {
-    const withLoss = who(tax(withFlat("abhay")), "abhay")!;
-    const noFlat = who(tax(withFlat("")), "abhay")!;
+    const withLoss = who(tax(withFlat("arjun")), "arjun")!;
+    const noFlat = who(tax(withFlat("")), "arjun")!;
     expect(withLoss.newGrossIncome).toBe(noFlat.newGrossIncome);
     expect(withLoss.newTax).toBe(noFlat.newTax);
-    expect(ruleTax(withFlat("abhay"), "NEW")).toBe(ruleTax(withFlat(""), "NEW"));
+    expect(ruleTax(withFlat("arjun"), "NEW")).toBe(ruleTax(withFlat(""), "NEW"));
     // OLD keeps §71: −₹3.16L capped at −₹2L.
     expect(withLoss.oldGrossIncome).toBe(noFlat.oldGrossIncome - 200_000);
     expect(withLoss.oldTax).toBeLessThan(noFlat.oldTax);
@@ -569,10 +569,10 @@ describe("#87 round 5 — house-property losses get no set-off a separate return
 });
 
 describe("#87 round 6 — house property is composed per person, never netted across people", () => {
-  // ₹15L earner (Abhay) + non-earner (Madhu) + minor (Myra); no deductions.
+  // ₹15L earner (Abhay) + non-earner (Meera) + minor (Tara); no deductions.
   const hh = (rentals: Household["otherIncome"]) =>
-    mauryas((x) => {
-      x.members.find((m) => m.id === "abhay")!.salary!.annualCTC = 1_500_000;
+    vermas((x) => {
+      x.members.find((m) => m.id === "arjun")!.salary!.annualCTC = 1_500_000;
       x.otherIncome = rentals;
       x.investments = [];
       x.insurance = [];
@@ -580,12 +580,12 @@ describe("#87 round 6 — house property is composed per person, never netted ac
     });
 
   it("case A: a non-earner's ₹14L rental profit does not absorb the earner's own ₹20L loss", () => {
-    const d = hh([rental("own", "abhay", 0, 2_000_000), rental("moved", "madhu", 2_000_000, 0)]);
-    const abhay = who(tax(d), "abhay")!;
-    const base = who(tax(hh([])), "abhay")!;
+    const d = hh([rental("own", "arjun", 0, 2_000_000), rental("moved", "meera", 2_000_000, 0)]);
+    const arjun = who(tax(d), "arjun")!;
+    const base = who(tax(hh([])), "arjun")!;
     // OLD: own −₹20L capped at −₹2L, then +₹14L moved in. NEW: own floored at 0, then +₹14L.
-    expect(abhay.oldGrossIncome).toBe(base.oldGrossIncome - 200_000 + 1_400_000);
-    expect(abhay.newGrossIncome).toBe(base.newGrossIncome + 1_400_000);
+    expect(arjun.oldGrossIncome).toBe(base.oldGrossIncome - 200_000 + 1_400_000);
+    expect(arjun.newGrossIncome).toBe(base.newGrossIncome + 1_400_000);
     for (const pick of ["AUTO", "OLD", "NEW"] as const) {
       expect(ruleTax(d, pick)).toBeGreaterThanOrEqual(separateFilingTaxReference(d, pick));
     }
@@ -593,36 +593,36 @@ describe("#87 round 6 — house property is composed per person, never netted ac
 
   it("case B: a minor's let-out loss is claimed by nobody (OLD and NEW) and is reported", () => {
     const noFlat = hh([]);
-    const d = hh([rental("myra-flat", "myra", 120_000, 400_000)]);
+    const d = hh([rental("tara-flat", "tara", 120_000, 400_000)]);
     for (const pick of ["AUTO", "OLD", "NEW"] as const) {
       expect(ruleTax(d, pick)).toBe(ruleTax(noFlat, pick));
       expect(ruleTax(d, pick)).toBeGreaterThanOrEqual(separateFilingTaxReference(d, pick));
     }
-    const myra = tax(d).attributedNonEarners.find((a) => a.memberId === "myra")!;
-    expect(myra.droppedHouseLoss).toBe(316_000);
+    const tara = tax(d).attributedNonEarners.find((a) => a.memberId === "tara")!;
+    expect(tara.droppedHouseLoss).toBe(316_000);
   });
 
   it("case B (NEW): a minor's loss is not netted against the earner's own rental profit", () => {
-    const own = rental("own", "abhay", 1_428_572, 0);
-    const d = hh([own, rental("myra-flat", "myra", 120_000, 584_000)]);
+    const own = rental("own", "arjun", 1_428_572, 0);
+    const d = hh([own, rental("tara-flat", "tara", 120_000, 584_000)]);
     for (const pick of ["AUTO", "OLD", "NEW"] as const) {
       expect(ruleTax(d, pick)).toBe(ruleTax(hh([own]), pick));
     }
   });
 
   it("a minor's PROFITABLE flat is clubbed on the target earner on top of the earner's own loss", () => {
-    const d = hh([rental("own", "abhay", 0, 500_000), rental("myra-flat", "myra", 1_000_000, 0)]);
-    const abhay = who(tax(d), "abhay")!;
-    const base = who(tax(hh([])), "abhay")!;
-    expect(abhay.oldGrossIncome).toBe(base.oldGrossIncome - 200_000 + 700_000);
-    expect(abhay.newGrossIncome).toBe(base.newGrossIncome + 700_000);
+    const d = hh([rental("own", "arjun", 0, 500_000), rental("tara-flat", "tara", 1_000_000, 0)]);
+    const arjun = who(tax(d), "arjun")!;
+    const base = who(tax(hh([])), "arjun")!;
+    expect(arjun.oldGrossIncome).toBe(base.oldGrossIncome - 200_000 + 700_000);
+    expect(arjun.newGrossIncome).toBe(base.newGrossIncome + 700_000);
   });
 });
 
 describe("#239 — deduction caps (one focused case per class)", () => {
   let base: Household;
   beforeEach(() => {
-    base = mauryas();
+    base = vermas();
   });
   const adult = (id: string, ctc: number) =>
     ({ id, name: id, role: "ADULT", relation: "", dateOfBirth: "1985-04-01", planToAge: 90, ...(ctc ? { salary: { annualCTC: ctc, hikePercent: 5 } } : {}) }) as never;

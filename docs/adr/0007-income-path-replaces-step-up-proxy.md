@@ -221,10 +221,10 @@ default lens, conservative band:
 | sharmas | 54.17 | 55.50 | 57.00 | +2.83y |
 | mehtas | 50.92 | 51.33 | 51.92 | +1.00y |
 | iyers | 56.33 | 57.58 | 59.08 | +2.75y |
-| mauryas | 68.08 | 70.83 | **75.08** | +7.00y |
+| vermas | 68.08 | 70.83 | **75.08** | +7.00y |
 | ravi | 57.17 | 60.17 | 64.17 | +7.00y |
 
-At 1% the Mauryas breach the **#22 age-70 plausibility ceiling** (75.08), and the **unsourced** creep
+At 1% the Vermas breach the **#22 age-70 plausibility ceiling** (75.08), and the **unsourced** creep
 term moves every seed further than the **sourced** 2% real income-growth default does. That inverts
 the evidence hierarchy this ADR exists to protect: a disclosed guess must not be the single largest
 lever in a Tier-0 honesty headline.

@@ -3,7 +3,7 @@
 // as a user would, then verifies persistence via the storage adapter + renders on each section
 // overview. This is the "entered from UI" proof a code fixture cannot give. See
 // .claude/rules/ui-verification.md "Data ENTRY". §A2.6: persona-driven + SEQUENTIAL GATED.
-// Run: PERSONA=mauryas|sharmas|iyers|mehtas ENTRY_BASE=http://localhost:5178 \
+// Run: PERSONA=vermas|sharmas|iyers|mehtas ENTRY_BASE=http://localhost:5178 \
 //        node scripts/enter-persona-via-ui.mjs [--headless]
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 // occupied by another worktree's server, and a demo-mode run may use a side port (§A2.6).
 const BASE = process.env.ENTRY_BASE || "http://localhost:5175";
 const headless = process.argv.includes("--headless");
-const PKEY = process.env.PERSONA || "mauryas";
+const PKEY = process.env.PERSONA || "vermas";
 const ts = new Date().toISOString().replace(/[:.]/g, "-");
 const OUT = `verification-screenshots/${PKEY}-ENTRY-${ts}`;
 mkdirSync(OUT, { recursive: true });
@@ -25,68 +25,68 @@ mkdirSync(OUT, { recursive: true });
 // For tradables the value DERIVES from qty×price, so qty×price is set == the intended value.
 
 const PERSONAS = {
-  // ── Persona #1: MAURYAS — single-income, full-spread (every investment type). Solo setup. ──
-  mauryas: {
-    householdName: "The Maurya Family",
+  // ── Persona #1: VERMAS — single-income, full-spread (every investment type). Solo setup. ──
+  vermas: {
+    householdName: "The Verma Family",
     setupMode: "Solo",
     earners: [
-      { name: "Abhay Maurya", dob: "1981-12-28", retire: 50, planTo: 90, ctc: 4200000, hike: 5, vpf: 0, basic: 1680000, nps: 120000, sector: "private" },
+      { name: "Arjun Verma", dob: "1981-11-19", retire: 50, planTo: 90, ctc: 4200000, hike: 5, vpf: 0, basic: 1680000, nps: 120000, sector: "private" },
     ],
     dependents: [
-      { name: "Madhu Kushwaha", dob: "1981-04-15", relation: "Spouse" },
-      { name: "Myra Maurya", dob: "2014-09-01", relation: "Child", edu: "Secondary" },
+      { name: "Meera Verma", dob: "1981-04-15", relation: "Spouse" },
+      { name: "Tara Verma", dob: "2014-07-15", relation: "Child", edu: "Secondary" },
     ],
     INVESTMENTS: [
-      { type: "EPF · VPF (auto)", value: 4500000, owner: "Abhay Maurya", epf: true, vpf: 5 },
-      { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Abhay Maurya", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
-      { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Abhay Maurya", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
-      { type: "Mutual Funds", label: "Madhu's mutual funds", value: 3500000, monthly: 0, owner: "Madhu Kushwaha", bucket: "Bucket 3", det: { Units: 35000, "NAV / unit": 100 } },
-      { type: "PPF", label: "PPF (Abhay)", value: 2500000, monthly: 12500, owner: "Abhay Maurya", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
-      { type: "PPF", label: "PPF (Madhu → Abhay)", value: 1800000, monthly: 12500, owner: "Abhay Maurya", bucket: "Bucket 4", det: { "Account opening year": 2012 } },
-      { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Abhay Maurya", bucket: "Bucket 4", det: { "Opening year": 2016 } },
-      { type: "Real Estate", label: "3BHK Wakad, Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
+      { type: "EPF · VPF (auto)", value: 4500000, owner: "Arjun Verma", epf: true, vpf: 5 },
+      { type: "Stocks", label: "Direct equity portfolio", value: 2500000, monthly: 20000, owner: "Arjun Verma", holdings: 25, bucket: "Bucket 3", det: { Quantity: 250, "Avg price / share": 10000 } },
+      { type: "Mutual Funds", label: "Mutual fund SIPs (multi-cap)", value: 6000000, monthly: 25000, owner: "Arjun Verma", bucket: "Bucket 3", det: { Units: 60000, "NAV / unit": 100 } },
+      { type: "Mutual Funds", label: "Meera's mutual funds", value: 3500000, monthly: 0, owner: "Meera Verma", bucket: "Bucket 3", det: { Units: 35000, "NAV / unit": 100 } },
+      { type: "PPF", label: "PPF (Abhay)", value: 2500000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2010 } },
+      { type: "PPF", label: "PPF (Meera → Abhay)", value: 1800000, monthly: 12500, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Account opening year": 2012 } },
+      { type: "NPS", label: "NPS Tier-I", value: 1200000, monthly: 10000, owner: "Arjun Verma", bucket: "Bucket 4", det: { "Opening year": 2016 } },
+      { type: "Real Estate", label: "3BHK Pune", value: 13000000, owner: "Joint", reRole: "Primary residence (excluded from FIRE corpus)", det: { "Purchase year": 2015 } },
       { type: "Real Estate", label: "2BHK (let out)", value: 6000000, owner: "Joint", reRole: "Investment (counts toward corpus)", det: { "Purchase year": 2019 } },
       { type: "Gold", label: "Family gold + SGB", value: 1500000, owner: "Joint", bucket: "Bucket 3", det: { Grams: 250, "Price/gram": 6000 } },
       { type: "FD / Bonds", label: "Emergency fund FD", value: 1000000, owner: "Joint", bucket: "Bucket 1", det: { Principal: 1000000, "Interest %": 7, "Maturity year": 2028, Bank: "SBI" } },
-      { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 200000, owner: "Abhay Maurya", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 4000000 } },
-      { type: "ESOP", esopGrant: 2000000, esopVested: 60, label: "Cognizant RSUs", owner: "Abhay Maurya", esopExercise: 100, esopFmv: 800 },
-      { type: "International Equity", label: "US index FoF (LRS)", value: 800000, owner: "Abhay Maurya", bucket: "Bucket 3" },
-      { type: "REIT", label: "Listed REIT", value: 300000, owner: "Abhay Maurya", bucket: "Bucket 3" },
+      { type: "Crypto / Other", label: "Crypto (BTC/ETH)", value: 200000, owner: "Arjun Verma", bucket: "Bucket 4", det: { Coin: "BTC", Quantity: 0.05, "Price / coin": 4000000 } },
+      { type: "ESOP", esopGrant: 2000000, esopVested: 60, label: "Employer RSUs", owner: "Arjun Verma", esopExercise: 100, esopFmv: 800 },
+      { type: "International Equity", label: "US index FoF (LRS)", value: 800000, owner: "Arjun Verma", bucket: "Bucket 3" },
+      { type: "REIT", label: "Listed REIT", value: 300000, owner: "Arjun Verma", bucket: "Bucket 3" },
     ],
     avgMonthly: 85000,
     RECURRING: [
       { label: "Society maintenance", amount: 7000, freq: "Monthly", kind: "General" },
       { label: "Property tax", amount: 25000, freq: "Annual", kind: "General" },
       { label: "Parents support (Abhay's parents)", amount: 25000, freq: "Monthly", kind: "Parents (sandwich-gen)" },
-      { label: "Myra's school fees", amount: 15000, freq: "Monthly", kind: "General" },
+      { label: "Tara's school fees", amount: 15000, freq: "Monthly", kind: "General" },
     ],
     GOALS: [
-      { label: "Myra's higher education", kind: "Education", today: 12000000, year: 2032, multi: 4 },
-      { label: "Myra's wedding", kind: "Marriage", today: 4000000, year: 2040 },
+      { label: "Tara's higher education", kind: "Education", today: 12000000, year: 2032, multi: 4 },
+      { label: "Tara's wedding", kind: "Marriage", today: 4000000, year: 2040 },
       { label: "Car replacement", kind: "General", today: 1500000, year: 2029 },
       { label: "Foreign vacation", kind: "General", today: 400000, year: 2027 },
     ],
     LOANS: [
-      { name: "SBI Home Loan", type: "Home Loan", outstanding: 3500000, emi: 45000, rate: 8.5, owner: "Abhay Maurya", shared: true },
-      { name: "Car Loan", type: "Car Loan", outstanding: 600000, emi: 18000, rate: 9.5, owner: "Abhay Maurya", shared: false },
+      { name: "SBI Home Loan", type: "Home Loan", outstanding: 3500000, emi: 45000, rate: 8.5, owner: "Arjun Verma", shared: true },
+      { name: "Car Loan", type: "Car Loan", outstanding: 600000, emi: 18000, rate: 9.5, owner: "Arjun Verma", shared: false },
     ],
     POLICIES: [
-      { type: "Health", provider: "Family floater", sum: 1500000, prem: 35000, insured: "Abhay Maurya" },
-      { type: "Life", provider: "HDFC Click2Protect (term)", sum: 30000000, prem: 25000, insured: "Abhay Maurya" },
-      { type: "Life", provider: "LIC term", sum: 5000000, prem: 8000, insured: "Madhu Kushwaha" },
-      { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 800000, prem: 18000, insured: "Abhay Maurya" },
+      { type: "Health", provider: "Family floater", sum: 1500000, prem: 35000, insured: "Arjun Verma" },
+      { type: "Life", provider: "HDFC Click2Protect (term)", sum: 30000000, prem: 25000, insured: "Arjun Verma" },
+      { type: "Life", provider: "LIC term", sum: 5000000, prem: 8000, insured: "Meera Verma" },
+      { type: "Vehicle", provider: "HDFC Ergo Comprehensive", sum: 800000, prem: 18000, insured: "Arjun Verma" },
     ],
-    business: { name: "PIFS Pvt Ltd", kindRe: /pvt ltd|private limited/i, profit: 500000, share: 100, owner: "Abhay Maurya" },
+    business: { name: "Side Ventures Pvt Ltd", kindRe: /pvt ltd|private limited/i, profit: 500000, share: 100, owner: "Arjun Verma" },
     OTHER_INCOME: [
-      { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Abhay Maurya" },
-      { typeChip: "Dividend", label: "PIFS Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Abhay Maurya", source: "PIFS" },
-      { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Abhay Maurya" },
+      { typeChip: "Rental", label: "Let-out flat rental", amount: 18000, freq: "Monthly", owner: "Arjun Verma" },
+      { typeChip: "Dividend", label: "Side Ventures Pvt Ltd dividend", amount: 50000, freq: "Annual", owner: "Arjun Verma", source: "the company" },
+      { typeChip: "Interest", label: "Savings + FD interest", amount: 40000, freq: "Annual", owner: "Arjun Verma" },
     ],
     expected: { members: 3, salaryCTC: 4200000, investments: 15, avgMonthly: 85000, recurring: 4, planned: 4, liabilities: 2, insurance: 4, businesses: 1, otherIncome: 3 },
     overview: { investments: [[], ["No investments yet"]], expenses: [[], ["No recurring commitments"]], liabilities: [["2 loans"], []], insurance: [["2 policies"], []], income: [["42.00"], []] },
-    corpus: [30000000, 37000000], // ex-home (seed 3.6Cr − Madhu's unrepresentable ₹30L EPF)
+    corpus: [30000000, 37000000], // ex-home (seed 3.6Cr − Meera's unrepresentable ₹30L EPF)
     fireAge: [45, 72],
-    crud: true, // Mauryas runs the full CRUD edit/delete + validation lock (#31 H1)
+    crud: true, // Vermas runs the full CRUD edit/delete + validation lock (#31 H1)
   },
 
   // ── Persona #2: SHARMAS — the LOCKED target persona (urban salaried dual-income family). ──
@@ -597,8 +597,8 @@ try {
     const corpus = inv.filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence")).reduce((s, i) => s + (i.value || 0), 0);
     corpusOk = corpus >= P.corpus[0] && corpus <= P.corpus[1];
     log(`   corpus fidelity (ex-home) ₹${(corpus / 1e7).toFixed(2)}Cr → ${corpusOk ? `✅ in [${P.corpus[0] / 1e7},${P.corpus[1] / 1e7}]Cr` : "❌ out of band"}`);
-    // Mauryas-only: per-optional-field VALUE substance (its full-spread dataset has the rich fields)
-    if (PKEY === "mauryas") {
+    // Vermas-only: per-optional-field VALUE substance (its full-spread dataset has the rich fields)
+    if (PKEY === "vermas") {
       const fnd = (s) => inv.find((i) => (i.label || "").includes(s)) || {};
       const checks = [
         ["crypto coin=BTC", fnd("Crypto").coin === "BTC"],
@@ -607,8 +607,8 @@ try {
         ["FD maturityYear=2028", Number(fnd("Emergency fund").maturityYear) === 2028],
         ["PPF(Abhay) openingYear=2010", Number(fnd("PPF (Abhay)").openingYear) === 2010],
         ["NPS openingYear=2016", Number(fnd("NPS").openingYear) === 2016],
-        ["ESOP grantorCountry=US", fnd("Cognizant").grantorCountry === "US"],
-        ["ESOP fmvAtVest=800", Number(fnd("Cognizant").fmvAtVest) === 800],
+        ["ESOP grantorCountry=US", fnd("Employer").grantorCountry === "US"],
+        ["ESOP fmvAtVest=800", Number(fnd("Employer").fmvAtVest) === 800],
         ["RE(3BHK) purchaseYear=2015", Number(fnd("Wakad").purchaseYear) === 2015],
         ["RE(3BHK) role=PrimaryResidence", fnd("Wakad").realEstateRole === "PrimaryResidence"],
         ["stocks holdingsCount=25", Number(fnd("Direct equity").holdingsCount) === 25],
@@ -629,7 +629,7 @@ try {
   fireOk = fireAge !== null && fireAge >= P.fireAge[0] && fireAge <= P.fireAge[1];
   log(`   FIRE headline age=${fireAge} → ${fireOk ? "✅ plausible" : "❌ implausible/absurd"}`);
 
-  // ───────── CRUD: EDIT + DELETE (Mauryas-only — #31 H1 lock; §A3 covers others) ─────────
+  // ───────── CRUD: EDIT + DELETE (Vermas-only — #31 H1 lock; §A3 covers others) ─────────
   if (P.crud) {
     async function editRow(name, path, rowTitle, editLabelRe, newVal, check) {
       try {
@@ -710,9 +710,9 @@ log("--- per-section OVERVIEW render checks ---");
 for (const [k, v] of Object.entries(overview)) log(`${v ? "✅" : "❌"} overview[${k}] data renders on screen`);
 const ovOk = Object.values(overview).every(Boolean);
 if (!ovOk) allOk = false;
-log("--- SUBSTANCE checks (corpus + FIRE plausibility" + (PKEY === "mauryas" ? " + per-field values" : "") + ") ---");
-log(`${PKEY === "mauryas" ? (fieldOk ? "✅" : "❌") + " per-optional-field VALUES   " : ""}${corpusOk ? "✅" : "❌"} corpus fidelity   ${fireOk ? "✅" : "❌"} FIRE headline plausible`);
-if ((PKEY === "mauryas" && !fieldOk) || !corpusOk || !fireOk) allOk = false;
+log("--- SUBSTANCE checks (corpus + FIRE plausibility" + (PKEY === "vermas" ? " + per-field values" : "") + ") ---");
+log(`${PKEY === "vermas" ? (fieldOk ? "✅" : "❌") + " per-optional-field VALUES   " : ""}${corpusOk ? "✅" : "❌"} corpus fidelity   ${fireOk ? "✅" : "❌"} FIRE headline plausible`);
+if ((PKEY === "vermas" && !fieldOk) || !corpusOk || !fireOk) allOk = false;
 if (P.crud) {
   log("--- CRUD edit+delete checks (#31 H1) ---");
   for (const [k, v] of Object.entries(crud)) log(`${v ? "✅" : "❌"} crud[${k}]`);

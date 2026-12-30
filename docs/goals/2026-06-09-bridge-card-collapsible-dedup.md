@@ -119,13 +119,13 @@ unchanged — same `useFireDerive().bridgeCoverage`). Red-first applies to the r
 | **Readiness host (canonical full home)** | `src/pages/fire-goals/Readiness.vue:44` — `<BridgeBreakdownCard />` | Mounted below `<ReadinessVerdictCard/>`. **→ stays default (`full`), UNCHANGED** (default variant = full). |
 | **Readiness route (for the Dashboard link)** | `src/router/index.ts:84` — path `/fire-goals/readiness`, name `fire-readiness` | The compact card's "see what we assumed →" link target. Use the route **name** `fire-readiness`. |
 | **Conditional-section standard** | `.claude/rules/vuetify-conventions.md` · `form-validation-patterns.md` | Collapsible sections use **`v-expand-transition`**, NOT `v-show`. The collapse animation standard. |
-| **Verification persona** | `src/seeds/mauryas.ts` (full-spread portfolio, has locked NPS/PPF → bridge renders assumptions) | Demo-mode fixture so the bridge card actually SHOWS (locked money present). Load via the seed switcher / `loadMauryasSeed`. A fully-liquid persona would self-hide the card and prove nothing. |
+| **Verification persona** | `src/seeds/vermas.ts` (full-spread portfolio, has locked NPS/PPF → bridge renders assumptions) | Demo-mode fixture so the bridge card actually SHOWS (locked money present). Load via the seed switcher / `loadVermasSeed`. A fully-liquid persona would self-hide the card and prove nothing. |
 
 **Gotchas:**
 - The app is **light-theme only** (`src/plugins/vuetify.ts:5`, dark mode removed). No dark-mode work.
 - **One component, parameterized — do NOT create a second component** (#76 acceptance #3: still one `BridgeBreakdownCard`, compact vs full by prop). Keeps DRY + no FIRE-math duplication.
 - The bridge **data** is identical on both screens (same `bc` from `useFireDerive`) — this refactor changes only what each *renders*, never the numbers. So no value is newly computed (Rule 31 is a shape-preserving check, not a new headline).
-- The card **self-hides** (`show`) for a fully-liquid household — both variants must keep that. Verify with a persona that HAS locked money (Mauryas), else the card won't appear at all.
+- The card **self-hides** (`show`) for a fully-liquid household — both variants must keep that. Verify with a persona that HAS locked money (Vermas), else the card won't appear at all.
 - Persistence mode: **demo / localStorage (default)**. No write path, no API, no math → Rule 25 + API test + `fintech-domain-analyst` SKIP.
 
 ---
@@ -172,7 +172,7 @@ unchanged — same `useFireDerive().bridgeCoverage`). Red-first applies to the r
 ### Regression lock (red-first) — `src/regression/bridge-card-variants.spec.ts`
 Mount `BridgeBreakdownCard` with a seeded household that HAS locked money so the card renders (follow
 the mount + Pinia-seed precedent in `src/lib/kernel-invariants.property.spec.ts` /
-`src/composables/useFamily.spec.ts`: `setActivePinia(createPinia())` → `loadMauryasSeed()` → mount).
+`src/composables/useFamily.spec.ts`: `setActivePinia(createPinia())` → `loadVermasSeed()` → mount).
 Assert:
 1. **`variant="compact"`** → the card does NOT render `[data-testid="bridge-assumption-row"]` and does
    NOT render `[data-testid="bridge-unlock-row"]`, but DOES render the "see what we assumed" readiness
@@ -210,11 +210,11 @@ assertion (read the `.vue` as text, assert the `variant` prop + `v-expand-transi
 > (no write path; no NEW user-facing value — layout refactor of existing data; no server/API; no
 > math — record the skip reason in the commit). Test PLACEMENT follows
 > `.claude/rules/testing-strategy.md`. UI-only, demo-mode — every check runs against the local dev
-> server at `http://localhost:5175`, with the **Mauryas** persona loaded (so the bridge card renders).
+> server at `http://localhost:5175`, with the **Vermas** persona loaded (so the bridge card renders).
 
 ### Rule 24 — UI render verification (per screen, MANDATORY)
 Self-heal: if the dev server isn't up, start `npm run dev` once in the background (capture the PID),
-wait for `:5175`, load the **Mauryas** seed, then drive Playwright MCP. For each screen: `browser_navigate`
+wait for `:5175`, load the **Vermas** seed, then drive Playwright MCP. For each screen: `browser_navigate`
 → `browser_take_screenshot` → `browser_snapshot` (ARIA) → `browser_console_messages`.
 - **`/fire-goals/dashboard`** — the bridge card shows the **compact** layout: header chip, verdict
   alert (with the FIRE age), spendable/locked bar, bridge-income line, and the "See what we assumed →
@@ -317,7 +317,7 @@ can judge the toggle without a re-capture round-trip.
 - [ ] root `npm run type-check` 0 errors · `npm run test:unit` no regression (incl. the new spec) · `npm run build` succeeds.
 
 **Rule 24 (per screen — render):**
-- [ ] `/fire-goals/dashboard` (Mauryas) shows the COMPACT bridge (no wall, no timeline) + the link; `/fire-goals/readiness` shows the FULL bridge with "What we assumed" collapsed + count. Screenshot + ARIA + console captured; PNGs read + confirmed; zero NEW console errors.
+- [ ] `/fire-goals/dashboard` (Vermas) shows the COMPACT bridge (no wall, no timeline) + the link; `/fire-goals/readiness` shows the FULL bridge with "What we assumed" collapsed + count. Screenshot + ARIA + console captured; PNGs read + confirmed; zero NEW console errors.
 
 **Rule 32 (interactive functionality):**
 - [ ] Readiness: header click expands/collapses the assumptions (transition plays, chevron + `aria-expanded` flip, keyboard-operable); a "Fix" button deep-links. Dashboard: the "see what we assumed →" link navigates to `/fire-goals/readiness`. No NEW console error.
@@ -396,7 +396,7 @@ IA lesson → propose to the design-system rule). Auto-append only the one-line 
 - `.claude/rules/testing-strategy.md` — test PLACEMENT SSOT (which test type runs where)
 - `.claude/rules/independent-test-verification.md` — rule 33 blind re-verification
 - `.claude/rules/operating-model.md` — rule 29 independent-reviewer edge
-- `.claude/rules/ui-verification.md` — headed verification (`/verify-ui`), demo-mode + Mauryas-persona gotchas
+- `.claude/rules/ui-verification.md` — headed verification (`/verify-ui`), demo-mode + Vermas-persona gotchas
 - `.claude/rules/bug-filing-and-sibling-audit.md` — #74's "standard collapsible-disclosure pattern" sibling-audit note
 - `CLAUDE.md` — `derive.ts`/`useFireDerive` spine + the #15 accessible-money bridge layer (`bridge.ts`)
 - GitHub issues #74 + #76 — the source requests + analysis

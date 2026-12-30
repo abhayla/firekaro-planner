@@ -3,7 +3,7 @@ import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore, emptyHousehold } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
-import { loadMauryasSeed } from "@/seeds/mauryas";
+import { loadVermasSeed } from "@/seeds/vermas";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -133,7 +133,7 @@ describe("income if you stop today (F4)", () => {
   });
 
   it("stays finite and under the safe rate for the sample households", () => {
-    for (const load of [loadSeedPersona, loadMauryasSeed, loadMehtasSeed, loadIyersSeed]) {
+    for (const load of [loadSeedPersona, loadVermasSeed, loadMehtasSeed, loadIyersSeed]) {
       setActivePinia(createPinia());
       const h = useHouseholdStore();
       const a = useAssumptionsStore();

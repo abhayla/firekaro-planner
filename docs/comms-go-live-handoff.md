@@ -18,7 +18,7 @@ keep one source of truth).
 ### A1. Zoho OAuth → refresh token  ✅ DONE (2026-06-02)
 Self Client created (Abhay), grant code exchanged → `ZOHO_CLIENT_ID/SECRET/REFRESH_TOKEN` in LOCAL
 `server/.env` (scope `ZohoCRM.modules.ALL`, India DC). **Verified live:** `upsertLead` created Lead
-`475281000040523001` in PIFS CRM with `Lead_Source=FireKaro`, confirmed via getRecord, then deleted.
+`475281000040523001` in company CRM with `Lead_Source=FireKaro`, confirmed via getRecord, then deleted.
 *Carry-over:* the same `ZOHO_*` values must also go into the **VPS** `server/.env` (part of A4).
 
 ### A2. Zoho `FireKaro` Lead_Source value  ✅ SELF-RESOLVED (2026-06-02)
@@ -69,9 +69,9 @@ carries ONLY the `whatsappMessageId`; fixed to correlate by that id (commit `996
 
 ## B. Security & governance (separate from go-live)
 
-- **B1. Supabase RLS — ✅ RESOLVED (2026-06-10, Abhay-approved Option B).** The Security Advisor had flagged 2 CRITICAL on `zymbhuwuguzeueslwhyz` (`rls_disabled_in_public` + `sensitive_columns_exposed`): the anon-keyed PostgREST Data API could read/write every table because RLS was off. **Fixed:** enabled `ROW LEVEL SECURITY` (deny-all, no policies) on **all 25 `public` tables** via the `postgres` `DATABASE_URL` (session pooler). **Safety gate first** (role is `postgres` = superuser/bypassrls + owner of all 25 → RLS-exempt → app NOT locked out), then verified **25/25 `rowsecurity=true`** + **live prod smoke green** (`/api/internal/smoke` `user.count=3, 37ms`, public 200) — the app reads fine through RLS; the anon/`authenticated` roles (Data API) get deny-all (subject to RLS, no policies). Rollback if ever needed: `ALTER TABLE … DISABLE ROW LEVEL SECURITY`. **Note:** could not black-box-test the anon REST path (no anon key in-session), but the mechanism is sound; the Supabase advisor will clear the CRITICALs on its next scan (verify at the advisor page).
+- **B1. Supabase RLS — ✅ RESOLVED (2026-06-10, Abhay-approved Option B).** The Security Advisor had flagged 2 CRITICAL on `<project-ref>` (`rls_disabled_in_public` + `sensitive_columns_exposed`): the anon-keyed PostgREST Data API could read/write every table because RLS was off. **Fixed:** enabled `ROW LEVEL SECURITY` (deny-all, no policies) on **all 25 `public` tables** via the `postgres` `DATABASE_URL` (session pooler). **Safety gate first** (role is `postgres` = superuser/bypassrls + owner of all 25 → RLS-exempt → app NOT locked out), then verified **25/25 `rowsecurity=true`** + **live prod smoke green** (`/api/internal/smoke` `user.count=3, 37ms`, public 200) — the app reads fine through RLS; the anon/`authenticated` roles (Data API) get deny-all (subject to RLS, no policies). Rollback if ever needed: `ALTER TABLE … DISABLE ROW LEVEL SECURITY`. **Note:** could not black-box-test the anon REST path (no anon key in-session), but the mechanism is sound; the Supabase advisor will clear the CRITICALs on its next scan (verify at the advisor page).
 - **B2. Cowork shares this working tree** — a Cowork agent is committing to the same `main`/working dir; one of my commits got swept into a tax commit earlier. **Fix:** give Cowork its own `git worktree`, or keep it read-only (the daily-report is read-only — ideal).
-- **B3. `TODO(5W)`** — ratify "FireKaro user contacts live in PIFS's CRM under a `FireKaro` source filter" (cross-entity funnel) in the 5Wealths DECISIONS log.
+- **B3. `TODO(5W)`** — ratify "FireKaro user contacts live in the company's CRM under a `FireKaro` source filter" (cross-entity funnel) in the 5Wealths DECISIONS log.
 - **B4. Cloudflare origin-cert token** — standing TODO from the deploy: rotate/delete the scoped CF API token left in `server/.env`.
 - **B5. ESLint drift — ✅ RESOLVED (2026-06-04, Delivery/Platform-Lead decision).** The premise was
   **outdated**: `server/eslint.config.mjs` + a `lint` script already exist (enforcing the envelope
@@ -172,7 +172,7 @@ carries ONLY the `whatsappMessageId`; fixed to correlate by that id (commit `996
     `pm2 restart`. **Live-verified:** `curl -H "x-smoke-token: …" https://firekaro.com/api/internal/smoke` →
     `{ok:true,database:"connected",probe:"user.count",count:2,ms:22}`; no-token/wrong-token → 401. Token lives
     only on the box (never in git/chat). Wired into `docs/DEPLOY.md` §8.
-  - **C3b. Dedicated test Google account** (Tier-2 authenticated prod UI) — address received: **`abhayfaircent@gmail.com`**.
+  - **C3b. Dedicated test Google account** (Tier-2 authenticated prod UI) — address received: **`prod-test@example.com`**.
     Still pending the **one-time session-seed**: I drive Playwright to prod `/login`, you type the password yourself
     (never shared), I keep only the resulting cookie (`e2e/.auth/user.json`, gitignored, ~7-day). Tier-2 is on-demand
     (big releases / incident verification), not every deploy — run at the next significant release.
@@ -182,7 +182,7 @@ carries ONLY the `whatsappMessageId`; fixed to correlate by that id (commit `996
 ## D. Standing dependencies (recurring gates — not one-off; here so they're never a surprise)
 
 These recur on every relevant change; the *current* concrete instances are A1/A4/A6/B3 above.
-- **VPS redeploy = your SSH** (key `~/.ssh/firekaro_v6_vps` → `72.61.240.224`). I prep the exact `git archive | ssh … tar` → `npm ci && build` → `pm2 reload firekaro-api` commands; you run them (runbook `docs/DEPLOY.md`), or paste them after `! ` so output lands in-session.
+- **VPS redeploy = your SSH** (key `~/.ssh/firekaro_v6_vps` → `<server-ip>`). I prep the exact `git archive | ssh … tar` → `npm ci && build` → `pm2 reload firekaro-api` commands; you run them (runbook `docs/DEPLOY.md`), or paste them after `! ` so output lands in-session.
 - **DNS for `firekaro.com` = yours** (Cloudflare-fronted, not in the Hostinger account). Live + Full-strict now — no change pending.
 - **`/goal` execution = yours** — I author the contract (`goal-creator` → `docs/goals/…md`); you run the built-in `/goal`. I never simulate it.
 - **Interactive CLI/MCP logins = you** (gcloud / gh / Zoho / Wati / Cloudflare-MCP / Hostinger-MCP `authenticate`). Fastest path: type the command after `! ` in the prompt so it runs in-session and I see the output.
@@ -262,5 +262,5 @@ account signup (1-2 logins).
 - A1 → exchange code, store `ZOHO_*`, verify a real lead upsert (to a test source).
 - A3 → wire `COMMS_TEMPLATE_*`, run `/wati-send-and-verify-delivery` per template to your number.
 - A5 → confirm webhook → send-log status capture; run `wati-daily-report.ts --from-db`.
-- A2 → confirm lead lands in PIFS CRM tagged `FireKaro`.
+- A2 → confirm lead lands in company CRM tagged `FireKaro`.
 The only thing I will *not* do is **A6** (go-live spend) — that's the single true your-call.

@@ -1,6 +1,6 @@
 # New-User Journey — Verification Report
 
-**Run:** `2026-06-05T10-48-04-498Z_dhalfx` (HEADED, watched live) · ServerAdapter/prod-like · fresh new user (Maurya)
+**Run:** `2026-06-05T10-48-04-498Z_dhalfx` (HEADED, watched live) · ServerAdapter/prod-like · fresh new user (Verma)
 **Result:** 27 screens · serverPersist=true · pageErrors=0 · coverageGaps=0
 
 ## Data entered (backend-confirmed)

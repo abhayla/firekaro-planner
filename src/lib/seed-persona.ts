@@ -97,10 +97,10 @@ export function loadSeedPersona(
   // then enrich values + add other instruments.
   household.autoFlowSalaryToEPF();
   // EPF balances
-  const abhayEPF = household.data.investments.find(
+  const arjunEPF = household.data.investments.find(
     (i) => i.type === "EPF_VPF" && i.ownerId === "rohit",
   );
-  if (abhayEPF) abhayEPF.value = 1500000;
+  if (arjunEPF) arjunEPF.value = 1500000;
   const priyaEPF = household.data.investments.find(
     (i) => i.type === "EPF_VPF" && i.ownerId === "priya",
   );

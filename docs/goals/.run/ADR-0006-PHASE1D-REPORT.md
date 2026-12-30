@@ -39,7 +39,7 @@ real `derive()` + `requiredMonthlyContributionFor()` path.
 | | MC p50 gap | 1.75 y | **1.75 y** | |
 | | bridge effect | — | **0.00 y** | covered |
 | | hero KPI denominator | Rs 8.03 Cr (21%) | **Rs 8.74 Cr (20%)** | |
-| **Mauryas** (44 → 50) | displayed fireAge | 69 | **69** | |
+| **Vermas** (44 → 50) | displayed fireAge | 69 | **69** | |
 | | raw years-to-FIRE | 24.9167 | **24.9167** | |
 | | needReal | Rs 11.90 Cr | **Rs 11.90 Cr** | |
 | | needNominal | Rs 16.88 Cr | **Rs 16.88 Cr** | |
@@ -55,7 +55,7 @@ set their goal buckets explicitly), a purity/determinism defect that is behaviou
 current wall-clock year (F4), or prose (F6–F9). The seeds were the wrong instrument for most of
 these, which is precisely why the reviewer found them by reading rather than by running.
 
-Guards, re-asserted: every persona **≤ 70 displayed AND ≤ 70 raw** (Mauryas 69 / 68.92, the
+Guards, re-asserted: every persona **≤ 70 displayed AND ≤ 70 raw** (Vermas 69 / 68.92, the
 tightest, with 1.08 y of raw margin) and every persona **≤ `planToAge`** (90 / 90 / 90 / 92).
 
 ### Units (F6), stated once
@@ -83,7 +83,7 @@ displayed pre-value (56) and so read as an improvement that never happened.
 ### The measurements the brief asked for
 
 **F1 — MC p50 gap, per persona, against the real band** (bound `< 2.0 y`, NOT widened):
-sharmas **1.42 y**, mehtas **0.17 y**, iyers **1.75 y**, mauryas **1.75 y**. Unchanged from
+sharmas **1.42 y**, mehtas **0.17 y**, iyers **1.75 y**, vermas **1.75 y**. Unchanged from
 Phase 1c, because the FireHero band was already on the effective drift; what F1 fixed is the
 digest (which was a whole leg behind) and the lock (which was mirroring nothing).
 
@@ -100,7 +100,7 @@ than the mixed frame it replaced.
 | sharmas | 1.000 y | **0.000 y** |
 | mehtas | 0.583 y | **0.167 y** |
 | iyers | **1.167 y** | **0.250 y** |
-| mauryas | 0.750 y | **0.250 y** |
+| vermas | 0.750 y | **0.250 y** |
 
 The old case ran the Sharmas ALONE at `≤ 1 y` and passed by equality at exactly 1.000; the Iyers
 were already breaching it and nobody could see it. Now all four run at `≤ 0.5 y`.

@@ -30,7 +30,7 @@ Guidance for Claude Code when working in this repository.
 
 Extracted from the `FIREKaro-Vue` monorepo (now "v6", the canonical product); multi-tenant by design — every persisted entity is owned by a `userId`. History: `docs/architecture-notes.md` → "Repo extraction history".
 
-**Live since 2026-06-01: https://firekaro.com** (Hostinger VPS `72.61.240.224`, PM2 `firekaro-api` + nginx → Supabase, Cloudflare edge TLS). Runbook `docs/DEPLOY.md`; CI `.github/workflows/ci.yml`.
+**Live since 2026-06-01: https://firekaro.com** (Hostinger VPS `<server-ip>`, PM2 `firekaro-api` + nginx → Supabase, Cloudflare edge TLS). Runbook `docs/DEPLOY.md`; CI `.github/workflows/ci.yml`.
 
 Design SSOT: `docs/v6-fire-planner-product-plan.md`. v5 build contract (still the source of truth for the planner's screens/math): `docs/goals/build-firekaro-mvp-v5.md`. Status: `FINAL-BRIEF-v5.md`, `VERIFICATION-REPORT-v5.md`, `POST-RUN-NOTES-v5.md`; deferrals `DEFERRED-v5.md`.
 
@@ -146,7 +146,7 @@ Tokens `src/styles/tokens.css`, motion `src/styles/motion.css` (`@vueuse/motion`
 
 ## Seed personas
 
-5 personas in `src/seeds/`: **Sharmas** (default), **Iyers**, **Mehtas**, **Mauryas** (`/verify-ui` fixture), **Empty** (wizard). `sharmas` loads via `src/lib/seed-persona.ts`; rest have their own `<name>.ts`. Last choice persists under `firekaro-mvp:active-seed`.
+5 personas in `src/seeds/`: **Sharmas** (default), **Iyers**, **Mehtas**, **Vermas** (`/verify-ui` fixture), **Empty** (wizard). `sharmas` loads via `src/lib/seed-persona.ts`; rest have their own `<name>.ts`. Last choice persists under `firekaro-mvp:active-seed`.
 
 ## Engineering role router
 
