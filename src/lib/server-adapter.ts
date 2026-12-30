@@ -23,11 +23,13 @@ import { type StorageAdapter, LocalStorageAdapter } from "@/lib/storage-adapter"
 import type { SaveStatus } from "@/lib/save-status";
 
 /**
- * The server refuses a household save made from an out-of-date copy (another tab or device saved
+ * The server refuses a save of these made from an out-of-date copy (another tab or device saved
  * after this one loaded), because the save replaces the whole document and would delete the other
- * device's additions.
+ * device's changes. The other keys are written by the app itself as pages load.
  */
-const REVISIONED_KEY = "household";
+const REVISIONED_KEYS: ReadonlySet<string> = new Set(["household", "assumptions", "scenarios", "features"]);
+/** A reset is queued with these saves, so the save that follows it cannot overtake the delete. */
+const RESET_QUEUE = "household";
 /** Browsers cap the bytes a request may carry after the page is gone. */
 const KEEPALIVE_LIMIT = 60_000;
 
@@ -90,15 +92,15 @@ export class ServerAdapter implements StorageAdapter {
   private readonly devBypass: boolean;
   private readonly onFlushError?: (key: string, err: unknown) => void;
   private readonly onStatus?: (status: SaveStatus) => void;
-  /** The server revision this copy of the household came from; undefined = server sent none. */
-  private revision: string | undefined;
+  /** The server revision each copy came from; no entry = the server sent none. */
+  private readonly revisions = new Map<string, string>();
   /** One save at a time per key, so a save never races the one that moves its revision. */
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly failed = new Set<string>();
-  private conflicted = false;
+  private readonly conflicted = new Set<string>();
   private leaving = false;
-  /** Household bodies sent without a readable answer; any of them may have been saved. */
-  private unconfirmed: string[] = [];
+  /** Bodies sent without a readable answer; any of them may have been saved. */
+  private readonly unconfirmed = new Map<string, string[]>();
   /** Moves on a reset, so the answer to an older save is ignored. */
   private generation = 0;
   private abandoned = false;
@@ -132,8 +134,8 @@ export class ServerAdapter implements StorageAdapter {
       return;
     }
     this.cache.set(key, value);
-    // After a conflict only a reload can save the household; retrying would overwrite.
-    if (!(key === REVISIONED_KEY && this.conflicted)) this.scheduleFlush(key);
+    // After a conflict only a reload can save this document; retrying would overwrite.
+    if (!this.conflicted.has(key)) this.scheduleFlush(key);
     this.emitStatus();
   }
 
@@ -156,14 +158,13 @@ export class ServerAdapter implements StorageAdapter {
     this.requeueAttempts.clear();
     this.cache.clear();
     this.failed.clear();
-    this.conflicted = false;
-    this.unconfirmed = [];
+    this.conflicted.clear();
+    this.unconfirmed.clear();
     this.generation++;
     this.resetPending = true;
     this.localFallback.clearForCurrentUser();
-    if (this.revision !== undefined) this.revision = "none";
-    // Held in the household queue so the save that follows a reset cannot overtake the delete.
-    this.enqueue(REVISIONED_KEY, () => this.runReset());
+    for (const k of this.revisions.keys()) this.revisions.set(k, "none");
+    this.enqueue(RESET_QUEUE, () => this.runReset());
   }
 
   // ---------- Async boot seam ----------
@@ -196,7 +197,7 @@ export class ServerAdapter implements StorageAdapter {
 
   /** True while a change has not reached the server. */
   hasUnsaved(): boolean {
-    return this.conflicted || this.timers.size > 0 || this.inflight.size > 0 || this.failed.size > 0;
+    return this.conflicted.size > 0 || this.timers.size > 0 || this.inflight.size > 0 || this.failed.size > 0;
   }
 
   /** True when closing the page now would lose something the user typed. */
@@ -205,7 +206,7 @@ export class ServerAdapter implements StorageAdapter {
     // "ui" holds view settings, written while pages load; losing one is not worth a prompt.
     const waiting = (keys: Iterable<string>) => [...keys].some((k) => k !== "ui");
     return (
-      this.conflicted || waiting(this.timers.keys()) || waiting(this.inflight.keys()) || waiting(this.failed)
+      this.conflicted.size > 0 || waiting(this.timers.keys()) || waiting(this.inflight.keys()) || waiting(this.failed)
     );
   }
 
@@ -219,7 +220,8 @@ export class ServerAdapter implements StorageAdapter {
   private async fetchKey(key: string): Promise<unknown> {
     const res = await this.request("GET", `/api/planner/${key}`);
     if (!res.ok) throw new Error(`hydrate ${key} failed: HTTP ${res.status}`);
-    if (key === REVISIONED_KEY) this.revision = res.headers?.get("x-revision") ?? undefined;
+    const revision = REVISIONED_KEYS.has(key) ? res.headers?.get("x-revision") : null;
+    if (revision) this.revisions.set(key, revision);
     const body = (await res.json()) as { success?: boolean; data?: unknown };
     return body?.data ?? null;
   }
@@ -301,29 +303,26 @@ export class ServerAdapter implements StorageAdapter {
       }
     }
     if (!this.cache.has(key)) return;
-    if (key === REVISIONED_KEY && this.conflicted) return;
+    if (this.conflicted.has(key)) return;
     const generation = this.generation;
     const value = this.cache.get(key);
-    const sent = key === REVISIONED_KEY ? JSON.stringify(value) : undefined;
+    const sent = REVISIONED_KEYS.has(key) ? JSON.stringify(value) : undefined;
     try {
       const res = await this.request("PUT", `/api/planner/${key}`, value, key);
       if (generation !== this.generation) return;
-      if (res.status === 409 && key === REVISIONED_KEY) {
+      if (res.status === 409 && REVISIONED_KEYS.has(key)) {
         // The revision may have moved because of an earlier save of ours whose answer was lost.
-        const adopted = await this.adoptLostSave();
+        const adopted = await this.adoptLostSave(key);
         if (generation !== this.generation) return;
         if (adopted) return this.send(key, attempt);
-        this.conflicted = true;
+        this.conflicted.add(key);
+        this.failed.delete(key);
         this.cancelTimer(key);
-        this.onFlushError?.(key, new Error("household changed elsewhere"));
+        this.onFlushError?.(key, new Error(`${key} changed elsewhere`));
         return;
       }
       if (!res.ok) throw new Error(`PUT ${key} -> HTTP ${res.status}`);
-      if (key === REVISIONED_KEY && this.revision !== undefined) {
-        const body = (await res.json()) as { data?: { updatedAt?: string } };
-        this.revision = body?.data?.updatedAt ?? this.revision;
-        this.unconfirmed = [];
-      }
+      if (this.revisions.has(key)) await this.takeRevision(key, res);
       // Success — clear any accumulated backoff so the next failure starts fresh.
       this.requeueAttempts.delete(key);
       this.failed.delete(key);
@@ -331,8 +330,9 @@ export class ServerAdapter implements StorageAdapter {
       // The key may have been cleared (clearForCurrentUser/remove) while the PUT was
       // in flight — if so there is nothing left to retry or re-queue.
       if (!this.cache.has(key) || generation !== this.generation) return;
-      if (sent !== undefined && !this.unconfirmed.includes(sent)) {
-        this.unconfirmed = [...this.unconfirmed.slice(-4), sent];
+      const held = this.unconfirmed.get(key) ?? [];
+      if (sent !== undefined && !held.includes(sent)) {
+        this.unconfirmed.set(key, [...held.slice(-4), sent]);
       }
       if (attempt < MAX_INLINE_RETRIES) {
         await this.sleep(300 * 3 ** attempt); // 300ms, 900ms inline backoff
@@ -352,20 +352,26 @@ export class ServerAdapter implements StorageAdapter {
     }
   }
 
+  /** The revision a successful save left on the server. */
+  private async takeRevision(key: string, res: Response): Promise<void> {
+    const body = (await res.json()) as { data?: { revision?: string; updatedAt?: string } };
+    const revision = body?.data?.revision ?? body?.data?.updatedAt;
+    if (revision) this.revisions.set(key, revision);
+    this.unconfirmed.delete(key);
+  }
+
   /**
    * Offer the server each body it may already hold, newest first. With an old revision the server
    * accepts one only if it matches what is stored, and then writes nothing and names the revision.
    */
-  private async adoptLostSave(): Promise<boolean> {
+  private async adoptLostSave(key: string): Promise<boolean> {
     const generation = this.generation;
-    for (const body of [...this.unconfirmed].reverse()) {
-      const res = await this.request("PUT", `/api/planner/${REVISIONED_KEY}`, JSON.parse(body), REVISIONED_KEY);
+    for (const body of [...(this.unconfirmed.get(key) ?? [])].reverse()) {
+      const res = await this.request("PUT", `/api/planner/${key}`, JSON.parse(body), key);
       if (res.status === 409) continue;
-      if (!res.ok) throw new Error(`PUT ${REVISIONED_KEY} -> HTTP ${res.status}`);
-      const answer = (await res.json()) as { data?: { updatedAt?: string } };
+      if (!res.ok) throw new Error(`PUT ${key} -> HTTP ${res.status}`);
       if (generation !== this.generation) return false;
-      this.revision = answer?.data?.updatedAt ?? this.revision;
-      this.unconfirmed = [];
+      await this.takeRevision(key, res);
       return true;
     }
     return false;
@@ -385,7 +391,7 @@ export class ServerAdapter implements StorageAdapter {
       if (!res.ok) throw new Error(`DELETE /all -> HTTP ${res.status}`);
       this.resetPending = false;
       this.failed.delete("reset");
-      this.requeueAttempts.delete(REVISIONED_KEY);
+      this.requeueAttempts.delete(RESET_QUEUE);
     } catch (err) {
       if (attempt < MAX_INLINE_RETRIES) {
         await this.sleep(300 * 3 ** attempt);
@@ -395,7 +401,7 @@ export class ServerAdapter implements StorageAdapter {
       this.onFlushError?.("/api/planner/all", err);
       // eslint-disable-next-line no-console
       console.warn("[ServerAdapter] DELETE /api/planner/all failed, will retry", err);
-      this.scheduleRequeue(REVISIONED_KEY);
+      this.scheduleRequeue(RESET_QUEUE);
     }
   }
 
@@ -406,7 +412,7 @@ export class ServerAdapter implements StorageAdapter {
 
   private emitStatus(): void {
     this.onStatus?.(
-      this.conflicted
+      this.conflicted.size > 0
         ? "conflict"
         : this.failed.size > 0
           ? "error"
@@ -424,9 +430,8 @@ export class ServerAdapter implements StorageAdapter {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.devBypass) headers["x-dev-bypass"] = "true";
-    if (method === "PUT" && key === REVISIONED_KEY && this.revision !== undefined) {
-      headers["x-expected-revision"] = this.revision;
-    }
+    const revision = method === "PUT" && key !== undefined ? this.revisions.get(key) : undefined;
+    if (revision !== undefined) headers["x-expected-revision"] = revision;
     const payload = body !== undefined ? JSON.stringify(body) : undefined;
     return this.fetchImpl(`${this.baseUrl}${path}`, {
       method,

@@ -97,8 +97,9 @@ const showCard = computed(
       <div class="text-body-2 text-medium-emphasis mb-3">
         Projected NPS corpus at retirement and the lump-sum / annuity split
         under the PFRDA exit rules of December 2025. Only 60% of the corpus is
-        tax-free; any cash above that is taxed in the year you exit. If you plan to
-        retire before 60, the early-exit split (20% cash, 80% annuity) applies.
+        tax-free; any cash above that is taxed in the year you exit. Leaving
+        before 60 with under 15 years in NPS (or from government service) is an early exit: 20%
+        cash, 80% annuity.
       </div>
       <div class="nps-grid mb-3">
         <div>

@@ -12,6 +12,7 @@ import {
   householdRevision,
   HouseholdConflictError,
 } from "../lib/household-repo";
+import { docRevision, saveIfCurrent } from "../lib/doc-revision";
 import { mapAssumptionsRow, buildAssumptionsWriteData } from "../lib/planner-read";
 import { diffHousehold, isNoopPlan } from "../lib/household-diff";
 import { onAuthenticatedMe, onPlannerDocumentWrite } from "../lib/activation-triggers";
@@ -117,14 +118,42 @@ app.put("/household", async (c) => {
   }
 });
 
+// ---------- revisioned documents (each GET names a revision; a stale PUT is refused) ----------
+
+const CHANGED_ELSEWHERE = "Your plan was changed on another device or tab";
+
+async function readAssumptionsDoc(userId: string) {
+  const row = await prisma.userAssumptions.findUnique({ where: { userId } });
+  return row ? mapAssumptionsRow(row) : null;
+}
+
+async function readScenariosDoc(userId: string) {
+  const rows = await prisma.scenario.findMany({
+    where: { userId },
+    orderBy: [{ docCreatedAt: "asc" }, { entityId: "asc" }],
+  });
+  if (rows.length === 0) return null; // store seeds defaults on null
+  return rows.map((s) => ({
+    id: s.entityId,
+    name: s.name,
+    leverValues: s.leverValues,
+    createdAt: Number(s.docCreatedAt),
+  }));
+}
+
+async function readFeaturesDoc(userId: string) {
+  const row = await prisma.userFeatures.findUnique({ where: { userId } });
+  return row ? { flags: row.flags, wizardCompleted: row.wizardCompleted } : null;
+}
+
 // ============================ assumptions ============================
 
 app.get("/assumptions", async (c) => {
   const userId = c.get("userId");
   try {
-    const row = await prisma.userAssumptions.findUnique({ where: { userId } });
-    if (!row) return apiSuccess(c, null);
-    return apiSuccess(c, mapAssumptionsRow(row));
+    const doc = await readAssumptionsDoc(userId);
+    c.header("x-revision", docRevision(doc));
+    return apiSuccess(c, doc);
   } catch (err) {
     logger.error({ err, userId }, "GET /planner/assumptions failed");
     return apiError(c, "Failed to read assumptions", 500, ErrorCode.INTERNAL_ERROR);
@@ -149,12 +178,15 @@ app.put("/assumptions", async (c) => {
   }
   const data = buildAssumptionsWriteData(parsed.data);
   try {
-    const saved = await prisma.userAssumptions.upsert({
-      where: { userId },
-      create: { userId, ...data },
-      update: data,
+    const revision = await saveIfCurrent({
+      key: `${userId}:assumptions`,
+      expected: c.req.header("x-expected-revision"),
+      incoming: mapAssumptionsRow(data as unknown as Parameters<typeof mapAssumptionsRow>[0]),
+      read: () => readAssumptionsDoc(userId),
+      write: () => prisma.userAssumptions.upsert({ where: { userId }, create: { userId, ...data }, update: data }),
     });
-    return apiSuccess(c, { updatedAt: saved.updatedAt });
+    if (revision === null) return apiError(c, CHANGED_ELSEWHERE, 409, ErrorCode.CONFLICT);
+    return apiSuccess(c, { revision });
   } catch (err) {
     logger.error({ err, userId }, "PUT /planner/assumptions failed");
     return apiError(c, "Failed to persist assumptions", 500, ErrorCode.INTERNAL_ERROR);
@@ -166,15 +198,9 @@ app.put("/assumptions", async (c) => {
 app.get("/scenarios", async (c) => {
   const userId = c.get("userId");
   try {
-    const rows = await prisma.scenario.findMany({ where: { userId } });
-    if (rows.length === 0) return apiSuccess(c, null); // store seeds defaults on null
-    const scenarios = rows.map((s) => ({
-      id: s.entityId,
-      name: s.name,
-      leverValues: s.leverValues,
-      createdAt: Number(s.docCreatedAt),
-    }));
-    return apiSuccess(c, scenarios);
+    const doc = await readScenariosDoc(userId);
+    c.header("x-revision", docRevision(doc));
+    return apiSuccess(c, doc);
   } catch (err) {
     logger.error({ err, userId }, "GET /planner/scenarios failed");
     return apiError(c, "Failed to read scenarios", 500, ErrorCode.INTERNAL_ERROR);
@@ -195,7 +221,7 @@ app.put("/scenarios", async (c) => {
   }
   const incoming = parsed.data;
   try {
-    await prisma.$transaction(async (tx) => {
+    const write = () => prisma.$transaction(async (tx) => {
       const existing = await tx.scenario.findMany({ where: { userId }, select: { entityId: true } });
       const incomingIds = new Set(incoming.map((s) => s.id));
       const toDelete = existing.filter((e) => !incomingIds.has(e.entityId)).map((e) => e.entityId);
@@ -217,7 +243,17 @@ app.put("/scenarios", async (c) => {
         });
       }
     });
-    return apiSuccess(c, { count: incoming.length });
+    const revision = await saveIfCurrent({
+      key: `${userId}:scenarios`,
+      expected: c.req.header("x-expected-revision"),
+      incoming: incoming.length
+        ? [...incoming].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+        : null,
+      read: () => readScenariosDoc(userId),
+      write,
+    });
+    if (revision === null) return apiError(c, CHANGED_ELSEWHERE, 409, ErrorCode.CONFLICT);
+    return apiSuccess(c, { count: incoming.length, revision });
   } catch (err) {
     logger.error({ err, userId }, "PUT /planner/scenarios failed");
     return apiError(c, "Failed to persist scenarios", 500, ErrorCode.INTERNAL_ERROR);
@@ -229,9 +265,9 @@ app.put("/scenarios", async (c) => {
 app.get("/features", async (c) => {
   const userId = c.get("userId");
   try {
-    const row = await prisma.userFeatures.findUnique({ where: { userId } });
-    if (!row) return apiSuccess(c, null);
-    return apiSuccess(c, { flags: row.flags, wizardCompleted: row.wizardCompleted, userId });
+    const doc = await readFeaturesDoc(userId);
+    c.header("x-revision", docRevision(doc));
+    return apiSuccess(c, doc && { ...doc, userId });
   } catch (err) {
     logger.error({ err, userId }, "GET /planner/features failed");
     return apiError(c, "Failed to read features", 500, ErrorCode.INTERNAL_ERROR);
@@ -255,12 +291,15 @@ app.put("/features", async (c) => {
     wizardCompleted: parsed.data.wizardCompleted,
   };
   try {
-    const saved = await prisma.userFeatures.upsert({
-      where: { userId },
-      create: { userId, ...data },
-      update: data,
+    const revision = await saveIfCurrent({
+      key: `${userId}:features`,
+      expected: c.req.header("x-expected-revision"),
+      incoming: { flags: parsed.data.flags, wizardCompleted: parsed.data.wizardCompleted },
+      read: () => readFeaturesDoc(userId),
+      write: () => prisma.userFeatures.upsert({ where: { userId }, create: { userId, ...data }, update: data }),
     });
-    return apiSuccess(c, { updatedAt: saved.updatedAt });
+    if (revision === null) return apiError(c, CHANGED_ELSEWHERE, 409, ErrorCode.CONFLICT);
+    return apiSuccess(c, { revision });
   } catch (err) {
     logger.error({ err, userId }, "PUT /planner/features failed");
     return apiError(c, "Failed to persist features", 500, ErrorCode.INTERNAL_ERROR);

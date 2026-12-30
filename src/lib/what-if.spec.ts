@@ -80,6 +80,25 @@ describe("What-If runs the planner on a changed plan", () => {
     }
   });
 
+  it("a bill never brings the date nearer, whatever the savings are made of", () => {
+    const mix = (locked: "PPF" | "EPF_VPF", lockedValue: number) => ({
+      ...household,
+      investments: [
+        { id: "l", type: locked, value: lockedValue, ownerId: "Joint" },
+        { id: "s", type: "Stocks", value: 2_000_000, ownerId: "Joint" },
+      ] as typeof household.investments,
+    });
+    for (const h of [mix("PPF", 3_000_000), mix("PPF", 10_000_000), mix("EPF_VPF", 10_000_000)]) {
+      const at = (lumpSum: number) =>
+        whatIf({ household: h, assumptions: DEFAULT_ASSUMPTIONS, lens, currentYear, baseline, changes: { lumpSum } })
+          .yearsToRegular;
+      const none = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear }).yearsToRegular;
+      for (const bill of [1_000_000, 6_000_000, 12_000_000]) {
+        expect(at(-bill)).toBeGreaterThanOrEqual(none);
+      }
+    }
+  });
+
   it("money received never delays, even with nothing invested yet", () => {
     const empty = { ...household, investments: [] };
     const at = (lumpSum: number) =>

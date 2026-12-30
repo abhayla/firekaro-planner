@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { confirmDelete } from "@/lib/confirm-delete";
 import { whatIf } from "@/lib/what-if";
+import { isReached } from "@/lib/stress-test";
 /**
  * Q8/Q8.1/Q8.2/Q8.3 (v3) — What-If sandbox replacing the old Calculators page.
  *
@@ -39,6 +41,9 @@ const scenarios = useScenariosStore();
 const ui = useUiStore();
 
 onMounted(() => scenarios.hydrate());
+
+// The planner stops counting at 100 years: a result that far out means never, not a date.
+const years = (n: number) => (isReached(n) ? n : Infinity);
 
 // The plan's own figures. Every lever starts here and the sandbox re-runs the planner itself.
 const baselineExpenses = computed(() => fire.annualExpensesToday.value);
@@ -144,19 +149,33 @@ const healthcareLever = shown.healthcare;
 
 // Baseline FIRE projection (read from useFireDerive).
 const baselineFireNumber = computed(() => fire.fireNumber.value);
-const baselineYearsToFire = computed(() => fire.yearsToRegular.value);
+const baselineYearsToFire = computed(() => years(fire.yearsToRegular.value));
 const fireYear = (years: number) =>
   Number.isFinite(years) ? new Date().getFullYear() + Math.ceil(years) : null;
+const percent = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 const baselineFireYear = computed(() => fireYear(baselineYearsToFire.value));
 
 const unpaidBill = computed(() => whatIfPlan.value.unpaidBill);
 const whatIfFireNumber = computed(() => whatIfPlan.value.fireNumber);
-const whatIfYears = computed(() => whatIfPlan.value.yearsToRegular);
+const whatIfYears = computed(() => years(whatIfPlan.value.yearsToRegular));
 const whatIfFireYear = computed(() => fireYear(whatIfYears.value));
 
 const deltaYears = computed(() => {
   if (!Number.isFinite(baselineYearsToFire.value) || !Number.isFinite(whatIfYears.value)) return null;
   return baselineYearsToFire.value - whatIfYears.value;
+});
+/** "2.1 years sooner", "No change", or nothing when either plan has no date. */
+const deltaText = computed(() => {
+  const d = deltaYears.value;
+  if (d === null) {
+    return Number.isFinite(whatIfYears.value) ? "The money now gets there" : "";
+  }
+  if (Math.abs(d) < 0.05) return "No change";
+  return `${Math.abs(d).toFixed(1)} years ${d > 0 ? "sooner" : "later"}`;
+});
+const deltaColor = computed(() => {
+  const d = deltaYears.value ?? 0;
+  return Math.abs(d) < 0.05 ? "grey" : d > 0 ? "success" : "warning";
 });
 const deltaCorpus = computed(() => whatIfFireNumber.value - baselineFireNumber.value);
 
@@ -348,16 +367,11 @@ function resetTargetAge() {
           <div class="delta-card__sub text-medium-emphasis">
             baseline · {{ baselineFireYear ?? "—" }}
           </div>
-          <div class="d-flex align-center justify-space-between mt-2">
-            <DeltaChip
-              v-if="deltaYears !== null"
-              :value="Number(deltaYears.toFixed(1))"
-              format="raw"
-              size="x-small"
-            />
-            <span class="text-caption text-medium-emphasis font-mono">
-              {{ deltaYears !== null && deltaYears > 0 ? "yr saved" : deltaYears !== null && deltaYears < 0 ? "yr longer" : "" }}
-            </span>
+          <div v-if="deltaText" class="mt-2">
+            <v-chip :color="deltaColor" size="x-small" variant="tonal">{{ deltaText }}</v-chip>
+          </div>
+          <div v-else-if="unpaidBill === 0 && !Number.isFinite(whatIfYears)" class="text-caption text-warning mt-2">
+            No date: the money does not get there
           </div>
         </v-card>
       </v-col>
@@ -472,25 +486,33 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Expected return: <strong>{{ (returnLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption"><InfoTip term="swr">SWR</InfoTip>: <strong>{{ (swrLever * 100).toFixed(2) }}%</strong></span>
               </div>
-              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue, 2) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Inflation: <strong>{{ (inflationLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details />
+              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details>
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
             <v-col cols="12" md="6">
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Health cost rise: <strong>{{ (healthcareLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs" />
+              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
+                <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
+              </v-slider>
             </v-col>
           </v-row>
         </v-card>
@@ -525,15 +547,8 @@ function resetTargetAge() {
               <div class="text-body-2">
                 What-if: <strong>{{ whatIfFireYear ?? "—" }}</strong> (in {{ Number.isFinite(whatIfYears) ? formatYearsMonths(whatIfYears) : "—" }})
               </div>
-              <v-chip
-                v-if="deltaYears !== null"
-                :color="deltaYears > 0 ? 'success' : deltaYears < 0 ? 'warning' : 'grey'"
-                size="small"
-                variant="tonal"
-                class="mt-2"
-              >
-                <v-icon :icon="deltaYears > 0 ? 'mdi-trending-down' : 'mdi-trending-up'" size="x-small" class="mr-1" />
-                {{ deltaYears > 0 ? `${deltaYears.toFixed(1)}y saved` : `${Math.abs(deltaYears).toFixed(1)}y longer` }}
+              <v-chip v-if="deltaText" :color="deltaColor" size="small" variant="tonal" class="mt-2">
+                {{ deltaText }}
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
@@ -719,7 +734,7 @@ function resetTargetAge() {
               class="scenario-chip"
               :title="`${Object.keys(s.leverValues).length} levers overridden — click to load`"
               @click="loadScenario(s.id)"
-              @click:close="scenarios.removeScenario(s.id)"
+              @click:close="confirmDelete('this saved scenario', () => scenarios.removeScenario(s.id))"
             >
               <v-icon icon="mdi-tray-arrow-up" size="14" class="mr-1" />
               {{ s.name }}

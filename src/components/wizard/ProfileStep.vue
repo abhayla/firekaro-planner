@@ -156,6 +156,15 @@ function saveProfile() {
   household.markProfileComplete();
   household.autoFlowSalaryToEPF();
 }
+
+// The wizard's Next saves this step too, so it never sits there doing nothing.
+defineExpose({
+  commit: (): boolean => {
+    if (!canSave.value) return false;
+    saveProfile();
+    return true;
+  },
+});
 </script>
 
 <template>

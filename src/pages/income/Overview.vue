@@ -119,7 +119,7 @@ const rankedBars = computed<RankedBar[]>(() =>
     </StatDashboard>
 
     <div class="section-eyebrow">Income vs expenses</div>
-    <IncomeVsExpenses :months="12" class="mb-6" />
+    <IncomeVsExpenses class="mb-6" />
 
     <div class="section-eyebrow">Per-earner breakdown</div>
     <v-card variant="outlined">

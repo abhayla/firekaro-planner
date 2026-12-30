@@ -130,7 +130,7 @@ const savedLabel = computed(() => {
         data-testid="save-conflict"
         @click="reloadPage"
       >
-        Not saved. Reload
+        {{ display.xs.value ? "Reload" : "Not saved. Reload" }}
       </v-btn>
       <span v-else-if="saveStatus === 'error'" class="text-caption text-error d-flex align-center">
         <v-icon icon="mdi-alert-circle" size="x-small" class="mr-1" />
@@ -157,12 +157,13 @@ const savedLabel = computed(() => {
             v-bind="menuProps"
             size="small"
             variant="outlined"
-            :prepend-icon="activeSeedMeta.icon"
+            :prepend-icon="display.xs.value ? undefined : activeSeedMeta.icon"
             append-icon="mdi-chevron-down"
             class="seed-switcher-btn"
             :aria-label="`Sample household: ${activeSeedMeta.label}`"
           >
-            <span class="d-none d-sm-inline">{{ activeSeedMeta.label }}</span>
+            <v-icon v-if="display.xs.value" :icon="activeSeedMeta.icon" />
+            <template v-else>{{ activeSeedMeta.label }}</template>
           </v-btn>
         </template>
         <v-list density="compact" min-width="280" rounded="md">
@@ -200,9 +201,10 @@ const savedLabel = computed(() => {
 
       <!-- v4 E.8 — Cmd-K trigger -->
       <v-btn
+        v-if="!display.xs.value"
         size="small"
         variant="outlined"
-        class="cmdk-trigger d-none d-sm-inline-flex"
+        class="cmdk-trigger"
         @click="openCmdK"
         title="Open command palette (⌘K or /)"
       >

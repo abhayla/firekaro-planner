@@ -167,7 +167,12 @@ export function whatIf(input: WhatIfInput) {
     return { ...solve({ ...spent, investments }, rate), unpaidBill: 0 };
   }
   const paid = withMoneyPaidOut(household.investments, -lump);
-  const result = solve({ ...spent, investments: paid.investments }, rate);
+  const afterBill = solve({ ...spent, investments: paid.investments }, rate);
+  // Selling can free locked or taxed money on paper; a bill must never bring the date nearer.
+  const result = {
+    ...afterBill,
+    yearsToRegular: Math.max(afterBill.yearsToRegular, solve(spent).yearsToRegular),
+  };
   // A bill bigger than the savings would mean borrowing, which the planner cannot model:
   // no date is better than a flattering one.
   return paid.unpaid > 0

@@ -28,9 +28,16 @@ const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.va
 const atFire = computed(() => corpusNow.value > 0 && fireNumber.value > 0 && corpusNow.value >= fireNumber.value);
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
-// The corpus the bands are evaluated on: the real one once at FIRE, the FIRE-number target while
-// still accumulating (the honest "what it will be" preview).
-const evalCorpus = computed(() => (atFire.value ? corpusNow.value : fireNumber.value));
+// Only the part of the FIRE number that pays for living is drawn down yearly. Money set aside for
+// family goals and medical shocks has its own use, so drawing a share of it would overstate.
+const livingNumber = computed(() => fire.baseFireNumber.value ?? 0);
+const setAside = computed(() => Math.max(0, fireNumber.value - livingNumber.value));
+
+// The corpus the bands are evaluated on: the real one once at FIRE, the target while still
+// accumulating (the honest "what it will be" preview).
+const evalCorpus = computed(() =>
+  atFire.value ? Math.max(0, corpusNow.value - setAside.value) : livingNumber.value,
+);
 
 const bands = computed(() =>
   safeWithdrawalBands({ corpus: evalCorpus.value, swr: swr.value, inflation: 0 }),
@@ -98,7 +105,10 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         </div>
         <div class="text-body-2 mt-1">
           Suggested draw <strong>{{ formatINRCompact(bands.suggested) }}</strong> ·
-          {{ Math.round(swr * 1000) / 10 }}% of corpus. These amounts are before tax.
+          {{ Math.round(swr * 1000) / 10 }}% of the money for living costs. These amounts are before tax.
+          <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
+            {{ formatINRCompact(setAside) }} kept for family goals and medical shocks is not counted.
+          </span>
         </div>
       </v-alert>
 

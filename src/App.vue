@@ -85,6 +85,13 @@ function reloadPage() {
 </template>
 
 <style scoped>
+/* On a phone the top right holds the settings button. */
+@media (max-width: 599px) {
+  .demo-chip {
+    top: auto !important;
+    bottom: 12px;
+  }
+}
 .demo-chip {
   position: fixed;
   /* Bottom left, clear of the app bar's controls. */

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
-import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { householdLifeCover, healthCoverAdequacy } from "@/lib/adequacy";
 import EmptyState from "@/components/shared/EmptyState.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import MetricCard from "@/components/shared/MetricCard.vue";
@@ -21,19 +21,16 @@ const totalLifeCover = computed(() => lifePolicies.value.reduce((s, p) => s + p.
 const totalHealthCover = computed(() => healthPolicies.value.reduce((s, p) => s + p.sumAssured, 0));
 const annualPremium = computed(() => fire.lensedInsurance.value.reduce((s, p) => s + p.annualPremium, 0));
 
-const primaryEarner = computed(() => fire.lensedEarners.value[0]);
-const primaryIncome = computed(() => primaryEarner.value?.salary?.annualCTC ?? 0);
-
+const life = computed(() => householdLifeCover(fire.lensedEarners.value, fire.lensedInsurance.value));
 const lifeAdequacy = computed(() =>
-  primaryIncome.value > 0 ? lifeCoverAdequacy(totalLifeCover.value, primaryIncome.value) : null,
+  life.value.target > 0 ? { status: life.value.adequate ? "adequate" : "under" } : null,
 );
 const healthAdequacy = computed(() =>
   totalHealthCover.value > 0 ? healthCoverAdequacy(totalHealthCover.value, true) : null,
 );
 
-// Adequacy benchmarks (mirror adequacy.ts): life = 10× primary income, health
+// Adequacy benchmarks (mirror adequacy.ts): life = 10× each earner's own salary, health
 // = ₹5L metro family-floater minimum. Drive the LimitMeter cover-vs-target bars.
-const lifeTarget = computed(() => primaryIncome.value * 10);
 const HEALTH_TARGET = 500_000;
 
 const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
@@ -70,9 +67,9 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
             <LimitMeter
               v-if="lifeAdequacy"
               class="mt-3"
-              label="Cover vs 10× income"
-              :used="totalLifeCover"
-              :limit="lifeTarget"
+              label="Earners' own cover vs 10× salary"
+              :used="life.covered"
+              :limit="life.target"
               :color="lifeAdequacy.status === 'adequate' ? 'success' : 'warning'"
               :format-value="formatINRCompact"
             />

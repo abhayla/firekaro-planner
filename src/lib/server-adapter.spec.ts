@@ -472,3 +472,30 @@ describe("ServerAdapter — a reset the server did not confirm", () => {
     vi.useRealTimers();
   });
 });
+
+describe("ServerAdapter — settings and scenarios from an out-of-date copy", () => {
+  const got = (revision: string) =>
+    ({ ok: true, status: 200, headers: new Headers({ "x-revision": revision }), json: async () => ({ data: null }) }) as unknown as Response;
+
+  it.each(["assumptions", "scenarios", "features"])("stops saving %s after a 409", async (key) => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "GET" ? got("r1") : httpError(409),
+    );
+    const statuses: string[] = [];
+    const a = new ServerAdapter("u", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onStatus: (s) => statuses.push(s),
+    });
+    await a.hydrateAll();
+    a.set(key, { n: 1 });
+    await a.flush(key);
+    a.set(key, { n: 2 });
+    await a.flushAllPending();
+
+    const puts = fetchImpl.mock.calls.filter((c) => c[1]?.method === "PUT");
+    expect(puts).toHaveLength(1);
+    expect((puts[0][1]?.headers as Record<string, string>)["x-expected-revision"]).toBe("r1");
+    expect(statuses.at(-1)).toBe("conflict");
+    expect(a.needsLeaveWarning()).toBe(true);
+  });
+});
