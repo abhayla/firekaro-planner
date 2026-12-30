@@ -398,9 +398,14 @@ const guessLine = computed(() => {
   return `Your gut said ${formatINRCompact(guess)} · the math says ${formatINRCompact(req.value.needReal)} ${verdict}.`;
 });
 
+// An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
+// Under a member view the age is that person's own, already cut off at their own plan-to age.
+const withinPlan = (age: number | null) =>
+  age != null && (hh.value.isMember || age <= fire.planToAge.value) ? age : null;
+
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
-  const pace = req.value.paceFireAge;
+  const pace = withinPlan(req.value.paceFireAge);
   // The "do this" tile shows an amount only when there is one and it is more than today's.
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
@@ -573,7 +578,7 @@ function yearsLabel(years: number): string {
         data-testid="fire-hero-pace"
       >
         <span v-html="paceLine"></span>
-        <template v-if="expectedPaceCopy">
+        <template v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null">
           <span class="fire-hero__sep fire-hero__extra">·</span>
           <span class="fire-hero__extra" data-testid="fire-hero-expected">
             {{ expectedPaceCopy }}
@@ -635,7 +640,7 @@ function yearsLabel(years: number): string {
       <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
 
       <button
-        v-if="expectedPaceCopy"
+        v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null"
         type="button"
         class="fire-hero__more"
         :aria-expanded="showMore"
