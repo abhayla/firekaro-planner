@@ -102,7 +102,7 @@ describe("#232 member lens — Σ member savings == household savings", () => {
     }
   }
 
-  it("Vermas: the earner carries the non-earner's shortfall (not ₹24.85L/yr on ₹15.11L)", () => {
+  it("Vermas: the earner carries the non-earner's shortfall", () => {
     const { h, a } = load("Vermas", 50);
     const k = derive(h.data, a.values, LENS);
     const earner = k.individualFireByMember.reduce((best, r) =>

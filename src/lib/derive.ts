@@ -219,6 +219,7 @@ export function derive(
   return {
     ...later,
     yearsToRegular: to60,
+    salaryStops: later.salaryStops.filter((x) => x.inYears < to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
     householdFireAge: 60,
     expectedFireAgeBasis:

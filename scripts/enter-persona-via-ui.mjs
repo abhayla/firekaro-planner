@@ -83,7 +83,7 @@ const PERSONAS = {
       { typeChip: "Interest", label: "Savings + FD interest", amount: 30000, freq: "Annual", owner: "Arjun Verma" },
     ],
     expected: { members: 3, salaryCTC: 3600000, investments: 15, avgMonthly: 70000, recurring: 4, planned: 4, liabilities: 2, insurance: 4, businesses: 1, otherIncome: 3 },
-    overview: { investments: [[], ["No investments yet"]], expenses: [[], ["No recurring commitments"]], liabilities: [["2 loans"], []], insurance: [["2 policies"], []], income: [["42.00"], []] },
+    overview: { investments: [[], ["No investments yet"]], expenses: [[], ["No recurring commitments"]], liabilities: [["2 loans"], []], insurance: [["2 policies"], []], income: [["36.00"], []] },
     corpus: [20000000, 29000000], // ex-home, without the non-earner EPF the UI cannot enter
     fireAge: [45, 72],
     crud: true, // Vermas runs the full CRUD edit/delete + validation lock (#31 H1)

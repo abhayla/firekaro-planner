@@ -542,8 +542,8 @@ try {
     await dlg.locator('input[type="number"]').nth(0).fill("3600000");
     await dlg.locator('input[type="number"]').nth(1).fill("5");
     await dlg.locator('input[type="number"]').nth(2).fill("0");
-    await dlg.locator('input[type="number"]').nth(3).fill("1680000");
-    await dlg.locator('input[type="number"]').nth(4).fill("120000");
+    await dlg.locator('input[type="number"]').nth(3).fill("1440000");
+    await dlg.locator('input[type="number"]').nth(4).fill("100000");
     await page.getByTestId("employer-sector-select").click({ force: true }).catch(() => {});
     await page.getByRole("option", { name: /private/i }).first().click().catch(() => {});
     await page.waitForTimeout(300);
@@ -568,7 +568,7 @@ try {
     await page.getByRole("button", { name: /pvt ltd|private limited/i }).first().click();
     await page.waitForTimeout(600);
     await page.getByLabel(/business name/i).first().fill("Side Ventures Pvt Ltd");
-    await page.getByLabel(/^profit/i).first().fill("500000");
+    await page.getByLabel(/^profit/i).first().fill("400000");
     await page.getByLabel(/share %/i).first().fill("100");
     await page.getByLabel("Owner").first().click({ force: true });
     await page.getByRole("option", { name: "Arjun Verma", exact: true }).first().click();

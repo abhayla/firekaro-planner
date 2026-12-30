@@ -67,6 +67,8 @@ const hh = computed(() => fire.heroHeadline.value);
 // Household view only: a member's own plan does not stop another salary.
 const salaryStops = computed(() => (hh.value.isMember ? [] : fire.salaryStops.value));
 
+const planReaches = computed(() => Number.isFinite(fire.yearsToRegular.value));
+
 const finiteYears = computed(() => Number.isFinite(hh.value.yearsToFire));
 // "Achieved" is a household-plan verdict — under a member lens the headline renders the
 // member's age (their current age when already covered), not the household congratulation.
@@ -495,8 +497,9 @@ function yearsLabel(years: number): string {
         class="fire-hero__frame-note"
         data-testid="fire-hero-salary-stop"
       >
-        <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge }}, which
-        moves your FIRE date later. If they will work longer,
+        <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
+        }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
+        they will work longer,
         <RouterLink to="/profile">change their retirement age</RouterLink>.
       </p>
       <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">

@@ -79,7 +79,7 @@ liquidity really is short. The zero deltas above are a property of the seeds, no
   single rendered number. The gate would ship as pure insurance.
 - **T4 (the strongest instrument) cannot be written as specified.** The spec names the Vermas as
   "single-earner ⇒ member gate === household gate", but the Vermas have **two adults**
-  (single-*income*, not single-*adult*): Meera owns ₹83L and the Joint holdings split 50/50, so the
+  (single-*income*, not single-*adult*): Meera owns holdings and the Joint holdings split 50/50, so the
   member path is correctly a strict subset of the household and the two ages differ (abhay 55 vs
   household 65). **Ravi** is the only true single-adult household — and Ravi holds **zero locked
   money**, so both bridges are trivially covered and T4 would assert `47 === 47` on two no-ops.

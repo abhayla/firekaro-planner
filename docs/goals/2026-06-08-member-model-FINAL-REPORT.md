@@ -37,7 +37,7 @@ transition (KPI 0→1), Rule 25 localStorage round-trip (`role:"ADULT"` + CTC pe
 
 **Stage B (#66):** new kernel tests — lensed collections shrink to member+Joint, lens is family-view-orthogonal,
 FIRE number/age/corpus/savings invariant across member selection. Rule 24/26/31/32 (demo, Vermas): investments
-Equity ₹1.40Cr→₹35L under "Meera", insurance = Meera's policies only, financial-health + fire-goals show the
+Equity narrows under "Meera", insurance = Meera's policies only, financial-health + fire-goals show the
 "Whole household" badge, FIRE invariant. Server-adapter sub-run: Supabase hydration of the ADULT model + lens
 driven via the real "Viewing as" dropdown, 0 console errors.
 
@@ -46,8 +46,8 @@ driven via the real "Viewing as" dropdown, 0 console errors.
 |---|---|---|
 | /wizard/profile + /profile (Adults section, non-earning↔earning) | PASS | `stageA-profile-nonearning-adult.png`, `stageA-profile-earning-adult.png` |
 | /income/salary (adults roster, derived Earners KPI) | PASS | DOM (Earners 0→1, CTC persisted) |
-| /investments/overview (lensed corpus + allocation) | PASS | DOM (₹3.60Cr→₹1.68Cr hero under Meera post-fix) |
-| /insurance/overview (lensed to member's policies) | PASS | DOM (Meera LIFE ₹50L/1, HEALTH 0/0) |
+| /investments/overview (lensed corpus + allocation) | PASS | DOM (hero narrows under Meera post-fix) |
+| /insurance/overview (lensed to member's policies) | PASS | DOM (Meera LIFE 1, HEALTH 0) |
 | /financial-health (Whole household badge) | PASS | `stageB-financial-health-whole-household-badge.png` |
 | /fire-goals/dashboard (badge + FIRE invariant) | PASS | DOM (badge present, FIRE unchanged) |
 | server-adapter /investments/overview (lens control) | PASS | `stageB-server-adapter-investments-lens-control.png` |
