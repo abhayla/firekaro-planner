@@ -1303,6 +1303,10 @@ function yearsLabel(years: number): string {
     display: inline;
     font-size: 16px;
   }
+  /* With no ring (member view) the text must still start at the left edge. */
+  .fire-hero__headline-text {
+    flex: 1;
+  }
   .fire-hero__age {
     margin-left: 4px;
   }
