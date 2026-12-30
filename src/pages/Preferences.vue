@@ -904,7 +904,7 @@ const featuresBySection = computed(() => {
             user-editable (R1.4). Updates ship via app updates when budgets
             land.
           </p>
-          <v-card variant="outlined" class="pa-3" color="surface-variant">
+          <v-card variant="outlined" class="pa-3">
             <div class="statutory-row">
               <span class="statutory-label">Sec 80C limit</span>
               <span class="statutory-value">₹1,50,000</span>

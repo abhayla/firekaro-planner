@@ -17,8 +17,9 @@ const props = withDefaults(
     label?: string;
     testid?: string;
     autofocus?: boolean;
+    placeholder?: string;
   }>(),
-  { label: "", testid: "quick-lakh-input", autofocus: false },
+  { label: "", testid: "quick-lakh-input", autofocus: false, placeholder: undefined },
 );
 
 const emit = defineEmits<{ (e: "update:modelValue", value: number): void }>();
@@ -43,6 +44,8 @@ function onInput(raw: unknown) {
       step="0.5"
       min="0"
       suffix="lakh"
+      :placeholder="placeholder"
+      persistent-placeholder
       variant="outlined"
       density="comfortable"
       hide-details
