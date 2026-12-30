@@ -89,9 +89,9 @@ describe("FireHero binding locks — T-377 QN-2 gap hero", () => {
   it("the unreachable state prints NO number and points at BOTH the moves and the assumptions", () => {
     const block = template.slice(
       template.indexOf('data-testid="fire-hero-unreachable"'),
-      template.indexOf('data-testid="fire-hero-guess"'),
+      template.indexOf('data-testid="fire-hero-pace"'),
     );
-    expect(block.length, "the unreachable block must precede the guess line").toBeGreaterThan(0);
+    expect(block.length, "the unreachable block must precede the pace line").toBeGreaterThan(0);
     // Rule 31 / the fire-confidence-band rule: a sentinel is never rendered as a figure.
     expect(block, "no money figure may be rendered inside the unreachable state").not.toMatch(
       /formatINRCompact/,

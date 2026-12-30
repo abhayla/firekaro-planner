@@ -53,15 +53,15 @@ function continuePlan() {
   <v-container tag="main" aria-label="FIREKaro intro" class="splash-container fill-height" fluid>
     <v-row justify="center" align="center" class="w-100">
       <v-col cols="12" md="8" lg="6">
-        <div class="text-center mb-8">
+        <div class="splash-hero text-center mb-6">
           <div class="hero-icon mb-4">
-            <v-icon icon="mdi-fire" size="80" color="fire-orange" />
+            <v-icon icon="mdi-fire" size="48" color="fire-orange" />
           </div>
           <h1 class="text-h3 font-weight-bold font-display mb-2">FIREKaro</h1>
-          <p class="text-h6 text-medium-emphasis mb-1">
+          <p class="text-h6 mb-1">
             Plan your path to Financial Independence
           </p>
-          <p class="text-body-2 text-medium-emphasis">
+          <p class="text-body-2 mb-0">
             A simplified FIRE advisor for Indian households · no spreadsheets, no jargon walls
           </p>
         </div>
@@ -141,13 +141,25 @@ function continuePlan() {
 .splash-card:hover {
   border-color: rgba(var(--v-theme-primary), 0.5);
 }
+.splash-hero {
+  padding: 32px 20px;
+  border-radius: 28px;
+  background: var(--gradient-hero);
+  color: #ffffff;
+}
 .hero-icon {
-  filter: drop-shadow(0 4px 8px rgba(249, 115, 22, 0.3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 24px;
+  background: #ffffff;
 }
 .trust-pill {
   background: var(--surface-muted);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
 </style>

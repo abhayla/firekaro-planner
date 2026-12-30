@@ -428,7 +428,7 @@ const employmentItems = [
   color: rgba(var(--v-theme-on-surface), 0.55);
 }
 .section-count {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.4);
@@ -559,6 +559,19 @@ const employmentItems = [
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Phone: the age moves under the name, which otherwise wraps a letter or two at a time. */
+@media (max-width: 600px) {
+  .person-card__head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: 8px;
+  }
+  .person-card__age {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .person-card,
   .person-card__head { transition: none; }

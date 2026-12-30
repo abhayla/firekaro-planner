@@ -1,0 +1,131 @@
+/* The app-wide look: shape and colour of the shared Vuetify pieces, so every screen follows one
+   design without repeating it. SSOT: SCREEN-STANDARD.md "Look". Values come from tokens.css. */
+
+/* Cards: round, lifted off the pale blue page by a soft blue shadow. */
+.v-application .v-card {
+  border-radius: var(--radius-md) !important;
+}
+.v-application .v-card.elevation-0:not(.v-card--variant-tonal),
+.v-application .v-card.v-card--variant-outlined {
+  box-shadow: var(--shadow-md) !important;
+}
+.v-application .v-card.v-card--variant-outlined {
+  border-color: var(--border-subtle);
+  background: rgb(var(--v-theme-surface));
+}
+.v-application .v-overlay__content > .v-card {
+  border-radius: var(--radius-lg) !important;
+}
+.v-application .v-card-title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+/* Buttons: pills with plain sentence-case labels. */
+.v-application .v-btn:not(.v-tab):not(.v-btn--icon) {
+  border-radius: var(--radius-full) !important;
+}
+.v-application .v-btn {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: var(--weight-bold);
+}
+.v-application .v-btn-group {
+  border-radius: var(--radius-full);
+}
+.v-application .v-btn-group .v-btn:not(.v-btn--icon) {
+  border-radius: 0 !important;
+}
+
+.v-application .v-chip {
+  border-radius: var(--radius-full) !important;
+  font-weight: var(--weight-semibold);
+}
+.v-application .v-alert {
+  border-radius: 16px !important;
+}
+.v-application .v-field--variant-outlined,
+.v-application .v-field--variant-outlined .v-field__outline__start,
+.v-application .v-field--variant-outlined .v-field__outline__end {
+  --v-field-border-opacity: 0.28;
+}
+.v-application .v-field--variant-outlined {
+  border-radius: var(--radius-sm);
+  background: rgb(var(--v-theme-surface));
+}
+.v-application .v-field--variant-outlined .v-field__outline__start {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm) !important;
+  flex-basis: 14px;
+}
+.v-application .v-field--variant-outlined .v-field__outline__end {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0 !important;
+}
+
+.v-application h1,
+.v-application h2,
+.v-application h3 {
+  font-family: var(--font-display);
+}
+.v-application .v-table thead th {
+  background: var(--color-primary-50) !important;
+  color: var(--color-primary-900);
+  font-weight: var(--weight-bold) !important;
+}
+.v-application .v-expansion-panel-title {
+  font-weight: var(--weight-bold);
+}
+
+/* Navigation rail: the current screen is a filled blue pill. */
+.v-application .sidebar-nav .v-list-item {
+  border-radius: 14px !important;
+}
+.v-application .sidebar-nav .v-list-item--active:not(.v-list-group__header) {
+  background: var(--gradient-accent);
+  color: #ffffff;
+}
+.v-application .sidebar-nav .v-list-item--active:not(.v-list-group__header) .v-list-item__overlay {
+  opacity: 0;
+}
+.v-application .sidebar-nav .v-list-item--active:focus-visible {
+  outline: 3px solid var(--color-primary-900);
+}
+.v-application .sidebar-nav .v-list-group__header.v-list-item--active {
+  color: rgb(var(--v-theme-primary));
+}
+.v-application .v-app-bar {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.v-application .v-navigation-drawer {
+  border-color: var(--border-subtle);
+}
+
+/* Vuetify's text classes name Roboto themselves, which is not loaded. */
+.v-application [class*="text-body-"],
+.v-application [class*="text-subtitle-"],
+.v-application .text-caption,
+.v-application .text-overline,
+.v-application .text-button {
+  font-family: var(--font-sans) !important;
+}
+.v-application .text-h4,
+.v-application .text-h5,
+.v-application .text-h6 {
+  font-family: var(--font-display) !important;
+}
+
+.v-application a:where(:not(.v-btn, .v-list-item, .v-card)) {
+  color: rgb(var(--v-theme-primary));
+}
+.v-application .v-table td.text-right {
+  white-space: nowrap;
+}
+
+/* Phone: a long chip wraps instead of being cut off. */
+@media (max-width: 600px) {
+  .v-application .v-chip {
+    height: auto;
+    max-width: 100%;
+    min-height: var(--v-chip-height);
+    white-space: normal;
+  }
+}

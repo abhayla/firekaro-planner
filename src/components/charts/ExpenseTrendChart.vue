@@ -67,7 +67,7 @@ const chartData = computed(() => ({
     {
       label: basketLabel.value,
       data: inflationLine.value,
-      borderColor: "#71717a",
+      borderColor: "#54628a",
       borderDash: [5, 4],
       backgroundColor: "transparent",
       fill: false,
@@ -86,14 +86,14 @@ const chartOptions = computed(() => ({
     legend: {
       display: true,
       position: "bottom" as const,
-      labels: { font: { family: "Inter", size: 11 }, color: "#71717a", usePointStyle: true, boxWidth: 6 },
+      labels: { font: { family: "Plus Jakarta Sans", size: 11 }, color: "#54628a", usePointStyle: true, boxWidth: 6 },
     },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       callbacks: {
         label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
           `${ctx.dataset.label}: ${formatINRCompact(ctx.parsed.y ?? 0)}`,
@@ -101,12 +101,12 @@ const chartOptions = computed(() => ({
     },
   },
   scales: {
-    x: { grid: { display: false }, ticks: { font: { family: "Inter", size: 11 }, color: "#71717a", maxTicksLimit: 8 } },
+    x: { grid: { display: false }, ticks: { font: { family: "Plus Jakarta Sans", size: 11 }, color: "#54628a", maxTicksLimit: 8 } },
     y: {
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

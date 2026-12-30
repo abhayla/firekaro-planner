@@ -241,7 +241,7 @@ onMounted(() => {
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero />
 
-      <DashboardGroup title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
+      <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
       <v-row dense>
         <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
@@ -256,7 +256,7 @@ onMounted(() => {
 
       </DashboardGroup>
 
-      <DashboardGroup title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
+      <DashboardGroup icon="mdi-shield-half-full" tone="sky" title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
       <IncomeTodayCard class="mb-4" />
       <!-- Honesty pair: is my money actually reachable when I need it? -->
       <v-row dense>
@@ -275,7 +275,7 @@ onMounted(() => {
 
       </DashboardGroup>
 
-      <DashboardGroup title="Health cover, and own or rent" note="Add health premiums after the job, or compare buying a home." :warning="healthNote">
+      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Add health premiums after the job, or compare buying a home." :warning="healthNote">
       <HealthAfterJobCard class="mb-4" />
       <OwnOrRentCard class="mb-4" />
 
@@ -284,7 +284,7 @@ onMounted(() => {
       </v-btn>
       </DashboardGroup>
 
-      <DashboardGroup :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
+      <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).
            Whole-household-only — hidden under a member lens (D-2026-06-13-02 option B). -->
       <v-row v-if="!memberLensActive" dense>
@@ -316,7 +316,7 @@ onMounted(() => {
       <!-- Suggestions stay outside the groups: some are warnings. -->
       <NudgeStack class="mb-4" />
 
-      <DashboardGroup title="Charts and all sections" note="Projection over the years, and every part of your plan.">
+      <DashboardGroup icon="mdi-chart-line" tone="navy" title="Charts and all sections" note="Projection over the years, and every part of your plan.">
       <v-row v-if="!memberLensActive" dense>
         <v-col cols="12">
           <FireProjectionChart />

@@ -723,3 +723,22 @@ describe("pace age takes NPS when work actually stops, not at the slider age", (
     expect(r.paceFireAge).toBe(pinned <= targetAge ? Math.min(own, targetAge) : own > targetAge ? own : pinned);
   });
 });
+
+describe("savingsPath — the hero chart reads the same figures as the hero", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it.each([45, 50, 60])("meets have and need exactly at target age %i", (targetAge) => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    const base = { snapshot: h.data, assumptions: a.values, lens: LENS, targetAge, solve: false };
+    const r = requiredMonthlyContributionFor({ ...base, pathToAge: 75 });
+    const at = r.savingsPath.find((p) => p.age === r.anchorAgeUsed + r.yearsToTarget);
+    expect(at?.haveReal).toBe(r.haveAtTargetReal);
+    expect(at?.needReal).toBe(r.needReal);
+    expect(r.savingsPath.at(-1)?.age).toBe(75);
+    expect(r.savingsPath.every((p) => Number.isFinite(p.haveReal) && Number.isFinite(p.needReal))).toBe(true);
+    // Asking for the path must not move any figure on the card.
+    expect(requiredMonthlyContributionFor(base)).toEqual({ ...r, savingsPath: [] });
+  });
+});

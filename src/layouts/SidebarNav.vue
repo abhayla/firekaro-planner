@@ -153,7 +153,7 @@ function navigateTo(path: string) {
 <template>
   <div class="sidebar-nav">
     <div class="brand d-flex align-center pa-4">
-      <v-icon icon="mdi-fire" color="fire-orange" size="32" class="mr-2" />
+      <span class="brand__tile mr-3"><v-icon icon="mdi-fire" color="white" size="22" /></span>
       <span class="text-h6 font-weight-bold">FIREKaro</span>
     </div>
     <v-divider />
@@ -199,5 +199,14 @@ function navigateTo(path: string) {
 }
 .brand {
   letter-spacing: -0.01em;
+}
+.brand__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--gradient-brand);
 }
 </style>

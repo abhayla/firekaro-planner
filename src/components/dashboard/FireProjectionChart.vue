@@ -69,7 +69,7 @@ const chartData = computed(() => ({
       label: "Projected corpus",
       data: deflated.value.map((p) => p.corpus),
       borderColor: CHART_COLORS.corpus,
-      backgroundColor: "rgba(24, 103, 192, 0.12)",
+      backgroundColor: "rgba(21, 80, 216, 0.12)",
       fill: true,
       tension: 0.25,
       pointRadius: 0,

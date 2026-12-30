@@ -270,7 +270,7 @@ watch(fireAge, applyOgTags);
             :x2="chart.targetX"
             :y1="chart.P"
             :y2="chart.H - chart.P"
-            stroke="#94a3b8"
+            stroke="#8f9dbd"
             stroke-dasharray="4 4"
           />
         </svg>

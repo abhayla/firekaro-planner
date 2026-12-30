@@ -396,8 +396,8 @@ function saveEdit() {
 
 <style scoped>
 .take-home-strip {
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(10, 143, 102, 0.08);
+  border: 1px solid rgba(10, 143, 102, 0.25);
   border-radius: 8px;
 }
 </style>

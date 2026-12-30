@@ -87,8 +87,9 @@ function reloadPage() {
 <style scoped>
 .demo-chip {
   position: fixed;
-  top: 12px;
-  right: 12px;
+  /* Bottom left, clear of the app bar's controls. */
+  bottom: 12px;
+  left: 12px;
   z-index: 9999;
   font-weight: 600;
   letter-spacing: 0.05em;

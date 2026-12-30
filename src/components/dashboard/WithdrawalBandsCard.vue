@@ -136,7 +136,7 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
   line-height: 1.3;
 }
 .bands-card__band {
-  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .bands-card__disclaimer {

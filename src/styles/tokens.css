@@ -39,58 +39,63 @@
   --space-8: 64px;
 
   /* === Radii (Linear sharp aesthetic) === */
-  --radius-xs: 4px;   /* chips */
-  --radius-sm: 6px;   /* buttons, inputs */
-  --radius-md: 8px;   /* cards */
-  --radius-lg: 12px;  /* dialogs */
+  --radius-xs: 8px;   /* chips */
+  --radius-sm: 12px;   /* buttons, inputs */
+  --radius-md: 20px;   /* cards */
+  --radius-lg: 24px;  /* dialogs */
   --radius-full: 9999px;
 
   /* === Shadows (Linear subtle) === */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 1px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.10), 0 0 1px rgba(0, 0, 0, 0.06);
-  --shadow-xl: 0 16px 32px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.06);
+  --shadow-xs: 0 1px 2px rgba(10, 31, 107, 0.06);
+  --shadow-sm: 0 1px 2px rgba(10, 31, 107, 0.06), 0 4px 12px rgba(21, 80, 216, 0.06);
+  --shadow-md: 0 1px 2px rgba(10, 31, 107, 0.06), 0 10px 28px rgba(21, 80, 216, 0.09);
+  --shadow-lg: 0 2px 4px rgba(10, 31, 107, 0.08), 0 16px 36px rgba(21, 80, 216, 0.14);
+  --shadow-xl: 0 4px 8px rgba(10, 31, 107, 0.10), 0 24px 56px rgba(21, 80, 216, 0.18);
 
-  /* === Color: PL light primary === */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  /* === Gradients (Version 3) === */
+  --gradient-brand: linear-gradient(140deg, #1d5ce8, #0a1f6b);
+  --gradient-accent: linear-gradient(140deg, #2f7bff, #1442c4);
+  --gradient-hero: linear-gradient(150deg, #1039c4 0%, #1554e0 55%, #1868e6 100%);
+
+  /* === Color: primary === */
+  --color-primary-50: #eaf2ff;
+  --color-primary-100: #dbe8ff;
+  --color-primary-200: #bcd3ff;
+  --color-primary-300: #8fb4ff;
+  --color-primary-400: #5a92ff;
+  --color-primary-500: #2f7bff;
+  --color-primary-600: #1550d8;
+  --color-primary-700: #1442c4;
+  --color-primary-800: #10349a;
+  --color-primary-900: #0a1f6b;
   --color-primary: var(--color-primary-600);
 
   /* === Semantic accents (PL palette) === */
-  --color-success: #10b981;
-  --color-success-bg: #d1fae5;
-  --color-success-fg: #065f46;
-  --color-error: #ef4444;
+  --color-success: #0a8f66;
+  --color-success-bg: #dff6ec;
+  --color-success-fg: #046c4e;
+  --color-error: #d92d3a;
   --color-error-bg: #fee2e2;
   --color-error-fg: #991b1b;
   --color-warning: #f59e0b;
-  --color-warning-bg: #fef3c7;
-  --color-warning-fg: #92400e;
-  --color-info: #6366f1;
-  --color-info-bg: #e0e7ff;
+  --color-warning-bg: #fff1d6;
+  --color-warning-fg: #9a4a00;
+  --color-info: #4338ca;
+  --color-info-bg: #eae8ff;
   --color-info-fg: #3730a3;
 
   /* === Neutral gray scale (Linear 11-stop) === */
-  --color-gray-50: #fafafa;
-  --color-gray-100: #f4f4f5;
-  --color-gray-200: #e4e4e7;
-  --color-gray-300: #d4d4d8;
-  --color-gray-400: #a1a1aa;
-  --color-gray-500: #71717a;
-  --color-gray-600: #52525b;
-  --color-gray-700: #3f3f46;
-  --color-gray-800: #27272a;
-  --color-gray-900: #18181b;
-  --color-gray-950: #09090b;
+  --color-gray-50: #f5f9ff;
+  --color-gray-100: #eaf2ff;
+  --color-gray-200: #d9e5fb;
+  --color-gray-300: #c3d3f0;
+  --color-gray-400: #8f9dbd;
+  --color-gray-500: #54628a;
+  --color-gray-600: #3b4a6b;
+  --color-gray-700: #2c3a5c;
+  --color-gray-800: #1a2750;
+  --color-gray-900: #0b1b3f;
+  --color-gray-950: #060f28;
 
   /* === Surfaces === */
   --surface-base: #ffffff;
@@ -116,10 +121,11 @@
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
 
-  /* === Typography stacks === */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --font-display: 'Inter', system-ui, sans-serif;
+  /* === Typography stacks ===
+     --font-mono is the NUMBER face: Outfit with tabular figures, so columns still line up. */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 /* === Global application font (overrides Vuetify's .v-application Roboto default) === */

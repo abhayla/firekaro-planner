@@ -202,6 +202,6 @@ const suggestedB1 = computed(() => annualExpenses.value * 1);
 .metric-value {
   font-size: 1.25rem;
   font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 </style>

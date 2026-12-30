@@ -15,8 +15,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.2.8",
-    "@fontsource/jetbrains-mono": "^5.2.8",
+    "@fontsource/outfit": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@mdi/font": "^7.4.47",
     "@vee-validate/zod": "^4.15.0",
     "@vueuse/motion": "^3.0.3",

@@ -147,6 +147,6 @@ const showCard = computed(
   gap: 16px;
 }
 .nps-label { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.6); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
-.nps-value { font-size: 1.25rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.nps-value { font-size: 1.25rem; font-weight: 600; font-family: var(--font-mono); }
 .nps-detail { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.55); margin-top: 2px; }
 </style>

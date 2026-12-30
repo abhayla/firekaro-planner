@@ -40,8 +40,8 @@ const chartData = computed((): ChartData<"line"> => {
     {
       label: "New regime",
       data: series.value.map((p) => ({ x: p.income, y: p.newTax })),
-      borderColor: "#2563eb",
-      backgroundColor: "rgba(37, 99, 235, 0.08)",
+      borderColor: "#1550d8",
+      backgroundColor: "rgba(21, 80, 216, 0.08)",
       fill: true,
       borderWidth: 2,
       pointRadius: 0,
@@ -53,7 +53,7 @@ const chartData = computed((): ChartData<"line"> => {
     datasets.push({
       label: "Old regime",
       data: series.value.map((p) => ({ x: p.income, y: p.oldTax })),
-      borderColor: "#f97316",
+      borderColor: "#ffb020",
       backgroundColor: "transparent",
       fill: false,
       borderWidth: 2,
@@ -88,13 +88,13 @@ const chartOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: { mode: "index" as const, intersect: false },
   plugins: {
-    legend: { display: true, labels: { font: { family: "Inter", size: 11 } } },
+    legend: { display: true, labels: { font: { family: "Plus Jakarta Sans", size: 11 } } },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       callbacks: {
         title: (items: { parsed: { x: number | null } }[]) =>
           `Income ${formatINRCompact(items[0]?.parsed.x ?? 0)}`,
@@ -110,8 +110,8 @@ const chartOptions = computed(() => ({
       max: props.maxIncome,
       grid: { display: false },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         maxTicksLimit: 8,
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
@@ -119,8 +119,8 @@ const chartOptions = computed(() => ({
     y: {
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

@@ -69,8 +69,8 @@ const chartData = computed(() => ({
     {
       label: "Corpus (no new savings)",
       data: points.value.map((p) => p.corpusNoContribution),
-      borderColor: "#2563eb",
-      backgroundColor: "rgba(37, 99, 235, 0.08)",
+      borderColor: "#1550d8",
+      backgroundColor: "rgba(21, 80, 216, 0.08)",
       fill: true,
       borderWidth: 2,
       pointRadius: 0,
@@ -80,7 +80,7 @@ const chartData = computed(() => ({
     {
       label: targetLabel.value,
       data: points.value.map((p) => p.fireTarget),
-      borderColor: "#f97316",
+      borderColor: "#ffb020",
       backgroundColor: "transparent",
       fill: false,
       borderWidth: 2,
@@ -97,13 +97,13 @@ const chartOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: { mode: "index" as const, intersect: false },
   plugins: {
-    legend: { display: true, labels: { font: { family: "Inter", size: 11 }, boxWidth: 12 } },
+    legend: { display: true, labels: { font: { family: "Plus Jakarta Sans", size: 11 }, boxWidth: 12 } },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       callbacks: {
         label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
           `${ctx.dataset.label}: ${formatINRCompact(ctx.parsed.y ?? 0)}`,
@@ -111,12 +111,12 @@ const chartOptions = computed(() => ({
     },
   },
   scales: {
-    x: { grid: { display: false }, ticks: { font: { family: "Inter", size: 11 }, color: "#71717a", maxTicksLimit: 8 } },
+    x: { grid: { display: false }, ticks: { font: { family: "Plus Jakarta Sans", size: 11 }, color: "#54628a", maxTicksLimit: 8 } },
     y: {
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

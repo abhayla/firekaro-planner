@@ -53,7 +53,7 @@ void props; // suppress unused-warning when variant defaults
   color: rgba(var(--v-theme-on-surface), 0.7);
   background: rgba(var(--v-theme-primary), 0.04);
   border: 1px solid rgba(var(--v-theme-primary), 0.12);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   margin: 16px 0;
 }

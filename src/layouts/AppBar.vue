@@ -148,7 +148,7 @@ const savedLabel = computed(() => {
       </span>
     </div>
 
-    <div class="d-flex align-center ga-2 flex-wrap">
+    <div class="app-bar-actions d-flex align-center justify-end ga-2">
       <!-- v4 F.5 — seed switcher dropdown. DEMO-ONLY: in server/authenticated mode it
            must NOT render — loadSeed() would overwrite the real user's household (gh #36). -->
       <v-menu v-if="!isServerMode" offset="4">
@@ -160,8 +160,9 @@ const savedLabel = computed(() => {
             :prepend-icon="activeSeedMeta.icon"
             append-icon="mdi-chevron-down"
             class="seed-switcher-btn"
+            :aria-label="`Sample household: ${activeSeedMeta.label}`"
           >
-            {{ activeSeedMeta.label }}
+            <span class="d-none d-sm-inline">{{ activeSeedMeta.label }}</span>
           </v-btn>
         </template>
         <v-list density="compact" min-width="280" rounded="md">
@@ -190,7 +191,7 @@ const savedLabel = computed(() => {
         prepend-inner-icon="mdi-eye"
         :label="display.xs.value ? undefined : 'Viewing as'"
         aria-label="Viewing as"
-        style="min-width: 210px; max-width: 220px"
+        class="viewing-as"
       />
 
       <!-- FY selector removed: the current FY is now auto-derived from the wall
@@ -201,7 +202,7 @@ const savedLabel = computed(() => {
       <v-btn
         size="small"
         variant="outlined"
-        class="cmdk-trigger"
+        class="cmdk-trigger d-none d-sm-inline-flex"
         @click="openCmdK"
         title="Open command palette (⌘K or /)"
       >
@@ -239,6 +240,16 @@ const savedLabel = computed(() => {
 <style scoped>
 .app-bar-inner {
   letter-spacing: -0.01em;
+  min-width: 0;
+}
+/* One row at every width: a wrapped second row falls outside the 48px bar and cannot be reached. */
+.app-bar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.viewing-as {
+  flex: 0 1 220px;
+  min-width: 0;
 }
 
 .cmdk-trigger {

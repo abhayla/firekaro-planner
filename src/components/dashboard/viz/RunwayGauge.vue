@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * RunwayGauge — Option-D viz primitive: a semicircular gauge for the layoff/full-burn runway.
- * Track + zone-colored filled arc; the months figure (JetBrains Mono) + label in the center.
+ * Track + zone-colored filled arc; the months figure (number face) + label in the center.
  *
  * Pure presentational: typed props in, SVG out. Zone MAPPING (≥12mo ok / 6–12 warn / <6 bad)
  * is the CARD's decision — this component just renders the zone it is given.
@@ -92,14 +92,14 @@ const ariaLabel = computed(
   stroke: rgba(var(--v-theme-on-surface), 0.07);
 }
 .runway-gauge__months {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 22px;
   font-weight: 800;
-  fill: var(--text-primary, #1e293b);
+  fill: var(--text-primary, #0b1b3f);
 }
 .runway-gauge__label {
   font-family: var(--font-display, Inter, sans-serif);
   font-size: 10px;
-  fill: var(--text-muted, #64748b);
+  fill: var(--text-muted, #54628a);
 }
 </style>

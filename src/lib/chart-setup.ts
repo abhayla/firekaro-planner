@@ -34,14 +34,14 @@ export function registerChartJSOnce() {
 
 // Chart colors aligned with FIREKaro theme
 export const CHART_COLORS = {
-  corpus: "#1867c0",
-  lean: "#10b981",
+  corpus: "#1550d8",
+  lean: "#0a8f66",
   regular: "#f59e0b",
-  fat: "#f97316",
+  fat: "#ffb020",
   // Donut segments
-  equity: "#1867c0",
-  debt: "#10b981",
+  equity: "#1550d8",
+  debt: "#0a8f66",
   realEstate: "#26a69a",
   gold: "#eab308",
-  cash: "#94a3b8",
+  cash: "#8f9dbd",
 };

@@ -951,7 +951,7 @@ function saveEdit() {
   min-width: 140px;
 }
 .income-row__primary {
-  font-family: "JetBrains Mono", "Roboto Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 800;
   font-size: 1.85rem;
   letter-spacing: -0.025em;
@@ -970,7 +970,7 @@ function saveEdit() {
 .income-row__secondary {
   font-size: 0.72rem;
   color: rgba(var(--v-theme-on-surface), 0.5);
-  font-family: "JetBrains Mono", "Roboto Mono", monospace;
+  font-family: var(--font-mono);
   margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }

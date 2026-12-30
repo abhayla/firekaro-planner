@@ -32,8 +32,8 @@ const chartData = computed(() => ({
     {
       label: "Net worth",
       data: points.value.map((s) => s.netWorth as number),
-      borderColor: "#2563eb",
-      backgroundColor: "rgba(37, 99, 235, 0.10)",
+      borderColor: "#1550d8",
+      backgroundColor: "rgba(21, 80, 216, 0.10)",
       fill: true,
       borderWidth: 2,
       pointRadius: 3,
@@ -49,23 +49,23 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       callbacks: {
         label: (ctx: { parsed: { y: number | null } }) => formatINRCompact(ctx.parsed.y ?? 0),
       },
     },
   },
   scales: {
-    x: { grid: { display: false }, ticks: { font: { family: "Inter", size: 11 }, color: "#71717a", maxTicksLimit: 8 } },
+    x: { grid: { display: false }, ticks: { font: { family: "Plus Jakarta Sans", size: 11 }, color: "#54628a", maxTicksLimit: 8 } },
     y: {
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

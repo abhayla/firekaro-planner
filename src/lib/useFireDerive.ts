@@ -379,6 +379,7 @@ export function useFireDerive() {
       lens: solverLens.value,
       targetAge: activePlan.value.targetAge,
       extraContributionSegments: activePlan.value.extraSegments,
+      pathToAge: SHARED_TARGET_AGE_MAX,
       // ADR-0006 Phase 1d — the wall clock enters at the composable boundary; the kernel is pure.
       currentYear: new Date().getFullYear(),
     }),
