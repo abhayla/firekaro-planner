@@ -38,6 +38,7 @@ export function useLifecycleDigest() {
     yearsToRegular: fire.yearsToRegular.value,
     fireWithdrawableCorpus: fire.fireWithdrawableCorpus.value,
     fireNumber: fire.fireNumber.value,
+    plannedNeed: fire.savedPlan.value.need,
     savingsRate: fire.savingsRate.value,
     realBlendedReturn: fire.realBlendedReturn.value,
     realReturnSchedule: fire.realReturnSchedule.value,

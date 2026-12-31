@@ -27,6 +27,6 @@ describe("Goals retirement card amounts", () => {
   it("the card reads the need at its own age, in both rupee frames", () => {
     const goals = readFileSync(fileURLToPath(new URL("./Goals.vue", import.meta.url)), "utf8");
     expect(goals).toMatch(/fire\.needAtAge\(age\)/);
-    expect(goals).toMatch(/inflatedAmount: need\?\.hasTarget \? need\.needNominal : null/);
+    expect(goals).toMatch(/inflatedAmount: need\.hasTarget \? need\.needNominal : null/);
   });
 });

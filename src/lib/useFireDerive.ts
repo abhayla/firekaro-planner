@@ -19,6 +19,7 @@ import {
   requiredMonthlyContributionFor,
   type RequiredContributionResult,
 } from "@/lib/required-contribution";
+import { plannedProgress } from "@/lib/planned-progress";
 import { runMonteCarloFire, headlineBandInputs } from "@/lib/monte-carlo";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import { ownedRowShare, liabilityShare } from "@/lib/member-row-share";
@@ -231,13 +232,8 @@ export function useFireDerive() {
           ? Math.round((surplus / annualTakeHome) * 100)
           : 0
         : k.savingsRate,
-      // The ONE member FIRE-progress formula — heroHeadline reads this too (cross-screen
-      // coherence: FireHero and Financial-Health must never derive the same % twice).
-      fireProgressPercent: adult
-        ? adult.individualFireNumber > 0 && Number.isFinite(adult.attributableCorpus)
-          ? Math.min(100, Math.max(0, Math.round((adult.attributableCorpus / adult.individualFireNumber) * 100)))
-          : 0
-        : k.progressPercent,
+      // Against the need at the saved plan's age, as the FIRE screen measures it.
+      fireProgressPercent: planned(adult?.memberId ?? null).percent,
       lifeCover,
       healthCover,
       primaryIncome: adult ? adultMember?.salary?.annualCTC ?? 0 : h.earners[0]?.salary?.annualCTC ?? 0,
@@ -402,6 +398,19 @@ export function useFireDerive() {
     }),
   );
 
+  /** Need and progress for the saved plan of the household (`null`) or of one adult. */
+  function planned(memberId: string | null) {
+    return plannedProgress({
+      snapshot: h.data,
+      assumptions: a.values,
+      lens: solverLens.value,
+      currentYear: new Date().getFullYear(),
+      memberId,
+      kernel: d.value,
+    });
+  }
+  const savedPlan = computed(() => planned(null));
+
   /**
    * The need at a given age, for screens that name their own age (Goals). Same solver as the hero,
    * without the bisection, so two screens quoting one age cannot quote two amounts.
@@ -487,6 +496,8 @@ export function useFireDerive() {
     requiredContributionAtTargetPlus3,
     needAtAge,
     needAmount,
+    planned,
+    savedPlan,
     withinPlanToAge,
     householdNeed,
     householdPlanAge,

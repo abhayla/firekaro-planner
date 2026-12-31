@@ -24,7 +24,7 @@ import { runMonteCarloFire, headlineBandInputs, MAX_PROJECTION_YEARS } from "@/l
  * Milestone bands, ascending. Mirrors `lifecycle-evaluator.ts` MILESTONE_BANDS
  * (25/50/75/100) so the in-app digest and the outbound WhatsApp nudge agree on
  * what counts as a milestone crossing — with a 0 floor so a sub-25% corpus has a
- * defined band. `milestoneBand` = the largest band ≤ (corpus / fireNumber) × 100.
+ * defined band. `milestoneBand` = the largest band ≤ (corpus / plannedNeed) × 100.
  */
 export const MILESTONE_BANDS = [0, 25, 50, 75, 100] as const;
 export type MilestoneBand = (typeof MILESTONE_BANDS)[number];
@@ -73,7 +73,10 @@ export type SnapshotInputs = Pick<
   | "bandContributionSchedule"
   | "portfolioVolatility"
   | "monthlyContribution"
->;
+> & {
+  /** The FIRE number for the planned stop age (planned-progress.ts); milestones measure against it. */
+  plannedNeed: number;
+};
 
 export interface LifecycleSnapshot {
   /** ISO timestamp this baseline was captured (drives the "since <when>" caption). */
@@ -93,7 +96,7 @@ export interface LifecycleSnapshot {
   fireNumber: number;
   /** Savings rate as a percentage 0–100 (derive().savingsRate). */
   savingsRatePct: number;
-  /** Largest milestone band ≤ (currentCorpus / fireNumber) × 100. */
+  /** Largest milestone band ≤ (currentCorpus / the FIRE number for the planned stop age) × 100. */
   milestoneBand: MilestoneBand;
   /** Active nudge ids at capture (sorted, unique) — set-diffed for "new nudges". */
   activeNudgeIds: string[];
@@ -193,7 +196,7 @@ export function captureSnapshot(
     currentCorpus,
     fireNumber,
     savingsRatePct: derived.savingsRate,
-    milestoneBand: milestoneBandFor(currentCorpus, fireNumber),
+    milestoneBand: milestoneBandFor(currentCorpus, derived.plannedNeed),
     activeNudgeIds: [...new Set(activeNudgeIds)].sort(),
     monteCarloP50Age,
   };

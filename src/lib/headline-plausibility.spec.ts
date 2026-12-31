@@ -40,6 +40,7 @@ import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/
 import { buildContributionResolver } from "@/lib/contribution-schedule";
 import { runMonteCarloFire, headlineBandInputs } from "@/lib/monte-carlo";
 import { captureSnapshot, milestoneBandFor } from "@/lib/lifecycle-digest";
+import { plannedProgress } from "@/lib/planned-progress";
 
 type Loader = (h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) => void;
 
@@ -299,7 +300,15 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       const a = useAssumptionsStore();
       persona.load(h, a);
       const k = derive(h.data, a.values, DEFAULT_PRODUCT_LENS);
-      const snap = captureSnapshot(k, [], new Date("2026-06-03T00:00:00.000Z"));
+      const plannedNeed = plannedProgress({
+        snapshot: h.data,
+        assumptions: a.values,
+        lens: DEFAULT_PRODUCT_LENS,
+        currentYear: 2026,
+        memberId: null,
+        kernel: k,
+      }).need;
+      const snap = captureSnapshot({ ...k, plannedNeed }, [], new Date("2026-06-03T00:00:00.000Z"));
       const ctx = `${persona.name} digest snapshot`;
 
       // The ceil(fireAge)==anchorAge+ceil(years) parity below RESTS on anchorAge being
@@ -317,7 +326,7 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
 
       // The milestone band is coherent with the corpus/target ratio (no off-by-band).
       expect(snap.milestoneBand, `${ctx} — band matches corpus ratio`).toBe(
-        milestoneBandFor(snap.currentCorpus, snap.fireNumber),
+        milestoneBandFor(snap.currentCorpus, plannedNeed),
       );
       // JSON-safe (no Infinity/NaN reaching the persisted ui blob).
       expect(JSON.parse(JSON.stringify(snap))).toEqual(snap);
