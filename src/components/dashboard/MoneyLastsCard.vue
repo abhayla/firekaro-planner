@@ -87,7 +87,7 @@ function sentence(f: MoneyFix): string {
   // Today's saving is already all that is left over, so more of it comes out of spending.
   if (f.kind === "save-more") {
     const left = spendingNow.value - f.monthlyMore;
-    const from = left > 0 ? ` (${formatINRCompact(spendingNow.value)} a month now, ${formatINRCompact(left)} then)` : "";
+    const from = left > 0 ? ` (${formatINRCompact(spendingNow.value)} a month now, ${formatINRCompact(left)} until you stop)` : "";
     return `Spending ${formatINRCompact(f.monthlyMore)} a month less from now${from}, and saving it, would make it last ${until}.`;
   }
   if (f.kind === "stop-later") return `Stopping at ${f.age} instead would make it last ${until}.`;
@@ -96,34 +96,41 @@ function sentence(f: MoneyFix): string {
 const change = computed(() =>
   fixes.value[0]
     ? sentence(fixes.value[0])
-    : "No single change is enough. Try more than one on the What-If page.",
+    : "No single change is enough on its own.",
 );
 const otherChanges = computed(() => fixes.value.slice(1).map(sentence));
 
 const ageIn = (year: number) => money.value.anchorAge + year;
-/** The largest one-off goals the money still has to pay, at the age they are paid. */
+const thisYear = new Date().getFullYear();
+/**
+ * The largest one-off goals behind the answer, each at its own cost in today's prices. The amount the
+ * calculation takes also holds selling tax and lost growth, so it is not quoted as the goal.
+ */
 const bigGoals = computed(() =>
   money.value.goals
-    .filter((g) => g.amount > 0 && g.year < money.value.endYear)
+    .filter((g) => (g.todayAmount ?? 0) > 0 && g.year < money.value.endYear)
+    .sort((a, b) => (b.todayAmount ?? 0) - (a.todayAmount ?? 0))
     .map((g) => ({
-      ...g,
+      label: g.label || "A planned goal",
+      cost: g.todayAmount ?? 0,
       // One due while still working is counted against this money at the stop.
       when:
         g.year < money.value.workStopsYear
-          ? `due before you stop, taken from this money`
-          : `at ${ageIn(g.year)}`,
-    }))
-    .sort((a, b) => b.amount - a.amount),
+          ? `due ${thisYear + g.year}, before you stop, and counted against this money`
+          : `due ${thisYear + g.year}, at ${ageIn(g.year)}`,
+    })),
 );
-/** Money counted in the total that cannot be touched at the stop, by the age it opens. */
+/** Money counted in the total that cannot be spent at the stop, by the age it opens. */
 const locked = computed(() => {
-  const byAge = new Map<number, number>();
+  const rows = new Map<string, { age: number; property: boolean; amount: number }>();
   for (const p of money.value.pots) {
-    if (p.opensYear > money.value.stopYear && p.valueAtStop > 0) {
-      byAge.set(ageIn(p.opensYear), (byAge.get(ageIn(p.opensYear)) ?? 0) + p.valueAtStop);
-    }
+    if (!(p.opensYear > money.value.stopYear && p.valueAtStop > 0)) continue;
+    const age = ageIn(p.opensYear);
+    const key = `${age}-${p.property === true}`;
+    const row = rows.get(key) ?? { age, property: p.property === true, amount: 0 };
+    rows.set(key, { ...row, amount: row.amount + p.valueAtStop });
   }
-  return [...byAge].sort((a, b) => a[0] - b[0]);
+  return [...rows.values()].sort((a, b) => a.age - b.age);
 });
 const answered = computed(() => ["lasts", "short", "short-before-stop"].includes(state.value));
 const tone = computed(() => {
@@ -166,11 +173,14 @@ const tone = computed(() => {
     >
       <summary>Goals and locked money</summary>
       <div v-for="(g, i) in bigGoals.slice(0, 5)" :key="i" class="mt-1">
-        {{ g.label || "A planned goal" }}: {{ formatINRCompact(g.amount) }}, {{ g.when }}
+        {{ g.label }}: {{ formatINRCompact(g.cost) }} at today's prices, {{ g.when }}
       </div>
       <div v-if="bigGoals.length > 5" class="mt-1">and {{ bigGoals.length - 5 }} smaller goals</div>
-      <div v-for="[age, amount] in locked" :key="age" class="mt-1">
-        {{ formatINRCompact(amount) }} is locked until you are {{ age }}
+      <div v-for="row in locked" :key="`${row.age}-${row.property}`" class="mt-1">
+        <template v-if="row.property">
+          {{ formatINRCompact(row.amount) }} is property, counted as sold when you are {{ row.age }}
+        </template>
+        <template v-else>{{ formatINRCompact(row.amount) }} is locked until you are {{ row.age }}</template>
       </div>
     </details>
 
