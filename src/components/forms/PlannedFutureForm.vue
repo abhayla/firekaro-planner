@@ -245,7 +245,7 @@ function saveEdit() {
             >
               {{ ownerLabelFor(p) }}
             </v-chip>
-            {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
+            {{ p.isMultiYear ? `Total for ${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
             · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values))) }}
           </template>
           <template #trailing>
