@@ -845,13 +845,9 @@ function yearsLabel(years: number): string {
         This is <b>{{ hh.memberName }}'s individual</b> FIRE — it funds only their own lifestyle
         (excludes the children's costs and the family-level goals and contingencies) and skips the
         locked-money bridge check the household plan includes.
-        <template v-if="fire.householdFireAge.value != null">
-          The <b>whole household</b> can stop at <b>age {{ fire.householdFireAge.value }}</b>
-          ({{ formatINRCompact(fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value)) }}).
-        </template>
-        <template v-else>
-          The <b>whole household</b> target at today's prices is {{ formatINRCompact(fire.fireNumber.value) }}.
-        </template>
+        The <b>whole household's</b> number to stop at {{ fire.householdPlanAge.value }} is
+        {{ formatINRCompact(fire.householdNeed.value) }}.<template v-if="fire.householdFireAge.value != null">
+          At today's pace it gets there at <b>age {{ fire.householdFireAge.value }}</b>.</template>
         Switch to <b>Whole household</b> above for your full plan.
       </p>
     </div>

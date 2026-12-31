@@ -585,7 +585,7 @@ function resetTargetAge() {
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
-              <div class="text-caption text-medium-emphasis">Lean / Fat shifts, at today's prices</div>
+              <div class="text-caption text-medium-emphasis">Lean / Fat shifts: living costs only, at today's prices</div>
               <div class="text-body-2">
                 <InfoTip term="lean-fire">Lean</InfoTip>:
                 {{ formatINRCompact(baselineLean) }} → {{ formatINRCompact(leanShiftWhatIf) }}

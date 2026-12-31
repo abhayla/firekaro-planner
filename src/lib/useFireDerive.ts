@@ -344,7 +344,9 @@ export function useFireDerive() {
   // writes the plan; "Set as my target" does that through the household store.
   const sliderTargetAge = computed<number>(() => {
     const slider = ui.whatIfTargetAge;
-    if (slider != null && Number.isFinite(slider)) return Math.round(slider);
+    // Nobody can stop at an age already passed; a member's own age is capped by the kernel.
+    const notPast = (age: number) => (d.value.applyMemberLens ? age : Math.max(age, Math.round(d.value.anchorAge)));
+    if (slider != null && Number.isFinite(slider)) return notPast(Math.round(slider));
     // Untouched slider ⇒ follow the SAVED plan of whatever scope is on screen. Under a member
     // lens that is THAT adult's own targetRetirementAge — `derive().targetRetirementAge` is
     // deliberately the household/primary-earner value, so using it would show one spouse the
@@ -353,7 +355,7 @@ export function useFireDerive() {
       ? h.data.members.find((m) => m.id === ui.viewingMemberId) ?? null
       : null;
     const fromPlan = lensedMember?.targetRetirementAge ?? d.value.targetRetirementAge;
-    return Number.isFinite(fromPlan) && (fromPlan ?? 0) > 0 ? Math.round(fromPlan as number) : 50;
+    return notPast(Number.isFinite(fromPlan) && (fromPlan ?? 0) > 0 ? Math.round(fromPlan as number) : 50);
   });
 
   const solverLens = computed(() => ({
@@ -455,13 +457,32 @@ export function useFireDerive() {
    * the FIRE screen's figure. Its what-if levers are not applied, as on Goals and What-If.
    */
   const householdPlanAge = computed<number>(() =>
-    d.value.applyMemberLens ? (d.value.targetRetirementAge ?? sliderTargetAge.value) : sliderTargetAge.value,
+    Math.max(
+      d.value.applyMemberLens ? (d.value.targetRetirementAge ?? sliderTargetAge.value) : sliderTargetAge.value,
+      Math.round(d.value.anchorAge),
+    ),
   );
   // A chosen stop age, not a computed date, so the plan-to cut-off above does not apply.
   const householdNeed = computed<number>(() => {
     const need = needAtAge(householdPlanAge.value, null);
     return need.hasTarget ? need.needReal : d.value.fireNumber;
   });
+
+  /**
+   * The plan for stopping at the age the headline prices. Every card that shows a FIRE number
+   * reads this run, so one household and one stop age get one amount. The date is separate.
+   */
+  const stopAge = householdPlanAge;
+  const planRun = computed(() =>
+    readNow(derive(h.data, a.values, solverLens.value, {
+      currentYear: new Date().getFullYear(),
+      targetRetirementAge: stopAge.value,
+      npsExitYears: Math.max(0, stopAge.value - d.value.anchorAge),
+    })),
+  );
+  const planParts = computed(() =>
+    planRun.value.regularTargetComponentsRealAt(Math.max(0, stopAge.value - d.value.anchorAge)),
+  );
 
   /** The "+3 years → ₹X" slider hint (mockup: "Three more years … Drag to feel it."). */
   const requiredContributionAtTargetPlus3 = computed<RequiredContributionResult>(() =>
@@ -511,6 +532,9 @@ export function useFireDerive() {
     withinPlanToAge,
     householdNeed,
     householdPlanAge,
+    stopAge,
+    planRun,
+    planParts,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
     planLevers,
     planBase,

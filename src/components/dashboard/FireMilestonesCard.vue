@@ -41,18 +41,19 @@ const fire = useFireDerive();
 const leanMult = computed(() => assumptions.values.leanMultiplier);
 const fatMult = computed(() => assumptions.values.fatMultiplier);
 const variants = computed(() => {
-  const base = fire.baseFireNumber.value;
-  const fixed = fire.familyLayerCorpus.value + fire.healthcareReservation.value;
+  // All three are priced from one plan, for stopping at one age, so they can be compared and
+  // Regular is the FIRE screen's number. Priced at different times, Lean can come out above Regular.
+  const run = fire.planRun.value;
+  const parts = fire.planParts.value;
+  const today = run.regularTargetComponentsRealAt(0);
+  const drift = today.base > 0 ? parts.base / today.base : 1;
+  const fixed = parts.total - parts.base;
   // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
   const lifestyle = (mult: number) =>
-    corpusFor(
-      fire.retirementAnnualExpensesToday.value * mult,
-      fire.effectiveSWR.value,
-      fire.taxProfile.value,
-    );
+    corpusFor(run.retirementAnnualExpensesToday * mult, run.effectiveSWR, run.taxProfile) * drift;
   return {
     lean: lifestyle(leanMult.value) + fixed,
-    regular: base + fixed, // === fire.fireNumber (the headline target)
+    regular: parts.total,
     fat: lifestyle(fatMult.value) + fixed,
   };
 });
@@ -62,8 +63,7 @@ const fatPctLabel = computed(() => `${Math.round(fatMult.value * 100)}% lifestyl
 const startYear = new Date().getFullYear();
 const anchorAge = computed(() => fire.anchorAge.value);
 const yearsToRetirement = computed(() => {
-  const retireAge = household.earners[0]?.targetRetirementAge ?? 55;
-  return Math.max(0, retireAge - (anchorAge.value || 35));
+  return Math.max(0, fire.stopAge.value - (anchorAge.value || 35));
 });
 
 const realReturn = computed(() => {
@@ -82,7 +82,7 @@ const realReturn = computed(() => {
 
 const coast = computed(() =>
   calculateCoastFire({
-    fireNumber: fire.fireNumber.value,
+    fireNumber: fire.planRun.value.fireNumber,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
     // ADR-0006 Phase 1b — the FIRE number this card discounts is NOT constant in today's rupees:
@@ -94,7 +94,7 @@ const coast = computed(() =>
     // it misses the medical reservation running at 9% (and the goal caps running the other way),
     // so it under-states the target this card discounts, i.e. it errs optimistic. Coast-FIRE
     // takes one rate, so it gets the one rate that reproduces the kernel's own target curve.
-    targetDriftRate: fire.effectiveTargetDriftRate.value,
+    targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
   }),
 );
 
@@ -104,7 +104,7 @@ const coast = computed(() =>
  * than a flat line the corpus can meet years early.
  */
 const targetRealAt = computed(() => {
-  const componentsAt = fire.regularTargetComponentsRealAt.value;
+  const componentsAt = fire.planRun.value.regularTargetComponentsRealAt;
   return (t: number) => componentsAt(t).total;
 });
 
@@ -118,22 +118,22 @@ const baristaIncome = computed(() => {
 
 const barista = computed(() => {
   // F10: health premiums start when the full-time job ends, part-time work or not.
-  const reserve = fire.healthPremiumReserve.value;
+  const reserve = fire.planRun.value.healthPremiumReserve;
   const need = baristaNeed({
     annualExpenses: fire.annualExpensesToday.value,
     baristaIncome: baristaIncome.value,
-    swr: fire.effectiveSWR.value,
+    swr: fire.planRun.value.effectiveSWR,
     // The NPS pension is not paid while still working part-time, so it covers no draw.
-    taxProfile: { ...fire.taxProfile.value, pensionAnnual: 0 },
+    taxProfile: { ...fire.planRun.value.taxProfile, pensionAnnual: 0 },
     coastCorpus: calculateCoastFire({
-      fireNumber: Math.max(0, fire.fireNumber.value - reserve),
+      fireNumber: Math.max(0, fire.planRun.value.fireNumber - reserve),
       yearsToRetirement: yearsToRetirement.value,
       realReturn: realReturn.value,
-      targetDriftRate: fire.effectiveTargetDriftRate.value,
+      targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
     }).coastCorpus,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
-    expenseDrift: fire.realTargetDriftRate.value,
+    expenseDrift: fire.planRun.value.realTargetDriftRate,
   });
   const baristaCorpus = need.corpus + reserve;
   // The shortfall comes from money that can be reached now, after loans, planned goals and an
@@ -161,14 +161,13 @@ const hasFireTarget = computed(() => fire.fireNumber.value > 0);
 
 // Option-D ladder (contract §3.6): Lean / Regular / Fat pins with amounts on one rail. Regular's age
 // is the kernel-owned householdFireAge (never a re-derived copy; the #33/#65 coherence class).
-const regularAge = computed(() => fire.householdFireAge.value ?? null);
 // Regular names an age, so its amount is the FIRE number for stopping then. Lean and Fat carry no
 // age: the kernel's Lean/Fat crossover ages are for smaller targets than the amounts here.
 const ladderMilestones = computed<LadderMilestone[]>(() => [
   // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
   // Fat = primary — the mockup's pin colors.
   { label: "Lean", amount: variants.value.lean, age: null, color: "#7cb342" },
-  { label: "Regular", amount: fire.needAmount(regularAge.value, null, variants.value.regular), age: regularAge.value, color: "rgb(var(--v-theme-success))" },
+  { label: "Regular", amount: variants.value.regular, age: null, color: "rgb(var(--v-theme-success))" },
   { label: "Fat", amount: variants.value.fat, age: null, color: "rgb(var(--v-theme-primary))" },
 ]);
 
@@ -201,8 +200,8 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. <template v-if="regularAge != null">Regular is your FIRE number for stopping at the age shown.
-          Lean and Fat are at today's prices.</template><template v-else>All three are at today's prices.</template>
+          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. All three are the amounts for stopping at {{ fire.stopAge.value }}, in
+          today's rupees.
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->
@@ -264,7 +263,7 @@ const baristaProgress = computed(() => {
         <CoastTrajectoryChart
           v-if="hasFireTarget"
           :current-corpus="currentCorpus"
-          :fire-number="fire.fireNumber.value"
+          :fire-number="fire.planRun.value.fireNumber"
           :years-to-retirement="yearsToRetirement"
           :real-return="realReturn"
           :start-year="startYear"
