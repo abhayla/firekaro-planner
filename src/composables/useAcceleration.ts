@@ -167,13 +167,21 @@ export function useAcceleration() {
   });
 
   // A lever that brings work to an earlier age must meet that age's bigger need.
+  /** The last whole year from now at which a date that waits for an age could still move. */
+  const yearSooner = () => Math.ceil(fire.yearsToRegular.value) - 1;
+  // The simple model already gets there a year sooner with no change, so it cannot size a lever.
+  const cannotSize = computed(() => {
+    const sooner = fire.soonerPlan.value;
+    return sooner != null && yearsToFire(baselineFor(sooner)) <= yearSooner();
+  });
+
   function heldToStopAge(impact: LeverImpact, lever: Lever): LeverImpact {
     const sooner = fire.soonerPlan.value;
     if (!sooner) return heldForNeed(impact, lever);
     // The date waits for an age: a lever moves it only if it pays for stopping a year sooner.
     const date = fire.yearsToRegular.value;
     const against = computeLeverImpact(baselineFor(sooner), lever);
-    const moves = against.reachable && against.perturbedYears <= date - 1 / 12;
+    const moves = against.reachable && against.perturbedYears <= yearSooner();
     return {
       ...impact,
       perturbedYears: moves ? against.perturbedYears : date,
@@ -212,7 +220,7 @@ export function useAcceleration() {
 
   const rankedLevers = computed<RankedLever[]>(() => {
     // The simple model cannot size a lever when the date is set by the bigger early-stop need.
-    if (fire.dateHeld.value) return [];
+    if (fire.dateHeld.value || cannotSize.value) return [];
     const levers = buildAccelerationLevers(ctx.value);
     const ranked = rankLeverImpacts(baseline.value, levers)
       .map((impact) => {
@@ -244,7 +252,7 @@ export function useAcceleration() {
    * amount (the genuine save-more path only counts money not already invested — the double-count guard).
    */
   function saveMoreImpact(extraMonthly: number): LeverImpact | null {
-    if (!(extraMonthly > 0) || fire.dateHeld.value) return null;
+    if (!(extraMonthly > 0) || fire.dateHeld.value || cannotSize.value) return null;
     const lever = makeSaveMoreLever(extraMonthly);
     return heldToStopAge(computeLeverImpact(baseline.value, lever), lever);
   }
@@ -279,6 +287,7 @@ export function useAcceleration() {
     bridgeBinding,
     /** True when the date is set by the bigger need of stopping early: no lever figures then. */
     dateHeld: fire.dateHeld,
+    cannotSize,
     /** Ranked accelerators, biggest years-saved first; the risk-notch carries a confidence band. */
     rankedLevers,
     /** Current monthly contribution — a sane ceiling for the save-more stepper. */

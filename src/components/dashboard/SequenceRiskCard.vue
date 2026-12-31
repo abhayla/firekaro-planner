@@ -21,12 +21,10 @@ const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
 // The plan behind the date shown: its need, its withdrawal rate and its stop age.
 const fireNumber = computed(() => fire.datePlan.value.fireNumber ?? 0);
 const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
-const planStopAge = computed(() =>
-  (fire.latePlan.value || fire.dateHeld.value) && fire.householdFireAge.value != null
-    ? fire.householdFireAge.value
-    : (fire.targetRetirementAge.value ?? 0),
+const planStopAge = computed(
+  () => fire.householdFireAge.value ?? fire.targetRetirementAge.value ?? 0,
 );
-const realReturn = computed(() => fire.realBlendedReturn.value ?? 0);
+const realReturn = computed(() => fire.datePlan.value.realBlendedReturn ?? 0);
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
 const atFire = computed(
