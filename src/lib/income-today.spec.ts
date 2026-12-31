@@ -43,6 +43,16 @@ const hold = (type: Investment["type"], value: number): Investment => ({
   monthlyContribution: 0,
   ownerId: "you",
 });
+const loan = (outstandingBalance: number): Household["liabilities"][number] => ({
+  id: "l",
+  name: "Home",
+  type: "HomeLoan",
+  outstandingBalance,
+  monthlyEMI: 40_000,
+  interestRate: 8.5,
+  ownerId: "you",
+  isSharedWithSpouse: false,
+});
 const run = (h: Household) => incomeIfYouStopToday(h, DEFAULT_ASSUMPTIONS, CLOCK);
 
 describe("income if you stop today (F4)", () => {
@@ -75,7 +85,7 @@ describe("income if you stop today (F4)", () => {
       ]),
     );
     expect(more.monthlyAfterTax).toBeCloseTo(base.monthlyAfterTax, 0);
-    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000, lockedMixed: 0 });
+    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000, lockedMixed: 0, unvestedEsop: 0 });
   });
 
   it("counts PF from 60", () => {
@@ -138,9 +148,41 @@ describe("income if you stop today (F4)", () => {
     expect(r.monthlyWithoutGoals).toBeGreaterThan(0);
   });
 
-  it("counts only the vested part of ESOP", () => {
-    const esop = { ...hold("ESOP", 10_000_000), vestedValueINR: 4_000_000 };
-    expect(run(household([esop])).reachable).toBe(4_000_000);
+  it("counts ESOP only from an entered vested figure", () => {
+    const esop = hold("ESOP", 10_000_000);
+    const reachable = (extra: Partial<Investment>) => run(household([{ ...esop, ...extra }])).reachable;
+    expect(reachable({ vestedValueINR: 4_000_000 })).toBe(4_000_000);
+    expect(reachable({ totalGrantValue: 10_000_000, vestedPercent: 60 })).toBe(6_000_000);
+    const blank = run(household([esop]));
+    expect(blank.reachable).toBe(0);
+    expect(blank.leftOut.unvestedEsop).toBe(10_000_000);
+  });
+
+  it("adds sale tax to a loan paid off, as to a goal", () => {
+    const h = household([hold("MutualFunds", 30_000_000)]);
+    h.liabilities = [loan(4_000_000)];
+    h.expenses.plannedFuture = [
+      { id: "g", label: "Car", todayAmount: 4_000_000, targetYear: 2030, isMultiYear: false },
+    ];
+    const r = run(h);
+    expect(r.setAside.loans).toBeGreaterThan(4_000_000);
+    expect(r.setAside.loans).toBeCloseTo(r.setAside.goals, 0);
+    expect(r.basisAfterLoans.money).toBeCloseTo(30_000_000 - r.setAside.loans, 0);
+  });
+
+  it("holds back education rises above the deposit return until the goal year", () => {
+    const goals = (extra: object) => {
+      const h = household([hold("MutualFunds", 30_000_000)]);
+      h.expenses.plannedFuture = [
+        { id: "g", label: "College", todayAmount: 2_000_000, targetYear: 2036, isMultiYear: false, ...extra },
+      ];
+      return run(h).setAside.goals;
+    };
+    const { educationInflation, debtReturn } = DEFAULT_ASSUMPTIONS;
+    const factor = ((1 + educationInflation) / (1 + debtReturn)) ** 10;
+    expect(factor).toBeGreaterThan(1);
+    expect(goals({ kind: "education" }) / goals({})).toBeCloseTo(factor, 6);
+    expect(goals({ inflationBucket: "education" }) / goals({})).toBeCloseTo(factor, 6);
   });
 
   it("runs both halves on the money without goals when keeping them leaves nothing", () => {

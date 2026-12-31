@@ -493,6 +493,10 @@ function yearsLabel(years: number): string {
   if (abs < 1) return `${Math.round(abs * 12)} mo`;
   return `${abs.toFixed(1)} yr${abs >= 2 ? "s" : ""}`;
 }
+
+function showStopToday() {
+  document.querySelector('[data-testid="income-today"]')?.scrollIntoView({ behavior: "smooth" });
+}
 </script>
 
 <template>
@@ -546,6 +550,9 @@ function yearsLabel(years: number): string {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
+        If work stopped today ›
+      </button>
       <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
         The ages for the whole household are <b>{{ agesOwner }}'s</b>.
       </p>
@@ -1219,6 +1226,18 @@ function yearsLabel(years: number): string {
   color: var(--text-secondary);
   margin: var(--space-2) auto 0;
   max-width: 640px;
+}
+.fire-hero__stop-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 /* The DEMOTED current-pace annotation — deliberately smaller than the headline it replaced. */
 .fire-hero__pace {

@@ -24,6 +24,10 @@ const goalsDropped = computed(
   () => result.value.status === "all-set-aside" && result.value.monthlyWithoutGoals >= 1,
 );
 const hasFigure = computed(() => result.value.status === "ok" || goalsDropped.value);
+// No income for life either way: show what the money left after the loans would cover.
+const noIncome = computed(() => result.value.status === "all-set-aside" && !goalsDropped.value);
+const afterLoans = computed(() => result.value.basisAfterLoans.money);
+const showSpend = computed(() => hasFigure.value || (noIncome.value && afterLoans.value >= 1));
 const monthly = computed(() =>
   goalsDropped.value ? result.value.monthlyWithoutGoals : result.value.monthlyAfterTax,
 );
@@ -34,7 +38,7 @@ const digits = computed(() => typed.value ?? String(Math.round(result.value.mont
 const spend = computed(() => Number(digits.value) || 0);
 // Another household's spending replaces anything typed for the last one.
 watch(
-  () => `${result.value.monthlySpendToday}|${result.value.basis.money}`,
+  () => `${result.value.monthlySpendToday}|${result.value.basis.money}|${afterLoans.value}`,
   () => (typed.value = null),
 );
 function onSpend(event: Event) {
@@ -49,18 +53,39 @@ function onSpend(event: Event) {
   void nextTick(() => input.setSelectionRange(at, at));
 }
 
+const until = computed(
+  () =>
+    `until ${result.value.ageOwner ? `${result.value.ageOwner} is` : "you are"} ${result.value.lastsToAge}`,
+);
 const lasting = computed(() => {
-  const basis = goalsDropped.value ? result.value.basisWithoutGoals : result.value.basis;
+  const basis = noIncome.value
+    ? result.value.basisAfterLoans
+    : goalsDropped.value
+      ? result.value.basisWithoutGoals
+      : result.value.basis;
   const { steadyUntil, badStartUntil } = howLongItLasts(basis, spend.value);
   const bare = (until: number) => (until - basis.age < 1 ? "under a year" : String(until - basis.age));
   const years = (until: number) =>
     until - basis.age < 1 ? bare(until) : `${bare(until)} year${until - basis.age === 1 ? "" : "s"}`;
-  const toPlanAge = `to age ${result.value.lastsToAge}`;
-  if (badStartUntil == null) return toPlanAge;
-  if (steadyUntil === badStartUntil) return years(badStartUntil);
-  if (steadyUntil == null) return `${toPlanAge}, or ${years(badStartUntil)} after a bad start`;
+  if (badStartUntil == null) return { short: false, text: until.value };
+  const first = steadyUntil == null ? until.value : years(steadyUntil);
   // The second figure does not repeat "years".
-  return `${years(steadyUntil)}, ${bare(badStartUntil)} after a bad start`;
+  const second = steadyUntil == null ? years(badStartUntil) : bare(badStartUntil);
+  return {
+    short: true,
+    text: steadyUntil === badStartUntil ? first : `${first}; ${second} if markets fall first`,
+  };
+});
+// "for about 6 years", but "for under a year" and "until you are 92".
+const covers = computed(() => {
+  const { text } = lasting.value;
+  if (text.startsWith("until")) return text;
+  return text.startsWith("under") ? `for ${text}` : `for about ${text}`;
+});
+const nextStep = computed(() => {
+  if (noIncome.value && afterLoans.value < 1) return "Next: build savings you can reach and pay down loans.";
+  const failing = noIncome.value || (hasFigure.value && spend.value > 0 && lasting.value.short);
+  return failing ? "Next: add reachable savings or spend less." : "";
 });
 
 const list = (rows: [string, number][]) =>
@@ -82,18 +107,9 @@ const leftOut = computed(() =>
     ["NPS", result.value.leftOut.nps],
     ["PPF and EPF (not counted before 60)", result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
+    ["ESOP with no vested value entered", result.value.leftOut.unvestedEsop],
   ]),
 );
-// Named when nothing is left even without the goals, so the person sees where the money went.
-const takers = computed(() => {
-  const { loans, emergency, health } = result.value.setAside;
-  const names = [
-    loans >= 1 && "loans",
-    health >= 1 && "health cover",
-    emergency >= 1 && "six months of spending",
-  ].filter(Boolean) as string[];
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
-});
 </script>
 
 <template>
@@ -101,16 +117,16 @@ const takers = computed(() => {
     <h3 class="text-subtitle-1 mb-1">If work stopped today</h3>
     <template v-if="hasFigure">
       <p class="text-h6" data-testid="income-today-amount">
-        About {{ formatINRCompact(monthly) }} a month after tax, to age {{ result.lastsToAge }}.
+        About {{ formatINRCompact(monthly) }} a month after tax, {{ until }}.
       </p>
       <p class="text-body-2" data-testid="runway-line">
         <template v-if="spend > 0">
-          You spend {{ formatINRCompact(spend) }}; that lasts {{ lasting }}.
+          You spend {{ formatINRCompact(spend) }}; that lasts {{ lasting.text }}.
         </template>
         <template v-else>Type your monthly spending to see how long it lasts.</template>
       </p>
       <p v-if="goalsDropped" class="text-body-2 income-warning" data-testid="income-today-no-goals">
-        Keeping goals aside leaves nothing.
+        This uses your goal money. Keep goals aside and nothing is left.
       </p>
       <p v-else-if="result.setAside.goals >= 1" class="text-body-2" data-testid="income-today-goals">
         Goals are kept aside.
@@ -122,18 +138,33 @@ const takers = computed(() => {
     <p v-else-if="result.status === 'no-money'" class="text-body-2">
       You have no money entered that can be drawn today.
     </p>
-    <template v-else>
-      <p class="text-h6" data-testid="income-today-amount">Nothing left for a monthly income.</p>
-      <p class="text-body-2" data-testid="income-today-nothing">
-        <template v-if="result.setAside.goals >= 1">Even without your goals, </template>{{ takers }} need
-        all {{ formatINRCompact(result.reachable) }} you can reach.
+    <template v-else-if="afterLoans >= 1">
+      <p class="text-h6" data-testid="income-today-amount">Not enough for an income for life.</p>
+      <p class="text-body-2" data-testid="runway-line">
+        <template v-if="spend > 0">
+          {{ result.setAside.loans >= 1 ? "After paying your loans, " : ""
+          }}{{ formatINRCompact(afterLoans) }} covers your {{ formatINRCompact(spend) }} a month
+          {{ covers }}.
+        </template>
+        <template v-else>Type your monthly spending to see how long it lasts.</template>
+      </p>
+      <p class="text-body-2 income-warning" data-testid="income-today-unfunded">
+        {{
+          result.setAside.goals >= 1
+            ? "Goals and later health cover are not funded."
+            : "Later health cover is not funded."
+        }}
       </p>
     </template>
+    <p v-else class="text-body-2" data-testid="income-today-nothing">
+      Your loans take all {{ formatINRCompact(result.reachable) }} you can reach.
+    </p>
     <p v-if="!result.healthCounted" class="text-body-2 income-warning" data-testid="income-today-no-health">
       No health premium counted.
     </p>
+    <p v-if="nextStep" class="text-body-2" data-testid="income-today-next">{{ nextStep }}</p>
     <v-text-field
-      v-if="hasFigure"
+      v-if="showSpend"
       :model-value="groupIndian(digits)"
       type="text"
       inputmode="numeric"
@@ -147,7 +178,7 @@ const takers = computed(() => {
     />
     <details class="mt-2" data-testid="income-today-details">
       <summary class="text-body-2">Details</summary>
-      <p v-if="setAside" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
+      <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
       <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
       <p class="text-caption text-medium-emphasis">
         In today's rupees, with spending rising with your household's prices, tax on what you draw and
@@ -175,5 +206,7 @@ const takers = computed(() => {
 }
 summary {
   cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
 }
 </style>
