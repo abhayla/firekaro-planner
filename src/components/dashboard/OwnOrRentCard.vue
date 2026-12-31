@@ -191,11 +191,15 @@ const columns = computed(() => {
         <p class="text-body-2 mb-2">
           Today: rent {{ formatINRCompact(num(form.monthlyRent)) }} a month;
           buying {{ formatINRCompact(monthlyIfBought) }} a month (loan and
-          upkeep). House prices assumed to rise {{ num(form.priceRise) }}% a
-          year.
+          upkeep). House prices assumed to change {{ pct(priceRise) }}% a year.
+          <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
+          <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
         </p>
         <p v-if="ownsHome" class="text-body-2 mb-2">
-          This adds another home to the one you already have.
+          You already have property or a home loan; this counts a new purchase on top.
+        </p>
+        <p v-if="num(form.downPayment) < minDownPayment(num(form.price))" class="text-body-2 mb-2 text-warning">
+          Banks usually need at least {{ formatINRCompact(minDownPayment(num(form.price))) }} down for this price.
         </p>
         <v-row dense>
           <v-col v-for="[name, side] in columns" :key="name" cols="6">
@@ -245,9 +249,7 @@ const columns = computed(() => {
           </v-col>
         </v-row>
         <p class="text-caption text-medium-emphasis mt-2">
-          Today's rent is taken out of your spending first (your rent line if
-          you have one, otherwise the rent typed above), then each side's
-          housing costs are added. Needs is in today's rupees. A home sold after
+          Rent already counted in your spending is taken out first, then each side's housing costs are added. Needs is in today's rupees. A home sold after
           your stay grows at the price rise above, pays selling costs, the loan
           and gains tax, and you rent from then. Both sides skip the
           locked-money check, so ages can differ from your headline. No

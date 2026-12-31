@@ -7,6 +7,7 @@ import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
   buyVersusRent,
+  minDownPayment,
   emiFor,
   ownOrRent,
   saleProceeds,
@@ -92,5 +93,19 @@ describe("buyVersusRent", () => {
     expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more; FIRE comes 1 year later\.$/);
     expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less; FIRE comes 2 years earlier\.$/);
     expect(buyVersusRent(at(5e7, 50), at(5e7, null))).toMatch(/not reached if you buy/);
+  });
+});
+
+describe("house price rise and bank limits", () => {
+  const sale = { ...OWN_OR_RENT_DEFAULTS, price: 1e7, downPayment: 3e6 } as unknown as OwnOrRentInput;
+
+  it("changes what a sale brings in", () => {
+    expect(saleProceeds(sale, 10, 0.1)).toBeGreaterThan(saleProceeds(sale, 10, 0));
+  });
+
+  it("follows the loan-to-value caps", () => {
+    expect(minDownPayment(3e6)).toBeCloseTo(3e5);
+    expect(minDownPayment(5e6)).toBeCloseTo(1e6);
+    expect(minDownPayment(1e7)).toBeCloseTo(2.5e6);
   });
 });
