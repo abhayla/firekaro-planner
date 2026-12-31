@@ -161,11 +161,13 @@ describe("#139 useFireDerive.deflateProjection — Sharmas seed (end-to-end hone
         `point ${i} (year ${p.year}) must sit on the kernel's target curve, got ${p.targetForRegular} vs ${Math.round(expected)}`,
       ).toBeLessThan(1e-6);
     });
-    // …and it must genuinely RISE — a flat line would mean the optimistic collapse came back.
+    // …and it must genuinely RISE — a flat line would mean the optimistic collapse came back. Goals
+    // leave the line as they are paid (ADR-0010), so the rise is read without them.
+    const first = targetRealAt(0);
     expect(
       real[real.length - 1].targetForRegular,
       "the today's-₹ target must still rise across the horizon",
-    ).toBeGreaterThan(base);
+    ).toBeGreaterThan(first.total - first.plannedGoals);
   });
 
   it("deflates a far-future corpus to a sane, strictly-smaller today's-₹ value (plausibility)", () => {

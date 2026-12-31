@@ -20,7 +20,9 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     const k = derive(h.data, a.values, LENS);
     expect(k.anchorAge + k.yearsToRegular).toBeGreaterThanOrEqual(60);
     expect(k.taxProfile.mixes).toHaveLength(1);
-    expect(Math.round(k.baseFireNumber / 1e5)).toBe(612);
+    // 612 before ADR-0010: the date is later, and the tax mix is that date's.
+    // 607 before the withdrawal rate stepped down gradually.
+    expect(Math.round(k.baseFireNumber / 1e5)).toBe(616);
   });
 
   it("a target past 60 that is reached before 60 keeps the locked money out of what is sold", () => {

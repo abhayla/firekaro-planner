@@ -274,8 +274,8 @@ export function useFireDerive() {
     const k = d.value;
     const solved = requiredContribution.value;
     const target =
-      solved.hasTarget && Number.isFinite(solved.needReal) && solved.needReal > 0
-        ? solved.needReal
+      solved.hasTarget && Number.isFinite(solved.progressNeedReal) && solved.progressNeedReal > 0
+        ? solved.progressNeedReal
         : k.fireNumber;
     if (!(target > 0)) return { target: k.fireNumber, percent: 0 };
     return {
@@ -469,6 +469,16 @@ export function useFireDerive() {
     return need.hasTarget ? need.needReal : d.value.fireNumber;
   });
 
+  /** Progress for the screens that show it for the planned stop age, goals paid on the way counted. */
+  const householdPlanProgress = computed<{ percent: number; countsGoals: boolean }>(() => {
+    const need = needAtAge(householdPlanAge.value, null);
+    const target = need.hasTarget ? need.progressNeedReal : d.value.fireNumber;
+    return {
+      percent: progressTowards(d.value.fireWithdrawableCorpus, target),
+      countsGoals: need.hasTarget && need.progressNeedReal > need.needReal,
+    };
+  });
+
   /**
    * The plan for stopping at the age the headline prices. Every card that shows a FIRE number
    * reads this run, so one household and one stop age get one amount. The date is separate.
@@ -532,6 +542,7 @@ export function useFireDerive() {
     savedPlan,
     withinPlanToAge,
     householdNeed,
+    householdPlanProgress,
     householdPlanAge,
     stopAge,
     planRun,
@@ -603,6 +614,9 @@ export function useFireDerive() {
     // drawing or perturbing "the target over time" reads one of these — never `realTargetDriftRate`,
     // which now describes only one of the three legs.
     regularTargetComponentsRealAt: computed(() => d.value.regularTargetComponentsRealAt),
+    // ADR-0010: dated goals leave the savings on their date.
+    goalsPaidNominalAt: computed(() => d.value.goalsPaidNominalAt),
+    goalShortfalls: computed(() => d.value.goalShortfalls),
     effectiveTargetDriftRate: computed(() => d.value.effectiveTargetDriftRate),
     effectiveTargetGrowthNominal: computed(() => d.value.effectiveTargetGrowthNominal),
     // ADR-0007 / gh #185 — the income path's effective real inflow growth (the acceleration card /

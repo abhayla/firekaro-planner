@@ -54,6 +54,21 @@ const yearsToRetirement = computed(() => {
   return Math.max(0, fire.stopAge.value - (anchorAge.value || 35));
 });
 
+// ADR-0010: the savings held today are also for the goals paid before the stop.
+const goalsOnTheWay = computed(() => fire.planRun.value.goalsDueBeforeReal(yearsToRetirement.value));
+/** What Coast discounts. With goals on the way, the solver's own bar at the stop year. */
+const coastTarget = computed(() => {
+  const run = fire.planRun.value;
+  if (!(goalsOnTheWay.value > 0)) {
+    return { fireNumber: run.fireNumber, targetDriftRate: run.effectiveTargetDriftRate };
+  }
+  const years = yearsToRetirement.value;
+  return {
+    fireNumber: run.regularTargetSchedule(years) / Math.pow(1 + assumptions.values.inflation, years),
+    targetDriftRate: 0,
+  };
+});
+
 const realReturn = computed(() => {
   // ADR-0006 / gh #180 — the ONE real return, read straight off the kernel.
   //
@@ -70,7 +85,7 @@ const realReturn = computed(() => {
 
 const coast = computed(() =>
   calculateCoastFire({
-    fireNumber: fire.planRun.value.fireNumber,
+    fireNumber: coastTarget.value.fireNumber,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
     // ADR-0006 Phase 1b — the FIRE number this card discounts is NOT constant in today's rupees:
@@ -82,7 +97,7 @@ const coast = computed(() =>
     // it misses the medical reservation running at 9% (and the goal caps running the other way),
     // so it under-states the target this card discounts, i.e. it errs optimistic. Coast-FIRE
     // takes one rate, so it gets the one rate that reproduces the kernel's own target curve.
-    targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
+    targetDriftRate: coastTarget.value.targetDriftRate,
   }),
 );
 
@@ -94,6 +109,12 @@ const coast = computed(() =>
 const targetRealAt = computed(() => {
   const componentsAt = fire.planRun.value.regularTargetComponentsRealAt;
   return (t: number) => componentsAt(t).total;
+});
+
+const goalsPaidRealAt = computed(() => {
+  const paidAt = fire.planRun.value.goalsPaidNominalAt;
+  const inflation = assumptions.values.inflation;
+  return (t: number) => paidAt(t) / Math.pow(1 + inflation, Math.max(0, t));
 });
 
 const baristaIncome = computed(() => {
@@ -117,10 +138,10 @@ const barista = computed(() => {
     // The NPS pension is not paid while still working part-time, so it covers no draw.
     taxProfile: { ...fire.planRun.value.taxProfile, pensionAnnual: 0 },
     coastCorpus: calculateCoastFire({
-      fireNumber: Math.max(0, fire.planRun.value.fireNumber - reserve),
+      fireNumber: Math.max(0, coastTarget.value.fireNumber - reserve),
       yearsToRetirement: yearsToRetirement.value,
       realReturn: realReturn.value,
-      targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
+      targetDriftRate: coastTarget.value.targetDriftRate,
     }).coastCorpus,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
@@ -157,9 +178,9 @@ const hasFireTarget = computed(() => fire.fireNumber.value > 0);
 const ladderMilestones = computed<LadderMilestone[]>(() => [
   // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
   // Fat = primary — the mockup's pin colors.
-  { label: "Lean", amount: variants.value.lean, age: null, color: "#7cb342" },
-  { label: "Regular", amount: variants.value.regular, age: null, color: "rgb(var(--v-theme-success))" },
-  { label: "Fat", amount: variants.value.fat, age: null, color: "rgb(var(--v-theme-primary))" },
+  { label: "Lean", amount: variants.value.lean + goalsOnTheWay.value, age: null, color: "#7cb342" },
+  { label: "Regular", amount: variants.value.regular + goalsOnTheWay.value, age: null, color: "rgb(var(--v-theme-success))" },
+  { label: "Fat", amount: variants.value.fat + goalsOnTheWay.value, age: null, color: "rgb(var(--v-theme-primary))" },
 ]);
 
 const coastProgress = computed(() => {
@@ -191,8 +212,15 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. All three are the amounts for stopping at {{ fire.stopAge.value }}, in
-          today's rupees.
+          <template v-if="goalsOnTheWay > 0">
+            Regular = your FIRE number plus {{ formatINRCompact(goalsOnTheWay) }} of goals due before
+            {{ fire.stopAge.value }}. Lean = {{ leanPctLabel }} and Fat = {{ fatPctLabel }} include the same
+            goals. All three are for stopping at {{ fire.stopAge.value }}, in today's rupees.
+          </template>
+          <template v-else>
+            Lean = {{ leanPctLabel }} · Regular = your FIRE number · Fat = {{ fatPctLabel }}. All three are the
+            amounts for stopping at {{ fire.stopAge.value }}, in today's rupees.
+          </template>
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->
@@ -259,6 +287,7 @@ const baristaProgress = computed(() => {
           :real-return="realReturn"
           :start-year="startYear"
           :target-real-at="targetRealAt"
+          :goals-paid-real-at="goalsPaidRealAt"
         />
       </div>
 
