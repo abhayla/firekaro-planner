@@ -412,6 +412,7 @@ const feasibilityNote = computed<string | null>(() =>
     requiredMonthlyReal: req.value.requiredMonthlyReal,
     feasibleMonthlyCeilingReal: req.value.feasibleMonthlyCeilingReal,
     monthlyTakeHome: hh.value.monthlyTakeHome,
+    monthlyPfSaved: req.value.monthlyPfSavedReal,
     mustInvestMore: mustInvestMore.value,
     formatCurrency: formatINRCompact,
   }),
