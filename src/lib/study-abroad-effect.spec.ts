@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { studyGoalEffect } from "@/lib/study-abroad-effect";
+import { childNamedIn, studyGoalEffect } from "@/lib/study-abroad-effect";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { useHouseholdStore } from "@/stores/household";
@@ -33,6 +33,17 @@ describe("studyGoalEffect", () => {
     const big = studyGoalEffect(household, DEFAULT_ASSUMPTIONS, goal(2e7), clock);
     expect(big.before).toBe(none.before);
     expect(big.after ?? Infinity).toBeGreaterThan(big.before ?? Infinity);
+  });
+
+  it("quotes no age past the plan-to age", () => {
+    const huge = studyGoalEffect(household, DEFAULT_ASSUMPTIONS, goal(5e9), clock);
+    expect(huge.after).toBeNull();
+  });
+
+  it("matches a child's name only as a whole word", () => {
+    expect(childNamedIn("Anaya abroad", ["Ana", ""])).toBeNull();
+    expect(childNamedIn("Priya abroad", ["Ria"])).toBeNull();
+    expect(childNamedIn("Aarav's overseas Masters", ["Aarav", "Meera"])).toBe("Aarav");
   });
 
   it("does not count a replaced goal", () => {

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { confirmDelete } from "@/lib/confirm-delete";
 /** F9: add a child's study abroad as a goal priced in its own currency. */
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { formatINRCompact } from "@/lib/formatters";
-import { studyGoalEffect } from "@/lib/study-abroad-effect";
+import { childNamedIn, studyGoalEffect } from "@/lib/study-abroad-effect";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import {
@@ -81,19 +81,24 @@ const children = computed(() => household.data.members.filter((m) => m.role === 
 function pickChild(name: string, dateOfBirth: string) {
   form.label = `${name} abroad`;
   const adultAt = Number(dateOfBirth.slice(0, 4)) + 18;
-  if (adultAt >= year) form.startYear = adultAt;
+  form.startYear = adultAt >= year ? adultAt : null;
 }
 /** An education goal that already names the same child, so the course is not counted twice unnoticed. */
 const sameChild = computed(() => {
-  const label = form.label.toLowerCase();
-  const child = children.value.find((m) => label.includes(m.name.toLowerCase()));
+  const names = children.value.map((m) => m.name);
+  const child = childNamedIn(form.label, names);
   if (!child) return null;
   return (
     household.data.expenses.plannedFuture.find(
-      (g) => g.kind === "education" && g.label.toLowerCase().includes(child.name.toLowerCase()),
+      (g) => g.kind === "education" && childNamedIn(g.label, names) === child,
     ) ?? null
   );
 });
+// A tick belongs to the goal it was made for.
+watch(
+  () => sameChild.value?.id,
+  () => (replace.value = false),
+);
 const replaceId = computed(() => (replace.value ? (sameChild.value?.id ?? null) : null));
 
 const effect = computed(() =>
@@ -110,11 +115,11 @@ const effect = computed(() =>
 const effectText = computed(() => {
   const e = effect.value;
   if (!e) return "";
-  if (e.before == null) return "Your plan does not reach FIRE yet, with or without this.";
-  if (e.after == null) return `With this, FIRE is no longer reached (age ${e.before} without it).`;
-  return e.after === e.before
-    ? `Your FIRE age stays ${e.before}.`
-    : `Your FIRE age moves from ${e.before} to ${e.after}.`;
+  const who = "The household's FIRE age";
+  if (e.before == null && e.after == null) return "Your plan does not reach FIRE yet, with or without this.";
+  if (e.after == null) return `With this, FIRE is no longer reached (age ${e.before} now).`;
+  if (e.before == null) return `${who} becomes ${e.after}. Today's goals do not reach FIRE.`;
+  return e.after === e.before ? `${who} stays ${e.before}.` : `${who} moves from ${e.before} to ${e.after}.`;
 });
 
 function add() {
@@ -195,8 +200,9 @@ const assumed = computed<Array<[Key, string]>>(() => [
       <div v-if="ready" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
         <p class="text-body-2">
-          Cost: about {{ formatINRCompact(foreignTodayAmount(cost, year)) }} if it started today,
-          {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} from {{ form.startYear }}.
+          Whole course: about {{ formatINRCompact(foreignTodayAmount(cost, year)) }} if it started today,
+          {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} starting in {{ form.startYear }}.
+          Tax collected on money sent abroad is not included.
         </p>
       </div>
       <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
@@ -240,8 +246,8 @@ const assumed = computed<Array<[Key, string]>>(() => [
 
       <div v-for="g in saved" :key="g.id" class="d-flex align-center justify-space-between mt-2" data-testid="abroad-saved">
         <span class="text-body-2">
-          {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} from
-          {{ g.targetYear }} ({{ g.foreign!.currency }})
+          {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} for the course
+          starting {{ g.targetYear }} ({{ g.foreign!.currency }})
         </span>
         <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
       </div>
