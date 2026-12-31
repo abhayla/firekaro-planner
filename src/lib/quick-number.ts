@@ -594,6 +594,24 @@ export function applyQuickAnswers(
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = 0;
   }
+  // With no take-home, a salary that covers the spending may carry more PF than the investing
+  // typed. The PF is then all that is invested, so solve for take-home equal to what goes out.
+  if (
+    sip > 0 &&
+    hasEpf &&
+    !(n(answers.income) > 0) &&
+    monthlyEpfContributionFor({ annualCTC: salaryAnnualCTC }) > sip * 1.02
+  ) {
+    const goingOut = n(answers.spend) + emiMonthly;
+    const byPay = solveSalary(hh, self.id, assumptions, goingOut, (k) => k.monthlyTakeHome, true);
+    if (goingOut > 0 && byPay.reachable) {
+      // Then match savings to that PF, so re-opening and saving again lands on the same salary.
+      const pf = monthlyEpfContributionFor({ annualCTC: byPay.ctc });
+      const settled = solveSalary(hh, self.id, assumptions, pf, (k) => k.annualSavings / 12, true);
+      salaryAnnualCTC = settled.ctc;
+      solvedContributionMonthly = settled.value;
+    }
+  }
   if (salaryAnnualCTC > 0) {
     self.salary = {
       annualCTC: salaryAnnualCTC,
@@ -607,7 +625,9 @@ export function applyQuickAnswers(
       hh.investments.push(epf);
       createdIds.push(epf.id);
       // Restate the gap with the PF actually booked, so re-opening gives back the typed take-home.
-      if (n(answers.income) > 0) {
+      // Only where the two agree: other expenses added in the planner raise the salary, and its
+      // PF then says nothing about this take-home.
+      if (n(answers.income) > 0 && Math.abs(n(epf.monthlyContribution) - pfFromPay) <= pfFromPay * 0.02) {
         const line = hh.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
         leakMonthly = unaccountedWith(n(epf.monthlyContribution));
         if (line) line.amount = Math.max(0, leakMonthly);
@@ -736,14 +756,10 @@ export function quickAnswersFromHousehold(
  */
 export function quickPlanMayCountPfTwice(household: Household): boolean {
   const self = `${QUICK_ID_PREFIX}self`;
-  const rows = household.investments.filter((i) => i.id.startsWith(`${QUICK_ID_PREFIX}inv-`));
   return (
     household.investments.some((i) => i.id === `${QUICK_ID_PREFIX}epf-${self}`) &&
-    rows.some(
+    household.investments.some(
       (i) => i.id === `${QUICK_ID_PREFIX}inv-${self}` && i.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
-    ) &&
-    // Only where a take-home was given and money was invested on top of PF was PF counted twice.
-    rows.some((i) => n(i.monthlyContribution) > 0) &&
-    household.expenses.recurring.some((r) => r.id === `${QUICK_ID_PREFIX}unaccounted` && n(r.amount) > 0)
+    )
   );
 }

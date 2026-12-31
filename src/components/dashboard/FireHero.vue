@@ -584,9 +584,9 @@ function showStopToday() {
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
       <p v-if="quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-pf">
-        This plan came from the quick calculator before a fix: PF may have been taken off your take-home
-        twice, so your spending may be too low and this date too early.
-        <RouterLink to="/quick">Check your answers</RouterLink>
+        This plan came from the quick calculator before a fix and may count your PF twice, which shows the
+        date too early. <RouterLink to="/quick">Open your answers</RouterLink>, check your take-home (enter
+        it if blank) and save again.
       </p>
       <p v-if="unpaidGoal" class="fire-hero__frame-note" data-testid="fire-hero-goal-short">
         Your savings will not cover <b>{{ unpaidGoal.label }}</b> in {{ unpaidGoal.year }}: short by about

@@ -165,7 +165,7 @@ export function overCommitmentWarning(
   const unaccounted = incomeMonthly - spendMonthly - outsidePf - emiMonthly;
   if (unaccounted >= 0) return "";
   return (
-    `Your spending (${formatINRCompact(spendMonthly)}), ${
+    `Your spending (${formatINRCompact(spendMonthly)})${emiMonthly > 0 ? "," : " and"} ${
       pfMonthly > 0 ? investingWords(sipMonthly, outsidePf, pfMonthly) : `investing (${formatINRCompact(sipMonthly)})`
     }${emiMonthly > 0 ? ` and EMI (${formatINRCompact(emiMonthly)})` : ""} add up to ` +
     `${formatINRCompact(spendMonthly + outsidePf + emiMonthly)} — more than your ` +

@@ -8,6 +8,7 @@ import {
   QUICK_UNACCOUNTED_ID,
   quickPlanMayCountPfTwice,
   QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
+  quickPfInSip,
 } from "./quick-number";
 import { emptyQuickAnswers, type QuickAnswers } from "@/types/quick-number";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -448,10 +449,26 @@ describe("applyQuickAnswers — the unaccounted rupee is spent, not deleted", ()
     expect(Math.abs(back.income! - (back.spend! + back.emi! + back.sip! + 45_000))).toBeLessThan(2);
   });
 
-  it("does not flag, or make up a take-home for, an old plan that shows none", () => {
+  it("flags an old plan whose answers balanced, without making up a take-home", () => {
     const old = savedBefore({ ...AMIT, income: 0 }, 0);
-    expect(quickPlanMayCountPfTwice(old)).toBe(false);
+    expect(quickPlanMayCountPfTwice(old)).toBe(true);
     expect(quickAnswersFromHousehold(old)!.income).toBe(0);
+  });
+
+  it("keeps the unaccounted line on the typed take-home when other expenses raise the salary", () => {
+    const first = apply().household;
+    first.expenses.recurring.push({ id: "mine", label: "School", amount: 2 * L, frequency: "M", source: "manual" });
+    const again = applyQuickAnswers(first, AMIT, { now: NOW });
+    const pf = quickPfInSip(AMIT, DEFAULT_ASSUMPTIONS, first);
+    expect(Math.abs(again.unaccountedMonthly - (45_000 + pf))).toBeLessThan(500);
+  });
+
+  it("with no take-home and investing below the PF, the first save is already the settled one", () => {
+    const first = apply({ ...AMIT, income: 0, sip: 5_000 });
+    const again = apply(quickAnswersFromHousehold(first.household)!);
+    expect(Math.abs(again.salaryAnnualCTC - first.salaryAnnualCTC)).toBeLessThanOrEqual(1_000);
+    const third = apply(quickAnswersFromHousehold(again.household)!);
+    expect(Math.abs(third.salaryAnnualCTC - first.salaryAnnualCTC)).toBeLessThanOrEqual(1_000);
   });
 
   it.each([
