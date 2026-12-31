@@ -22,9 +22,10 @@ import {
   QUICK_CARDS,
   sanityLine,
   overCommitmentWarning,
+  pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -99,6 +100,13 @@ const DIRECT_CHIPS: readonly [boolean | null, string][] = [
 /** PF cut from pay, which the investing figure holds and the take-home does not. */
 const pfMonthly = computed(() =>
   quickPfInSip(answers.value, assumptions.values, household.data),
+);
+
+const pfAboveSip = computed(() =>
+  pfAboveSipNote(
+    answers.value.sip ?? 0,
+    quickPfFromPay(answers.value, assumptions.values, household.data),
+  ),
 );
 
 const sanity = computed(() =>
@@ -387,12 +395,19 @@ function editAnswers() {
             </div>
 
             <!-- 5 · monthly investing -->
-            <LakhInput
-              v-else-if="card.key === 'sip'"
-              v-model="answers.sip"
-              label="Invested every month"
-              testid="quick-sip"
-            />
+            <div v-else-if="card.key === 'sip'">
+              <LakhInput v-model="answers.sip" label="Invested every month" testid="quick-sip" />
+              <v-alert
+                v-if="pfAboveSip"
+                type="info"
+                variant="tonal"
+                density="compact"
+                class="mt-4"
+                data-testid="quick-pf-above-sip"
+              >
+                {{ pfAboveSip }}
+              </v-alert>
+            </div>
 
             <!-- 6 · spouse -->
             <div v-else-if="card.key === 'spouse'">

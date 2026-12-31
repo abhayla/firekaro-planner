@@ -7,6 +7,7 @@ import {
   QUICK_DEBT_INVESTMENT_LABEL,
   QUICK_UNACCOUNTED_ID,
   quickPlanMayCountPfTwice,
+  QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
 } from "./quick-number";
 import { emptyQuickAnswers, type QuickAnswers } from "@/types/quick-number";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -422,14 +423,52 @@ describe("applyQuickAnswers — the unaccounted rupee is spent, not deleted", ()
     expect(apply({ ...AMIT, hasEpf: false }).unaccountedMonthly).toBe(45_000);
   });
 
-  it("marks a plan saved without the fix, and reads its take-home as it was typed", () => {
-    const now = apply().household;
-    expect(quickPlanMayCountPfTwice(now)).toBe(false);
-    const old = apply().household;
+  /** A plan as it was saved before PF was left out of the take-home. */
+  function savedBefore(answers: QuickAnswers, leak: number): Household {
+    const old = apply(answers).household;
+    old.investments.find((i) => i.id === "quick-inv-quick-self")!.label = QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX;
     old.expenses.recurring = old.expenses.recurring.filter((r) => r.id !== QUICK_UNACCOUNTED_ID);
+    if (leak > 0) {
+      old.expenses.recurring.push({
+        id: "quick-unaccounted",
+        label: "Unaccounted spending (from your take-home)",
+        amount: leak,
+        frequency: "M",
+        source: "manual",
+      });
+    }
+    return old;
+  }
+
+  it("marks a plan saved without the fix, and reads its take-home as it was typed", () => {
+    expect(quickPlanMayCountPfTwice(apply().household)).toBe(false);
+    const old = savedBefore(AMIT, 45_000);
     expect(quickPlanMayCountPfTwice(old)).toBe(true);
     const back = quickAnswersFromHousehold(old)!;
-    expect(Math.abs(back.income! - (back.spend! + back.emi! + back.sip!))).toBeLessThan(2);
+    expect(Math.abs(back.income! - (back.spend! + back.emi! + back.sip! + 45_000))).toBeLessThan(2);
+  });
+
+  it("does not flag, or make up a take-home for, an old plan that shows none", () => {
+    const old = savedBefore({ ...AMIT, income: 0 }, 0);
+    expect(quickPlanMayCountPfTwice(old)).toBe(false);
+    expect(quickAnswersFromHousehold(old)!.income).toBe(0);
+  });
+
+  it.each([
+    ["investing above the PF", { sip: 1.75 * L }],
+    ["investing below the PF", { sip: 5_000 }],
+    ["nothing invested", { sip: 0 }],
+    ["no take-home given", { income: 0 }],
+  ])("saving the re-opened answers again changes nothing: %s", (_name, patch) => {
+    const first = apply({ ...AMIT, ...patch });
+    const back = quickAnswersFromHousehold(first.household)!;
+    expect(Math.abs(back.income! - ({ ...AMIT, ...patch }.income ?? 0))).toBeLessThan(2);
+    const again = apply(back);
+    expect(again.salaryAnnualCTC).toBe(first.salaryAnnualCTC);
+    expect(again.household.expenses.recurring.map((r) => r.amount)).toEqual(
+      first.household.expenses.recurring.map((r) => r.amount),
+    );
+    expect(quickPlanMayCountPfTwice(again.household)).toBe(false);
   });
 
   it("does not invent a leak when the answers already balance", () => {
