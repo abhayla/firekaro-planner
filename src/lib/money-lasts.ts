@@ -46,7 +46,7 @@ export interface MoneyLastsInput {
   /** Cash added at the end of a year from what is left of income before work stops. */
   savedAt?: (year: number) => number;
   /** A pension is counted from the year work stops. Income that starts later is not counted at all. */
-  taxProfile: Omit<WithdrawalTaxProfile, "mixes">;
+  taxProfile: Omit<WithdrawalTaxProfile, "mixes" | "unsaved">;
   realReturn: (year: number) => number;
 }
 

@@ -187,7 +187,8 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
 
   const atStop = k.regularTargetComponentsRealAt(stopYear);
   const percent = k.healthcareReservationPercent;
-  const { mixes: _mixes, ...taxProfile } = k.taxProfile;
+  // The pots here are what is really held at the stop, so no money is assumed beyond them.
+  const { mixes: _mixes, unsaved: _unsaved, ...taxProfile } = k.taxProfile;
 
   return {
     anchorAge,

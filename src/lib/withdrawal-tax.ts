@@ -49,6 +49,21 @@ export interface WithdrawalTaxProfile {
   otherTaxableAnnual: number;
   depositReturn: number;
   fy: string;
+  /** Money the plan needs beyond what it can yet show; absent when the holdings are all there is. */
+  unsaved?: UnsavedMoney;
+}
+
+/** Where money not yet saved is assumed to go: half share funds, half deposits. */
+export const DEFAULT_NEW_MONEY: WithdrawalMix = { ...EMPTY_MIX, equity: 0.5, deposits: 0.5 };
+
+export interface UnsavedMoney {
+  /** Holdings and saving the plan shows at the stop date, today's ₹. */
+  held: number;
+  mix: WithdrawalMix;
+  /** Each taxpayer's share of the money not yet shown, aligned with `ownerShares`. */
+  ownerShares: number[];
+  /** Before 60: what can be sold now, its mix, and the years until the rest opens. */
+  before60?: { reachable: number; mix: WithdrawalMix; years: number };
 }
 
 const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
@@ -99,14 +114,54 @@ function ownerTax(i: OwnerIncome, fy: string): number {
   return slabTax + gainsTax;
 }
 
+const MIX_KEYS = Object.keys(EMPTY_MIX) as (keyof WithdrawalMix)[];
+
+function weigh(a: WithdrawalMix, amountA: number, b: WithdrawalMix, amountB: number): WithdrawalMix {
+  const total = amountA + amountB;
+  if (!(total > 0)) return b;
+  const out = { ...EMPTY_MIX };
+  for (const k of MIX_KEYS) out[k] = (a[k] * amountA + b[k] * amountB) / total;
+  return out;
+}
+
+/**
+ * The mix and owners of a corpus of `corpus`: what the plan shows, topped up with the money still to
+ * be saved. Moves smoothly with both, so a small change in holdings gives a small change in tax.
+ */
+function atSize(draw: number, corpus: number, mix: WithdrawalMix, profile: WithdrawalTaxProfile) {
+  const unsaved = profile.unsaved;
+  if (!unsaved) return { mix, ownerShares: profile.ownerShares };
+  const held = clean(unsaved.held);
+  const gap = Math.max(0, clean(corpus) - held);
+  let sized = weigh(mix, held, unsaved.mix, gap);
+  const before60 = unsaved.before60;
+  if (before60 && mix === profile.mixes[0]) {
+    // Sales come from the money that is open, as far as it lasts; the rest from everything.
+    const open = clean(before60.reachable) + gap;
+    const lasts = draw * before60.years;
+    const w = lasts > 0 ? Math.min(1, open / lasts) : 0;
+    const openMix = weigh(before60.mix, clean(before60.reachable), unsaved.mix, gap);
+    const all = weigh(profile.mixes[profile.mixes.length - 1]!, held, unsaved.mix, gap);
+    const sale = (k: keyof WithdrawalMix) => w * openMix[k] + (1 - w) * all[k];
+    sized = { ...sized, equity: sale("equity"), otherGains: sale("otherGains"), crypto: sale("crypto") };
+  }
+  const size = held + gap;
+  const ownerShares =
+    size > 0
+      ? unsaved.ownerShares.map((share, i) => ((profile.ownerShares[i] ?? 0) * held + share * gap) / size)
+      : unsaved.ownerShares;
+  return { mix: sized, ownerShares };
+}
+
 /** Extra tax the household pays in a year because of drawing `draw` from `corpus` held as `mix`. */
 export function taxOnDraw(
   draw: number,
   corpus: number,
-  mix: WithdrawalMix,
+  held: WithdrawalMix,
   profile: WithdrawalTaxProfile,
 ): number {
-  const shares = profile.ownerShares.length > 0 ? profile.ownerShares : [1];
+  const { mix, ownerShares } = atSize(draw, corpus, held, profile);
+  const shares = ownerShares.length > 0 ? ownerShares : [1];
   // Pension, rent and EPS go on the return of the owner with the most money.
   const largest = shares.indexOf(Math.max(...shares));
   let tax = 0;
@@ -244,7 +299,9 @@ export function profileMoney(args: {
   retirementAge: number;
   /** Fraction of equity moved into deposits by the glide path, 0 to 1. */
   equityShiftedToDeposits: number;
-}): { mixes: WithdrawalMix[]; ownerShares: number[] } {
+  /** Given, the corpus beyond `held` is taken to be money not yet saved (see `UnsavedMoney`). */
+  unsaved?: { held: number; owners: { id: string; share: number }[] };
+}): { mixes: WithdrawalMix[]; ownerShares: number[]; unsaved?: UnsavedMoney } {
   const shift = Math.min(1, Math.max(0, args.equityShiftedToDeposits || 0));
   const valuesOf = (rows: RetirementHolding[]): WithdrawalMix => {
     const values = { ...EMPTY_MIX };
@@ -259,14 +316,15 @@ export function profileMoney(args: {
   const reachable = valuesOf(args.holdings.filter((h) => !h.lockedTo60));
   const sum = (m: WithdrawalMix) => m.equity + m.deposits + m.otherGains + m.crypto + m.taxFree;
   const mixes = [after];
-  if (args.retirementAge < 60 && sum(reachable) > 0) {
+  const before60 = args.retirementAge < 60;
+  if (before60 && (args.unsaved || sum(reachable) > 0)) {
     // Before 60 the sales come only from the reachable money, so it decides which gains are taxed.
     // Interest is earned on the deposits that exist, not as if the locked money were a deposit too.
     const sold = mixFromValues(reachable);
     // EPF and NPS money is locked from sale here, but what it earns is still taxed every year.
     // NPS is the exception: it is not taxed while it stays inside NPS.
     const untaxed = valuesOf(args.holdings.filter((h) => h.lockedTo60 && h.untaxedWhileLocked));
-    const deposits = (all.deposits - untaxed.deposits) / sum(all);
+    const deposits = sum(all) > 0 ? (all.deposits - untaxed.deposits) / sum(all) : 0;
     const taxFree = Math.max(0, 1 - sold.equity - sold.otherGains - sold.crypto - deposits);
     mixes.unshift({ ...sold, deposits, taxFree });
   }
@@ -274,9 +332,38 @@ export function profileMoney(args: {
   for (const h of args.holdings) {
     for (const o of h.owners) byOwner.set(o.id, (byOwner.get(o.id) ?? 0) + clean(h.value) * o.share);
   }
+  for (const o of args.unsaved?.owners ?? []) if (!byOwner.has(o.id)) byOwner.set(o.id, 0);
   const total = [...byOwner.values()].reduce((a, b) => a + b, 0);
-  const ownerShares = total > 0 ? [...byOwner.values()].filter((v) => v > 0).map((v) => v / total) : [1];
-  return { mixes, ownerShares };
+  if (!args.unsaved) {
+    const ownerShares = total > 0 ? [...byOwner.values()].filter((v) => v > 0).map((v) => v / total) : [1];
+    return { mixes, ownerShares };
+  }
+  const ids = [...byOwner.keys()];
+  const newShares = ids.map((id) =>
+    args.unsaved!.owners.reduce((s, o) => (o.id === id ? s + o.share : s), 0),
+  );
+  const ownerShares = total > 0 ? [...byOwner.values()].map((v) => v / total) : newShares;
+  const added = { ...DEFAULT_NEW_MONEY };
+  added.deposits += added.equity * shift;
+  added.equity -= added.equity * shift;
+  return {
+    mixes,
+    ownerShares,
+    unsaved: {
+      held: args.unsaved.held,
+      mix: added,
+      ownerShares: newShares,
+      ...(before60 && mixes.length > 1
+        ? {
+            before60: {
+              reachable: sum(all) > 0 ? (args.unsaved.held * sum(reachable)) / sum(all) : 0,
+              mix: mixFromValues(reachable),
+              years: 60 - args.retirementAge,
+            },
+          }
+        : {}),
+    },
+  };
 }
 
 /** Which tax a holding's money meets once the household lives off it. */
