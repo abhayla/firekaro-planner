@@ -43,11 +43,28 @@ import { computeIndividualFire } from "@/lib/individual-fire";
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 const EPS = 1e-9;
 /**
- * The planner counts in whole months, and the withdrawal tax (so the target) shifts slightly with how
- * the money is held, which more saving changes. At the edge of a month that can cost one month and no
- * more. Used only where the saving amount is what varies.
+ * With NPS in the household the kernel takes the NPS exit year from its previous pass, so the date is
+ * not an exact fixed point: more saving can move the exit year and cost one month (seen twice in
+ * 3,325 swept cases, never more). Households without NPS, and any household with the exit year
+ * pinned, must be exact.
  */
-const ONE_MONTH = 1 / 12 + EPS;
+const ONE_MONTH = 1 / 12;
+const PINNED_NPS_EXIT_YEARS = 12;
+
+function expectMoreSavingNeverLater(
+  data: Parameters<typeof derive>[0],
+  assumptions: Parameters<typeof derive>[1],
+  lo: number,
+  up: number,
+  targetRetirementAge?: number,
+) {
+  const hasNps = data.investments.some((i) => i.type === "NPS");
+  const years = (saving: number, npsExitYears?: number) =>
+    derive(data, assumptions, LENS, { monthlyContributionReal: saving, targetRetirementAge, npsExitYears })
+      .yearsToRegular;
+  expect(years(up)).toBeLessThanOrEqual(years(lo) + (hasNps ? ONE_MONTH : 0) + EPS);
+  if (hasNps) expect(years(up, PINNED_NPS_EXIT_YEARS)).toBeLessThanOrEqual(years(lo, PINNED_NPS_EXIT_YEARS) + EPS);
+}
 
 type H = ReturnType<typeof useHouseholdStore>;
 type A = ReturnType<typeof useAssumptionsStore>;
@@ -447,9 +464,7 @@ describe("T-377/QN-2 — solver precondition: FIRE is monotone in the real month
           (c1, c2) => {
             const lo = Math.min(c1, c2);
             const up = Math.max(c1, c2);
-            const kLo = derive(h.data, base, LENS, { monthlyContributionReal: lo });
-            const kUp = derive(h.data, base, LENS, { monthlyContributionReal: up });
-            expect(kUp.yearsToRegular).toBeLessThanOrEqual(kLo.yearsToRegular + ONE_MONTH);
+            expectMoreSavingNeverLater(h.data, base, lo, up);
           },
         ),
         { numRuns: 60 },
@@ -473,9 +488,7 @@ describe("T-377/QN-2 — solver precondition: FIRE is monotone in the real month
           (targetAge, c1, c2) => {
             const lo = Math.min(c1, c2);
             const up = Math.max(c1, c2);
-            const kLo = derive(h.data, base, LENS, { monthlyContributionReal: lo, targetRetirementAge: targetAge });
-            const kUp = derive(h.data, base, LENS, { monthlyContributionReal: up, targetRetirementAge: targetAge });
-            expect(kUp.yearsToRegular).toBeLessThanOrEqual(kLo.yearsToRegular + ONE_MONTH);
+            expectMoreSavingNeverLater(h.data, base, lo, up, targetAge);
           },
         ),
         { numRuns: 40 },
@@ -772,9 +785,7 @@ describe("T-377/QN-2 — the precondition holds where the BRIDGE binds, not just
         (c1, c2) => {
           const lo = Math.min(c1, c2);
           const up = Math.max(c1, c2);
-          const kLo = derive(h.data, base, LENS, { monthlyContributionReal: lo });
-          const kUp = derive(h.data, base, LENS, { monthlyContributionReal: up });
-          expect(kUp.yearsToRegular).toBeLessThanOrEqual(kLo.yearsToRegular + ONE_MONTH);
+          expectMoreSavingNeverLater(h.data, base, lo, up);
         },
       ),
       { numRuns: 60 },
