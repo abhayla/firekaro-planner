@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
 import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
@@ -344,6 +345,9 @@ const unreachableAtAssumptions = computed(
     req.value.hasTarget &&
     req.value.solved &&
     (!requiredFinite.value || req.value.paceFireAge == null),
+);
+const pensionShareMonthly = computed(() =>
+  Math.round(h.data.members.reduce((sum, m) => sum + epsShareAnnualFor(m), 0) / 12),
 );
 const dateNote = computed(() => {
   const pace = withinPlan(req.value.paceFireAge);
@@ -950,6 +954,11 @@ function yearsLabel(years: number): string {
         </template>
       </div>
     </div>
+
+    <!-- Annual savings / 12 is more than the monthly figure the plan invests; say where it goes. -->
+    <p v-if="!hh.isMember && pensionShareMonthly > 0" class="fire-hero__frame-note text-center" data-testid="fire-hero-eps-note">
+      The plan counts {{ formatINRCompact(req.currentMonthlyReal) }} a month as invested: {{ formatINRCompact(pensionShareMonthly) }} of your savings goes to the PF pension scheme (EPS), which pays a pension rather than adding to your corpus.
+    </p>
 
     <!-- Compact stats line (relocated from the old stat blocks — zero data loss; the
          demo tour targets .fire-hero .stat-block). -->

@@ -63,7 +63,7 @@ function printReport() {
       class="mb-4"
       data-testid="report-member-section"
     >
-      <div class="report-row"><span>Personal FIRE number{{ Number.isFinite(selectedAdult.individualFireAge) ? "" : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(selectedAdult.individualFireAge, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
+      <div class="report-row"><span>Personal FIRE number{{ Number.isFinite(selectedAdult.individualFireAge) ? ` to stop at ${selectedAdult.individualFireAge}` : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(selectedAdult.individualFireAge, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
       <div class="report-row"><span>Personal FIRE age</span><span class="font-mono">{{ Number.isFinite(selectedAdult.individualFireAge) ? selectedAdult.individualFireAge : "not within horizon" }}</span></div>
       <div class="report-row"><span>Their income (incl. their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualIncome) }}</span></div>
       <div class="report-row"><span>Their expenses (own + their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualExpenses) }}</span></div>
@@ -97,7 +97,7 @@ function printReport() {
 
     <PanelCard title="Investments &amp; Liabilities" icon="mdi-scale-balance" icon-color="info" class="mb-4">
       <div class="report-row"><span>Total assets, including your home</span><span class="text-currency">{{ formatINRCompact(totalAssets) }}</span></div>
-      <div class="report-row"><span>Counted towards FIRE</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
+      <div class="report-row"><span>Counted towards FIRE</span><span class="text-currency">{{ formatINRCompact(fire.fireWithdrawableCorpus.value) }}</span></div>
       <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.totalLiabilitiesValue.value) }}</span></div>
       <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(totalAssets - fire.totalLiabilitiesValue.value) }}</span></div>
     </PanelCard>

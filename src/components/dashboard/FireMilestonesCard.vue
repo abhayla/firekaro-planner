@@ -151,7 +151,8 @@ const barista = computed(() => {
   };
 });
 
-const currentCorpus = computed(() => fire.totalCorpus.value);
+// The money the FIRE screen counts: a locked part of NPS cannot pay for any of these.
+const currentCorpus = computed(() => fire.fireWithdrawableCorpus.value);
 
 // gh #39: with no FIRE target (zero expenses) coast/barista corpora are 0, so
 // hasReachedCoast/Barista(0) is trivially true and baristaProgress would read 100% —
