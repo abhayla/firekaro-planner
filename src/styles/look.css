@@ -137,6 +137,7 @@
 }
 
 /* An off switch must still show: its default track colour is near-white in this theme. */
-.v-application .v-switch__track:not([class*="bg-"]) {
-  background-color: #6b7a9c;
+:is(.v-application, .v-overlay-container) .v-switch__track:not([class*="bg-"]) {
+  background-color: #7c89a8;
+  opacity: 1;
 }
