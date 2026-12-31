@@ -225,7 +225,10 @@ describe("derive() — pure kernel", () => {
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.fireNumber).toBeGreaterThan(k.baseFireNumber);
     expect(k.fireNumber).toBeCloseTo(
-      k.baseFireNumber + k.familyLayerCorpus + k.baseFireNumber * k.healthcareReservationPercent,
+      k.baseFireNumber +
+        k.familyLayerCorpus +
+        k.baseFireNumber * k.healthcareReservationPercent +
+        k.healthPremiumReserve,
       0,
     );
   });
@@ -1036,8 +1039,13 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // RE-ANCHORED 2026-12-31 (late date held to its own stop age): 20.5y -> 20.0833y. The date falls
     // after the planned age of 47, so it is solved with the need of stopping then, not at 47.
     // fireNumber stays the planned age's.
-    expect(k.yearsToRegular).toBeCloseTo(20.0833, 2);
-    expect(Math.round(k.fireNumber)).toBe(94_938_385);
+    //
+    // RE-ANCHORED 2026-12-31 (F10, health cover counted by default): 20.0833y -> 20.3333y, three
+    // months later. The estimate for the family adds Rs 39,99,274 to fireNumber; the rest is
+    // Rs 9,49,05,265 (was 9,49,38,385: the tax mix is that of the later date).
+    expect(k.yearsToRegular).toBeCloseTo(20.3333, 2);
+    expect(Math.round(k.fireNumber)).toBe(98_904_540);
+    expect(Math.round(k.healthPremiumReserve)).toBe(3_999_274);
   });
 });
 

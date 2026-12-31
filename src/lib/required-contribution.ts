@@ -157,6 +157,8 @@ export interface RequiredContributionResult {
   needBaseReal: number;
   needPlannedGoalsReal: number;
   needHealthcareReservationReal: number;
+  /** The part of it that pays health insurance after the job (F10). */
+  needHealthPremiumReal: number;
   /**
    * The expense base the kernel actually capitalises — today's expenses NET of post-tax NPS annuity
    * income (`derive.ts`). Quoting the gross figure over-sums the steps for any household with NPS
@@ -232,6 +234,7 @@ export function requiredMonthlyContributionFor(
       needBaseReal: 0,
       needPlannedGoalsReal: 0,
       needHealthcareReservationReal: 0,
+      needHealthPremiumReal: 0,
       netAnnualExpensesReal: 0,
       withdrawalTaxAnnualReal: 0,
       feasibleMonthlyCeilingReal: 0,
@@ -510,6 +513,7 @@ export function requiredMonthlyContributionFor(
     // They sum to `needReal` by construction for the household scope.
     needBaseReal: Math.max(0, Math.round(safe(atTargetComponents.base))),
     needPlannedGoalsReal: Math.max(0, Math.round(safe(atTargetComponents.plannedGoals))),
+    needHealthPremiumReal: Math.max(0, Math.round(safe(atTargetComponents.healthPremium))),
     needHealthcareReservationReal: Math.max(
       0,
       Math.round(safe(atTargetComponents.healthcareReservation)),

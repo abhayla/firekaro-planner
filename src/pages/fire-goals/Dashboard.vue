@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useUiStore } from "@/stores/ui";
-import { hasOlderMethodSnapshot } from "@/lib/expense-history";
+import { hasSnapshotWithoutHealthCover, hasSnapshotWithoutTax } from "@/lib/expense-history";
 import { computed, onMounted } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
@@ -144,8 +144,8 @@ const stopWarning = computed(() => {
 });
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
-    ? "Health cover after the job is counted in your FIRE number."
-    : "",
+    ? "Your FIRE number counts health cover after the job (an estimate unless you typed one)."
+    : "Health cover after the job is not counted in your FIRE number.",
 );
 const freedomScore = useFreedomScore();
 const healthHeadline = computed(() => `${freedomScore.value.score} / 100`);
@@ -185,7 +185,13 @@ onMounted(() => {
   // Net worth = FIRE corpus − liabilities (A29.x real net-worth trend series).
   const netWorth = fire.totalCorpus.value - fire.totalLiabilitiesValue.value;
   // Read before this month's point is replaced by one worked out the current way.
-  if (hasOlderMethodSnapshot()) ui.raiseTaxNote();
+  if (hasSnapshotWithoutTax()) ui.raiseTaxNote();
+  // Only when the estimate is what moved their number: they typed nothing and it is counted.
+  if (hasSnapshotWithoutHealthCover()) {
+    // A figure they chose themselves is not news, now or if they later go back to the estimate.
+    if (household.data.healthPremiumAfterJob !== undefined) ui.dismissHealthNote();
+    else if (fire.healthPremiumReserve.value > 0) ui.raiseHealthNote();
+  }
   household.recordFireSnapshot(fire.fireNumber.value, targetYear, netWorth);
 });
 </script>
@@ -214,6 +220,25 @@ onMounted(() => {
       >
         Your FIRE number now includes tax on your withdrawals, so it may be higher than before. Nothing
         about your money has changed.
+      </v-alert>
+
+      <v-alert
+        v-if="
+          ui.healthNote === 'show' &&
+          household.data.healthPremiumAfterJob === undefined &&
+          fire.healthPremiumReserve.value > 0
+        "
+        type="info"
+        variant="tonal"
+        closable
+        close-label="Dismiss the note about health cover"
+        class="mb-4"
+        data-testid="health-counted-note"
+        @click:close="ui.dismissHealthNote()"
+      >
+        Your FIRE number now counts health insurance for your family after your job ends, so your date
+        may be later than before. Nothing about your money has changed. You can change the figure or
+        leave it out under "Health cover, and own or rent".
       </v-alert>
 
       <LeafPageHeader
@@ -292,7 +317,7 @@ onMounted(() => {
 
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Add health premiums after the job, or compare buying a home." :warning="healthNote">
+      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Health cover after your job ends, and whether to buy a home." :warning="healthNote">
       <HealthAfterJobCard class="mb-4" />
       <OwnOrRentCard class="mb-4" />
 

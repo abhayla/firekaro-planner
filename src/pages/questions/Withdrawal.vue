@@ -8,7 +8,7 @@ import WithdrawalAnswer from "@/components/questions/WithdrawalAnswer.vue";
 import { emptyHousehold } from "@/stores/household";
 import { inputProblem, monthlyWithdrawal, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
 import {
-  BUFFERS, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX,
+  BUFFERS, HEALTH_COVER, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX,
 } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
@@ -41,7 +41,7 @@ watch(
     current="q-withdrawal"
     title="How much can I withdraw each month, after tax and inflation?"
     intro="Enter the money you will retire with, in today's rupees."
-    :sources="[SAFE_RATE, BUFFERS, EQUITY_TAX, SLAB_TAX, GAIN_SHARE, RETURNS, INFLATION]"
+    :sources="[SAFE_RATE, BUFFERS, HEALTH_COVER, EQUITY_TAX, SLAB_TAX, GAIN_SHARE, RETURNS, INFLATION]"
   >
     <template #inputs>
       <v-row dense class="mb-3">
@@ -68,7 +68,7 @@ watch(
       <h2 class="question-section mt-5">How we got there</h2>
       <v-table density="compact">
         <tbody>
-          <tr><td>Kept aside for family and medical shocks</td><td class="text-right">{{ formatINRCompact(result.setAside) }}</td></tr>
+          <tr><td>Kept aside for family and medical shocks, and health insurance</td><td class="text-right">{{ formatINRCompact(result.setAside) }}</td></tr>
           <tr><td>Safe withdrawal on the rest, {{ (result.safeRate * 100).toFixed(2) }}% a year</td><td class="text-right">{{ formatINRCompact(result.yearlyBeforeTax) }}</td></tr>
           <tr><td>Tax on equity gains</td><td class="text-right" data-testid="q-tax-equity">{{ formatINRCompact(result.tax.equity) }}</td></tr>
           <tr><td>Tax on deposit interest</td><td class="text-right" data-testid="q-tax-interest">{{ formatINRCompact(result.tax.interest) }}</td></tr>

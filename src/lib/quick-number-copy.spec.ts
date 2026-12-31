@@ -152,6 +152,10 @@ describe("quick-number copy — QN-4 explainers", () => {
     expect(steps[1]).toContain("₹3.78 Cr");
     // Step 3: the medical reservation — without it the steps do not add up to the headline.
     expect(steps[2]).toContain("₹1.16 Cr");
+    // With health cover counted (F10) the medical sentence names both parts, which still add up.
+    const covered = howWeGotThis({ ...explainer, healthPremium: 36_00_000 })[2];
+    expect(covered).toContain("₹80.00 L reserved purely for medical shocks");
+    expect(covered).toContain("₹36.00 L for your family's health insurance");
     // Step 4: corpus + monthly, the growth rate, AND — ADR-0006 — the fact that the target
     // itself keeps rising at the household BASKET while figures are shown deflated at general CPI.
     // The old wording ("we remove 6% inflation so you compare like with like") described a target

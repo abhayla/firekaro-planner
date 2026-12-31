@@ -146,7 +146,9 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   //   strictly larger in later years. It is not a smaller total commitment; it is the same
   //   commitment, honestly phased. Re-recorded, not widened: the +/-8% allowance below is unchanged.
   // ADR-0009: 1,44,460 -> 2,04,343. About half the money is in deposits, whose interest is taxed.
-  iyers: 204_343,
+  // F10 (2026-12-31): 2,04,343 -> not reachable. Health cover is now counted by default; the extra
+  // need takes the monthly amount past what the household can save by the stored age of 55.
+  iyers: Number.POSITIVE_INFINITY,
   vermas: Number.POSITIVE_INFINITY,
 } as const;
 /**

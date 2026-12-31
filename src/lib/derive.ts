@@ -69,8 +69,9 @@ import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
 import { withPricedForeignGoals } from "@/lib/study-abroad";
 import {
   DEFAULT_PREMIUM_RISE,
-  eldestAdultAge,
+  estimatedFamilyPremium,
   extraPremiumAt,
+  insuredPeople,
   impliedRealRate,
   ownHealthPremiums,
   premiumReserve,
@@ -1584,9 +1585,10 @@ function deriveWithNpsExit(
 
   // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
   const premiumInput: PremiumInput = {
-    premiumToday: household.healthPremiumAfterJob ?? 0,
+    // Blank means "estimate it for us"; a typed 0 means "do not count it".
+    premiumToday: household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, currentCalendarYear),
     ownPremiums: ownHealthPremiums(household),
-    eldestAge: eldestAdultAge(household, currentCalendarYear),
+    insured: insuredPeople(household, currentCalendarYear),
     premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
     generalInflation: assumptions.inflation,
     householdInflation: resolveHouseholdBasket(assumptions),
@@ -1597,16 +1599,24 @@ function deriveWithNpsExit(
     const p = premiumInput.premiumToday;
     if (!(p > 0) || !(effectiveSWR > 0)) return 1;
     // Premiums grow with age, so tax is taken at the margin of the largest one (the cautious end).
-    const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge));
+    const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge, 0));
     const ratio =
       (corpusNeeded(retirementAnnualExpensesToday + largest) - baseFireNumber) /
       (largest / effectiveSWR);
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
-  const healthPremiumReserveAt = (t: number): number =>
-    premiumGrossUp *
-    premiumReserve(premiumInput, Math.max(0, t), planToAge - anchorAge - Math.max(0, t), premiumRate);
+  const reserveSeen = new Map<number, number>();
+  const healthPremiumReserveAt = (t: number): number => {
+    const stopIn = Math.max(0, t);
+    let value = reserveSeen.get(stopIn);
+    if (value === undefined) {
+      const years = planToAge - anchorAge - stopIn;
+      value = premiumGrossUp * premiumReserve(premiumInput, stopIn, years, premiumRate);
+      reserveSeen.set(stopIn, value);
+    }
+    return value;
+  };
   const healthPremiumReserve = healthPremiumReserveAt(0);
   const healthcareReservation = shockBuffer + healthPremiumReserve;
 
@@ -1936,6 +1946,8 @@ function deriveWithNpsExit(
       base,
       plannedGoals,
       healthcareReservation: healthcareReservationReal,
+      /** The part of `healthcareReservation` that pays health insurance after the job (F10). */
+      healthPremium: premiumReserveNominalAt(Math.max(0, t)) / deflator,
       total: base + plannedGoals + healthcareReservationReal,
     };
   };
