@@ -4,7 +4,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { derive } from "@/lib/derive";
-import { estimatedFamilyPremium } from "@/lib/health-after-job";
+import { chartFamilyPremium, estimatedFamilyPremium } from "@/lib/health-after-job";
 import { todayIsoLocal } from "@/lib/as-of-date";
 
 /** "about 7 months", "about 1 year", "about 5 years". */
@@ -24,6 +24,10 @@ export function useHealthEffect() {
   const typed = computed(() => household.data.healthPremiumAfterJob);
   const estimate = computed(() => estimatedFamilyPremium(household.data, year));
   const premium = computed(() => typed.value ?? estimate.value);
+  /** Nothing typed, and what the family pays today is more than the chart. */
+  const fromOwn = computed(
+    () => typed.value === undefined && estimate.value > chartFamilyPremium(household.data, year),
+  );
 
   const kernel = (healthPremiumAfterJob: number) =>
     derive(
@@ -59,5 +63,5 @@ export function useHealthEffect() {
     };
   });
 
-  return { typed, estimate, premium, effect };
+  return { typed, estimate, premium, fromOwn, effect };
 }

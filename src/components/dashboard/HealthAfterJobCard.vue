@@ -7,6 +7,7 @@ import {
   DEFAULT_PREMIUM_RISE,
   PREMIUM_RISE_EASED_BY,
   PREMIUM_RISE_HOLD_YEARS,
+  chartFamilyPremium,
   estimateCoverLakh,
   insuredPeople,
   ownHealthPremiums,
@@ -38,6 +39,9 @@ async function change() {
   input?.select();
 }
 const own = computed(() => ownHealthPremiums(household.data));
+const chart = computed(() => chartFamilyPremium(household.data, year));
+// Nothing typed and they already pay more than the chart: the figure is theirs, not an estimate.
+const fromOwn = computed(() => typed.value === undefined && own.value > chart.value);
 const risePercent = computed(
   () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
 );
@@ -78,7 +82,7 @@ function saveRise(input: HTMLInputElement) {
     <template v-if="effect">
       <p class="text-body-2" data-testid="health-effect">
         We count <b>{{ formatINRCompact(premium) }} a year</b>
-        {{ typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}. Stopping at about age
+        {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}. Stopping at about age
         {{ effect.stopAge }}, you need about <b>{{ formatINRCompact(effect.extra) }} more</b> for this,
         in today's rupees.
         <template v-if="effect.alreadyUnreachable">The plan does not reach FIRE yet, with or without it.</template>
@@ -86,14 +90,20 @@ function saveRise(input: HTMLInputElement) {
         <template v-else-if="effect.months === 0">Your date does not change.</template>
         <template v-else>Your date is {{ aboutHowLong(effect.months ?? 0) }} later because of it.</template>
       </p>
+      <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
+        This is more than New India's chart for them ({{ formatINRCompact(chart) }}), so we start from
+        yours. Your spending already holds it; we add only the later rise. If it includes parents,
+        accident or illness cover, or employer cover, use Change and enter only your family's health
+        premium.
+      </p>
       <p class="text-body-2 mt-1" data-testid="health-then">
         By age {{ effect.stopAge }} the premium would be about
         <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your spending holds now, in
         today's rupees. Adults are counted until
         {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}.
-        {{ typed === undefined ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
+        {{ typed === undefined && !fromOwn ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
         New India's chart read December 2026.
-        <template v-if="typed === undefined">These are Maharashtra and Gujarat prices, this insurer's dearest; other insurers may differ. If yours is different, enter it with Change.</template>
+        <template v-if="typed === undefined && !fromOwn">These are Maharashtra and Gujarat prices, this insurer's dearest; other insurers may differ. If yours is different, enter it with Change.</template>
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">
@@ -182,7 +192,7 @@ function saveRise(input: HTMLInputElement) {
       <p class="text-caption text-medium-emphasis mt-2">
         The estimate adds each person's premium from New India Assurance's family floater chart
         (₹{{ coverLakh }} lakh cover, zone 1, without GST, read on 31 December 2026) and takes off its
-        discount for two or more members. Households spending under ₹5 lakh a year are priced at
+        discount for two or more members. If your own health premiums are higher than that total, we start from them instead. Households spending under ₹5 lakh a year are priced at
         ₹5 lakh cover, others at ₹10 lakh; that line is our choice. It is not a quote. It is counted from the
         year work stops until your plan-to age. Children leaving at 25 is our own assumption. The
         default rise of 10.1% is Aon's projected 2027 medical cost rise for India (published November

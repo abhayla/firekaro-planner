@@ -162,14 +162,17 @@ const showBridge = computed(() => {
 });
 // An estimate that moves the date a lot is said next to the date, not only further down.
 const health = useHealthEffect();
+const healthFigure = computed(() =>
+  health.fromOwn.value ? "the health premium you pay now" : "a health premium we estimated",
+);
 const healthMoves = computed(() => {
   // A member view shows that adult's own age, which this household figure does not describe.
   const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
   if (!e) return "";
   if (e.unreachable && !e.alreadyUnreachable)
-    return "With a health premium we estimated, the plan does not reach FIRE yet.";
+    return `With ${healthFigure.value}, the plan does not reach FIRE yet.`;
   return e.months != null && e.months >= 24
-    ? `The FIRE age includes a health premium we estimated: ${aboutHowLong(e.months)} later than without it.`
+    ? `The FIRE age includes ${healthFigure.value}: ${aboutHowLong(e.months)} later than without it.`
     : "";
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
@@ -203,7 +206,7 @@ onMounted(() => {
 
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
-    ? "Your FIRE number counts health cover after the job (an estimate unless you typed one)."
+    ? "Your FIRE number counts health cover after the job (yours, or an estimate)."
     : "Health cover after the job is not counted in your FIRE number.",
 );
 const freedomScore = useFreedomScore();
