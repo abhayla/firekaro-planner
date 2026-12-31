@@ -45,6 +45,7 @@ import {
 import InfoTip from "@/components/shared/InfoTip.vue";
 import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
+import RateTable from "@/components/dashboard/RateTable.vue";
 import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
 
 const fire = useFireDerive();
@@ -1002,6 +1003,7 @@ function showStopToday() {
         <v-expansion-panel-title>Why is the number so big, and how did we get it?</v-expansion-panel-title>
         <v-expansion-panel-text>
           <QuickExplainer dense />
+          <RateTable />
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
