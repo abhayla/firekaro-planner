@@ -49,7 +49,7 @@ export const STEPS: Step[] = [
     note: "Leave out the home you live in.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
-      { key: "safe", label: "Provident funds, PPF and pension", unit: "₹" },
+      { key: "safe", label: "Provident funds, public provident fund (PPF) and pension", unit: "₹" },
       { key: "deposits", label: "Fixed deposits and bank savings", unit: "₹", optional: true },
       { key: "spouseCorpus", label: "Partner's savings", unit: "₹", optional: true, onlyWithPartner: true },
     ],

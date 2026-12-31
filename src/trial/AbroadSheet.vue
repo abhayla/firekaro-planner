@@ -49,6 +49,13 @@ watch(form, () => (shown.value = false));
 const saved = computed(() => props.trial.abroad.value);
 const goals = computed(() => props.trial.household.data.expenses.plannedFuture.filter((g) => g.kind === "education" && !g.foreign));
 const names = computed(() => props.trial.household.data.members.filter((m) => m.role === "DEPENDENT").map((m) => m.name));
+// The first child without a course, starting at 18: shown in the boxes, so it can be changed.
+const next = props.trial.household.data.members.find((m) => m.role === "DEPENDENT" && !saved.value.some((a) => a.line.label === `${m.name} abroad`));
+if (next) {
+  form.who = next.name;
+  const born = Number(next.dateOfBirth?.slice(0, 4));
+  if (born) form.start = String(Math.max(new Date().getFullYear() + 1, born + 18));
+}
 /** One college figure for several children cannot be swapped for one child's course. */
 const blanket = computed(() => names.value.length > 1 && goals.value.some((g) => g.label.includes("all kids")));
 const editing = ref<number | null>(null);
@@ -91,7 +98,7 @@ const preview = computed(() => {
   const old = editing.value == null ? undefined : saved.value[editing.value];
   const replaces = old ? old.replaces : form.replace ? clash.value?.label : undefined;
   const e = studyGoalEffect(props.trial.household.data, props.trial.assumptions.values, line, { today: todayIsoLocal(), year, fy: getCurrentFinancialYear() }, old ? `trial-abroad-${editing.value}` : form.replace ? (clash.value?.id ?? null) : null);
-  const effect = e.after == null ? (e.before == null ? "No age works yet, with or without it." : `With it, no age works yet (${e.before} without).`) : e.before == null ? `Stopping age: ${e.after}.` : e.before === e.after ? `Stopping age stays ${e.after}.` : `Stopping age: ${e.before} → ${e.after}.`;
+  const effect = e.after == null ? (e.before == null ? "No age works yet, with or without it." : `With it, no age works yet (${e.before} ${editing.value == null ? "without" : "with the course as saved"}).`) : e.before == null ? `Stopping age: ${e.after}.` : e.before === e.after ? `Stopping age stays ${e.after}.` : `Stopping age: ${e.before} → ${e.after}.`;
   return { line, replaces, effect, stuck: e.after == null, today: line.todayAmount, later: line.todayAmount * Math.pow(1 + foreignRise(foreign), line.targetYear - year), rate, fall: rupeeFall };
 });
 function add() {

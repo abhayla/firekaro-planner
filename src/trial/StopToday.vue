@@ -1,7 +1,7 @@
 <template>
   <Sheet title="If work stopped today" @close="emit('close')">
     <p v-if="r.status === 'past-plan'">You are past the age the plan runs to.</p>
-    <p v-else-if="r.status === 'no-money'">None of the savings entered can be used today. Provident funds and pension are locked until about 60.</p>
+    <p v-else-if="r.status === 'no-money'">{{ !saved ? "No savings were entered, so there is nothing to draw on." : trial.locked.value > 0 ? "None of the savings entered can be used today. Provident funds and pension are locked until about 60." : "None of the savings entered can be used today." }}</p>
     <template v-else-if="hasFigure">
       <p v-if="goalsDropped"><b>Keeping the goals, nothing is left.</b></p>
       <p>{{ goalsDropped ? "Using goal money too: about" : "About" }} <b>{{ money(monthly) }}</b> a month after tax, until {{ whose }} {{ r.lastsToAge }}{{ fallShort ? ", if markets do not fall early" : "" }}.</p>
@@ -39,6 +39,7 @@ const own = computed(() => props.trial.state.mode === "own");
 const r = computed(() =>
   incomeIfYouStopToday(props.trial.household.data, props.trial.assumptions.values, { today: todayIsoLocal(), year: new Date().getFullYear(), fy: getCurrentFinancialYear() }),
 );
+const saved = computed(() => props.trial.household.data.investments.reduce((s, i) => s + i.value, 0));
 const goalsDropped = computed(() => r.value.status === "all-set-aside" && r.value.monthlyWithoutGoals >= 1);
 const hasFigure = computed(() => r.value.status === "ok" || goalsDropped.value);
 const afterLoans = computed(() => r.value.basisAfterLoans.money);

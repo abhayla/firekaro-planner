@@ -29,7 +29,7 @@ const { typed, premium } = useHealthEffect();
 const own = computed(() => props.trial.state.mode === "own");
 const text = ref("");
 const error = ref("");
-const people = computed(() => insuredPeople(props.trial.household.data, new Date().getFullYear()).map((p) => p.name).join(", "));
+const people = computed(() => insuredPeople(props.trial.household.data, new Date().getFullYear()).map((p) => (!own.value ? p.name : p.name === "You" ? "you" : p.name === "Spouse" ? "your partner" : p.name)).join(", "));
 const age = (p: number) => props.trial.ageWithPremium(p);
 const withIt = computed(() => age(premium.value));
 const without = computed(() => age(0));

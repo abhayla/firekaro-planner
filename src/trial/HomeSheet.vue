@@ -21,6 +21,8 @@
       <template v-else>
         <p>Buying: {{ money(out.monthly) }} a month. Rent: {{ money(out.rentNow) }} a month.</p>
         <p><b>{{ out.verdict }}</b></p>
+        <p v-if="out.mainAge != null && out.rent.fireAge != null && out.rent.fireAge !== out.mainAge">The plan says {{ out.mainAge }}, renting here says {{ out.rent.fireAge }}. Here rent rises on its own each year and money locked until 60 is not checked{{ out.added ? ", and the rent is added on top of spending" : "" }}. So compare renting with buying, not with the plan.</p>
+        <p v-if="condition">These ages assume money earns {{ pct(condition.needs) }} a year after stopping; today's mix earns {{ pct(condition.earns) }}.</p>
         <p v-if="income && out.monthly > income">The monthly cost is more than comes home each month.</p>
         <p v-if="out.buy.fireNumber < out.rent.fireNumber">Buying needs less partly because rent keeps rising for life while a loan ends. The down payment still leaves the savings today.</p>
       </template>
@@ -43,13 +45,14 @@ import type { Trial } from "./model";
 const props = defineProps<{ trial: Trial }>();
 const emit = defineEmits<{ close: [] }>();
 const own = computed(() => props.trial.state.mode === "own");
+const condition = computed(() => props.trial.head.value.condition);
 const owns = computed(() => props.trial.household.data.investments.some((i) => i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence") || props.trial.household.data.liabilities.some((l) => l.type === "HomeLoan"));
 const form = reactive({ rent: "", price: "", down: "", stay: "", rise: "", inSpending: null as boolean | null });
 // A rent line in the household's own spending already answers the question.
 const rentListed = computed(() => props.trial.household.data.expenses.recurring.some(isHomeRent));
 const income = computed(() => (own.value ? amount(String(props.trial.state.saved.typed.income ?? "")) : null));
 const error = ref("");
-type Out = ReturnType<typeof ownOrRent> & { monthly: number; rentNow: number; verdict: string; rise: number };
+type Out = ReturnType<typeof ownOrRent> & { monthly: number; rentNow: number; verdict: string; rise: number; added: boolean };
 const out = shallowRef<Out | null>(null);
 const result = ref<HTMLElement | null>(null);
 watch(form, () => (out.value = null));
@@ -81,7 +84,7 @@ function show() {
     const years = a == null || b == null ? (b == null ? "; no age works if you buy" : "; no age works if you rent") : `. Renting, stop at ${a}. Buying, stop at ${b}`;
     verdict = `${need}${years}.`;
   }
-  out.value = { ...r, monthly: emiFor(price - down, d.loanRate, d.loanYears) + (price * d.upkeep) / 12, rentNow: rent, verdict, rise };
+  out.value = { ...r, monthly: emiFor(price - down, d.loanRate, d.loanYears) + (price * d.upkeep) / 12, rentNow: rent, verdict, rise, added: !inSpending };
   void nextTick(() => result.value?.scrollIntoView({ block: "start" }));
 }
 </script>

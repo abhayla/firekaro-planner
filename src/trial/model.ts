@@ -209,7 +209,12 @@ export function useTrial() {
       const f = both.amount / 100_000;
       return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest ${pf > sip ? total(cut(f) + add(f)) : "both"}. You could stop at ${both.age}.`];
     }
-    return ["Even spending 40% less and taking home half as much again, together, is not enough by 75."];
+    // A far deeper cut, with everything not spent invested.
+    const spare70 = (c: number) => ({ spend: base.spend - c, sip: income - (base.emi ?? 0) - (base.spend - c) + pf });
+    const deep = await least(base.spend * 0.7, spare70, 75);
+    if (deep)
+      return [`Spend ${money(deep.amount)} less a month, which is ${Math.round((deep.amount / base.spend) * 100)}% of spending, and invest everything left over. You could stop at ${deep.age}. That is a very large cut.`];
+    return ["Even spending 70% less and investing everything left over is not enough by 75."];
   }
 
 

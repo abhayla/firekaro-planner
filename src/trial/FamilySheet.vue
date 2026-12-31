@@ -1,7 +1,7 @@
 <template>
   <Sheet title="Who is counted" @close="emit('close')">
     <template v-if="!own">
-      <p>{{ head.age == null ? "No age works for the family yet." : `The family's age: ${head.age}.` }}</p>
+      <p>{{ head.age == null ? "No age works for the family yet." : `${rows[0]?.name ?? 'One earner'}'s age, for the whole family: ${head.age}.` }}</p>
       <p>Whole family, to stop at {{ head.goal }}: <b>{{ money(trial.at(head.goal).need) }}</b>. This decides when the family can stop.</p>
       <p v-for="r in rows" :key="r.name"><b>{{ r.name }} alone</b>, to stop at {{ r.stopAge }}: {{ money(r.need) }}. {{ r.age == null ? `On ${r.name}'s own costs, no age works yet.` : `On ${r.name}'s own costs, age ${r.age}.` }}</p>
       <p>Alone leaves out children's costs and family goals. The two do not add up to the family figure.</p>

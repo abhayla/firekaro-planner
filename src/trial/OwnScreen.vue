@@ -5,7 +5,7 @@
       <h1>What {{ own ? "you" : "they" }} own</h1>
       <p class="big">{{ money(total) }}</p>
       <p v-if="!total">Nothing saved yet.</p>
-      <p v-else-if="locked > 0">saved today. <b>{{ money(locked) }}</b> is in provident funds and pension, mostly locked until about 60.</p>
+      <p v-else-if="locked > 0">saved today. The provident funds and pension in it are mostly locked until about 60.</p>
       <p v-else-if="money(usable) === money(total)">saved today. All of it can pay for life after work.</p>
       <p v-else>saved today. <b>{{ money(usable) }}</b> of it can pay for life after work.</p>
       <Donut v-if="total" class="full narrow-only" :parts="parts" />
