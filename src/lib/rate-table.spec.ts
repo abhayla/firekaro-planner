@@ -43,6 +43,18 @@ describe("withdrawal rate table", () => {
     }
   });
 
+  it("does not charge goals due before the stop again, when spending has outrun income", () => {
+    setActivePinia(createPinia());
+    loadSeed("vermas");
+    const household = useHouseholdStore().data;
+    const snapshot = { ...household, expenses: { ...household.expenses, avgMonthly: household.expenses.avgMonthly * 2.5 } };
+    const assumptions = useAssumptionsStore().values;
+    const base = { assumptions, lens, currentYear: 2026, stopAge: 55 };
+    const used = (h: typeof snapshot) => rateTable({ ...base, snapshot: h }).rows.find((r) => r.used)!;
+    // Charged again, the goals before 55 ran the money out in a bad start at 88.
+    expect(used(snapshot).lasts!.badStart ?? 200).toBeGreaterThan(90);
+  });
+
   it("says nothing about lasting when nothing is invested", () => {
     setActivePinia(createPinia());
     loadSeed("sharmas");

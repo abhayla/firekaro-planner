@@ -56,6 +56,8 @@ export function rateTable(input: RateTableInput): RateTable {
         ...own,
         stopYear: own.workStopsYear,
         savedAt: undefined,
+        // The row's amount is what is needed on the stop day: earlier goals came out of savings.
+        goals: own.goals.filter((g) => g.year >= own.workStopsYear),
         pots: own.pots.map((p) => ({ ...p, valueAtStop: (p.valueAtStop * need) / held })),
       });
       return {
