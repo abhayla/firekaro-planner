@@ -74,6 +74,21 @@ describe("own or rent (F8)", () => {
     expect(withoutRent(lined as never, { ...input, monthlyRent: 40_000 }).expenses.avgMonthly).toBe(100_000);
   });
 
+  it("leaves rent paid for someone else in spending", () => {
+    const h = emptyHousehold();
+    const line = (label: string) => ({ id: label, label, amount: 15_000, frequency: "M" as const });
+    const lines = [line("House rent"), line("Parents' house rent"), line("Shop rent")];
+    const out = withoutRent({ ...h, expenses: { ...h.expenses, recurring: lines } } as never, input);
+    expect(out.expenses.recurring.map((r) => r.label)).toEqual(["Parents' house rent", "Shop rent"]);
+  });
+
+  it("gives no date when spending leaves nothing to save", () => {
+    const h = household();
+    h.expenses.avgMonthly = 10_000_000;
+    const r = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    expect(r.rent.fireAge).toBeNull();
+  });
+
   it("works out the loan and the sale", () => {
     expect(emiFor(6_400_000, 0.085, 20)).toBeCloseTo(55_541, -1);
     const soon = saleProceeds(input, 1, 0.06);

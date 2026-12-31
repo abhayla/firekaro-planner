@@ -7,6 +7,7 @@ import {
   buyVersusRent,
   buyVersusStaying,
   emiFor,
+  isHomeRent,
   minDownPayment,
   ownOrRent,
   OWN_OR_RENT_DEFAULTS,
@@ -28,9 +29,7 @@ const ownsHome = computed(() =>
 
 const rentNow = Math.round(
   household.data.expenses.recurring
-    .filter(
-      (r) => /\brent\b/i.test(r.label) && (r.source ?? "manual") === "manual",
-    )
+    .filter(isHomeRent)
     .reduce(
       (s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }),
       0,
