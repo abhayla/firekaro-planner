@@ -60,6 +60,7 @@ const input = computed<ExplainerInput>(() => ({
   // slider recomputes step 1's SWR while steps 2 and 3 stay pinned to the old age, and the five
   // steps stop summing to the headline six inches above them (blind verification finding 2).
   plannedGoalsCorpus: req.value.needPlannedGoalsReal,
+  goalsPaidBeforeReal: req.value.progressNeedReal - req.value.needReal,
   healthcareReservation: req.value.needHealthcareReservationReal,
   healthPremium: req.value.needHealthPremiumReal,
   currentCorpus: fire.fireWithdrawableCorpus.value,

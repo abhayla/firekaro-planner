@@ -132,7 +132,7 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         </div>
         <div class="text-body-2 mt-1">
           Suggested draw <strong>{{ formatINRCompact(bands.suggested) }}</strong> ·
-          {{ Math.round(swr * 1000) / 10 }}% of the money for living costs. These amounts are before tax.
+          {{ (swr * 100).toFixed(2) }}% of the money for living costs. These amounts are before tax.
           <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
             {{ formatINRCompact(setAside) }} kept for family goals, medical shocks and health insurance is not counted.
           </span>

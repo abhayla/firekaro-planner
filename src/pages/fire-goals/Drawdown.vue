@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { progressTowards } from "@/lib/progress-percent";
+import { useFireDerive } from "@/lib/useFireDerive";
 import { isReached } from "@/lib/stress-test";
 /**
  * Drawdown page (#obj-4, /fire-goals/drawdown) — the "after you retire" surface that protects
@@ -34,7 +34,9 @@ const corpus = computed(() => home.value.fireWithdrawableCorpus);
 const fireNumber = computed(() => home.value.fireNumber);
 // Shown figures are the FIRE number for the planned stop age; "at FIRE" asks about stopping today.
 const planNeed = computed(() => planParts.value.total);
-const progress = computed(() => progressTowards(corpus.value, planNeed.value));
+const fire = useFireDerive();
+const progress = computed(() => fire.householdPlanProgress.value.percent);
+const countsGoals = computed(() => fire.householdPlanProgress.value.countsGoals);
 // A date past the plan-to age is no date at all.
 const planReaches = computed(() =>
   isReached(home.value.yearsToRegular, home.value.planToAge - home.value.anchorAge),
@@ -110,7 +112,7 @@ const checkInLine = computed(() => {
           <v-col cols="6" md="3">
             <div class="checkin-card__stat" data-testid="drawdown-checkin-progress">
               <div class="checkin-card__value">{{ progress }}%</div>
-              <div class="checkin-card__label">Progress</div>
+              <div class="checkin-card__label">{{ countsGoals ? "Progress, goals included" : "Progress" }}</div>
             </div>
           </v-col>
           <v-col cols="6" md="3">
@@ -128,7 +130,7 @@ const checkInLine = computed(() => {
           rounded
           class="mb-3"
           role="progressbar"
-          :aria-label="`FIRE progress: ${progress}% of your FIRE number`"
+          :aria-label="`FIRE progress: ${progress}% of your FIRE number${countsGoals ? ' and the goals paid on the way' : ''}`"
           :aria-valuenow="progress"
           aria-valuemin="0"
           aria-valuemax="100"

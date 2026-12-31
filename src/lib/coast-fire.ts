@@ -235,8 +235,11 @@ export function coastTrajectory(args: {
    * line drifts exactly as the headline solver's does; omit it for the legacy flat line.
    */
   fireTargetRealAt?: (t: number) => number;
+  /** ADR-0010: what goals paid by year `t` have taken out of the savings, today's rupees. */
+  goalsPaidRealAt?: (t: number) => number;
 }): CoastTrajectoryPoint[] {
-  const { currentCorpus, fireNumber, yearsToRetirement, realReturn, startYear, fireTargetRealAt } = args;
+  const { currentCorpus, fireNumber, yearsToRetirement, realReturn, startYear, fireTargetRealAt, goalsPaidRealAt } =
+    args;
   const horizon = Math.max(0, Math.ceil(yearsToRetirement));
   const points: CoastTrajectoryPoint[] = [];
   for (let t = 0; t <= horizon; t++) {
@@ -247,7 +250,7 @@ export function coastTrajectory(args: {
     points.push({
       year: startYear + t,
       yearsFromNow: t,
-      corpusNoContribution: Math.round(grown),
+      corpusNoContribution: Math.max(0, Math.round(grown - (goalsPaidRealAt ? goalsPaidRealAt(t) : 0))),
       fireTarget: Math.round(Number.isFinite(targetAtT) && targetAtT > 0 ? targetAtT : fireNumber),
     });
   }

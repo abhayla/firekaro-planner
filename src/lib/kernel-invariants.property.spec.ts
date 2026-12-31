@@ -241,7 +241,10 @@ describe("A7.1 kernel invariants — per-persona metamorphic (fast-check)", () =
             const kLo = derive(withGoal(lo), base, LENS);
             const kHi = derive(withGoal(hi), base, LENS);
             expect(kHi.corpusOnlyYearsToRegular).toBeGreaterThanOrEqual(kLo.corpusOnlyYearsToRegular - EPS);
-            expect(kHi.fireNumber).toBeGreaterThanOrEqual(kLo.fireNumber - EPS);
+            // What sits on top of the living costs never shrinks. The living-cost part can: a later
+            // date means a bigger NPS pension by then, which covers more of the spending.
+            const onTop = (k: typeof kLo) => k.fireNumber - k.baseFireNumber;
+            expect(onTop(kHi)).toBeGreaterThanOrEqual(onTop(kLo) - EPS);
           },
         ),
         { numRuns: 60 },
