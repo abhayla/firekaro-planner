@@ -260,15 +260,27 @@ function yearsBroughtToStopAge(
   if (!Number.isFinite(years)) return years;
   const late = anchorAge + Math.ceil(years);
   if (late <= plannedAge || sameNeed(late)) return years;
-  let best = years;
-  for (let stopAge = late; stopAge > Math.max(plannedAge, anchorAge); stopAge--) {
-    const held = solveAt(stopAge);
-    if (anchorAge + Math.ceil(held) > stopAge) break;
-    // Money enough for this age before the year before it began counts from that year's first month:
-    // the year before needs more.
-    best = Math.min(best, Math.max(held, stopAge - 1 - anchorAge + 1 / 12));
+  const onLate = solveAt(late);
+  if (anchorAge + Math.ceil(onLate) > late) return years;
+  // `works` is the earliest stop age known to work, `short` the latest known not to.
+  let short = Math.max(plannedAge, anchorAge);
+  let works = late;
+  let held = onLate;
+  while (works - short > 1) {
+    // The date a working age gives is usually the answer, which saves most of the search.
+    const named = anchorAge + Math.ceil(held);
+    const next = named > short && named < works ? named : works - 1;
+    const tried = solveAt(next);
+    if (anchorAge + Math.ceil(tried) <= next) {
+      works = next;
+      held = tried;
+    } else {
+      short = next;
+    }
   }
-  return best;
+  // Money enough before the year before this age began counts from that year's first month:
+  // the year before needs more.
+  return Math.min(years, Math.max(held, works - 1 - anchorAge + 1 / 12));
 }
 
 /** Works out a value on first use only: most callers never read most dates. */
