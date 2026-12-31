@@ -9,6 +9,7 @@ import { derive } from "@/lib/derive";
 import { impliedRealRate } from "@/lib/health-after-job";
 import { corpusFor } from "@/lib/withdrawal-tax";
 import { toMonthly } from "@/lib/cashflow";
+import { formatINRCompact } from "@/lib/formatters";
 
 export interface OwnOrRentInput {
   monthlyRent: number;
@@ -24,6 +25,8 @@ export interface OwnOrRentInput {
   buyingCost: number;
   upkeep: number;
   sellingCost: number;
+  /** Yearly house price rise, fraction; the plan's property return when absent. */
+  priceRise?: number;
 }
 
 export const OWN_OR_RENT_DEFAULTS = {
@@ -74,6 +77,29 @@ export function withoutRent(household: Household, input: OwnOrRentInput): Househ
       recurring,
     },
   };
+}
+
+/** One line on how buying differs from renting; no verdict. */
+export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string {
+  const extra = buy.fireNumber - rent.fireNumber;
+  const need =
+    Math.abs(extra) < 1e5
+      ? "Buying needs about the same"
+      : `Buying needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"}`;
+  if (rent.fireAge == null && buy.fireAge == null) return `${need}. Neither reaches FIRE in your plan.`;
+  if (buy.fireAge == null) return `${need}, and FIRE is not reached if you buy.`;
+  if (rent.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;
+  const years = buy.fireAge - rent.fireAge;
+  if (years === 0) return `${need}; FIRE age is the same.`;
+  const gap = `${Math.abs(years)} ${Math.abs(years) === 1 ? "year" : "years"}`;
+  return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
+}
+
+/** The most an Indian bank lends against a home (RBI loan-to-value caps), by price. */
+export function minDownPayment(price: number): number {
+  if (!(price > 0)) return 0;
+  const cap = price <= 3e6 ? 0.9 : price <= 7.5e6 ? 0.8 : 0.75;
+  return price * (1 - cap);
 }
 
 export function emiFor(loan: number, annualRate: number, years: number): number {
@@ -138,7 +164,7 @@ export function ownOrRent(
 
   const rentIn = (year: number) =>
     Math.max(0, input.monthlyRent) * 12 * Math.pow(1 + input.rentRise, year);
-  const priceRise = assumptions.realEstateReturn;
+  const priceRise = input.priceRise ?? assumptions.realEstateReturn;
   const loan = Math.max(0, input.price - input.downPayment);
   const emi = emiFor(loan, input.loanRate, input.loanYears) * 12;
   const sold = input.stayYears < horizon ? Math.max(1, Math.round(input.stayYears)) : null;

@@ -3,7 +3,14 @@
 import { computed, reactive, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { ownOrRent, OWN_OR_RENT_DEFAULTS, type HousingOutcome } from "@/lib/own-or-rent";
+import {
+  buyVersusRent,
+  emiFor,
+  minDownPayment,
+  ownOrRent,
+  OWN_OR_RENT_DEFAULTS,
+  type HousingOutcome,
+} from "@/lib/own-or-rent";
 import { toMonthly } from "@/lib/cashflow";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
@@ -12,11 +19,21 @@ import { formatINRCompact } from "@/lib/formatters";
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const open = ref(false);
+const more = ref(false);
+const ownsHome = computed(() =>
+  household.data.liabilities.some((l) => l.type === "HomeLoan") ||
+  household.data.investments.some((i) => i.type === "RealEstate"),
+);
 
 const rentNow = Math.round(
   household.data.expenses.recurring
-    .filter((r) => /\brent\b/i.test(r.label) && (r.source ?? "manual") === "manual")
-    .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0),
+    .filter(
+      (r) => /\brent\b/i.test(r.label) && (r.source ?? "manual") === "manual",
+    )
+    .reduce(
+      (s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }),
+      0,
+    ),
 );
 
 const pct = (v: number) => Math.round(v * 1000) / 10;
@@ -32,6 +49,7 @@ const form = reactive({
   buyingCost: pct(OWN_OR_RENT_DEFAULTS.buyingCost),
   upkeep: pct(OWN_OR_RENT_DEFAULTS.upkeep),
   sellingCost: pct(OWN_OR_RENT_DEFAULTS.sellingCost),
+  priceRise: pct(assumptions.values.realEstateReturn),
 });
 
 type Key = Exclude<keyof typeof form, "rentInSpending">;
@@ -39,23 +57,36 @@ const main: Array<[Key, string]> = [
   ["monthlyRent", "Monthly rent (₹)"],
   ["price", "House price (₹)"],
   ["downPayment", "Down payment (₹)"],
+];
+const assumed: Array<[Key, string]> = [
+  ["priceRise", "House price rises (% a year)"],
   ["stayYears", "Years you will stay (blank: for good)"],
   ["loanRate", "Loan interest (% a year)"],
   ["loanYears", "Loan years"],
-];
-const assumed: Array<[Key, string]> = [
   ["rentRise", "Rent rises (% a year)"],
   ["buyingCost", "Stamp duty, registration and fees (% of price)"],
   ["upkeep", "Upkeep and property tax (% of value a year)"],
   ["sellingCost", "Selling costs (% of price)"],
 ];
 
-const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+const num = (v: unknown) =>
+  Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0;
 // A blank rate means the default, not zero.
 const rate = (v: unknown, fallback: number) =>
   v === "" || v == null ? fallback : num(v) / 100;
+// Flat or falling house prices are a real case, so this one rate may be negative.
+const priceRise = computed(() => {
+  const typed = Number(form.priceRise);
+  return String(form.priceRise ?? "") === "" || !Number.isFinite(typed)
+    ? assumptions.values.realEstateReturn
+    : Math.min(0.5, Math.max(-0.2, typed / 100));
+});
 const ready = computed(
-  () => num(form.monthlyRent) > 0 && num(form.price) > 0 && num(form.downPayment) <= num(form.price),
+  () =>
+    num(form.monthlyRent) > 0 &&
+    num(form.price) > 0 &&
+    String(form.downPayment ?? "") !== "" &&
+    num(form.downPayment) <= num(form.price),
 );
 
 const result = computed(() => {
@@ -70,14 +101,34 @@ const result = computed(() => {
       downPayment: num(form.downPayment),
       stayYears: num(form.stayYears) || 999,
       loanRate: rate(form.loanRate, OWN_OR_RENT_DEFAULTS.loanRate),
-      loanYears: Math.round(num(form.loanYears)) || OWN_OR_RENT_DEFAULTS.loanYears,
+      loanYears:
+        Math.round(num(form.loanYears)) || OWN_OR_RENT_DEFAULTS.loanYears,
       rentRise: rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise),
       buyingCost: rate(form.buyingCost, OWN_OR_RENT_DEFAULTS.buyingCost),
       upkeep: rate(form.upkeep, OWN_OR_RENT_DEFAULTS.upkeep),
       sellingCost: rate(form.sellingCost, OWN_OR_RENT_DEFAULTS.sellingCost),
+      priceRise: priceRise.value,
     },
-    { today: todayIsoLocal(), year: new Date().getFullYear(), fy: getCurrentFinancialYear() },
+    {
+      today: todayIsoLocal(),
+      year: new Date().getFullYear(),
+      fy: getCurrentFinancialYear(),
+    },
   );
+});
+
+const monthlyIfBought = computed(
+  () =>
+    emiFor(
+      num(form.price) - num(form.downPayment),
+      rate(form.loanRate, OWN_OR_RENT_DEFAULTS.loanRate),
+      Math.round(num(form.loanYears)) || OWN_OR_RENT_DEFAULTS.loanYears,
+    ) +
+    (num(form.price) * rate(form.upkeep, OWN_OR_RENT_DEFAULTS.upkeep)) / 12,
+);
+const summary = computed(() => {
+  const r = result.value;
+  return r?.buy ? buyVersusRent(r.rent, r.buy) : "";
 });
 
 const columns = computed(() => {
@@ -92,7 +143,9 @@ const columns = computed(() => {
 
 <template>
   <v-card variant="outlined" class="pa-4" data-testid="own-or-rent">
-    <div class="text-subtitle-1">Own or rent: what it does to your FIRE date</div>
+    <div class="text-subtitle-1">
+      Own or rent: what it does to your FIRE date
+    </div>
     <v-btn
       v-if="!open"
       variant="text"
@@ -123,47 +176,87 @@ const columns = computed(() => {
         density="compact"
         hide-details
       />
-      <div class="text-caption text-medium-emphasis mt-2 mb-1">Assumptions you can change</div>
-      <v-row dense>
-        <v-col v-for="[key, label] in assumed" :key="key" cols="12" sm="6">
-          <v-text-field
-            v-model="form[key]"
-            :label="label"
-            :data-testid="`own-${key}`"
-            type="number"
-            min="0"
-            density="compact"
-            hide-details
-          />
-        </v-col>
-      </v-row>
-
       <p v-if="!result" class="text-body-2 mt-3">
-        Enter the rent, the house price and a down payment no larger than the price.
+        Enter the rent, the house price and a down payment no larger than the
+        price.
       </p>
-      <v-row v-else dense class="mt-3" data-testid="own-or-rent-result">
-        <v-col v-for="[name, side] in columns" :key="name" cols="6">
-          <div class="text-subtitle-2">{{ name }}</div>
-          <template v-if="side">
-            <div class="text-body-2">Needs {{ formatINRCompact(side.fireNumber) }} at today's prices</div>
-            <div class="text-body-2">
-              {{ side.fireAge == null ? "Not reached in your plan" : `FIRE at age ${side.fireAge}` }}
+      <div v-else class="mt-3" data-testid="own-or-rent-result">
+        <p
+          v-if="summary"
+          class="text-body-1 font-weight-medium"
+          data-testid="own-or-rent-summary"
+        >
+          {{ summary }}
+        </p>
+        <p class="text-body-2 mb-2">
+          Today: rent {{ formatINRCompact(num(form.monthlyRent)) }} a month;
+          buying {{ formatINRCompact(monthlyIfBought) }} a month (loan and
+          upkeep). House prices assumed to change {{ pct(priceRise) }}% a year.
+          <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
+          <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
+        </p>
+        <p v-if="ownsHome" class="text-body-2 mb-2">
+          You already have property or a home loan; this counts a new purchase on top.
+        </p>
+        <p v-if="num(form.downPayment) < minDownPayment(num(form.price))" class="text-body-2 mb-2 text-warning">
+          Banks usually need at least {{ formatINRCompact(minDownPayment(num(form.price))) }} down for this price.
+        </p>
+        <v-row dense>
+          <v-col v-for="[name, side] in columns" :key="name" cols="6">
+            <div class="text-subtitle-2">{{ name }}</div>
+            <template v-if="side">
+              <div class="text-body-2">
+                Needs {{ formatINRCompact(side.fireNumber) }} at today's prices
+              </div>
+              <div class="text-body-2">
+                {{
+                  side.fireAge == null
+                    ? "Not reached in your plan"
+                    : `FIRE at age ${side.fireAge}`
+                }}
+              </div>
+            </template>
+            <div v-else class="text-body-2">
+              Down payment and fees of
+              {{ formatINRCompact(result.upfront) }} are more than the
+              {{ formatINRCompact(result.spendable) }} you can spend today.
             </div>
-          </template>
-          <div v-else class="text-body-2">
-            Down payment and fees of {{ formatINRCompact(result.upfront) }} are more than the
-            {{ formatINRCompact(result.spendable) }} you can spend today.
-          </div>
-        </v-col>
-      </v-row>
-      <p class="text-caption text-medium-emphasis mt-2">
-        Today's rent is taken out of your spending first (your rent line if you have one, otherwise
-        the rent typed above), then each side's housing costs are added. Needs is in today's
-        rupees. A home sold after your stay grows at your plan's property return,
-        pays selling costs, the loan and gains tax, and you rent from then. Both sides skip the
-        locked-money check, so ages can differ from your headline. No home-loan tax deduction is
-        counted. An estimate; it does not say which to choose.
-      </p>
+          </v-col>
+        </v-row>
+      </div>
+      <v-btn
+        variant="text"
+        size="small"
+        class="px-0 mt-2"
+        :aria-expanded="more"
+        data-testid="own-or-rent-more"
+        @click="more = !more"
+      >
+        {{ more ? "Hide" : "Change" }} assumptions
+      </v-btn>
+      <template v-if="more">
+        <v-row dense class="mt-1">
+          <v-col v-for="[key, label] in assumed" :key="key" cols="12" sm="6">
+            <v-text-field
+              v-model="form[key]"
+              :label="label"
+              :data-testid="`own-${key}`"
+              type="number"
+              min="0"
+              density="compact"
+              hide-details
+            />
+          </v-col>
+        </v-row>
+        <p class="text-caption text-medium-emphasis mt-2">
+          Rent already counted in your spending is taken out first, then each side's housing costs are added. Needs is in today's rupees. A home sold after
+          your stay grows at the price rise above, pays selling costs, the loan
+          and gains tax, and you rent from then. Both sides skip the
+          locked-money check, so ages can differ from your headline. No
+          home-loan tax deduction is counted. An estimate; it does not say which
+          to choose.
+        </p>
+      </template>
     </template>
   </v-card>
 </template>

@@ -42,6 +42,7 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `health-after-job.ts` | F10: health premium after the job ends (age chart, medical then general inflation), as money needed when work stops |
 | `own-or-rent.ts` | F8: FIRE number and date if you rent or buy, both laid on the planner's own savings and target |
 | `study-abroad.ts` | F9: a goal priced in another currency (fee rise and rupee fall), brought to this year's rupees |
+| `study-abroad-effect.ts` | F9: FIRE age with and without a study-abroad goal, shown before it is saved |
 | `withdrawal-strategy.ts` | SWR-based + Floor/Ceiling withdrawal planning |
 | `question-pages.ts` | Maths behind the public `/questions/*` pages; composes derive, readiness, tax and drawdown (no model of its own) |
 | `adequacy.ts` | Corpus adequacy vs target |
