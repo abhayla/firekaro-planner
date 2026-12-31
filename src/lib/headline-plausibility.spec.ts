@@ -566,7 +566,10 @@ describe("member-lensed FIRE headline (heroHeadline) — D-2026-06-13-02 locks",
         // (b) sourced from the honest mini-household FIRE — never household ÷ 1.
         expect(hh.fireNumber, `${ctx} — number == individualFireNumber`).toBe(r.individualFireNumber);
         expect(hh.corpusForProgress, ctx).toBe(r.attributableCorpus);
-        expect(hh.fireTargetForProgress, ctx).toBe(r.individualFireNumber);
+        // The progress target is the need this adult's headline quotes (as for the household), not
+        // today's-prices `individualFireNumber`, which sat unlabelled beside a different headline.
+        expect(hh.fireTargetForProgress, ctx).toBe(fire.requiredContribution.value.needReal);
+        expect(hh.fireTargetForProgress, ctx).toBeGreaterThan(0);
         expect(hh.yearsToFire, `${ctx} — years sourced from yearsToIndividualFire`).toBe(r.yearsToIndividualFire);
         // The stats line is the SAME mini-household's savings (memberFinancials.surplus is
         // algebraically attributableAnnualSavings) — a rewiring to household values goes RED here.

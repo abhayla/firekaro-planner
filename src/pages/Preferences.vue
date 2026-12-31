@@ -1096,18 +1096,21 @@ const ReturnField = defineComponent({
   emits: ["update"],
   setup(props, { emit }) {
     return () =>
-      h("input", {
-        class: "v-field__input",
-        style: "width:100%; padding: 12px; border: 1px solid rgba(var(--v-theme-on-surface), 0.22); border-radius: 6px;",
-        type: "number",
-        step: "0.1",
-        value: (props.pct * 100).toFixed(1),
-        "aria-label": `${props.label} expected return percent`,
-        onInput: (e: Event) => {
-          const v = Number((e.target as HTMLInputElement).value);
-          if (!Number.isNaN(v)) emit("update", v / 100);
-        },
-      });
+      h("label", { class: "d-block" }, [
+        h("span", { class: "d-block text-body-2 mb-1" }, `${props.label} (% a year)`),
+        h("input", {
+          class: "v-field__input",
+          style: "width:100%; padding: 12px; border: 1px solid rgba(var(--v-theme-on-surface), 0.22); border-radius: 6px;",
+          type: "number",
+          step: "0.1",
+          value: (props.pct * 100).toFixed(1),
+          "aria-label": `${props.label} expected return percent`,
+          onInput: (e: Event) => {
+            const v = Number((e.target as HTMLInputElement).value);
+            if (!Number.isNaN(v)) emit("update", v / 100);
+          },
+        }),
+      ]);
   },
 });
 

@@ -85,12 +85,15 @@ function resetLevers() {
 const amount = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 
-const whatIfPlan = computed(() => {
+function runWhatIf(extra: { targetAge?: number; lens?: typeof fire.solverLens.value } = {}) {
   const l = levers.value;
   return whatIf({
     household: household.data,
     assumptions: assumptions.values,
-    lens: fire.solverLens.value,
+    lens: extra.lens ?? fire.solverLens.value,
+    targetAge: extra.targetAge,
+    npsExitYears:
+      extra.targetAge === undefined ? undefined : Math.max(0, extra.targetAge - fire.anchorAge.value),
     currentYear: new Date().getFullYear(),
     baseline: {
       annualExpenses: baselineExpenses.value,
@@ -108,7 +111,8 @@ const whatIfPlan = computed(() => {
       stepUpPercent: l.householdStepUpPercentPerYear ?? undefined,
     },
   });
-});
+}
+const whatIfPlan = computed(() => runWhatIf());
 
 // What each control shows: the user's figure, or the plan's (saving follows the other levers).
 const shown = {
@@ -150,7 +154,8 @@ const stepUpLever = shown.stepUp;
 const healthcareLever = shown.healthcare;
 
 // Baseline FIRE projection (read from useFireDerive).
-const baselineFireNumber = computed(() => fire.fireNumber.value);
+// The household's need for stopping at the page's age, the same figure the FIRE screen shows there.
+const baselineFireNumber = computed(() => fire.needAmount(targetAge.value, null, fire.fireNumber.value));
 const baselineYearsToFire = computed(() => years(fire.yearsToRegular.value));
 const fireYear = (years: number) =>
   Number.isFinite(years) ? new Date().getFullYear() + Math.ceil(years) : null;
@@ -158,7 +163,14 @@ const percent = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 const baselineFireYear = computed(() => fireYear(baselineYearsToFire.value));
 
 const unpaidBill = computed(() => whatIfPlan.value.unpaidBill);
-const whatIfFireNumber = computed(() => whatIfPlan.value.fireNumber);
+const whatIfFireNumber = computed(() => {
+  const plan = runWhatIf({
+    targetAge: targetAge.value,
+    lens: { ...fire.solverLens.value, viewingMemberId: null },
+  });
+  const total = plan.regularTargetComponentsRealAt(Math.max(0, targetAge.value - plan.anchorAge)).total;
+  return Number.isFinite(total) && total > 0 ? Math.round(total) : plan.fireNumber;
+});
 const whatIfYears = computed(() => years(whatIfPlan.value.yearsToRegular));
 const whatIfFireYear = computed(() => fireYear(whatIfYears.value));
 
@@ -381,7 +393,7 @@ function resetTargetAge() {
         <v-card variant="outlined" class="pa-4 interactive-card delta-card">
           <div class="delta-card__label">
             <v-icon icon="mdi-bullseye-arrow" size="16" class="mr-1" />
-            <InfoTip term="fire-number">Required corpus</InfoTip>
+            <InfoTip term="fire-number">FIRE number to stop at {{ targetAge }}</InfoTip>
           </div>
           <div class="delta-card__value text-currency">
             {{ formatINRCompact(whatIfFireNumber) }}
@@ -488,7 +500,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Expected return: <strong>{{ (returnLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -496,7 +508,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption"><InfoTip term="swr">SWR</InfoTip>: <strong>{{ (swrLever * 100).toFixed(2) }}%</strong></span>
               </div>
-              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue, 2) }}</template>
               </v-slider>
             </v-col>
@@ -504,7 +516,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Inflation: <strong>{{ (inflationLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -512,7 +524,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Health cost rise: <strong>{{ (healthcareLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
+              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.001" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -554,7 +566,7 @@ function resetTargetAge() {
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
-              <div class="text-caption text-medium-emphasis"><InfoTip term="fire-number">Required corpus</InfoTip></div>
+              <div class="text-caption text-medium-emphasis"><InfoTip term="fire-number">FIRE number to stop at {{ targetAge }}</InfoTip></div>
               <div class="text-body-2">
                 Baseline: <strong>{{ formatINRCompact(baselineFireNumber) }}</strong>
               </div>
@@ -571,7 +583,7 @@ function resetTargetAge() {
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
-              <div class="text-caption text-medium-emphasis">Lean / Fat shifts</div>
+              <div class="text-caption text-medium-emphasis">Lean / Fat shifts, at today's prices</div>
               <div class="text-body-2">
                 <InfoTip term="lean-fire">Lean</InfoTip>:
                 {{ formatINRCompact(baselineLean) }} → {{ formatINRCompact(leanShiftWhatIf) }}

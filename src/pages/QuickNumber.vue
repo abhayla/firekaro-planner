@@ -146,7 +146,9 @@ function previewNeed(a: QuickAnswersDraft): number | null {
       // ADR-0006 Phase 1d — the wall clock enters at the composable boundary, not in the kernel.
       { currentYear: new Date().getFullYear() },
     );
-    return Number.isFinite(k.fireNumber) && k.fireNumber > 0 ? k.fireNumber : null;
+    // The amount for stopping at their chosen age, as the FIRE screen will show it.
+    const need = k.regularTargetComponentsRealAt(Math.max(0, a.targetAge - k.anchorAge)).total;
+    return Number.isFinite(need) && need > 0 ? need : null;
   } catch (err) {
     // Never silent: a kernel throw during intake would otherwise leave the strip on its
     // placeholder forever with no signal at all (error-handling.md).

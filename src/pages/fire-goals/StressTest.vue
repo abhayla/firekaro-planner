@@ -114,7 +114,7 @@ const summary = computed(() => run.value.summary);
         </template>
         <template #meta>
           {{ r.scenario.description }} ·
-          New target {{ formatINRCompact(r.fireNumber) }} ·
+          New target at today's prices {{ formatINRCompact(r.fireNumber) }} ·
           {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}

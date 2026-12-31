@@ -21,7 +21,8 @@ interface GoalCard {
   targetYear: number;
   todayAmount: number;
   abroad?: boolean;
-  inflatedAmount: number;
+  /** Null when there is no date to inflate to. */
+  inflatedAmount: number | null;
   /** Retirement only: nothing tracks money set aside for a life-event goal. */
   progressPercent?: number;
   category: "retirement" | "life-event";
@@ -50,6 +51,13 @@ const retirementCard = computed<GoalCard>(() => {
     // Member lens — that adult's honest individual FIRE (attributed corpus/expenses, per-member
     // SWR, reachability cap intact). Unreachable → honest "—" for year/age, never a sentinel.
     const reachable = hh.reachable && hh.fireAge != null;
+    const need = reachable ? fire.needAtAge(hh.fireAge!) : null;
+    const percent =
+      need?.hasTarget && need.needReal > 0
+        ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / need.needReal) * 100)))
+        : hh.fireNumber > 0
+          ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / hh.fireNumber) * 100)))
+          : 0;
     return {
       id: "retirement",
       label: reachable
@@ -59,15 +67,15 @@ const retirementCard = computed<GoalCard>(() => {
       // the same convention the hero uses (the #33 round-vs-ceil class). Fallback year only sorts
       // the unreachable card late; the template shows "—" for it (unreachable flag).
       targetYear: reachable ? currentYear + Math.round(hh.yearsToFire) : currentYear + RETIREMENT_FALLBACK_YEARS,
-      todayAmount: hh.fireNumber, // the member's individualFireNumber (today's ₹)
-      inflatedAmount: hh.fireNumber,
-      progressPercent: hh.progressPercent,
+      todayAmount: need?.hasTarget ? need.needReal : hh.fireNumber,
+      inflatedAmount: need?.hasTarget ? need.needNominal : null,
+      progressPercent: percent,
       category: "retirement",
       icon: "mdi-beach",
       color: "fire-orange",
       unreachable: !reachable,
       note: reachable
-        ? `${hh.progressPercent}% there · their corpus ${formatINRCompact(hh.corpusForProgress)}`
+        ? `${percent}% of what they'll need to stop at ${hh.fireAge} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
         : `Not within ${hh.memberName}'s working life at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
@@ -79,21 +87,29 @@ const retirementCard = computed<GoalCard>(() => {
     fire.yearsToRegular.value,
     currentYear,
   );
+  // The amounts belong to the age in the title, not to the saved target age: the same figure the
+  // FIRE screen shows when set to this age, in today's rupees and in that year's rupees.
+  const need =
+    Number.isFinite(fire.yearsToRegular.value) && fire.withinPlanToAge(age) ? fire.needAtAge(age) : null;
+  const amount = need?.hasTarget ? need.needReal : fire.fireNumber.value;
+  const percent =
+    need?.hasTarget && need.needReal > 0
+      ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / need.needReal) * 100)))
+      : fire.progressPercent.value;
   return {
     id: "retirement",
-    label: `Retirement at age ${age}`,
+    unreachable: !need,
+    label: need ? `Retirement at age ${age}` : "Retirement",
     targetYear: year,
-    todayAmount: fire.fireNumber.value,
-    inflatedAmount: fire.fireNumber.value, // FIRE number is already in today's ₹; the projection handles inflation separately
-    progressPercent: fire.progressPercent.value,
+    todayAmount: amount,
+    inflatedAmount: need?.hasTarget ? need.needNominal : null,
+    progressPercent: percent,
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    // ADR-0006 Phase 1d: this card legitimately shows TODAY's target (`fireNumber`) alongside
-    // today's corpus, so its percentage is against today's target too — and says so. The hero's
-    // KPI shows the drifted need AT the target age; the two are different, correct figures, and
-    // the only unacceptable thing would be showing them unlabelled.
-    note: `${fire.progressPercent.value}% of today's target · current corpus ${formatINRCompact(fire.totalCorpus.value)}`,
+    note: need?.hasTarget
+      ? `${percent}% of what you'll need to stop at ${age} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`
+      : `${percent}% of your target at today's prices · current corpus ${formatINRCompact(fire.totalCorpus.value)}`,
   };
 });
 
@@ -104,7 +120,7 @@ const memberCaveat = computed(() => {
   if (!hh.isMember) return null;
   return {
     name: hh.memberName,
-    householdFireNumber: fire.fireNumber.value, // derive() does not lens fireNumber — stays household (#22 guardrail)
+    householdFireNumber: fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value),
     householdFireAge: fire.householdFireAge.value,
   };
 });
@@ -153,11 +169,11 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       (excludes the children's costs and the family-level goals and contingencies) and skips the
       locked-money bridge check the household plan includes.
       <template v-if="memberCaveat.householdFireAge != null">
-        The <b>whole household's</b> FIRE goal is {{ formatINRCompact(memberCaveat.householdFireNumber) }}
-        (age {{ memberCaveat.householdFireAge }}).
+        The <b>whole household</b> reaches FIRE at {{ memberCaveat.householdFireAge }}; the amount needed then, in today's
+        rupees, is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
       </template>
       <template v-else>
-        The <b>whole household's</b> FIRE goal is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
+        The <b>whole household's</b> FIRE goal at today's prices is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
       </template>
       Switch to <b>Whole household</b> above for the family goal.
     </v-alert>
@@ -169,12 +185,12 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
         <PanelCard :title="g.label" :icon="g.icon" :icon-color="g.color" class="h-100">
           <div class="text-caption text-medium-emphasis mb-3 font-mono">Target · {{ g.unreachable ? '—' : g.targetYear }}</div>
           <div class="d-flex justify-space-between mb-1">
-            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : "Today's ₹" }}</span>
+            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : g.category === "retirement" && g.inflatedAmount == null ? "At today's prices" : "Today's ₹" }}</span>
             <span class="font-weight-medium text-currency">{{ formatINRCompact(g.todayAmount) }}</span>
           </div>
           <div class="d-flex justify-space-between mb-3">
-            <span class="text-caption text-medium-emphasis">Inflated to target</span>
-            <span class="font-weight-medium text-currency">{{ formatINRCompact(g.inflatedAmount) }}</span>
+            <span class="text-caption text-medium-emphasis">{{ g.category === "retirement" ? `In ${g.unreachable ? "that year" : g.targetYear}'s ₹` : "Inflated to target" }}</span>
+            <span class="font-weight-medium text-currency">{{ g.inflatedAmount == null ? "—" : formatINRCompact(g.inflatedAmount) }}</span>
           </div>
           <v-progress-linear
             v-if="g.progressPercent != null"

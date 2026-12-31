@@ -25,7 +25,12 @@ const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.va
 // At/past FIRE when the withdrawable corpus meets the FIRE number. Otherwise the user is still
 // accumulating — show the forward preview at the FIRE number, clearly labelled, never a
 // misleadingly-low band on today's small corpus.
-const atFire = computed(() => corpusNow.value > 0 && fireNumber.value > 0 && corpusNow.value >= fireNumber.value);
+const atFire = computed(
+  () =>
+    corpusNow.value > 0 &&
+    fireNumber.value > 0 &&
+    corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
+);
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 // Only the part of the FIRE number that pays for living is drawn down yearly. Money set aside for
@@ -93,7 +98,7 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         data-testid="withdrawal-bands-range"
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
-          Preview — once you reach your FIRE number (~{{ formatINRCompact(fireNumber) }}<template
+          Preview — once you reach your target at today's prices (~{{ formatINRCompact(fireNumber) }}<template
             v-if="yearsToFire > 0"
           >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
           >):

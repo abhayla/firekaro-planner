@@ -13,6 +13,16 @@ const household = useHouseholdStore();
 const ui = useUiStore();
 const fire = useFireDerive();
 
+// The tax and the progress that belong to the FIRE number printed with them.
+const planTax = computed(
+  () => fire.needAtAge(fire.householdPlanAge.value, null).withdrawalTaxAnnualReal,
+);
+const planPercent = computed(() =>
+  fire.householdNeed.value > 0
+    ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / fire.householdNeed.value) * 100)))
+    : 0,
+);
+
 // #81 Phase 3: Reports follows the FIRE pattern — the HOUSEHOLD report stays primary + the default
 // (byte-identical), and when an adult is selected a clearly-labelled member section is ADDED (their
 // standalone individual FIRE + same-scope income/expenses/net worth from the resolver). The household
@@ -54,14 +64,14 @@ function printReport() {
       class="mb-4"
       data-testid="report-member-section"
     >
-      <div class="report-row"><span>Personal FIRE number</span><span class="text-currency">{{ formatINRCompact(selectedAdult.individualFireNumber) }}</span></div>
+      <div class="report-row"><span>Personal FIRE number{{ Number.isFinite(selectedAdult.individualFireAge) ? "" : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(selectedAdult.individualFireAge, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
       <div class="report-row"><span>Personal FIRE age</span><span class="font-mono">{{ Number.isFinite(selectedAdult.individualFireAge) ? selectedAdult.individualFireAge : "not within horizon" }}</span></div>
       <div class="report-row"><span>Their income (incl. their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualIncome) }}</span></div>
       <div class="report-row"><span>Their expenses (own + their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualExpenses) }}</span></div>
       <div class="report-row"><span>Their net worth (own + Joint)</span><span class="text-currency">{{ formatINRCompact(fh.netWorth) }}</span></div>
       <v-alert type="info" variant="tonal" density="compact" class="mt-2">
         This is {{ selectedAdult.name }}'s own slice (excludes the children + half of shared). The
-        <strong>household FIRE ({{ formatINRCompact(fire.fireNumber.value) }})</strong> below is the
+        <strong>household FIRE ({{ formatINRCompact(fire.householdNeed.value) }})</strong> below is the
         decision-driving number for when the family can stop.
       </v-alert>
     </PanelCard>
@@ -72,10 +82,10 @@ function printReport() {
 
     <PanelCard title="FIRE picture" icon="mdi-fire" icon-color="warning" class="mb-4">
       <WholeHouseholdBadge class="mb-2" />
-      <div class="report-row"><span>FIRE number</span><span class="text-currency">{{ formatINRCompact(fire.fireNumber.value) }}</span></div>
-      <div v-if="fire.withdrawalTaxAnnual.value >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.withdrawalTaxAnnual.value) }}</span></div>
+      <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
+      <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
       <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
-      <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ fire.householdProgressPercent.value }}%</span></div>
+      <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ planPercent }}%</span></div>
       <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : `Not by age ${fire.planToAge.value}` }}</span></div>
     </PanelCard>
 

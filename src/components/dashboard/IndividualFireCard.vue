@@ -18,7 +18,10 @@ const adults = computed(() => fire.individualFireByMember.value);
 // (dependents/unsplit costs the household funds beyond that adult). A solo adult with no gap sees
 // individual ≈ household, so the card self-hides (avoids a redundant restatement).
 const show = computed(() => adults.value.length >= 2 || fire.individualFireExpenseGapAnnual.value > 0);
-const householdFireNumber = computed(() => fire.fireNumber.value);
+// The need at the age shown beside it, as the FIRE screen and Goals quote it.
+const householdFireNumber = computed(() =>
+  fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value),
+);
 // Canonical household FIRE age from the kernel — identical to the FireHero headline (no
 // round-vs-ceil drift). null when FIRE is unreachable within the horizon.
 const householdFireAge = computed(() => fire.householdFireAge.value);
@@ -56,7 +59,7 @@ function ageLabel(age: number | null): string {
     <!-- Household — the primary, decision-driving number. -->
     <div class="d-flex justify-space-between align-center py-2">
       <div>
-        <div class="text-caption text-medium-emphasis">Whole household · the decision-driving number</div>
+        <div class="text-caption text-medium-emphasis">Whole household · the decision-driving number{{ householdFireAge == null ? ", at today's prices" : "" }}</div>
         <div class="text-h6 font-weight-bold">{{ formatINRCompact(householdFireNumber) }}</div>
       </div>
       <div class="text-right">
@@ -81,7 +84,7 @@ function ageLabel(age: number | null): string {
         <div class="text-caption text-medium-emphasis">own lifestyle + their split of shared; excludes children’s costs and family-level goals and contingencies</div>
       </div>
       <div class="text-right">
-        <div class="text-body-1">{{ formatINRCompact(r.individualFireNumber) }}</div>
+        <div class="text-body-1">{{ formatINRCompact(fire.needAmount(r.individualFireAge, r.memberId, r.individualFireNumber)) }}<span v-if="!Number.isFinite(r.individualFireAge)" class="text-caption"> at today's prices</span></div>
         <div class="text-caption text-medium-emphasis">{{ ageLabel(r.individualFireAge) }}</div>
       </div>
     </div>

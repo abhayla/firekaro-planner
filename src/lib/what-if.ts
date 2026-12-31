@@ -40,6 +40,10 @@ export interface WhatIfInput {
   currentYear: number;
   baseline: WhatIfBaseline;
   changes: WhatIfChanges;
+  /** Price the target for stopping at this age; unset follows the saved plan. */
+  targetAge?: number;
+  /** Years until NPS is taken; goes with `targetAge`, as the FIRE screen's solver pins it. */
+  npsExitYears?: number;
 }
 
 const RETURN_KEYS = [
@@ -130,7 +134,7 @@ const moved = (next: number | undefined, from: number): number =>
   next !== undefined && Number.isFinite(next) && Math.abs(next - from) > 1e-9 ? next - from : 0;
 
 export function whatIf(input: WhatIfInput) {
-  const { household, assumptions, lens, currentYear, baseline, changes } = input;
+  const { household, assumptions, lens, currentYear, baseline, changes, targetAge: targetRetirementAge, npsExitYears } = input;
   const next: Assumptions = { ...assumptions };
   const shift = (keys: readonly (typeof RETURN_KEYS | typeof INFLATION_KEYS)[number][], by: number) => {
     if (!by) return;
@@ -150,12 +154,25 @@ export function whatIf(input: WhatIfInput) {
   const spent = extraSpend ? withSpending(household, extraSpend) : household;
   const saving = changes.monthlyContribution;
   const solve = (h: Household, blendedReturnPinned?: number, taxedAs?: Investment[]) => {
-    const plan = derive(h, next, lens, { currentYear, blendedReturnPinned, taxedAs });
+    const plan = derive(h, next, lens, {
+      currentYear,
+      blendedReturnPinned,
+      taxedAs,
+      targetRetirementAge,
+      npsExitYears,
+    });
     if (saving === undefined || saving < 0) return plan;
     const by = saving - plan.monthlyContribution;
     return by === 0
       ? plan
-      : derive(h, next, lens, { currentYear, blendedReturnPinned, taxedAs, monthlySavingShiftReal: by });
+      : derive(h, next, lens, {
+          currentYear,
+          blendedReturnPinned,
+          taxedAs,
+          targetRetirementAge,
+          npsExitYears,
+          monthlySavingShiftReal: by,
+        });
   };
 
   const lump = changes.lumpSum ?? 0;
