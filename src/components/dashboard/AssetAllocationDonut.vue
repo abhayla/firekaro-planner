@@ -15,9 +15,12 @@ const fire = useFireDerive();
 // into the 5-bucket display. "alternative" (REIT + Crypto + ESOP) lands in
 // "cash" for the v4-faithful 5-bucket donut; the new /investments/buckets route
 // (Phase 5 Stage N) renders the full 4-bucket time-horizon breakdown.
+// Under a member view a joint holding counts only at their share, so the adults add to the household.
+const holdings = computed(() => fire.memberFinancials.value.scopedInvestments);
+
 const buckets = computed(() => {
   const out = { equity: 0, debt: 0, realEstate: 0, gold: 0, cash: 0 };
-  for (const i of fire.lensedInvestments.value) {
+  for (const i of holdings.value) {
     switch (assetClass(i)) {
       case "equity":
         out.equity += i.value;
@@ -88,7 +91,7 @@ const chartOptions = computed(() => ({
 
 // Judged on the money counted towards FIRE, under the same member view, as the Investments summary.
 const countedCorpus = computed(() =>
-  fire.lensedInvestments.value
+  holdings.value
     .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
     .reduce((s, i) => s + i.value, 0),
 );

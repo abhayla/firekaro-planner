@@ -18,6 +18,8 @@ import LeverPicker from "@/components/quick/LeverPicker.vue";
 
 const accel = useAcceleration();
 const fire = useFireDerive();
+// The ranked wins are worked out for the household; the picker below follows the member view.
+const isMember = computed(() => fire.heroHeadline.value.isMember);
 
 // The card ALWAYS shows the honest, bridge-adjusted headline (never the rosier scalar corpus model) —
 // a user must never see a FIRE date more optimistic than the truth (rule 31 / bug-#22, fixed 2026-06-06).
@@ -83,9 +85,17 @@ const winBars = computed<WinBar[]>(() =>
   >
     <div class="d-flex align-center mb-3">
       <v-icon icon="mdi-rocket-launch-outline" color="fire-orange" size="24" class="mr-2" />
-      <h3 class="accel-card__title flex-grow-1">Your biggest achievable wins</h3>
+      <h3 class="accel-card__title flex-grow-1">{{ isMember ? "Pick your moves" : "Your biggest achievable wins" }}</h3>
       <v-chip
-        v-if="baselineReachable"
+        v-if="isMember"
+        size="small"
+        variant="tonal"
+        color="info"
+      >
+        {{ fire.heroHeadline.value.memberName }}'s moves
+      </v-chip>
+      <v-chip
+        v-else-if="baselineReachable"
         size="small"
         variant="tonal"
         color="fire-orange"
@@ -97,67 +107,72 @@ const winBars = computed<WinBar[]>(() =>
         target out of reach today
       </v-chip>
     </div>
-    <p class="text-body-2 text-medium-emphasis mb-4">
-      Realistic moves that pull your FIRE date closer — ranked by impact for your household. These show
-      what <em>you</em> could choose; we never recommend products.
+    <p v-if="isMember" class="text-body-2 text-medium-emphasis mb-0" data-testid="accel-household-folded">
+      Ranked wins are worked out for the whole household only.
     </p>
+    <template v-else>
+      <p class="text-body-2 text-medium-emphasis mb-4">
+        Realistic moves that pull your FIRE date closer — ranked by impact for your household. These show
+        what <em>you</em> could choose; we never recommend products.
+      </p>
 
-    <!-- Bridge-limited honesty caveat: when early-years liquidity (the accessible-money bridge), not
-         corpus size, sets the FIRE date, the corpus-model "N years sooner" figures overstate the real
-         liquidity-gated saving — so we drop them and point the user at the binding constraint. -->
-    <v-alert
-      v-if="bridgeBinding"
-      type="warning"
-      variant="tonal"
-      density="comfortable"
-      class="mb-4"
-      data-testid="accel-bridge-caveat"
-    >
-      Your FIRE date is currently set by <strong>early-years liquidity</strong> — your accessible-money
-      bridge, not your corpus size. The moves below build your corpus faster, but closing the bridge gap
-      (see the bridge breakdown above) is what actually moves your date.
-    </v-alert>
+      <!-- Bridge-limited honesty caveat: when early-years liquidity (the accessible-money bridge), not
+           corpus size, sets the FIRE date, the corpus-model "N years sooner" figures overstate the real
+           liquidity-gated saving — so we drop them and point the user at the binding constraint. -->
+      <v-alert
+        v-if="bridgeBinding"
+        type="warning"
+        variant="tonal"
+        density="comfortable"
+        class="mb-4"
+        data-testid="accel-bridge-caveat"
+      >
+        Your FIRE date is currently set by <strong>early-years liquidity</strong> — your accessible-money
+        bridge, not your corpus size. The moves below build your corpus faster, but closing the bridge gap
+        (see the bridge breakdown above) is what actually moves your date.
+      </v-alert>
 
-    <!-- Ranked levers — Option-D impact bars when the scalar deltas are honest to show.
-         The "N years sooner" figures are corpus-model estimates; the bars are hidden when the
-         bridge is the binding constraint (they would overstate the real, liquidity-gated
-         saving — rule 31), leaving the plain ranked list + the caveat above. -->
-    <template v-if="reachableLevers.length">
-      <WinsImpactBars v-if="!bridgeBinding" :wins="winBars" data-testid="accel-impact-bars" />
-      <template v-else>
-        <div
-          v-for="(lever, i) in reachableLevers"
-          :key="lever.key"
-          class="accel-row"
-          :data-testid="`accel-lever-${lever.key}`"
-        >
-          <div class="accel-row__rank">{{ i + 1 }}</div>
-          <div class="flex-grow-1">
-            <div class="text-body-1 font-weight-medium">{{ lever.label }}</div>
-            <div class="text-caption text-medium-emphasis">{{ lever.note }}</div>
+      <!-- Ranked levers — Option-D impact bars when the scalar deltas are honest to show.
+           The "N years sooner" figures are corpus-model estimates; the bars are hidden when the
+           bridge is the binding constraint (they would overstate the real, liquidity-gated
+           saving — rule 31), leaving the plain ranked list + the caveat above. -->
+      <template v-if="reachableLevers.length">
+        <WinsImpactBars v-if="!bridgeBinding" :wins="winBars" data-testid="accel-impact-bars" />
+        <template v-else>
+          <div
+            v-for="(lever, i) in reachableLevers"
+            :key="lever.key"
+            class="accel-row"
+            :data-testid="`accel-lever-${lever.key}`"
+          >
+            <div class="accel-row__rank">{{ i + 1 }}</div>
+            <div class="flex-grow-1">
+              <div class="text-body-1 font-weight-medium">{{ lever.label }}</div>
+              <div class="text-caption text-medium-emphasis">{{ lever.note }}</div>
+            </div>
           </div>
-        </div>
+        </template>
       </template>
-    </template>
 
-    <!-- Honest on-track / not-yet-applicable state -->
-    <v-alert
-      v-else
-      type="info"
-      variant="tonal"
-      density="comfortable"
-      class="mb-2"
-      data-testid="accel-empty"
-    >
-      <template v-if="accel.dateHeld.value || accel.cannotSize.value">
-        Stopping sooner needs a bigger sum, so years saved are not estimated here.
-      </template>
-      <template v-else>
-        No realistic accelerators apply right now — your allocation and spending are already working hard.
-      </template>
-      Pick a move below — step up, retire later, trim, direct plans, roll the EMI — and see what it
-      changes.
-    </v-alert>
+      <!-- Honest on-track / not-yet-applicable state -->
+      <v-alert
+        v-else
+        type="info"
+        variant="tonal"
+        density="comfortable"
+        class="mb-2"
+        data-testid="accel-empty"
+      >
+        <template v-if="accel.dateHeld.value || accel.cannotSize.value">
+          Stopping sooner needs a bigger sum, so years saved are not estimated here.
+        </template>
+        <template v-else>
+          No realistic accelerators apply right now — your allocation and spending are already working hard.
+        </template>
+        Pick a move below — step up, retire later, trim, direct plans, roll the EMI — and see what it
+        changes.
+      </v-alert>
+    </template>
 
     <!-- QN-5: "how to get there — pick your moves" (the same picker the /quick result shows). -->
     <v-divider class="my-4" />

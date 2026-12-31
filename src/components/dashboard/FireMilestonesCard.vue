@@ -13,7 +13,7 @@
  */
 import { progressTowards } from "@/lib/progress-percent";
 import { corpusFor } from "@/lib/withdrawal-tax";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -115,6 +115,9 @@ const baristaIncome = computed(() => {
   // Work income only: rent and interest carry on anyway, and the savings already earn their own.
   return (fire.annualIncome.value.salaryIncome + fire.annualIncome.value.businessShare) * 0.5;
 });
+
+// Folded: one short line until asked (the full terms are long).
+const showBarista = ref(false);
 
 const barista = computed(() => {
   // F10: health premiums start when the full-time job ends, part-time work or not.
@@ -288,12 +291,32 @@ const baristaProgress = computed(() => {
             {{ baristaProgress }}% of way there
           </v-chip>
         </div>
-        <div class="text-body-2 text-medium-emphasis">
-          {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus), formatINRCompact(baristaIncome), barista.reachableShort) }}
+        <div class="text-body-2 text-medium-emphasis" data-testid="barista-short">
+          <template v-if="hasFireTarget">
+            Part-time work after your job. Needs {{ formatINRCompact(barista.baristaCorpus) }} saved.
+            <span v-if="barista.reachableShort" class="text-warning">Too little is within reach before retiring.</span>
+          </template>
+          <template v-else>Add income and expenses to see this.</template>
         </div>
-        <div v-if="hasFireTarget && barista.reachableShort" class="text-body-2 text-warning mt-1">
-          You would draw about {{ formatINRCompact(barista.drawsPresentValue) }} before retiring, more than the
-          money you can reach today after loans, goals, health premiums and an emergency fund.
+        <v-btn
+          variant="text"
+          color="primary"
+          size="small"
+          class="px-0"
+          :aria-expanded="showBarista"
+          data-testid="barista-more"
+          @click="showBarista = !showBarista"
+        >
+          {{ showBarista ? "Hide details" : "Show details" }}
+        </v-btn>
+        <div v-if="showBarista" data-testid="barista-details">
+          <div class="text-body-2 text-medium-emphasis">
+            {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus), formatINRCompact(baristaIncome), barista.reachableShort) }}
+          </div>
+          <div v-if="hasFireTarget && barista.reachableShort" class="text-body-2 text-warning mt-1">
+            You would draw about {{ formatINRCompact(barista.drawsPresentValue) }} before retiring, more than the
+            money you can reach today after loans, goals, health premiums and an emergency fund.
+          </div>
         </div>
         <v-progress-linear
           :model-value="baristaProgress"
