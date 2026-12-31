@@ -183,7 +183,7 @@ export function accessibleAtAge(
       return { assetId, unlockAge: retirementAge, accessibleLumpGross: value };
 
     case "ppf":
-      return classifyPpf(asset, retirementAge, memberDob, asOf, value);
+      return classifyPpf(asset, retirementAge, memberDob, asOf, value, yearsToExit);
 
     case "nps": {
       const ownerNow = memberDob ? ageFromDOB(memberDob, asOf) : null;
@@ -204,8 +204,14 @@ function classifyPpf(
   memberDob: string | null | undefined,
   asOf: Date,
   value: number,
+  yearsToExit?: number,
 ): AccessibilityResult {
   const assetId = asset.id;
+  /** The age on the household's axis at the moment its owner is `ownerAge`. */
+  const onHouseholdAxis = (ownerAge: number) =>
+    yearsToExit === undefined || !memberDob
+      ? ownerAge
+      : retirementAge + (ownerAge - ageFromDOB(memberDob, asOf)) - yearsToExit;
 
   // We need BOTH the opening year AND the owner's DOB to convert the 15-year
   // maturity (a calendar year) to an unlock AGE. If either is missing, fall back
@@ -214,7 +220,7 @@ function classifyPpf(
   // (the optimistic error this layer exists to kill).
   const dobMissing = memberDob == null;
   if (asset.openingYear == null || dobMissing) {
-    const unlockAge = Math.max(retirementAge, ASSUMED_PENSION_UNLOCK_AGE);
+    const unlockAge = Math.max(retirementAge, onHouseholdAxis(ASSUMED_PENSION_UNLOCK_AGE));
     const missing = asset.openingYear == null ? "the account opening year" : "the owner's date of birth";
     return {
       assetId,
@@ -241,7 +247,7 @@ function classifyPpf(
   const yearNow = asOf.getFullYear();
   const maturityYear = asset.openingYear + PPF_LOCK_YEARS;
   const maturityAge = ageNow + (maturityYear - yearNow);
-  const unlockAge = Math.max(retirementAge, maturityAge);
+  const unlockAge = Math.max(retirementAge, onHouseholdAxis(maturityAge));
   return { assetId, unlockAge, accessibleLumpGross: value };
 }
 
