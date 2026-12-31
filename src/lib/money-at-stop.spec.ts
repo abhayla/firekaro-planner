@@ -1,7 +1,7 @@
 import { setActivePinia, createPinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
-import { moneyAtStop } from "@/lib/money-at-stop";
+import { moneyAtStop, yearlyLivingNeed } from "@/lib/money-at-stop";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { loadSeedPersona } from "@/lib/seed-persona";
@@ -119,5 +119,41 @@ describe("the sample households' money at a stop age", () => {
     const flatAtStop = derive(snapshot, assumptions, LENS, { currentYear: YEAR, targetRetirementAge: 50 }).holdingsAtStop[0]!;
     const lost = (flatAtStop.value / Math.pow(1 + assumptions.inflation, money.stopYear)) * 0.1;
     expect(solved.haveAtTargetReal - total).toBeCloseTo(lost, -2);
+  });
+});
+
+describe("yearlyLivingNeed", () => {
+  it("leaves out the health premium, which has its own money", () => {
+    const money = { stopYear: 2, spendAt: () => 640_000, premiumAt: () => 40_000 };
+    expect(yearlyLivingNeed(money)).toBe(600_000);
+  });
+});
+
+describe("a few hundred rupees short today", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("still plans from the stop age, so there is money to show there", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a, "2026-27");
+    const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-31" };
+    const args = { snapshot, assumptions: a.values, lens, currentYear: 2026, stopAge: 47 };
+    const line = { id: "gap", label: "gap", amount: 0, frequency: "M", source: "manual" } as (typeof snapshot.expenses.recurring)[number];
+    snapshot.expenses.recurring.push(line);
+    // Raise spending until today's cash is short by a little.
+    let low = 0;
+    let high = 2_000_000;
+    for (let step = 0; step < 40; step++) {
+      line.amount = (low + high) / 2;
+      const gap = moneyAtStop(args).gapNow;
+      if (gap <= 0) low = line.amount;
+      else if (gap > 3_000) high = line.amount;
+      else break;
+    }
+    expect(moneyAtStop(args).gapNow).toBeGreaterThan(0);
+    expect(moneyAtStop(args).gapNow).toBeLessThanOrEqual(3_000);
+    const money = moneyAtStop(args);
+    expect(money.stopYear).toBe(money.workStopsYear);
   });
 });

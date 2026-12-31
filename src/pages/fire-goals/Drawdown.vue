@@ -5,7 +5,7 @@ import { isReached } from "@/lib/stress-test";
  * Drawdown page (#obj-4, /fire-goals/drawdown) — the "after you retire" surface that protects
  * the accumulator's independence AFTER they stop, not just up to the FIRE date. Composes:
  *  (A) WithdrawalBandsCard — this-year safe withdrawal range (reuses the Floor/Ceiling rule),
- *  (B) SequenceRiskCard — the honest decumulation sequence-of-returns warning, and
+ *  (B) MoneyLastsCard — whether the household's own money lasts, also after a bad start, and
  *  (C) a lightweight annual "still on track?" check-in.
  *
  * Read-only — no write path (rule 25 N/A). A FULL post-FIRE annual-review engine (period-over-
@@ -13,9 +13,9 @@ import { isReached } from "@/lib/stress-test";
  */
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
-import { useFireDerive } from "@/lib/useFireDerive";
+import { useMoneyLasts } from "@/lib/useMoneyLasts";
 import WithdrawalBandsCard from "@/components/dashboard/WithdrawalBandsCard.vue";
-import SequenceRiskCard from "@/components/dashboard/SequenceRiskCard.vue";
+import MoneyLastsCard from "@/components/dashboard/MoneyLastsCard.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 // gh #66 / D-2026-06-13-03: the post-FIRE drawdown guardrails are a WHOLE-HOUSEHOLD plan and do
 // not lens per member (per-member drawdown is the deferred #162 work). The self-gating badge makes
@@ -24,31 +24,23 @@ import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
-const fire = useFireDerive();
 
 const showEmpty = computed(() => household.members.length === 0);
 
-const corpus = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-const fireNumber = computed(() => fire.fireNumber.value ?? 0);
+// Household figures, the same as the two cards above, whoever is being viewed.
+const { atFire, planAge, home, planParts } = useMoneyLasts();
+
+const corpus = computed(() => home.value.fireWithdrawableCorpus);
+const fireNumber = computed(() => home.value.fireNumber);
 // Shown figures are the FIRE number for the planned stop age; "at FIRE" asks about stopping today.
-const planNeed = computed(() => fire.householdNeed.value ?? 0);
+const planNeed = computed(() => planParts.value.total);
 const progress = computed(() => progressTowards(corpus.value, planNeed.value));
 // A date past the plan-to age is no date at all.
 const planReaches = computed(() =>
-  isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
+  isReached(home.value.yearsToRegular, home.value.planToAge - home.value.anchorAge),
 );
-const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.value ?? 0)));
-const planToAge = computed(() => Math.round(fire.planToAge.value ?? 0));
-// "At FIRE" must clear both figures, so it never contradicts the FIRE number shown beside it.
-// The kernel's date is "now" only when the money covers stopping now.
-const atFire = computed(
-  () =>
-    corpus.value > 0 &&
-    fireNumber.value > 0 &&
-    fire.yearsToRegular.value <= 0 &&
-    !fire.dateCondition.value &&
-    corpus.value >= Math.max(fireNumber.value, planNeed.value),
-);
+const yearsToFire = computed(() => Math.max(0, Math.round(home.value.yearsToRegular)));
+const planToAge = computed(() => Math.round(home.value.planToAge));
 
 const checkInLine = computed(() => {
   if (atFire.value) {
@@ -84,16 +76,16 @@ const checkInLine = computed(() => {
       <LeafPageHeader
         eyebrow="FIRE · Drawdown"
         title="After you retire"
-        description="The guardrails that keep your independence safe once you stop working — how much you can safely withdraw, and whether your plan survives a bad early-retirement market. Decision support, not advice."
+        description="The guardrails that keep your independence safe once you stop working — whether your money lasts, and how much you can safely withdraw. Decision support, not advice."
       />
 
       <WholeHouseholdBadge class="mb-4" />
 
+      <!-- (B) does the money last: the answer comes first -->
+      <MoneyLastsCard />
+
       <!-- (A) this-year safe withdrawal range -->
       <WithdrawalBandsCard />
-
-      <!-- (B) the honest sequence-of-returns warning -->
-      <SequenceRiskCard />
 
       <!-- (C) lightweight annual "still on track?" check-in (full review engine DEFERRED) -->
       <v-card variant="outlined" class="checkin-card pa-5" data-testid="drawdown-checkin">
@@ -112,7 +104,7 @@ const checkInLine = computed(() => {
           <v-col cols="6" md="3">
             <div class="checkin-card__stat" data-testid="drawdown-checkin-firenumber">
               <div class="checkin-card__value">{{ formatINRCompact(planNeed) }}</div>
-              <div class="checkin-card__label">FIRE number to stop at {{ fire.householdPlanAge.value }}</div>
+              <div class="checkin-card__label">FIRE number to stop at {{ planAge }}</div>
             </div>
           </v-col>
           <v-col cols="6" md="3">
