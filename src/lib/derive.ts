@@ -1207,7 +1207,8 @@ function deriveWithNpsExit(
     const realExpenseDrift = (1 + basketWithCreep) / (1 + generalInflationForPath) - 1;
     const income0 = conservativePaths.reduce((sum, p) => sum + p.annualAmount, 0);
     const nonSalaryIncome0 = Math.max(0, annualIncome.total - income0);
-    const effectiveTaxRate0 = income0 > 0 ? annualTax / (income0 + nonSalaryIncome0) : 0;
+    // Business and rent are taxed with or without a salary beside them.
+    const effectiveTaxRate0 = income0 + nonSalaryIncome0 > 0 ? annualTax / (income0 + nonSalaryIncome0) : 0;
     /**
      * REAL ₹/month flowing to the corpus at `yearIndex` — the surplus RESIDUAL, now time-varying
      * because INCOME grows and expenses creep, rather than because the residual was stepped up.
