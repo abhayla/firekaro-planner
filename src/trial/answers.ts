@@ -32,12 +32,12 @@ export const STEPS: Step[] = [
   },
   {
     title: "What comes home each month?",
-    note: "After tax and provident fund (PF), everyone's pay together.",
+    note: "After tax and PF, all pay together.",
     fields: [{ key: "income", label: "Take-home, a month", unit: "₹", per: " a month" }],
   },
   {
     title: "What do you spend in a month?",
-    note: "Rent and money to parents count. Leave out investing.",
+    note: "Include rent. Leave out investing.",
     fields: [
       { key: "spend", label: "Spending, without home loan EMI", unit: "₹", per: " a month" },
       { key: "emi", label: "Home loan EMI (empty if none)", unit: "₹", per: " a month", optional: true },

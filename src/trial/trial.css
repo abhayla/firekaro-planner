@@ -117,3 +117,5 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
  .road{height:420px}.line{top:240px}
  .donut svg{width:264px;height:264px}
 }
+
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}

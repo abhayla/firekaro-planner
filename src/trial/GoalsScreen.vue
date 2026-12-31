@@ -44,7 +44,7 @@ import Scene from "./Scene.vue";
 import Sheet from "./Sheet.vue";
 import AbroadSheet from "./AbroadSheet.vue";
 import HomeSheet from "./HomeSheet.vue";
-import { money } from "./format";
+import { goalName, money } from "./format";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial }>();
@@ -59,15 +59,15 @@ const goals = computed(() =>
     key: g.id,
     year: g.targetYear,
     kind: g.kind ?? "general",
-    label: g.label.replace(" — all kids", "").replace(" (every 3 yrs)", ", every 3 years: only the first counted").replace("overseas Masters", "study abroad"),
+    label: goalName(g.label),
     amount: money(g.todayAmount),
   })),
 );
 // Which side of the need each goal falls on, at the plan's own age.
 const where = computed(() => {
   const h = props.trial.head.value;
-  if (h.age == null) return "The plan saves for them as they fall due.";
-  if (props.trial.unpaid.value) return "Savings will not cover all of them: the age assumes the gap is borrowed.";
+  if (props.trial.unpaid.value) return "Savings will not cover all of them; the gap would have to be borrowed.";
+  if (h.age == null) return "Savings pay for them as they fall due. No stop age works yet.";
   const before = lines.value.filter((g) => g.targetYear < h.year).length;
   if (!before) return `Counted inside what ${own.value ? "you" : "they"} need to stop.`;
   if (before === lines.value.length) return "Paid from savings when due, on top of the need. The age allows for them.";

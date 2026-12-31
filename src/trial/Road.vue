@@ -7,7 +7,7 @@
     <i class="sun"></i>
     <div class="line">
       <span v-for="p in points" :key="p.kind" class="dot" :class="[p.kind, { up: p.up, first: p.pos < 12, final: p.pos > 88 }]" :style="{ left: p.pos + '%' }">
-        <span>{{ p.text }}<br /><b v-if="p.kind !== 'stop'">{{ p.age }}</b></span>
+        <span>{{ p.text }}<br /><b v-if="!p.merged">{{ p.age }}</b></span>
       </span>
     </div>
   </div>
@@ -22,7 +22,7 @@ const label = computed(() => `Today ${props.now}, goal ${props.goal}, could stop
 const points = computed(() => {
   const last = Math.max(props.goal, props.stop, props.now + 1);
   // Marks at the same age become one dot with both names.
-  const list: { age: number; text: string; kind: string }[] = [];
+  const list: { age: number; text: string; kind: string; merged?: boolean }[] = [];
   for (const m of [
     { age: props.now, text: "Today", kind: "today" },
     { age: props.goal, text: "Goal", kind: "goal" },
@@ -31,7 +31,12 @@ const points = computed(() => {
     // Also marks too close to draw apart.
     const span = Math.max(props.goal, props.stop, props.now + 1) - props.now;
     const same = list.find((p) => (m.age - p.age) / span < 0.09);
-    if (same) Object.assign(same, { text: `${same.text}${same.age === m.age ? "" : ` ${same.age}`}, ${m.text.toLowerCase()}`, kind: m.kind, age: m.age });
+    if (same) {
+      const apart = same.age !== m.age;
+      if (apart) Object.assign(same, { text: `${same.text}${same.merged ? "" : ` ${same.age}`}, ${m.text.toLowerCase()} ${m.age}`, merged: true });
+      else same.text += `, ${m.text.toLowerCase()}${same.merged ? ` ${m.age}` : ""}`;
+      Object.assign(same, { kind: m.kind, age: m.age });
+    }
     else list.push(m);
   }
   let previous = -99;

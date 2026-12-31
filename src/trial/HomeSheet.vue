@@ -15,7 +15,7 @@
       <p v-if="error" class="err" role="alert">{{ error }}</p>
       <button class="btn">Compare</button>
     </form>
-    <template v-if="out">
+    <div v-if="out" ref="result" class="stack">
       <p>Cash needed now: <b>{{ money(out.upfront) }}</b> (down payment and fees). {{ own ? "You have" : "The family has" }} {{ money(out.spendable) }} to use, before keeping anything for emergencies.</p>
       <p v-if="!out.buy">That is not enough, so buying is not worked out.</p>
       <template v-else>
@@ -26,11 +26,11 @@
       </template>
       <p v-if="owns">This adds another home.</p>
       <p class="mute">Assumed: rent rises {{ pct(d.rentRise) }} a year, house prices {{ pct(out.rise) }}, loan at {{ pct(d.loanRate) }} for {{ d.loanYears }} years, fees {{ pct(d.buyingCost) }}, upkeep {{ pct(d.upkeep) }} a year. No tax benefit counted.{{ own ? " Deposits and provident funds are not counted as cash for buying." : "" }}</p>
-    </template>
+    </div>
   </Sheet>
 </template>
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue";
 import Sheet from "./Sheet.vue";
 import Amount from "./Amount.vue";
 import { amount } from "./extras";
@@ -51,6 +51,7 @@ const income = computed(() => (own.value ? amount(String(props.trial.state.saved
 const error = ref("");
 type Out = ReturnType<typeof ownOrRent> & { monthly: number; rentNow: number; verdict: string; rise: number };
 const out = shallowRef<Out | null>(null);
+const result = ref<HTMLElement | null>(null);
 watch(form, () => (out.value = null));
 function show() {
   const rent = amount(form.rent);
@@ -81,5 +82,6 @@ function show() {
     verdict = `${need}${years}.`;
   }
   out.value = { ...r, monthly: emiFor(price - down, d.loanRate, d.loanYears) + (price * d.upkeep) / 12, rentNow: rent, verdict, rise };
+  void nextTick(() => result.value?.scrollIntoView({ block: "start" }));
 }
 </script>

@@ -16,7 +16,7 @@
     <p v-else>Loans take all the money that can be drawn today.</p>
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
-    <details><summary>What is held back</summary><p> the home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p></details>
+    <details><summary>What is held back</summary><p>The home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
   </Sheet>

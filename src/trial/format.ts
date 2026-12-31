@@ -36,3 +36,7 @@ export function partsThatAdd(total: number, parts: number[]): number[] {
 }
 
 export const pct = (v: number) => `${+(v * 100).toFixed(1)}%`;
+
+/** A goal's name, the same on every screen. */
+export const goalName = (label: string) =>
+  label.replace(" — all kids", "").replace("Education", "College").replace(" (every 3 yrs)", ", every 3 years: only the first counted").replace("overseas Masters", "study abroad");

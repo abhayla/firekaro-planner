@@ -71,7 +71,7 @@ const why = computed(() => {
   if (Math.abs(now.tax - before.tax) > before.tax * 0.1 && now.tax < before.tax === now.need < before.need)
     return `From ${age.value}, ${now.tax < before.tax ? "less" : "more"} tax is taken on the money you take out, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   if (now.need < before.need && now.paidFirst > before.paidFirst + 10_000)
-    return `By ${age.value} more goals are already paid, so less is needed on that day.`;
+    return `Goals paid by ${age.value} come out of the savings, so there is less money and less is needed.`;
   // Name only the parts that moved the same way as the total.
   const up = now.need > before.need;
   const goals = props.trial.household.data.expenses.plannedFuture.length;

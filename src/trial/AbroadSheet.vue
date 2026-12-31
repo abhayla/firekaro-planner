@@ -9,7 +9,7 @@
       <Amount v-model="form.years" label="Years of study" name="years" />
       <Amount v-model="form.start" label="Start year" name="start" />
       <fieldset v-if="clash" class="yesno">
-        <legend>Does this replace "{{ clash.label }}"?</legend>
+        <legend>Does this replace "{{ goalName(clash.label) }}"?</legend>
         <label class="check"><input v-model="form.replace" type="radio" name="replace" :value="true" />Yes</label>
         <label class="check"><input v-model="form.replace" type="radio" name="replace" :value="false" />No</label>
       </fieldset>
@@ -30,7 +30,7 @@ import { computed, reactive, ref, watch } from "vue";
 import Sheet from "./Sheet.vue";
 import Amount from "./Amount.vue";
 import { amount } from "./extras";
-import { money, pct } from "./format";
+import { money, pct, goalName } from "./format";
 import { CURRENCIES, DEFAULT_FEE_RISE, DEFAULT_MARKUP, foreignRise, foreignTodayAmount, type CurrencyCode } from "@/lib/study-abroad";
 import { childNamedIn, studyGoalEffect } from "@/lib/study-abroad-effect";
 import { todayIsoLocal } from "@/lib/as-of-date";
