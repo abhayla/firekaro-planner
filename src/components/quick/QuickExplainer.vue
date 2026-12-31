@@ -58,7 +58,7 @@ const input = computed<ExplainerInput>(() => ({
   // steps stop summing to the headline six inches above them (blind verification finding 2).
   plannedGoalsCorpus: req.value.needPlannedGoalsReal,
   healthcareReservation: req.value.needHealthcareReservationReal,
-  currentCorpus: fire.totalCorpus.value,
+  currentCorpus: fire.fireWithdrawableCorpus.value,
   monthlyContributionReal: req.value.currentMonthlyReal,
   expectedReturn: fire.blendedReturn.value,
   // ADR-0006 — two DIFFERENT rates, and the copy names both: general CPI is only the display

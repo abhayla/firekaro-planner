@@ -102,10 +102,11 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     (await getLoader())(h, a);
-    const k = derive(h.data, a.values, {
-      isFamilyView: false,
-      viewingMemberId: null,
-      currentFY: "2025-26",
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
+    // One plan for one stop age, so both sides solve the same need.
+    const planned = derive(h.data, a.values, lens);
+    const k = derive(h.data, a.values, lens, {
+      npsExitYears: Math.max(0, planned.targetRetirementAge - planned.anchorAge),
     });
 
     const args: StressRunArgs = {

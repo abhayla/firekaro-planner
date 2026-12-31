@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateCondition from "@/components/shared/DateCondition.vue";
+import { progressTowards } from "@/lib/progress-percent";
 import StudyAbroadCard from "@/components/goals/StudyAbroadCard.vue";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
@@ -15,6 +17,11 @@ import PanelCard from "@/components/shared/PanelCard.vue";
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const fire = useFireDerive();
+/** A share of the amount needed means little without the return that amount assumes. */
+const onCondition = () => {
+  const c = fire.dateCondition.value;
+  return c ? ` (if your money earns ${(c.needs * 100).toFixed(1)}% after that)` : "";
+};
 const ui = useUiStore();
 
 interface GoalCard {
@@ -58,7 +65,7 @@ const retirementCard = computed<GoalCard>(() => {
     const need = reachable ? fire.needAtAge(hh.fireAge!) : plan.solved;
     const amount = need.hasTarget ? need.needReal : hh.fireNumber;
     const percent =
-      amount > 0 ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / amount) * 100))) : 0;
+      progressTowards(hh.corpusForProgress, amount);
     const age = reachable ? hh.fireAge! : plan.age;
     return {
       id: "retirement",
@@ -77,7 +84,7 @@ const retirementCard = computed<GoalCard>(() => {
       color: "fire-orange",
       unreachable: !reachable,
       note: reachable
-        ? `${percent}% of what they'll need to stop at ${age} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
+        ? `${percent}% of what they'll need to stop at ${age}${onCondition()} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
         : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
@@ -96,10 +103,7 @@ const retirementCard = computed<GoalCard>(() => {
   const need = reachable ? fire.needAtAge(age) : fire.savedPlan.value.solved;
   const shownAge = reachable ? age : fire.savedPlan.value.age;
   const amount = need.hasTarget ? need.needReal : fire.fireNumber.value;
-  const percent =
-    amount > 0
-      ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / amount) * 100)))
-      : 0;
+  const percent = progressTowards(fire.fireWithdrawableCorpus.value, amount);
   return {
     id: "retirement",
     unreachable: !reachable,
@@ -111,7 +115,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${shownAge}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${shownAge}${onCondition()}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 
@@ -153,6 +157,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       eyebrow="FIRE · Goals"
       title="Life-event Goals"
     />
+    <DateCondition />
     <p class="text-body-2 text-medium-emphasis mb-6" style="max-width: 760px; margin-top: -16px">
       Roadmap of every major financial event. Retirement is auto-included from your FIRE math.
       Other goals come from <router-link to="/expenses/planned">Expenses → Planned</router-link> — same data, two views.

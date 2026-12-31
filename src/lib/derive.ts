@@ -12,6 +12,7 @@
  * whole household; specific member + family-view OFF → that member's slice +
  * the always-visible joint pool.
  */
+import { progressTowards } from "@/lib/progress-percent";
 import {
   isAdultRole,
   type Household,
@@ -27,6 +28,7 @@ import {
   projectCorpus,
   findCrossovers,
   calculateFireTarget,
+  sustainableWithdrawalRate,
   type TargetSchedule,
 } from "@/lib/fire-math";
 import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
@@ -189,6 +191,31 @@ export function derive(
 }
 
 type PlannedDerive = ReturnType<typeof deriveAtPlannedAge>;
+
+/** What a range, stress test or lever needs from the plan that produced the date. */
+export interface DatePlanFields {
+  fireNumber: number;
+  effectiveSWR: number;
+  blendedReturn: number;
+  effectiveTargetGrowthNominal: number;
+  effectiveTargetDriftRate: number;
+  effectiveInflowRealGrowthPercent: number;
+  nominalContributionSchedule: ContributionSchedule;
+  bandContributionSchedule: ContributionSchedule;
+  expectedReturnSchedule: ReturnSchedule;
+  realReturnSchedule: ReturnSchedule;
+  realBlendedReturn: number;
+  /** Today's mix after stopping: nominal, and above the household's own price rise. */
+  retirementReturn: number;
+  realLivingReturn: number;
+  householdInflation: number;
+  portfolioVolatility: number;
+  fireWithdrawableCorpus: number;
+  monthlyContribution: number;
+  targetRetirementAge: number;
+  taxProfile: PlannedDerive["taxProfile"];
+  regularTargetComponentsRealAt: PlannedDerive["regularTargetComponentsRealAt"];
+}
 type DateField =
   | "yearsToRegular"
   | "corpusOnlyYearsToRegular"
@@ -217,10 +244,62 @@ function yearsHeldToStopAge(
   for (let stopAge = first; stopAge < plannedAge; stopAge++) {
     const held = solveAt(stopAge);
     if (anchorAge + Math.ceil(held) <= stopAge) {
-      return Math.max(years, held, stopAge === first ? 0 : stopAge - anchorAge);
+      return Math.max(years, held, stopAge === first ? 0 : stopAge - 1 - anchorAge + 1 / 12);
     }
   }
-  return Math.max(years, plannedAge - anchorAge);
+  return Math.max(years, plannedAge - 1 - anchorAge + 1 / 12);
+}
+
+/** How far past a date the search for an age that works goes. */
+const LATE_AGES_TRIED = 8;
+
+/**
+ * The other side of the same rule. A date after the planned age was solved with the planned age's
+ * bigger need, though stopping that late takes less: the date shows up to a year late and moves
+ * with the age being asked about. Returns the first stop age after the planned one that works on
+ * its own need.
+ */
+function yearsBroughtToStopAge(
+  years: number,
+  anchorAge: number,
+  plannedAge: number,
+  sameNeed: (stopAge: number) => boolean,
+  solveAt: (stopAge: number) => number,
+): number {
+  if (!Number.isFinite(years)) return years;
+  const late = anchorAge + Math.ceil(years);
+  if (late <= plannedAge || sameNeed(late)) return years;
+  const onLate = solveAt(late);
+  // The planned age's plan can also be the kinder one: then the date is the first later age that
+  // works on its own.
+  if (anchorAge + Math.ceil(onLate) > late) {
+    for (let stopAge = late + 1; stopAge <= late + LATE_AGES_TRIED; stopAge++) {
+      const tried = solveAt(stopAge);
+      if (anchorAge + Math.ceil(tried) <= stopAge) {
+        return Math.max(years, tried, stopAge - 1 - anchorAge + 1 / 12);
+      }
+    }
+    return Math.max(years, onLate);
+  }
+  // `works` is the earliest stop age known to work, `short` the latest known not to.
+  let short = Math.max(plannedAge, anchorAge);
+  let works = late;
+  let held = onLate;
+  while (works - short > 1) {
+    // The date a working age gives is usually the answer, which saves most of the search.
+    const named = anchorAge + Math.ceil(held);
+    const next = named > short && named < works ? named : works - 1;
+    const tried = solveAt(next);
+    if (anchorAge + Math.ceil(tried) <= next) {
+      works = next;
+      held = tried;
+    } else {
+      short = next;
+    }
+  }
+  // Money enough before the year before this age began counts from that year's first month:
+  // the year before needs more.
+  return Math.min(years, Math.max(held, works - 1 - anchorAge + 1 / 12));
 }
 
 /** Works out a value on first use only: most callers never read most dates. */
@@ -250,6 +329,51 @@ function withChanges<B extends object, C extends Partial<Record<keyof B, unknown
   ) as Omit<B, keyof C> & C;
 }
 
+/**
+ * The plan for stopping at a given age depends on the inputs and that age only, not on the age the
+ * caller asked about, so moving the age slider re-uses the ones already solved.
+ */
+const stopAgeSolves = new Map<string, Map<string, PlannedDerive>>();
+const STOP_AGE_INPUTS_KEPT = 6;
+
+function stopAgeSolver(
+  entered: Household,
+  assumptions: Assumptions,
+  lens: DeriveLens,
+  overrides: DeriveOverrides | undefined,
+) {
+  let found: ((stopAge: number, anchorAge: number) => PlannedDerive) | null = null;
+  const open = () => {
+    const rest = { ...overrides, targetRetirementAge: undefined };
+    const key = JSON.stringify([entered, assumptions, lens, rest]);
+    let solved = stopAgeSolves.get(key);
+    stopAgeSolves.delete(key);
+    stopAgeSolves.set(key, (solved ??= new Map()));
+    if (stopAgeSolves.size > STOP_AGE_INPUTS_KEPT) {
+      stopAgeSolves.delete(stopAgeSolves.keys().next().value!);
+    }
+    // Copies, so that a value worked out later never reads an input edited since.
+    const [household, rates] = JSON.parse(key) as [Household, Assumptions];
+    const kept = solved;
+    return (stopAge: number, anchorAge: number) => {
+      // The same run the age slider makes: NPS taken, and the locks before 60 applied, at this age.
+      const npsExitYears = Math.max(0, stopAge - anchorAge);
+      const id = `${stopAge}:${npsExitYears}`;
+      let result = kept.get(id);
+      if (!result) {
+        result = deriveAtPlannedAge(household, rates, lens, {
+          ...rest,
+          targetRetirementAge: stopAge,
+          npsExitYears,
+        });
+        kept.set(id, result);
+      }
+      return result;
+    };
+  };
+  return (stopAge: number, anchorAge: number) => (found ??= open())(stopAge, anchorAge);
+}
+
 function heldToStopAge(
   planned: PlannedDerive,
   entered: Household,
@@ -257,18 +381,7 @@ function heldToStopAge(
   lens: DeriveLens,
   overrides: DeriveOverrides | undefined,
 ): PlannedDerive {
-  const solved = new Map<number, PlannedDerive>();
-  const at = (stopAge: number) => {
-    let result = solved.get(stopAge);
-    if (!result) {
-      result = deriveAtPlannedAge(entered, assumptions, lens, {
-        ...overrides,
-        targetRetirementAge: stopAge,
-      });
-      solved.set(stopAge, result);
-    }
-    return result;
-  };
+  const at = stopAgeSolver(entered, assumptions, lens, overrides);
   const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4));
@@ -280,14 +393,23 @@ function heldToStopAge(
         r.endYear >= currentYear + Math.max(0, age - anchorAge) &&
         r.endYear < currentYear + Math.max(0, plannedAge - anchorAge),
     );
+  // The date for a level or a member, whichever side of the planned age it falls.
+  const dateFor = (
+    years: number,
+    anchorAge: number,
+    plannedAge: number,
+    solveAt: (stopAge: number) => number,
+  ) => {
+    // The glide, the locks before 60, NPS and the tax on withdrawals all turn on the stop age, so
+    // only the plan's own age can be taken without solving it.
+    const same = (age: number) => age === plannedAge;
+    const notEarlier = yearsHeldToStopAge(years, anchorAge, plannedAge, same, solveAt);
+    return notEarlier > years
+      ? notEarlier
+      : yearsBroughtToStopAge(years, anchorAge, plannedAge, same, solveAt);
+  };
   const held = (field: DateField) =>
-    yearsHeldToStopAge(
-      planned[field],
-      planned.anchorAge,
-      planned.targetRetirementAge,
-      (age) => sameNeed(age, planned.targetRetirementAge, planned.anchorAge),
-      (age) => at(age)[field],
-    );
+    dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
 
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
@@ -295,17 +417,18 @@ function heldToStopAge(
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
-      const years = yearsHeldToStopAge(
+      const years = dateFor(
         member.yearsToIndividualFire,
         member.anchorAge,
         ownPlannedAge,
-        (age) => sameNeed(age, ownPlannedAge, member.anchorAge),
-        (age) => inRun(at(age)).yearsToIndividualFire,
+        (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
       );
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
-        ...inRun(at(age)),
+        // A later stop takes their need figures from the run for that age. An earlier date keeps
+        // them: "FIRE number" stays the one for the age on the plan.
+        ...(years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
@@ -320,7 +443,11 @@ function heldToStopAge(
     stopAge >= planned.targetRetirementAge ||
     sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
       ? planned
-      : at(stopAge);
+      : at(stopAge, planned.anchorAge);
+  // A date after the planned age was solved with that age's smaller need. The FIRE number shown
+  // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
+  const late =
+    stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
   const expectedYearsToRegular = once(() => held("expectedYearsToRegular"));
   const yearsToLean = once(() => held("yearsToLean"));
   // Fat spends more than Regular, so it can never come first.
@@ -338,7 +465,7 @@ function heldToStopAge(
         targetForRegular: p.targetForRegular * needAt(p.ageYears),
         targetForFat: p.targetForFat * needAt(p.ageYears),
       }))
-    : plan.projection;
+    : (late ?? plan).projection;
   // The chart's markers must not show a level as met before its date.
   const marker = <C extends PlannedDerive["crossovers"]["lean"]>(crossover: C, years: number): C => {
     if (crossover.year == null || crossover.yearsFromNow == null) return crossover;
@@ -351,31 +478,40 @@ function heldToStopAge(
       : { ...crossover, year: null, age: null, yearsFromNow: null };
   };
   // The bridge must not name an earlier age than the date shown, or "now" when the date is later.
+  const waitsForAge = late != null && late.yearsToRegular < yearsToRegular - 1e-9;
+  const dated = late ?? plan;
   const bridge =
-    plan.bridgeCoverage &&
+    dated.bridgeCoverage &&
     household != null &&
-    (yearsToRegular > planned.yearsToRegular ||
-      (yearsToRegular > 0 && plan.bridgeCoverage.effectiveFireAge <= planned.anchorAge))
+    (waitsForAge ||
+      yearsToRegular > planned.yearsToRegular ||
+      (yearsToRegular > 0 && dated.bridgeCoverage.effectiveFireAge <= planned.anchorAge))
       ? {
-          ...plan.bridgeCoverage,
-          effectiveFireAge: Math.max(plan.bridgeCoverage.effectiveFireAge, household),
-          corpusOnlyFireAge: Math.max(plan.bridgeCoverage.corpusOnlyFireAge, household),
+          ...dated.bridgeCoverage,
+          effectiveFireAge: Math.max(dated.bridgeCoverage.effectiveFireAge, household),
+          corpusOnlyFireAge: Math.max(dated.bridgeCoverage.corpusOnlyFireAge, household),
         }
-      : plan.bridgeCoverage;
+      : dated.bridgeCoverage;
 
   const crossovers = once(() => ({
-    lean: marker(plan.crossovers.lean, yearsToLean()),
-    regular: marker(plan.crossovers.regular, yearsToRegular),
-    fat: marker(plan.crossovers.fat, yearsToFat()),
+    lean: marker((late ?? plan).crossovers.lean, yearsToLean()),
+    regular: marker((late ?? plan).crossovers.regular, yearsToRegular),
+    fat: marker((late ?? plan).crossovers.fat, yearsToFat()),
   }));
 
   return withChanges(plan, {
+    latePlan: late,
     projection,
     get crossovers() {
       return crossovers();
     },
     bridgeCoverage: bridge,
     dateHeld: yearsToRegular > planned.yearsToRegular,
+    // The money is enough before this date, but only for stopping at this age or later.
+    waitsForAge,
+    // The plan for stopping a year sooner: what a lever has to pay for to move a date that waits.
+    soonerPlan:
+      waitsForAge && stopAge != null ? at(stopAge - 1, planned.anchorAge) : null,
     targetRetirementAge: planned.targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
@@ -443,6 +579,15 @@ function deriveAtPlannedAge(
     later.anchorAge + later.yearsToRegular > 60 &&
     Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
+  // Say 60 only if stopping at 60, taxed and unlocked as of then, really gets there.
+  const atSixty = deriveWithNpsExit(
+    household,
+    assumptions,
+    lens,
+    { ...overrides, targetRetirementAge: 60 },
+    to60,
+  );
+  if (!(atSixty.yearsToRegular <= to60)) return later;
   return withChanges(later, {
     yearsToRegular: to60,
     salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
@@ -1171,9 +1316,6 @@ function deriveWithNpsExit(
   const householdOtherIncome = householdScope.scopeOtherIncome;
   const householdEarners = householdScope.scopeEarners;
 
-  // Horizon-driven SWR (A1.1).
-  const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-
   // EPF/VPF after-tax yield drag (A15.3).
   const annualEpfVpfContribution = fireCorpusInvestments
     .filter((i) => i.type === "EPF_VPF")
@@ -1232,6 +1374,19 @@ function deriveWithNpsExit(
         return blendedReturn - equityShed * equityRiskPremium;
       }
     : blendedReturn;
+  // What the holdings, left as they are, earn in retirement.
+  const retirementReturn =
+    typeof expectedReturnSchedule === "function"
+      ? expectedReturnSchedule(glideYearsToRetirement)
+      : expectedReturnSchedule;
+  const realLivingReturn = (1 + retirementReturn) / (1 + resolveHouseholdBasket(assumptions)) - 1;
+
+  // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
+  // the plan-to age, which answers "when could we stop if the money stays invested as it is".
+  const horizonSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
+  const effectiveSWR = overrides?.atTodaysMix
+    ? Math.min(horizonSWR, sustainableWithdrawalRate(realLivingReturn, planToAge - targetRetirementAge))
+    : horizonSWR;
 
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
@@ -2112,8 +2267,7 @@ function deriveWithNpsExit(
   // → no crossovers (findCrossovers([]) yields all-null years → "not within horizon").
   const crossovers = hasFireTarget ? findCrossovers(projection) : findCrossovers([]);
 
-  const progressPercent =
-    fireNumber <= 0 ? 0 : Math.min(100, Math.round((fireWithdrawableCorpus / fireNumber) * 100));
+  const progressPercent = progressTowards(fireWithdrawableCorpus, fireNumber);
 
   // #81 Phase 2: the canonical HOUSEHOLD FIRE age (anchor + ceil(years-to-FIRE)) — the SINGLE
   // source every surface displays, so FireHero, the individual-FIRE card, and any future consumer
@@ -2233,6 +2387,8 @@ function deriveWithNpsExit(
     // the SAME schedule the FIRE age was solved with, in the same frame.
     expectedReturnSchedule,
     realBlendedReturn,
+    retirementReturn,
+    realLivingReturn,
     // The glide-tapered REAL per-year return the deterministic corpusOnlyYearsToRegular
     // uses — exposed so the #18 Monte Carlo band can taper its per-year MEAN identically
     // and the MC p50 converges to the headline for glide-ON households (#24 Part 1).
@@ -2346,6 +2502,10 @@ function deriveWithNpsExit(
     expectedYearsToRegular,
     /** The date was moved later because stopping that early takes more than the planned age does. */
     dateHeld: false as boolean,
+    waitsForAge: false as boolean,
+    soonerPlan: null as DatePlanFields | null,
+    /** Set when the date falls after the planned age: the plan whose smaller need it was solved with. */
+    latePlan: null as DatePlanFields | null,
   };
 }
 

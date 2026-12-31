@@ -626,7 +626,7 @@ describe("#212 reconciliation identity — Σ pre-tax projections === the adequa
       // The target the adequacy leg solved to, at the age the bridge was tested at — read from the
       // same component schedule `derive()` hands the bridge, so this is the identity's other half
       // and not a re-derivation of it.
-      const targetReal = k.regularTargetComponentsRealAt(
+      const targetReal = (k.latePlan ?? k).regularTargetComponentsRealAt(
         b!.corpusOnlyFireAge - k.anchorAge,
       ).total;
       expect(Math.abs(b!.projectedPreTaxTotal! - targetReal)).toBeLessThan(1);
@@ -774,7 +774,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.unlockTimeline).toHaveLength(1);
     expect(b.unlockTimeline[0]?.age).toBe(60);
     // ADR-0009 (2026-12-29): 37,99,513 -> 35,02,370. The target is bigger with tax in it.
-    expect(b.reachableCorpus).toBe(3_502_370);
+    // 2026-12-31: 35,02,370 -> 33,12,007. Solved at the age reached (59), as the age slider does.
+    expect(b.reachableCorpus).toBe(3_312_007);
     expect(b.lockedCorpus).toBeCloseTo(18_847_205, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -797,7 +798,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(2_916_235.04, 0); // ADR-0009: was 32,13,378.04
+    expect(margin).toBeCloseTo(2_725_872.04, 0); // ADR-0009: was 32,13,378.04
   });
 });
 
@@ -987,10 +988,12 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // fireAge 50.83 → 50.08, so the corpus-only retirement age is 50 and the sale lands at 50 + 3.
     // ADR-0009 (2026-12-29): the corpus is adequate later with tax on withdrawals: 53 -> 55, 69 -> 72
     // (tax is worked out for the date reached, not the hoped-for age of 50).
-    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
+    // 2026-12-31: the need is that of stopping at the date too: 55 -> 54.
+    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 54 },
     iyers: { propertyLabel: null, saleAge: null },
-    // Sample figures re-invented (2026-12-31): 68 reached + 3 years.
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 71 },
+    // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
+    // (61, not the planned 50's): 61 reached + 3 years.
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 64 },
     ravi: { propertyLabel: null, saleAge: null },
   };
 

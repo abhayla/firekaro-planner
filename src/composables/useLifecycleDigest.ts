@@ -10,6 +10,7 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
+import { dateConditionText } from "@/lib/date-condition";
 import { evaluateNudges } from "@/lib/nudge-engine";
 import { derivedFamilyLayer } from "@/lib/derived-records";
 import { analyzeLifestyleInflation, detectGoalPostShift } from "@/lib/expense-history";
@@ -51,6 +52,8 @@ export function useLifecycleDigest() {
     bandContributionSchedule: fire.bandContributionSchedule.value,
     portfolioVolatility: fire.portfolioVolatility.value,
     monthlyContribution: fire.monthlyContribution.value,
+    latePlan: fire.latePlan.value,
+    waitsForAge: fire.waitsForAge.value,
   }));
 
   // Full firing-nudge id set (NOT route/dismiss-filtered) — the digest's "new nudges"
@@ -115,7 +118,7 @@ export function useLifecycleDigest() {
     return `${months} month${months === 1 ? "" : "s"}`;
   }
 
-  const fireLine = computed(() => {
+  const fireMove = computed(() => {
     const d = digest.value;
     if (d.fireDirection === "same") {
       return nowFireAge.value != null
@@ -125,6 +128,11 @@ export function useLifecycleDigest() {
     const dir = d.fireDirection === "earlier" ? "earlier" : "later";
     const agePart = nowFireAge.value != null ? ` — now age ${nowFireAge.value}` : "";
     return `Your FIRE date moved ${formatDelta(d.fireAgeDeltaYears)} ${dir}${agePart}.`;
+  });
+
+  const fireLine = computed(() => {
+    const condition = fire.dateCondition.value;
+    return condition ? `${fireMove.value} ${dateConditionText(condition).headline}` : fireMove.value;
   });
 
   // Compact hero-subline form: "moved 1.5 years earlier since you were away" (mockup shape).
@@ -175,6 +183,7 @@ export function useLifecycleDigest() {
 
   const milestoneLine = computed(() => {
     const m = digest.value.milestoneCrossed;
+    if (fire.dateCondition.value) return null;
     return m != null && m > 0 ? `You crossed the ${m}% milestone 🎉` : null;
   });
 

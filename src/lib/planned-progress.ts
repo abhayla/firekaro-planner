@@ -3,16 +3,12 @@
  * figure, so no score, milestone or message measures against a smaller one (today's prices).
  */
 import type { derive, DeriveLens } from "@/lib/derive";
+import { progressTowards } from "@/lib/progress-percent";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import type { Assumptions } from "@/types/assumptions";
 import type { Household } from "@/types/household";
 
-/** Whole percent, 0 to 100. Short of the need is never shown as 100. */
-export function progressTowards(corpus: number, need: number): number {
-  if (!(need > 0) || !Number.isFinite(corpus)) return 0;
-  if (corpus >= need) return 100;
-  return Math.min(99, Math.max(0, Math.round((corpus / need) * 100)));
-}
+export { progressTowards };
 
 export interface PlannedProgressInput {
   snapshot: Household;
