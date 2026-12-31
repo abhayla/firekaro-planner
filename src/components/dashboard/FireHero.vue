@@ -34,6 +34,8 @@ import { resolveHeroTone, resolveGapTone } from "@/lib/dashboard-verdict";
 import { describeFireConfidenceBand } from "@/lib/fire-confidence-band";
 import { MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 import { formatINRCompact } from "@/lib/formatters";
+import { jointShareFor } from "@/lib/tax-deductions";
+import { memberDifferenceLine } from "@/lib/member-view-copy";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
   expectedHeadlineCopy,
@@ -58,7 +60,7 @@ const agesOwner = computed(() => {
 });
 // Property other than the home counts towards the target, but cannot be spent without selling.
 const otherProperty = computed(() =>
-  h.data.investments
+  fire.memberFinancials.value.scopedInvestments
     .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
     .reduce((s, i) => s + Math.max(0, i.value), 0),
 );
@@ -95,6 +97,23 @@ const achieved = computed(
 const savingsRateDisplay = computed(() =>
   hh.value.isMember ? fire.memberFinancials.value.savingsRatePercent : fire.savingsRate.value,
 );
+
+// Why this adult's figure is not the household's, in one line.
+const memberWhy = computed(() => {
+  const id = ui.viewingMemberId;
+  if (!hh.value.isMember || !id) return "";
+  return memberDifferenceLine({
+    name: hh.value.memberName ?? "this member",
+    share: jointShareFor(h.data, id, a.values.householdSplitPercent ?? 50),
+    stopAge: fire.heroTargetAge.value,
+    householdStopAge: fire.householdPlanAge.value,
+  });
+});
+// A member's date is solved at their own return; the household figure is the household's.
+const returnShown = computed(() => {
+  const own = fire.individualFireByMember.value.find((m) => m.memberId === ui.viewingMemberId);
+  return hh.value.isMember && own ? own.nominalReturn : fire.blendedReturn.value;
+});
 
 // ---- #18 Monte Carlo confidence band (NON-REMOVABLE honesty surface) ----
 // Compact range in the subline (mockup: "most likely 48–62 allowing for markets");
@@ -744,10 +763,6 @@ function yearsLabel(years: number): string {
               {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
               {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
             </template>
-            <template v-if="hh.isMember">
-              <br />This funds {{ hh.memberName }}'s own lifestyle only — see the caveat below for what
-              the household plan additionally covers.
-            </template>
           </div>
         </div>
       </div>
@@ -842,15 +857,21 @@ function yearsLabel(years: number): string {
            individual view excludes (children + shared split) and what it still skips vs the
            household plan (the locked-money bridge check only — gh #162 part 1 added the
            healthcare reserve to the individual target itself, so it is no longer an exclusion). -->
-      <p v-if="hh.isMember" class="fire-hero__subline" data-testid="fire-hero-member-caveat">
-        This is <b>{{ hh.memberName }}'s individual</b> FIRE — it funds only their own lifestyle
-        (excludes the children's costs and the family-level goals and contingencies) and skips the
-        locked-money bridge check the household plan includes.
-        The <b>whole household's</b> number to stop at {{ fire.householdPlanAge.value }} is
-        {{ formatINRCompact(fire.householdNeed.value) }}.<template v-if="fire.householdFireAge.value != null">
-          At today's pace it gets there at <b>age {{ fire.householdFireAge.value }}</b>.</template>
-        Switch to <b>Whole household</b> above for your full plan.
-      </p>
+      <template v-if="hh.isMember">
+        <p class="fire-hero__subline" data-testid="fire-hero-member-caveat">{{ memberWhy }}</p>
+        <p class="fire-hero__subline" data-testid="fire-hero-member-household">
+          <b>Whole household</b>: {{ formatINRCompact(fire.householdNeed.value) }} to stop at
+          {{ fire.householdPlanAge.value }}<template v-if="fire.householdFireAge.value != null">; at today's pace,
+          age {{ fire.householdFireAge.value }}</template>. Switch to <b>Whole household</b> above for your full plan.
+        </p>
+        <!-- The household date quoted above can lean on a salary the earner said would end sooner. -->
+        <SalaryStopNotes
+          v-if="fire.salaryStops.value.length && fire.yearsToRegular.value > 0"
+          :stops="fire.salaryStops.value"
+          :plan-reaches="planReaches"
+          date-name="the household date"
+        />
+      </template>
     </div>
 
     <!-- KPI strip (3 slots, hairline-separated; stacks < md). Under a member lens the
@@ -916,7 +937,7 @@ function yearsLabel(years: number): string {
           Net worth {{ formatINRCompact(fire.memberFinancials.value.netWorth) }} ›
         </router-link>
         <div class="kpi__sub" data-testid="hero-kpi-corpus-sub">
-          <span v-if="!hh.isMember && otherProperty > 0" data-testid="hero-kpi-property">
+          <span v-if="otherProperty > 0" data-testid="hero-kpi-property">
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
             would have to sell to spend.<br />
           </span>
@@ -962,7 +983,7 @@ function yearsLabel(years: number): string {
       </div>
       <div class="stat-block">
         <span class="stat-block__label">Blended return (assumed)</span>
-        <span class="stat-block__value text-currency">{{ (fire.blendedReturn.value * 100).toFixed(1) }}%</span>
+        <span class="stat-block__value text-currency">{{ (returnShown * 100).toFixed(1) }}%</span>
       </div>
     </div>
 

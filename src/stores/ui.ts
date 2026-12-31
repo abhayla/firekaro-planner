@@ -158,6 +158,8 @@ export const useUiStore = defineStore("ui", () => {
     isFamilyView.value = !isFamilyView.value;
   }
   function setViewingMemberId(id: string | null) {
+    // A stop age tried in one view is not a choice made in another.
+    if (id !== viewingMemberId.value) whatIfTargetAge.value = null;
     viewingMemberId.value = id;
   }
   /**
