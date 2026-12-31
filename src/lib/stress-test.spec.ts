@@ -102,22 +102,23 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     (await getLoader())(h, a);
-    const k = derive(h.data, a.values, {
-      isFamilyView: false,
-      viewingMemberId: null,
-      currentFY: "2025-26",
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
+    // One plan for one stop age, so both sides solve the same need.
+    const planned = derive(h.data, a.values, lens);
+    const k = derive(h.data, a.values, lens, {
+      npsExitYears: Math.max(0, planned.targetRetirementAge - planned.anchorAge),
     });
 
     const args: StressRunArgs = {
       annualExpenses: k.annualExpensesToday,
-      swr: (k.latePlan ?? k).effectiveSWR,
-      expectedReturn: (k.latePlan ?? k).blendedReturn,
+      swr: k.effectiveSWR,
+      expectedReturn: k.blendedReturn,
       totalCorpus: k.totalCorpus,
       annualIncomeTotal: k.annualIncome.total,
-      fireNumberToday: (k.latePlan ?? k).fireNumber,
-      targetGrowthNominal: (k.latePlan ?? k).effectiveTargetGrowthNominal,
-      contributionSchedule: (k.latePlan ?? k).nominalContributionSchedule,
-      expectedReturnSchedule: (k.latePlan ?? k).expectedReturnSchedule,
+      fireNumberToday: k.fireNumber,
+      targetGrowthNominal: k.effectiveTargetGrowthNominal,
+      contributionSchedule: k.nominalContributionSchedule,
+      expectedReturnSchedule: k.expectedReturnSchedule,
     };
 
     // The stress page starts from `totalCorpus` while the kernel solves from the

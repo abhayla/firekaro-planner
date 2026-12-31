@@ -42,7 +42,7 @@ const runArgs = computed(() => ({
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
   // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
   // actually solved at, not at the raw spending basket (only the base leg's rate).
-  taxProfile: fire.taxProfile.value,
+  taxProfile: fire.datePlan.value.taxProfile,
   fireNumberToday: fire.datePlan.value.fireNumber,
   targetGrowthNominal: fire.datePlan.value.effectiveTargetGrowthNominal,
   contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
@@ -114,7 +114,7 @@ const summary = computed(() => run.value.summary);
         </template>
         <template #meta>
           {{ r.scenario.description }} ·
-          New target at today's prices {{ formatINRCompact(r.fireNumber) }} ·
+          New target{{ fire.latePlan.value ? ` to stop at ${fire.householdFireAge.value}` : "" }} at today's prices {{ formatINRCompact(r.fireNumber) }} ·
           {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}

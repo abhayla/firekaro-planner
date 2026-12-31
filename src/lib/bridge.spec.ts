@@ -774,7 +774,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.unlockTimeline).toHaveLength(1);
     expect(b.unlockTimeline[0]?.age).toBe(60);
     // ADR-0009 (2026-12-29): 37,99,513 -> 35,02,370. The target is bigger with tax in it.
-    expect(b.reachableCorpus).toBe(3_502_370);
+    // 2026-12-31: 35,02,370 -> 33,12,007. Solved at the age reached (59), as the age slider does.
+    expect(b.reachableCorpus).toBe(3_312_007);
     expect(b.lockedCorpus).toBeCloseTo(18_847_205, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -797,7 +798,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(2_916_235.04, 0); // ADR-0009: was 32,13,378.04
+    expect(margin).toBeCloseTo(2_725_872.04, 0); // ADR-0009: was 32,13,378.04
   });
 });
 

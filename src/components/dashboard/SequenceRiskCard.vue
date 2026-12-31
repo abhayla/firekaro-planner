@@ -18,8 +18,14 @@ import { sequenceRiskWarning } from "@/lib/decumulation";
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-const fireNumber = computed(() => fire.fireNumber.value ?? 0);
-const swr = computed(() => fire.effectiveSWR.value ?? 0);
+// The plan behind the date shown: its need, its withdrawal rate and its stop age.
+const fireNumber = computed(() => fire.datePlan.value.fireNumber ?? 0);
+const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
+const planStopAge = computed(() =>
+  (fire.latePlan.value || fire.dateHeld.value) && fire.householdFireAge.value != null
+    ? fire.householdFireAge.value
+    : (fire.targetRetirementAge.value ?? 0),
+);
 const realReturn = computed(() => fire.realBlendedReturn.value ?? 0);
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
@@ -34,7 +40,7 @@ const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 const evalCorpus = computed(() => (atFire.value ? corpusNow.value : fireNumber.value));
 // Stopping today means more years to live on the money than stopping at the planned age.
-const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : (fire.targetRetirementAge.value ?? 0)));
+const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : planStopAge.value));
 const yearsInRetirement = computed(() => Math.max(0, Math.round(planToAge.value - fireAge.value)));
 
 const warning = computed(() =>

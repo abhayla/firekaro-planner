@@ -616,6 +616,7 @@ export function useFireDerive() {
     waitsForAge: computed(() => d.value.waitsForAge),
     /** The plan behind the date: what stress tests and levers must measure against. */
     latePlan: computed(() => d.value.latePlan),
+    soonerPlan: computed(() => d.value.soonerPlan),
     datePlan: computed(() => d.value.latePlan ?? d.value),
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),

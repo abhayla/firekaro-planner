@@ -125,7 +125,7 @@ const stressRun = computed(() =>
     // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
     // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
     // actually solved at, not at the raw spending basket (only the base leg's rate).
-    taxProfile: fire.taxProfile.value,
+    taxProfile: fire.datePlan.value.taxProfile,
     fireNumberToday: fire.datePlan.value.fireNumber,
     targetGrowthNominal: fire.datePlan.value.effectiveTargetGrowthNominal,
     contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
