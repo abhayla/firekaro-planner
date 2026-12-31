@@ -44,7 +44,7 @@ import { toMonthly, toAnnual } from "@/lib/cashflow";
 import { ageFromDOB } from "@/lib/age";
 import {
   realAnnualSurplusAt,
-  realIncomeScaleAt,
+  anySalaryStopped, realIncomeScaleAt,
   type EarnerIncomePath,
   type SurplusPathInput,
 } from "@/lib/income-path";
@@ -237,7 +237,13 @@ function conserveSurplus(
   total: number,
 ): Map<string, number> {
   const out = new Map(raws.map((r) => [r.id, 0]));
-  if (!(total > 0)) return out;
+  if (!(total < 0) && !(total > 0)) return out;
+  // A shortfall (only after a salary stops) is drawn from the corpus in the ownership shares.
+  if (total < 0) {
+    const weights = raws.reduce((s, r) => s + r.weight, 0);
+    for (const r of raws) out.set(r.id, total * (weights > 0 ? r.weight / weights : 1 / raws.length));
+    return out;
+  }
   let active = raws.filter((r) => r.raw > 0);
   if (active.length === 0) active = raws;
   for (;;) {
@@ -283,6 +289,8 @@ export function computeIndividualFire(
    *  Omitted → the adults' own surpluses, a non-earner's shortfall carried by the earner(s). */
   conservation?: {
     householdRealMonthlySurplusAt?: (yearIndex: number) => number;
+    /** When the other adults' salaries stop, by member id. */
+    salaryStopAges?: Map<string, number>;
     /** Household cash savings and total EPS share, per year — used when nothing reaches the corpus. */
     householdAnnualSavings?: number;
     householdAnnualEps?: number;
@@ -379,14 +387,25 @@ export function computeIndividualFire(
    * household's (by a wide margin) and every earner's member age optimistic.
    */
   const adults = household.members.filter((m) => isAdultRole(m.role));
-  const flows = adults.map((a) => ({
-    id: a.id,
-    weight: jointShareFor(household, a.id, splitPercent),
-    surplus:
+  const flows = adults.map((a) => {
+    const surplus =
       a.id === memberId
         ? own.surplus
-        : memberCashflow(household, assumptions, a, splitPercent, currentFY, asOf).surplus,
-  }));
+        : memberCashflow(household, assumptions, a, splitPercent, currentFY, asOf).surplus;
+    const stopAge = conservation?.salaryStopAges?.get(a.id);
+    return {
+      id: a.id,
+      weight: jointShareFor(household, a.id, splitPercent),
+      surplus:
+        stopAge === undefined
+          ? surplus
+          : {
+              ...surplus,
+              paths: surplus.paths.map((p) => ({ ...p, stopAge, nonCorpusPf: surplus.annualNonCorpusPf })),
+            },
+    };
+  });
+  const aSalaryHasStopped = (yearIndex: number) => flows.some((f) => anySalaryStopped(f.surplus.paths, yearIndex));
   const householdRealMonthlySurplusAt = conservation?.householdRealMonthlySurplusAt;
   const memberAnnualSurplusAt = (yearIndex: number): number => {
     const raws = flows.map((f) => ({
@@ -531,8 +550,9 @@ export function computeIndividualFire(
       ? monthlyContribution
       : contributionIsOverride
         ? (yearIndex: number) =>
-            monthlyContribution *
-            realIncomeScaleAt(own.surplus.paths, yearIndex) *
+            (aSalaryHasStopped(yearIndex)
+              ? monthlyContribution + (memberAnnualSurplusAt(yearIndex) - corpusSurplus0) / 12
+              : monthlyContribution * realIncomeScaleAt(own.surplus.paths, yearIndex)) *
             Math.pow(1 + generalInflation, yearIndex)
         : (yearIndex: number) =>
             (memberAnnualSurplusAt(yearIndex) / 12) * Math.pow(1 + generalInflation, yearIndex);

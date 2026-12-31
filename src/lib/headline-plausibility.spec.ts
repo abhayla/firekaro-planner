@@ -1059,3 +1059,18 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
     expect(Math.round(k.monthlyContribution)).toBe(3_126);
   });
 });
+
+describe("two salaries, the partner stopping early", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("still gives a sane date, later than if the partner worked to 60", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadMehtasSeed(h, a);
+    const early = derive(h.data, a.values, DEFAULT_PRODUCT_LENS);
+    h.data.members.filter((m) => m.role === "ADULT")[1]!.targetRetirementAge = 60;
+    const late = derive(h.data, a.values, DEFAULT_PRODUCT_LENS);
+    expect(early.yearsToRegular).toBeGreaterThan(late.yearsToRegular);
+    expect(early.anchorAge + early.yearsToRegular).toBeLessThan(65);
+  });
+});

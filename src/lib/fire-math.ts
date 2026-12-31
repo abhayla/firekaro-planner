@@ -264,7 +264,8 @@ export function calculateYearsToTarget(
     // `+ monthlySavings`; a step-up/stop schedule varies it year-by-year, same year-index origin
     // as projectCorpus so the headline and the chart curve agree).
     const contribution = resolveContribution(monthlySavings, yearIndex);
-    corpus = corpus * (1 + r) + contribution;
+    // A negative contribution is money drawn to cover a shortfall; there is no debt below nothing.
+    corpus = Math.max(0, corpus * (1 + r) + contribution);
     months++;
   }
   return months / 12;
@@ -491,7 +492,7 @@ export function projectCorpus(args: {
       const contributionThisYear = resolveContribution(monthlyContribution, y);
       const mr = monthlyRate(er);
       for (let m = 0; m < 12; m++) {
-        corpus = corpus * (1 + mr) + contributionThisYear;
+        corpus = Math.max(0, corpus * (1 + mr) + contributionThisYear);
       }
     }
   }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { derive } from "./derive";
 import { realAnnualSurplusAt, realIncomeAt, realIncomeScaleAt, salaryStopAges } from "./income-path";
+import { baselineYearsToFire, runStressScenarios } from "./stress-test";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -26,7 +27,7 @@ const years = (secondBornIn: number, secondStopsAt: number) =>
     { currentYear: 2026 },
   ).yearsToRegular;
 
-describe("an older partner's salary stops at their own retirement", () => {
+describe("a partner's salary stops at their own retirement", () => {
   it("pays nothing from the stop age", () => {
     const path = { annualAmount: 100, ageAtYear0: 55, realGrowthPercent: 0, taperAge: 50, stopAge: 60 };
     expect(realIncomeAt(path, 4)).toBe(100);
@@ -39,38 +40,35 @@ describe("an older partner's salary stops at their own retirement", () => {
 });
 
 describe("which salaries stop", () => {
-  const older = { id: "older", age: 56, targetRetirementAge: 58, salary: 100 };
-  const younger = { id: "younger", age: 35, targetRetirementAge: 50, salary: 100 };
+  const owner = { id: "owner", age: 35, targetRetirementAge: 47, salary: 100 };
+  const partner = (targetRetirementAge?: number, age = 40) => ({ id: "partner", age, targetRetirementAge, salary: 100 });
+  const stops = (...earners: Parameters<typeof salaryStopAges>[0]) => [...salaryStopAges(earners)];
 
-  it("does not depend on which partner was typed in first", () => {
-    expect([...salaryStopAges([older, younger])]).toEqual([["older", 60]]);
-    expect([...salaryStopAges([younger, older])]).toEqual([["older", 60]]);
+  it("stops a partner at the age chosen for them, older or younger", () => {
+    expect(stops(owner, partner(50))).toEqual([["partner", 50]]);
+    expect(stops(owner, partner(45, 30))).toEqual([["partner", 45]]);
   });
 
-  it("stops the older salary when the younger partner only runs a business", () => {
-    expect([...salaryStopAges([older, { ...younger, salary: 0 }])]).toEqual([["older", 60]]);
+  it("counts a partner with no chosen age to 60", () => {
+    expect(stops(owner, partner(undefined))).toEqual([["partner", 60]]);
   });
 
-  it("settles partners of the same age the same way in either order", () => {
-    const a = { id: "a", age: 54, targetRetirementAge: 75, salary: 100 };
-    const b = { id: "b", age: 54, targetRetirementAge: 50, salary: 100 };
-    expect([...salaryStopAges([a, b])]).toEqual([["b", 60]]);
-    expect([...salaryStopAges([b, a])]).toEqual([["b", 60]]);
+  it("counts one more year when the chosen age has passed", () => {
+    expect(stops(owner, partner(38))).toEqual([["partner", 41]]);
+  });
+
+  it("never stops the first earner, whose date is the one being worked out", () => {
+    expect(stops(owner).length).toBe(0);
+    expect(stops({ ...owner, salary: 0 }, partner(50))).toEqual([["partner", 50]]);
+  });
+
+  it("stops nothing for a partner with no salary", () => {
+    expect(stops(owner, { ...partner(50), salary: 0 })).toEqual([]);
   });
 
   it("keeps no contribution once the only salary has stopped", () => {
     const only = { annualAmount: 100, ageAtYear0: 56, realGrowthPercent: 0, taperAge: 50, stopAge: 60 };
     expect(realIncomeScaleAt([only], 4)).toBe(0);
-  });
-
-  it("settles identical partners the same way in either order", () => {
-    const a = { id: "a", age: 54, salary: 100, hikePercent: 15 };
-    const b = { id: "b", age: 54, salary: 100, hikePercent: 5 };
-    expect([...salaryStopAges([a, b])]).toEqual([...salaryStopAges([b, a])]);
-  });
-
-  it("leaves a sole earner's salary alone", () => {
-    expect(salaryStopAges([older]).size).toBe(0);
   });
 
   it("taxes the salary that is left at its own rate, not the blended one", () => {
@@ -129,11 +127,74 @@ describe("what the FIRE screen is told about stopped salaries", () => {
   });
 
   it("flags a chosen age earlier than the age the salary is counted to", () => {
-    expect(withPartner("1970-04-01", 57)).toMatchObject([{ stopAge: 60, chosenAge: 57 }]);
-    expect(withPartner("1970-04-01", 60)[0]?.chosenAge).toBeUndefined();
+    expect(withPartner("1970-04-01", 50)).toMatchObject([{ stopAge: 57, chosenAge: 50 }]);
+    expect(withPartner("1970-04-01", 60)).toMatchObject([{ stopAge: 60, chosenAge: 60 }]);
+  });
+
+  it("never brings the date later when the partner works longer", () => {
+    const dates = [45, 50, 55, 65].map((age) => years(1984, age));
+    for (let i = 1; i < dates.length; i++) expect(dates[i]).toBeLessThanOrEqual(dates[i - 1]!);
+    expect(dates[0]).toBeGreaterThan(dates[dates.length - 1]!);
   });
 
   it("says nothing when the salary outlasts the FIRE date", () => {
     expect(withPartner("1993-04-01", 90)).toEqual([]);
+  });
+});
+
+describe("spending more than is left after the partner stops", () => {
+  const run = (extraMonthly: number, partnerStops: number) =>
+    derive(
+      {
+        ...seeded,
+        members: seeded.members.map((m) => (m.id === "priya" ? { ...m, targetRetirementAge: partnerStops } : m)),
+        expenses: {
+          ...seeded.expenses,
+          recurring: [{ id: "x", label: "x", amount: extraMonthly, frequency: "M" as const, source: "manual" as const }],
+        },
+      },
+      DEFAULT_ASSUMPTIONS,
+      lens,
+      { currentYear: 2026 },
+    );
+
+  it("draws the shortfall from the corpus instead of forgetting it", () => {
+    const schedule = run(210_000, 31).nominalContributionSchedule as (year: number) => number;
+    expect(schedule(0)).toBeGreaterThan(0);
+    expect(schedule(5)).toBeLessThan(0);
+  });
+
+  it("says so, for the screens that cannot model it", () => {
+    expect(run(210_000, 31).drawsDownBeforeDate).toBe(true);
+    expect(run(0, 60).drawsDownBeforeDate).toBe(false);
+  });
+
+  it("says so when the date falls beyond the plan", () => {
+    const k = run(200_000, 31);
+    expect(k.yearsToRegular).toBeGreaterThan(k.planToAge - k.anchorAge);
+    expect(k.drawsDownBeforeDate).toBe(true);
+  });
+
+  it("is never helped in a stress test by spending more", () => {
+    const k = run(210_000, 31);
+    const args = {
+      annualExpenses: k.annualExpensesToday,
+      swr: k.effectiveSWR,
+      expectedReturn: k.blendedReturn,
+      totalCorpus: k.totalCorpus,
+      annualIncomeTotal: k.annualIncome.total,
+      fireNumberToday: k.fireNumber,
+      targetGrowthNominal: k.effectiveTargetGrowthNominal,
+      contributionSchedule: k.nominalContributionSchedule,
+      expectedReturnSchedule: k.expectedReturnSchedule,
+    };
+    const base = baselineYearsToFire(args);
+    for (const r of runStressScenarios(args).results) {
+      if (r.scenario.apply(args as never).annualExpenses > args.annualExpenses) expect(r.yearsToFire).toBeGreaterThanOrEqual(base);
+    }
+  });
+
+  it("is never earlier for spending more", () => {
+    expect(run(210_000, 31).yearsToRegular).toBeGreaterThanOrEqual(run(150_000, 31).yearsToRegular);
   });
 });

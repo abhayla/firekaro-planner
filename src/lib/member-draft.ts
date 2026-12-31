@@ -29,7 +29,8 @@ export function finalizeMemberDraft(m: MemberDraft) {
     name: m.name || fallbackName(m.role),
     dateOfBirth: m.dateOfBirth,
     role: m.role,
-    targetRetirementAge: earning ? (m.targetRetirementAge ?? 50) : undefined,
+    // No invented age: an unset one is said on screen as "counted to 60".
+    targetRetirementAge: earning ? (m.targetRetirementAge ?? undefined) : undefined,
     // gh #34: adults (incl. a non-earning spouse) keep their plan-to age; children don't have one.
     planToAge: adult ? (m.planToAge ?? 90) : undefined,
     relation: m.relation || undefined,

@@ -23,6 +23,7 @@
 
 /** One earner's income path input. All ages are whole years; `annualAmount` is REAL today's ₹/yr. */
 export interface EarnerIncomePath {
+  ownerId?: string;
   /** REAL annual income at year 0 (today's rupees). */
   annualAmount: number;
   /** The earner's age at year 0 — the taper is measured against THIS age, not the anchor's. */
@@ -33,34 +34,33 @@ export interface EarnerIncomePath {
   taperAge: number;
   /** Age from which this salary no longer comes in. Absent = it lasts as long as the plan looks. */
   stopAge?: number;
+  /** This earner's PF that never reaches the corpus (EPS), which ends with the salary. */
+  nonCorpusPf?: number;
   /** This earner's own year-0 tax rate, used once another salary has stopped. */
   ownTaxRate?: number;
 }
 
 /**
- * The solver moves one date, so the YOUNGEST earner (business-only included) is taken to work until
- * then. An older earner's salary cannot run on past their own retirement meanwhile (60, or later if
- * they chose later). Ties break to the cautious side, never on the order partners were typed in:
- * the same age keeps the one with the later chosen retirement, then the lower salary and hike.
+ * The date is solved in the plan owner's age (the FIRST earner), so their salary runs to whatever
+ * date is found. Every other salary stops at the retirement age set for that person, or at 60 when
+ * none is set. An age already passed counts one more year.
  */
 export function salaryStopAges(
-  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number; hikePercent?: number }[],
+  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number }[],
 ): Map<string, number> {
   const stops = new Map<string, number>();
-  if (earners.length < 2) return stops;
-  const [youngest] = [...earners].sort(
-    (a, b) =>
-      a.age - b.age ||
-      (b.targetRetirementAge ?? 60) - (a.targetRetirementAge ?? 60) ||
-      (a.salary ?? 0) - (b.salary ?? 0) ||
-      (a.hikePercent ?? 0) - (b.hikePercent ?? 0) ||
-      a.id.localeCompare(b.id),
-  );
-  for (const e of earners) {
-    if (e.id === youngest.id || !((e.salary ?? 0) > 0)) continue;
-    stops.set(e.id, Math.max(60, e.targetRetirementAge ?? 60, e.age + 1));
+  for (const e of earners.slice(1)) {
+    if (!((e.salary ?? 0) > 0)) continue;
+    const chosen = e.targetRetirementAge;
+    const stop = chosen !== undefined && Number.isFinite(chosen) && chosen > 0 ? chosen : 60;
+    stops.set(e.id, Math.max(stop, e.age + 1));
   }
   return stops;
+}
+
+/** True once any salary on these paths has stopped by `yearIndex`. */
+export function anySalaryStopped(paths: readonly EarnerIncomePath[], yearIndex: number): boolean {
+  return paths.some((p) => p.stopAge !== undefined && p.ageAtYear0 + Math.max(0, yearIndex) >= p.stopAge);
 }
 
 /** Real growth cap, percentage points per year. Above this a headline is not defensible (#46/#185). */
@@ -204,7 +204,7 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
   let tax = income * input.effectiveTaxRate0;
   // The blended household rate is too low for whoever is left once a salary stops: tax each
   // running salary at its owner's own rate instead, and never below the blended figure.
-  const stopped = input.paths.some((p) => p.stopAge !== undefined && p.ageAtYear0 + t >= p.stopAge);
+  const stopped = anySalaryStopped(input.paths, t);
   if (stopped) {
     const running = input.paths.reduce(
       (s, p) => s + realIncomeAt(p, t) * (p.ownTaxRate ?? input.effectiveTaxRate0),
@@ -213,6 +213,7 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
     tax = Math.max(tax, running);
   }
   const expense = input.annualExpenses0 * Math.pow(1 + input.realExpenseDrift, t);
-  const surplus = income - tax - expense - (input.annualNonCorpusPf ?? 0);
+  const endedPf = input.paths.reduce((s, p) => s + (anySalaryStopped([p], t) ? p.nonCorpusPf ?? 0 : 0), 0);
+  const surplus = income - tax - expense - Math.max(0, (input.annualNonCorpusPf ?? 0) - endedPf);
   return Number.isFinite(surplus) ? surplus : 0;
 }
