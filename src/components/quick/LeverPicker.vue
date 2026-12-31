@@ -100,7 +100,7 @@ function makeThisMyPlan() {
     const age = targetAge.value;
     const targets = fire.applyMemberLens.value
       ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
-      : h.earners;
+      : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
     for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
     ui.setWhatIfTargetAge(null);
   }

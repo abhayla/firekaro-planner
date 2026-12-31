@@ -140,6 +140,9 @@ describe("A7.1 kernel invariants — per-persona metamorphic (fast-check)", () =
       const a = useAssumptionsStore();
       persona.load(h, a);
       const before = derive(h.data, a.values, LENS);
+      const beforeNeed = derive(h.data, a.values, LENS, {
+        npsExitYears: before.targetRetirementAge - before.anchorAge,
+      }).baseFireNumber;
       // No `currentYear` override in this file (LENS.currentFY = "2025-26" resolves the kernel's
       // own currentCalendarYear to 2025) — match that here rather than hardcoding a wrong year.
       const retirementCalendarYear =
@@ -160,12 +163,14 @@ describe("A7.1 kernel invariants — per-persona metamorphic (fast-check)", () =
               source: "manual",
               endYear: retirementCalendarYear - yearsBeforeRetirement,
             });
-            const after = derive(h2.data, a2.values, LENS);
+            // The money needed also depends on when NPS is taken out, so compare both at one age.
+            const at = { npsExitYears: before.targetRetirementAge - before.anchorAge };
+            const after = derive(h2.data, a2.values, LENS, at);
             // Relative epsilon: baseFireNumber is in the crores, so an absolute 1e-9 EPS is
             // tighter than float64 rounding on this scale of arithmetic (observed spurious
             // failures at the 8th significant digit with the fixed EPS).
-            const relEps = Math.max(EPS, before.baseFireNumber * 1e-9);
-            expect(after.baseFireNumber).toBeLessThanOrEqual(before.baseFireNumber + relEps);
+            const relEps = Math.max(EPS, beforeNeed * 1e-9);
+            expect(after.baseFireNumber).toBeLessThanOrEqual(beforeNeed + relEps);
           },
         ),
         { numRuns: 40 },

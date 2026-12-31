@@ -43,11 +43,11 @@ function figures() {
   );
 }
 
-const EXPECTED = { version: 2, figures: {
+const EXPECTED = { version: 3, figures: {
   // years to FIRE, FIRE number (thousands), years to Lean, years to Fat, net worth (thousands),
   // monthly contribution, yearly expenses
-  iyers: [20.08, 98295, 9.5, 21.08, 13800, 139602, 1942992],
-  mehtas: [6.58, 115201, 0, 9.67, 80600, 279819, 2534996],
+  iyers: [20.17, 98255, 9.5, 21.33, 13800, 139602, 1942992],
+  mehtas: [8.08, 114727, 0, 14, 80600, 279819, 2534996],
   ravi: [44.42, 12143, 33.5, 44.42, 0, 3126, 249996],
   sharmas: [20.33, 98905, 10.5, 20.83, 7200, 193872, 2076996],
   vermas: [17.08, 98497, 8.08, 22.58, 22850, 116771, 2006000],

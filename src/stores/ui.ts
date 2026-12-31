@@ -27,6 +27,8 @@ interface UiPersistedShape {
   taxNote?: "show" | "dismissed";
   // F10: the one-time "health cover is now counted" note, for the same people.
   healthNote?: "show" | "dismissed";
+  // "memberId:age" for each partner's retirement age the user has confirmed when asked.
+  confirmedStopAges?: string[];
   // #44 — the stable anonymous visitor id the funnel counters are grouped by. Generated ONCE per
   // browser and persisted through the storage adapter (never a direct localStorage call —
   // storage-invariant.spec.ts enforces that). Carries no PII: a random uuid, nothing else.
@@ -78,6 +80,7 @@ export const useUiStore = defineStore("ui", () => {
   const quick = ref<QuickPrefs | null>(null);
   const taxNote = ref<"show" | "dismissed" | null>(null);
   const healthNote = ref<"show" | "dismissed" | null>(null);
+  const confirmedStopAges = ref<string[]>([]);
   // #44: the anonymous visitor id for the funnel counters (persisted — see UiPersistedShape).
   const anonId = ref<string | null>(null);
   // T-377: the ONE retirement-age the hero slider and /fire-goals/what-if share (#64 class —
@@ -112,6 +115,7 @@ export const useUiStore = defineStore("ui", () => {
       quick.value = parsed.quick && typeof parsed.quick === "object" ? parsed.quick : null;
       taxNote.value = parsed.taxNote ?? null;
       healthNote.value = parsed.healthNote ?? null;
+      confirmedStopAges.value = Array.isArray(parsed.confirmedStopAges) ? parsed.confirmedStopAges : [];
       // Migration-on-hydrate: absent (every pre-#44 blob) → null; minted on first use below.
       anonId.value = typeof parsed.anonId === "string" && parsed.anonId ? parsed.anonId : null;
     }
@@ -142,12 +146,13 @@ export const useUiStore = defineStore("ui", () => {
       ...(anonId.value != null ? { anonId: anonId.value } : {}),
       ...(taxNote.value != null ? { taxNote: taxNote.value } : {}),
       ...(healthNote.value != null ? { healthNote: healthNote.value } : {}),
+      ...(confirmedStopAges.value.length ? { confirmedStopAges: confirmedStopAges.value } : {}),
     });
   }
 
   // currentFY is derived (not user state) → not watched/persisted. whatIfTargetAge is a
   // session-only what-if → deliberately excluded from BOTH the blob and this watch list.
-  watch([isFamilyView, viewingMemberId, lifecycleSnapshot, quick, anonId, taxNote, healthNote], persist, { deep: true });
+  watch([isFamilyView, viewingMemberId, lifecycleSnapshot, quick, anonId, taxNote, healthNote, confirmedStopAges], persist, { deep: true });
 
   function toggleFamilyView() {
     isFamilyView.value = !isFamilyView.value;
@@ -204,7 +209,14 @@ export const useUiStore = defineStore("ui", () => {
     healthNote.value = "dismissed";
   }
 
+  function confirmStopAge(memberId: string, age: number) {
+    const key = `${memberId}:${age}`;
+    if (!confirmedStopAges.value.includes(key)) confirmedStopAges.value = [...confirmedStopAges.value, key];
+  }
+
   return {
+    confirmedStopAges,
+    confirmStopAge,
     healthNote,
     raiseHealthNote,
     dismissHealthNote,

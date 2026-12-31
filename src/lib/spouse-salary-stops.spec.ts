@@ -26,7 +26,7 @@ const years = (secondBornIn: number, secondStopsAt: number) =>
     { currentYear: 2026 },
   ).yearsToRegular;
 
-describe("an older partner's salary stops at their own retirement", () => {
+describe("a partner's salary stops at their own retirement", () => {
   it("pays nothing from the stop age", () => {
     const path = { annualAmount: 100, ageAtYear0: 55, realGrowthPercent: 0, taperAge: 50, stopAge: 60 };
     expect(realIncomeAt(path, 4)).toBe(100);
@@ -39,38 +39,35 @@ describe("an older partner's salary stops at their own retirement", () => {
 });
 
 describe("which salaries stop", () => {
-  const older = { id: "older", age: 56, targetRetirementAge: 58, salary: 100 };
-  const younger = { id: "younger", age: 35, targetRetirementAge: 50, salary: 100 };
+  const owner = { id: "owner", age: 35, targetRetirementAge: 47, salary: 100 };
+  const partner = (targetRetirementAge?: number, age = 40) => ({ id: "partner", age, targetRetirementAge, salary: 100 });
+  const stops = (...earners: Parameters<typeof salaryStopAges>[0]) => [...salaryStopAges(earners)];
 
-  it("does not depend on which partner was typed in first", () => {
-    expect([...salaryStopAges([older, younger])]).toEqual([["older", 60]]);
-    expect([...salaryStopAges([younger, older])]).toEqual([["older", 60]]);
+  it("stops a partner at the age chosen for them, older or younger", () => {
+    expect(stops(owner, partner(50))).toEqual([["partner", 50]]);
+    expect(stops(owner, partner(45, 30))).toEqual([["partner", 45]]);
   });
 
-  it("stops the older salary when the younger partner only runs a business", () => {
-    expect([...salaryStopAges([older, { ...younger, salary: 0 }])]).toEqual([["older", 60]]);
+  it("counts a partner with no chosen age to 60", () => {
+    expect(stops(owner, partner(undefined))).toEqual([["partner", 60]]);
   });
 
-  it("settles partners of the same age the same way in either order", () => {
-    const a = { id: "a", age: 54, targetRetirementAge: 75, salary: 100 };
-    const b = { id: "b", age: 54, targetRetirementAge: 50, salary: 100 };
-    expect([...salaryStopAges([a, b])]).toEqual([["b", 60]]);
-    expect([...salaryStopAges([b, a])]).toEqual([["b", 60]]);
+  it("counts one more year when the chosen age has passed", () => {
+    expect(stops(owner, partner(38))).toEqual([["partner", 41]]);
+  });
+
+  it("never stops the first earner, whose date is the one being worked out", () => {
+    expect(stops(owner).length).toBe(0);
+    expect(stops({ ...owner, salary: 0 }, partner(50))).toEqual([["partner", 50]]);
+  });
+
+  it("stops nothing for a partner with no salary", () => {
+    expect(stops(owner, { ...partner(50), salary: 0 })).toEqual([]);
   });
 
   it("keeps no contribution once the only salary has stopped", () => {
     const only = { annualAmount: 100, ageAtYear0: 56, realGrowthPercent: 0, taperAge: 50, stopAge: 60 };
     expect(realIncomeScaleAt([only], 4)).toBe(0);
-  });
-
-  it("settles identical partners the same way in either order", () => {
-    const a = { id: "a", age: 54, salary: 100, hikePercent: 15 };
-    const b = { id: "b", age: 54, salary: 100, hikePercent: 5 };
-    expect([...salaryStopAges([a, b])]).toEqual([...salaryStopAges([b, a])]);
-  });
-
-  it("leaves a sole earner's salary alone", () => {
-    expect(salaryStopAges([older]).size).toBe(0);
   });
 
   it("taxes the salary that is left at its own rate, not the blended one", () => {
@@ -129,8 +126,14 @@ describe("what the FIRE screen is told about stopped salaries", () => {
   });
 
   it("flags a chosen age earlier than the age the salary is counted to", () => {
-    expect(withPartner("1970-04-01", 57)).toMatchObject([{ stopAge: 60, chosenAge: 57 }]);
-    expect(withPartner("1970-04-01", 60)[0]?.chosenAge).toBeUndefined();
+    expect(withPartner("1970-04-01", 50)).toMatchObject([{ stopAge: 57, chosenAge: 50 }]);
+    expect(withPartner("1970-04-01", 60)).toMatchObject([{ stopAge: 60, chosenAge: 60 }]);
+  });
+
+  it("never brings the date later when the partner works longer", () => {
+    const dates = [45, 50, 55, 65].map((age) => years(1984, age));
+    for (let i = 1; i < dates.length; i++) expect(dates[i]).toBeLessThanOrEqual(dates[i - 1]!);
+    expect(dates[0]).toBeGreaterThan(dates[dates.length - 1]!);
   });
 
   it("says nothing when the salary outlasts the FIRE date", () => {

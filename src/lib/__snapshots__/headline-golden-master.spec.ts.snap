@@ -4,10 +4,10 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
 {
   "anchorAge": 38,
   "annualSavings": 1725208,
-  "corpusOnlyYearsToRegular": 20.0833,
+  "corpusOnlyYearsToRegular": 20.1667,
   "effectiveSWR": 0.035,
-  "fireAge": 58.08,
-  "fireNumber": 98295357,
+  "fireAge": 58.17,
+  "fireNumber": 98254920,
   "fireWithdrawableCorpus": 17192000,
   "lensedEarners": 2,
   "monthlyContribution": 139602,
@@ -16,9 +16,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "savingsRate": 47,
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
-  "yearsToFat": 21.0833,
+  "yearsToFat": 21.3333,
   "yearsToLean": 9.5,
-  "yearsToRegular": 20.0833,
+  "yearsToRegular": 20.1667,
 }
 `;
 
@@ -26,10 +26,10 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3407804,
-  "corpusOnlyYearsToRegular": 6.5833,
+  "corpusOnlyYearsToRegular": 8.0833,
   "effectiveSWR": 0.0325,
-  "fireAge": 51.58,
-  "fireNumber": 115201170,
+  "fireAge": 53.08,
+  "fireNumber": 114727034,
   "fireWithdrawableCorpus": 79160000,
   "lensedEarners": 2,
   "monthlyContribution": 279819,
@@ -38,9 +38,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
   "savingsRate": 57.3,
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
-  "yearsToFat": 9.6667,
+  "yearsToFat": 14,
   "yearsToLean": 0,
-  "yearsToRegular": 6.5833,
+  "yearsToRegular": 8.0833,
 }
 `;
 
@@ -48,9 +48,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
 {
   "anchorAge": 31,
   "annualSavings": 2376444,
-  "corpusOnlyYearsToRegular": 20.3333,
+  "corpusOnlyYearsToRegular": 20.4167,
   "effectiveSWR": 0.0325,
-  "fireAge": 51.33,
+  "fireAge": 51.42,
   "fireNumber": 98919209,
   "fireWithdrawableCorpus": 10896000,
   "lensedEarners": 2,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 53.4,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 20.9167,
+  "yearsToFat": 21.25,
   "yearsToLean": 10.5,
-  "yearsToRegular": 20.3333,
+  "yearsToRegular": 20.4167,
 }
 `;
 
