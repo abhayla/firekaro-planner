@@ -6,6 +6,7 @@
  * shortfall, and — rendered uniformly from bridgeCoverage.assumptions[] — every
  * transparency disclosure with a one-tap "fix this field" affordance (principle 1).
  */
+import { progressTowards } from "@/lib/progress-percent";
 import { computed, ref } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
@@ -48,7 +49,7 @@ const total = computed(() => reachable.value + locked.value);
 // Zero-corpus → 0% spendable, NOT 100%: an empty pot is not "fully reachable".
 // Defaulting to 100 would paint an optimistic all-green bar for a no-money state.
 const reachablePct = computed(() =>
-  total.value > 0 ? Math.round((reachable.value / total.value) * 100) : 0,
+  progressTowards(reachable.value, total.value),
 );
 
 // The engine's own corpus-only age (the exact age the bridge was tested at),

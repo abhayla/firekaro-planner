@@ -12,6 +12,7 @@
  * whole household; specific member + family-view OFF → that member's slice +
  * the always-visible joint pool.
  */
+import { progressTowards } from "@/lib/progress-percent";
 import {
   isAdultRole,
   type Household,
@@ -2112,8 +2113,7 @@ function deriveWithNpsExit(
   // → no crossovers (findCrossovers([]) yields all-null years → "not within horizon").
   const crossovers = hasFireTarget ? findCrossovers(projection) : findCrossovers([]);
 
-  const progressPercent =
-    fireNumber <= 0 ? 0 : Math.min(100, Math.round((fireWithdrawableCorpus / fireNumber) * 100));
+  const progressPercent = progressTowards(fireWithdrawableCorpus, fireNumber);
 
   // #81 Phase 2: the canonical HOUSEHOLD FIRE age (anchor + ceil(years-to-FIRE)) — the SINGLE
   // source every surface displays, so FireHero, the individual-FIRE card, and any future consumer

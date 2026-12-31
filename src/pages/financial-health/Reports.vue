@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { progressTowards } from "@/lib/progress-percent";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
@@ -18,9 +19,7 @@ const planTax = computed(
   () => fire.needAtAge(fire.householdPlanAge.value, null).withdrawalTaxAnnualReal,
 );
 const planPercent = computed(() =>
-  fire.householdNeed.value > 0
-    ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / fire.householdNeed.value) * 100)))
-    : 0,
+  progressTowards(fire.fireWithdrawableCorpus.value, fire.householdNeed.value),
 );
 
 // #81 Phase 3: Reports follows the FIRE pattern — the HOUSEHOLD report stays primary + the default

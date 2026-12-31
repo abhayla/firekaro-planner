@@ -11,6 +11,7 @@
  *  - Barista section: fire.barista
  *  - Variant chips always shown (core FIRE concept).
  */
+import { progressTowards } from "@/lib/progress-percent";
 import { corpusFor } from "@/lib/withdrawal-tax";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -173,13 +174,13 @@ const ladderMilestones = computed<LadderMilestone[]>(() => [
 const coastProgress = computed(() => {
   if (!hasFireTarget.value) return 0;
   if (coast.value.coastCorpus <= 0) return 0;
-  return Math.min(100, (currentCorpus.value / coast.value.coastCorpus) * 100);
+  return progressTowards(currentCorpus.value, coast.value.coastCorpus);
 });
 
 const baristaProgress = computed(() => {
   if (!hasFireTarget.value) return 0;
   if (barista.value.baristaCorpus <= 0) return 100;
-  const percent = Math.min(100, (currentCorpus.value / barista.value.baristaCorpus) * 100);
+  const percent = progressTowards(currentCorpus.value, barista.value.baristaCorpus);
   return barista.value.hasReachedBarista(currentCorpus.value) ? percent : Math.min(99, percent);
 });
 </script>
@@ -241,7 +242,7 @@ const baristaProgress = computed(() => {
             size="small"
             variant="tonal"
           >
-            {{ coastProgress.toFixed(0) }}% of way there
+            {{ coastProgress }}% of way there
           </v-chip>
         </div>
         <!-- gh #39 (new-user path): the descriptive prose + trajectory chart are only
@@ -284,7 +285,7 @@ const baristaProgress = computed(() => {
             Reached
           </v-chip>
           <v-chip v-else color="info" size="small" variant="tonal">
-            {{ baristaProgress.toFixed(0) }}% of way there
+            {{ baristaProgress }}% of way there
           </v-chip>
         </div>
         <div class="text-body-2 text-medium-emphasis">

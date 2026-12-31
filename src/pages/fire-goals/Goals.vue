@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { progressTowards } from "@/lib/progress-percent";
 import StudyAbroadCard from "@/components/goals/StudyAbroadCard.vue";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
@@ -58,7 +59,7 @@ const retirementCard = computed<GoalCard>(() => {
     const need = reachable ? fire.needAtAge(hh.fireAge!) : plan.solved;
     const amount = need.hasTarget ? need.needReal : hh.fireNumber;
     const percent =
-      amount > 0 ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / amount) * 100))) : 0;
+      progressTowards(hh.corpusForProgress, amount);
     const age = reachable ? hh.fireAge! : plan.age;
     return {
       id: "retirement",
@@ -96,10 +97,7 @@ const retirementCard = computed<GoalCard>(() => {
   const need = reachable ? fire.needAtAge(age) : fire.savedPlan.value.solved;
   const shownAge = reachable ? age : fire.savedPlan.value.age;
   const amount = need.hasTarget ? need.needReal : fire.fireNumber.value;
-  const percent =
-    amount > 0
-      ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / amount) * 100)))
-      : 0;
+  const percent = progressTowards(fire.fireWithdrawableCorpus.value, amount);
   return {
     id: "retirement",
     unreachable: !reachable,
