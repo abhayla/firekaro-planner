@@ -261,6 +261,9 @@ export interface HeadlineBandKernelInputs {
   portfolioVolatility: number;
   yearsToRegular?: number;
   dateHeld?: boolean;
+  waitsForAge?: boolean;
+  /** The plan a date after the planned age was solved with; the band tests that one. */
+  latePlan?: Omit<HeadlineBandKernelInputs, "latePlan" | "yearsToRegular" | "dateHeld" | "waitsForAge"> | null;
 }
 
 /**
@@ -281,19 +284,20 @@ export interface HeadlineBandKernelInputs {
  * target's drift makes the band optimistic, which is the Tier-0 direction.
  */
 export function headlineBandInputs(k: HeadlineBandKernelInputs): MonteCarloFireInput {
+  const p = k.latePlan ?? k;
   return {
-    currentCorpus: k.fireWithdrawableCorpus,
-    targetCorpus: k.fireNumber,
-    targetGrowthRate: k.effectiveTargetDriftRate,
-    monthlySavings: k.monthlyContribution,
-    monthlySavingsSchedule: k.bandContributionSchedule,
-    meanReturn: k.realBlendedReturn,
-    meanReturnSchedule: k.realReturnSchedule,
-    volatility: k.portfolioVolatility,
+    currentCorpus: p.fireWithdrawableCorpus,
+    targetCorpus: p.fireNumber,
+    targetGrowthRate: p.effectiveTargetDriftRate,
+    monthlySavings: p.monthlyContribution,
+    monthlySavingsSchedule: p.bandContributionSchedule,
+    meanReturn: p.realBlendedReturn,
+    meanReturnSchedule: p.realReturnSchedule,
+    volatility: p.portfolioVolatility,
     historicalReturns: INDIA_EQUITY_ANNUAL_RETURNS,
     // A date held later because stopping sooner takes more: the range must not start before it.
     minimumYears:
-      k.dateHeld && k.yearsToRegular != null && Number.isFinite(k.yearsToRegular) ? k.yearsToRegular : 0,
+      (k.dateHeld || k.waitsForAge) && k.yearsToRegular != null && Number.isFinite(k.yearsToRegular) ? k.yearsToRegular : 0,
   };
 }
 

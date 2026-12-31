@@ -1,4 +1,5 @@
 import { computed } from "vue";
+import type { DatePlanFields } from "@/lib/derive";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -69,10 +70,10 @@ export function useAcceleration() {
   const a = useAssumptionsStore();
   const ui = useUiStore();
 
-  const baseline = computed<FireBaseline>(() => ({
-    currentCorpus: fire.fireWithdrawableCorpus.value, // bridge-adjusted liquid base — the headline's base
-    targetCorpus: fire.fireNumber.value,
-    monthlySavings: fire.monthlyContribution.value,
+  const baselineFor = (plan: DatePlanFields): FireBaseline => ({
+    currentCorpus: plan.fireWithdrawableCorpus, // bridge-adjusted liquid base — the headline's base
+    targetCorpus: plan.fireNumber,
+    monthlySavings: plan.monthlyContribution,
     // ADR-0006 NOMINAL triple — the exact frame `derive()`'s headline solver runs in, so the card's
     // baseline reproduces the headline instead of approximating it: nominal return, target growing
     // at the household expense basket, savings growing at general CPI on top of the real step-up
@@ -84,8 +85,8 @@ export function useAcceleration() {
     // it gets `effectiveTargetGrowthNominal`: the constant nominal rate that reproduces the
     // kernel's component curve over the horizon the headline was actually SOLVED at. Handing it
     // the raw household basket put the card's baseline a full year off the headline beside it.
-    expectedReturn: fire.blendedReturn.value,
-    targetGrowthRate: fire.effectiveTargetGrowthNominal.value,
+    expectedReturn: plan.blendedReturn,
+    targetGrowthRate: plan.effectiveTargetGrowthNominal,
     savingsInflationRate: a.values.inflation,
     // ADR-0007 / gh #185: the kernel's inflow is now the INCOME-PATH surplus residual, not a
     // stepped-up scalar, so the retired `householdSavingsStepUpPercent` no longer describes it.
@@ -99,11 +100,12 @@ export function useAcceleration() {
     // FINITE: `lever-impact.resolveBaselineSchedules` rejects a non-finite taper (`Number.isFinite`)
     // and silently drops the step-up altogether, which is exactly how an earlier pass at this line
     // left the card 4 years PESSIMISTIC against the headline beside it.
-    savingsStepUpPercent: fire.effectiveInflowRealGrowthPercent.value,
+    savingsStepUpPercent: plan.effectiveInflowRealGrowthPercent,
     savingsStepUpTaperYears: Number.isFinite(fire.yearsToRegular.value)
       ? Math.max(0, fire.yearsToRegular.value)
       : Math.max(0, fire.heroTargetAge.value - fire.anchorAge.value),
-  }));
+  });
+  const baseline = computed(() => baselineFor(fire.datePlan.value));
 
   // Canonical per-bucket corpus weights — the SAME basis derive() uses for blendedReturn/volatility
   // (whole-household, primary-residence excluded). MUST NOT be re-aggregated from lensedInvestments:
@@ -145,8 +147,8 @@ export function useAcceleration() {
       // can trim a contractual EMI.
       monthlyExpenses: trimmableMonthlyExpenses(h.data.expenses),
       realisticExpenseTrimPct: PLAN_TRIM_FRACTION,
-      swr: fire.effectiveSWR.value,
-      taxProfile: fire.taxProfile.value,
+      swr: fire.datePlan.value.effectiveSWR,
+      taxProfile: fire.datePlan.value.taxProfile,
       currentEquityPct: currentEquityPct.value,
       maxEquityPct: DEFAULT_MAX_EQUITY_PCT,
       nominalReturnPerEquityPoint,
@@ -165,14 +167,37 @@ export function useAcceleration() {
   });
 
   // A lever that brings work to an earlier age must meet that age's bigger need.
+  /** The last whole year from now at which a date that waits for an age could still move. */
+  const yearSooner = () => Math.ceil(fire.yearsToRegular.value) - 1;
+  // The simple model already gets there a year sooner with no change, so it cannot size a lever.
+  const cannotSize = computed(() => {
+    const sooner = fire.soonerPlan.value;
+    return sooner != null && yearsToFire(baselineFor(sooner)) <= yearSooner();
+  });
+
   function heldToStopAge(impact: LeverImpact, lever: Lever): LeverImpact {
+    const sooner = fire.soonerPlan.value;
+    if (!sooner) return heldForNeed(impact, lever);
+    // The date waits for an age: a lever moves it only if it pays for stopping a year sooner.
+    const date = fire.yearsToRegular.value;
+    const against = computeLeverImpact(baselineFor(sooner), lever);
+    const moves = against.reachable && against.perturbedYears <= yearSooner();
+    return {
+      ...impact,
+      perturbedYears: moves ? against.perturbedYears : date,
+      deltaYears: moves ? date - against.perturbedYears : 0,
+      reachable: true,
+    };
+  }
+
+  function heldForNeed(impact: LeverImpact, lever: Lever): LeverImpact {
     if (!impact.reachable || !(impact.deltaYears > 0)) return impact;
     const rate = resolveEffectiveSWRByHorizon(
       a.values,
       fire.anchorAge.value + Math.ceil(impact.perturbedYears),
       fire.planToAge.value,
     );
-    const factor = fire.effectiveSWR.value / rate;
+    const factor = fire.datePlan.value.effectiveSWR / rate;
     const age = fire.anchorAge.value + Math.ceil(impact.perturbedYears);
     // A bill still running at the lever's date is not in this figure, so claim nothing for it.
     const year = new Date().getFullYear();
@@ -180,7 +205,7 @@ export function useAcceleration() {
       (r) =>
         typeof r.endYear === "number" &&
         r.endYear >= year + Math.max(0, age - fire.anchorAge.value) &&
-        r.endYear < year + Math.max(0, fire.targetRetirementAge.value - fire.anchorAge.value),
+        r.endYear < year + Math.max(0, fire.datePlan.value.targetRetirementAge - fire.anchorAge.value),
     );
     if (billStillRunning) return { ...impact, deltaYears: 0 };
     if (!(factor > 1)) return impact;
@@ -195,7 +220,7 @@ export function useAcceleration() {
 
   const rankedLevers = computed<RankedLever[]>(() => {
     // The simple model cannot size a lever when the date is set by the bigger early-stop need.
-    if (fire.dateHeld.value) return [];
+    if (fire.dateHeld.value || cannotSize.value) return [];
     const levers = buildAccelerationLevers(ctx.value);
     const ranked = rankLeverImpacts(baseline.value, levers)
       .map((impact) => {
@@ -227,7 +252,7 @@ export function useAcceleration() {
    * amount (the genuine save-more path only counts money not already invested — the double-count guard).
    */
   function saveMoreImpact(extraMonthly: number): LeverImpact | null {
-    if (!(extraMonthly > 0) || fire.dateHeld.value) return null;
+    if (!(extraMonthly > 0) || fire.dateHeld.value || cannotSize.value) return null;
     const lever = makeSaveMoreLever(extraMonthly);
     return heldToStopAge(computeLeverImpact(baseline.value, lever), lever);
   }
@@ -242,6 +267,7 @@ export function useAcceleration() {
   const bridgeBinding = computed(
     () =>
       !fire.dateHeld.value &&
+      !fire.waitsForAge.value &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,
@@ -261,6 +287,7 @@ export function useAcceleration() {
     bridgeBinding,
     /** True when the date is set by the bigger need of stopping early: no lever figures then. */
     dateHeld: fire.dateHeld,
+    cannotSize,
     /** Ranked accelerators, biggest years-saved first; the risk-notch carries a confidence band. */
     rankedLevers,
     /** Current monthly contribution — a sane ceiling for the save-more stepper. */

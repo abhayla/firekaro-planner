@@ -171,3 +171,43 @@ describe("looking at a later plan age does not move the sample family's date ear
     }
   });
 });
+
+describe("a date after the planned age is the one that age itself gives", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  for (const [name, load] of SEEDS) {
+    it(`${name}: the planner reaches it for that age, and the slider does not move "today's pace"`, () => {
+      const h = useHouseholdStore();
+      const a = useAssumptionsStore();
+      load(h, a);
+      let late = 0;
+      for (const plannedAge of [45, 50, 55]) {
+        for (const scale of [0.6, 1, 1.6, 2.5]) {
+          const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+          for (const m of snapshot.members) if (m.targetRetirementAge) m.targetRetirementAge = plannedAge;
+          for (const inv of snapshot.investments) inv.value *= scale;
+          const k = derive(snapshot, a.values, LENS, { currentYear: YEAR });
+          if (!k.latePlan || k.householdFireAge == null) continue;
+          late++;
+          const at = `planned ${plannedAge}, savings x${scale}, date ${k.householdFireAge}`;
+          const solve = (targetAge: number) =>
+            requiredMonthlyContributionFor({
+              snapshot,
+              assumptions: a.values,
+              lens: LENS,
+              targetAge,
+              currentYear: YEAR,
+              solve: false,
+            });
+          expect(solve(k.householdFireAge).paceFireAge, at).toBeLessThanOrEqual(k.householdFireAge);
+          const d = k.householdFireAge;
+          const paces = new Set([plannedAge, d, d + 3, d + 8].map((t) => solve(t).paceFireAge));
+          expect(paces.size, `${at}: ${[...paces]}`).toBeLessThanOrEqual(1);
+          expect(runMonteCarloFire(headlineBandInputs(k)).p10Years, at).toBeGreaterThanOrEqual(0);
+        }
+      }
+      // Sample households that never land after the planned age would make this vacuous.
+      if (name === "vermas" || name === "sharmas") expect(late).toBeGreaterThan(0);
+    });
+  }
+});

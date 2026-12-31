@@ -74,6 +74,9 @@ export type SnapshotInputs = Pick<
   | "portfolioVolatility"
   | "monthlyContribution"
 > & {
+  /** Set when the date falls after the planned age; the range is run on that plan. */
+  latePlan?: DerivedFinancials["latePlan"];
+  waitsForAge?: boolean;
   /** The FIRE number for the planned stop age (planned-progress.ts); milestones measure against it. */
   plannedNeed: number;
 };

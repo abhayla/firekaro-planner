@@ -11,16 +11,32 @@
  * target (the honest forward preview), never a misleading number on today's corpus.
  * Decision-support, never advice.
  */
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { sequenceRiskWarning } from "@/lib/decumulation";
+import { previewReturn, sequenceRiskWarning } from "@/lib/decumulation";
 
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-const fireNumber = computed(() => fire.fireNumber.value ?? 0);
-const swr = computed(() => fire.effectiveSWR.value ?? 0);
-const realReturn = computed(() => fire.realBlendedReturn.value ?? 0);
+// The plan behind the date shown: its need, its withdrawal rate and its stop age.
+const fireNumber = computed(() => fire.datePlan.value.fireNumber ?? 0);
+const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
+const planStopAge = computed(
+  () => fire.householdFireAge.value ?? fire.targetRetirementAge.value ?? 0,
+);
+// The test assumes the return the date needs; a lower one today is said beside the verdict.
+const realReturn = computed(() => {
+  const plan = fire.datePlan.value;
+  return previewReturn({
+    swr: plan.effectiveSWR,
+    stopAge: planStopAge.value,
+    planToAge: fire.planToAge.value,
+    retirementReturn: plan.retirementReturn,
+    realLivingReturn: plan.realLivingReturn,
+    householdInflation: plan.householdInflation,
+  });
+});
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
 const atFire = computed(
@@ -32,15 +48,24 @@ const atFire = computed(
 );
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
-const evalCorpus = computed(() => (atFire.value ? corpusNow.value : fireNumber.value));
+// Money set aside for goals and health shocks is not there to live on, so it is left out.
+const parts = computed(() =>
+  fire.datePlan.value.regularTargetComponentsRealAt(
+    atFire.value ? 0 : Math.max(0, planStopAge.value - fire.anchorAge.value),
+  ),
+);
+const keptAside = computed(() => Math.max(0, parts.value.total - parts.value.base));
+const evalCorpus = computed(() =>
+  atFire.value ? Math.max(0, corpusNow.value - keptAside.value) : parts.value.base,
+);
 // Stopping today means more years to live on the money than stopping at the planned age.
-const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : (fire.targetRetirementAge.value ?? 0)));
+const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : planStopAge.value));
 const yearsInRetirement = computed(() => Math.max(0, Math.round(planToAge.value - fireAge.value)));
 
 const warning = computed(() =>
   sequenceRiskWarning({
     corpus: evalCorpus.value,
-    annualRealWithdrawal: evalCorpus.value * swr.value,
+    annualRealWithdrawal: parts.value.base * swr.value,
     expectedRealReturn: realReturn.value,
     yearsInRetirement: yearsInRetirement.value,
     fireAge: fireAge.value > 0 ? fireAge.value : undefined,
@@ -137,11 +162,13 @@ const presentation = computed(() => {
       >
         <div class="seq-card__headline">{{ presentation.headline }}</div>
         <div class="text-body-2 mt-1">{{ warning.note }}</div>
+        <DateCondition v-if="!unplannable" />
       </v-alert>
 
       <div class="seq-card__explain d-flex align-start">
         <v-icon icon="mdi-information-outline" size="18" class="mr-2 mt-1 flex-shrink-0" color="primary" />
         <span class="text-body-2 text-medium-emphasis">
+          This tests the money you live on. What is set aside for goals and health shocks is left out.
           We stress your plan against a 30% market drop in your first three retirement years — the order
           of returns, not just the average, decides whether an early crash plus withdrawals depletes the
           corpus. The withdrawal tested is before tax. We never assume a smooth average, which can't

@@ -11,6 +11,7 @@
  * whether years-to-FIRE breaches a tolerance (default: +5 years over
  * baseline).
  */
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { runStressScenarios, isReached } from "@/lib/stress-test";
@@ -32,8 +33,8 @@ const fire = useFireDerive();
 const planYears = computed(() => fire.planToAge.value - fire.anchorAge.value);
 const runArgs = computed(() => ({
   annualExpenses: fire.annualExpensesToday.value,
-  swr: fire.effectiveSWR.value,
-  expectedReturn: fire.blendedReturn.value,
+  swr: fire.datePlan.value.effectiveSWR,
+  expectedReturn: fire.datePlan.value.blendedReturn,
   totalCorpus: fire.totalCorpus.value,
   annualIncomeTotal: fire.householdAnnualIncome.value,
   annualTaxTotal: fire.householdAnnualTax.value,
@@ -42,11 +43,11 @@ const runArgs = computed(() => ({
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
   // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
   // actually solved at, not at the raw spending basket (only the base leg's rate).
-  taxProfile: fire.taxProfile.value,
-  fireNumberToday: fire.fireNumber.value,
-  targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
-  contributionSchedule: fire.nominalContributionSchedule.value,
-  expectedReturnSchedule: fire.expectedReturnSchedule.value,
+  taxProfile: fire.datePlan.value.taxProfile,
+  fireNumberToday: fire.datePlan.value.fireNumber,
+  targetGrowthNominal: fire.datePlan.value.effectiveTargetGrowthNominal,
+  contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
+  expectedReturnSchedule: fire.datePlan.value.expectedReturnSchedule,
   headlineYears: fire.yearsToRegular.value,
   planYears: planYears.value,
 }));
@@ -67,6 +68,7 @@ const summary = computed(() => run.value.summary);
     />
 
     <WholeHouseholdBadge class="mb-4" />
+    <DateCondition />
 
     <v-row dense class="mb-3">
       <v-col cols="12" md="4">
@@ -114,7 +116,7 @@ const summary = computed(() => run.value.summary);
         </template>
         <template #meta>
           {{ r.scenario.description }} ·
-          New target at today's prices {{ formatINRCompact(r.fireNumber) }} ·
+          New target{{ fire.latePlan.value ? ` to stop at ${fire.householdFireAge.value}` : "" }} at today's prices {{ formatINRCompact(r.fireNumber) }} ·
           {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}

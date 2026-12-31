@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { progressTowards } from "@/lib/progress-percent";
 import { isReached } from "@/lib/stress-test";
 /**
  * Drawdown page (#obj-4, /fire-goals/drawdown) — the "after you retire" surface that protects
@@ -31,9 +32,7 @@ const corpus = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
 const fireNumber = computed(() => fire.fireNumber.value ?? 0);
 // Shown figures are the FIRE number for the planned stop age; "at FIRE" asks about stopping today.
 const planNeed = computed(() => fire.householdNeed.value ?? 0);
-const progress = computed(() =>
-  planNeed.value > 0 ? Math.round(Math.min(100, Math.max(0, (corpus.value / planNeed.value) * 100))) : 0,
-);
+const progress = computed(() => progressTowards(corpus.value, planNeed.value));
 // A date past the plan-to age is no date at all.
 const planReaches = computed(() =>
   isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
@@ -47,6 +46,7 @@ const atFire = computed(
     corpus.value > 0 &&
     fireNumber.value > 0 &&
     fire.yearsToRegular.value <= 0 &&
+    !fire.dateCondition.value &&
     corpus.value >= Math.max(fireNumber.value, planNeed.value),
 );
 
