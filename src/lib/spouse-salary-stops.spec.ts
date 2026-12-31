@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { derive } from "./derive";
 import { realAnnualSurplusAt, realIncomeAt, realIncomeScaleAt, salaryStopAges } from "./income-path";
+import { baselineYearsToFire, runStressScenarios } from "./stress-test";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -161,6 +162,30 @@ describe("spending more than is left after the partner stops", () => {
     const schedule = run(210_000, 31).nominalContributionSchedule as (year: number) => number;
     expect(schedule(0)).toBeGreaterThan(0);
     expect(schedule(5)).toBeLessThan(0);
+  });
+
+  it("says so, for the screens that cannot model it", () => {
+    expect(run(210_000, 31).drawsDownBeforeDate).toBe(true);
+    expect(run(0, 60).drawsDownBeforeDate).toBe(false);
+  });
+
+  it("is never helped in a stress test by spending more", () => {
+    const k = run(210_000, 31);
+    const args = {
+      annualExpenses: k.annualExpensesToday,
+      swr: k.effectiveSWR,
+      expectedReturn: k.blendedReturn,
+      totalCorpus: k.totalCorpus,
+      annualIncomeTotal: k.annualIncome.total,
+      fireNumberToday: k.fireNumber,
+      targetGrowthNominal: k.effectiveTargetGrowthNominal,
+      contributionSchedule: k.nominalContributionSchedule,
+      expectedReturnSchedule: k.expectedReturnSchedule,
+    };
+    const base = baselineYearsToFire(args);
+    for (const r of runStressScenarios(args).results) {
+      if (r.scenario.apply(args as never).annualExpenses > args.annualExpenses) expect(r.yearsToFire).toBeGreaterThanOrEqual(base);
+    }
   });
 
   it("is never earlier for spending more", () => {

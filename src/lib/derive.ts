@@ -202,6 +202,8 @@ export interface DatePlanFields {
   effectiveTargetGrowthNominal: number;
   effectiveTargetDriftRate: number;
   effectiveInflowRealGrowthPercent: number;
+  /** True when some year before the date spends more than comes in, so the corpus is drawn on. */
+  drawsDownBeforeDate: boolean;
   nominalContributionSchedule: ContributionSchedule;
   bandContributionSchedule: ContributionSchedule;
   expectedReturnSchedule: ReturnSchedule;
@@ -2464,6 +2466,9 @@ function deriveWithNpsExit(
     effectiveTargetDriftRate,
     effectiveTargetGrowthNominal,
     effectiveInflowRealGrowthPercent,
+    drawsDownBeforeDate: Array.from({ length: Math.max(0, Math.ceil(effectiveDriftHorizon)) }).some(
+      (_, y) => inflowAt(y) < 0,
+    ),
     // ADR-0006: the NOMINAL corpus inflow the headline was actually solved with (the real
     // schedule above grown at general CPI). Exposed so no consumer rebuilds it.
     nominalContributionSchedule,
