@@ -288,6 +288,15 @@ export function quickPfInSip(
   return sip > 0 ? Math.min(sip, quickPfFromPay(answers, assumptions, household)) : 0;
 }
 
+/** The two shares as they are booked: FDs first, then PF, PPF and NPS from what is left. */
+export function quickShares(answers: Pick<QuickAnswers, "debtSharePercent" | "depositSharePercent">): {
+  debt: number;
+  deposits: number;
+} {
+  const deposits = Math.min(100, Math.max(0, n(answers.depositSharePercent)));
+  return { deposits, debt: Math.min(100 - deposits, Math.max(0, n(answers.debtSharePercent))) };
+}
+
 export function applyQuickAnswers(
   household: Household,
   answers: QuickAnswers,
@@ -396,10 +405,13 @@ export function applyQuickAnswers(
   // 100% equity at 12%. The SIP goes entirely to the equity line (monthlyContribution: 0 here) —
   // card 5 never asked which slice the monthly investing lands in, so splitting it would invent a
   // number we were not told; the copy says so (`quickPortfolioCaveat()`).
+  // A plan from before FDs were asked keeps its label until that question is answered.
+  const depositsUnasked =
+    answers.depositSharePercent === undefined && n(answers.debtSharePercent) > 0;
   const quickDebtInvestment = (owner: Member, value: number): Investment => ({
     id: `${QUICK_ID_PREFIX}debt-${owner.id}`,
     type: "PPF",
-    label: QUICK_DEBT_INVESTMENT_LABEL,
+    label: depositsUnasked ? QUICK_DEBT_LABEL_WITH_DEPOSITS : QUICK_DEBT_INVESTMENT_LABEL,
     value,
     monthlyContribution: 0,
     ownerId: owner.id,
@@ -416,11 +428,12 @@ export function applyQuickAnswers(
     quickSource: true,
   });
   // Display-only split of the stated monthly investing across the adults who hold money.
-  const debtShare = Math.min(100, Math.max(0, n(answers.debtSharePercent))) / 100;
+  const shares = quickShares(answers);
+  const debtShare = shares.debt / 100;
   const selfCorpusTotal = n(answers.corpus);
   const spouseCorpusTotal = answers.includeSpouse ? n(answers.spouseCorpus) : 0;
   const selfDebtCorpus = Math.round(selfCorpusTotal * debtShare);
-  const depositShare = Math.min(1 - debtShare, Math.max(0, n(answers.depositSharePercent)) / 100);
+  const depositShare = shares.deposits / 100;
   const selfDeposits = Math.round(selfCorpusTotal * depositShare);
   const spouseDeposits = Math.round(spouseCorpusTotal * depositShare);
   const selfEquityCorpus = Math.max(0, selfCorpusTotal - selfDebtCorpus - selfDeposits);
@@ -729,6 +742,12 @@ export function quickAnswersFromHousehold(
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
   const selfTotal = n(selfInv?.value) + n(selfDebtInv?.value) + quickDeposits(self.id);
+  const spouseTotal = spouse
+    ? n(spouseInv?.value) + n(spouseDebtInv?.value) + quickDeposits(spouse.id)
+    : 0;
+  // One share is asked for both adults, so it is read from both: either may hold all the money.
+  const shareOf = (value: number) =>
+    selfTotal + spouseTotal > 0 ? Math.round((value / (selfTotal + spouseTotal)) * 1000) / 10 : 0;
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
@@ -764,11 +783,14 @@ export function quickAnswersFromHousehold(
     // ratio the store already applied to self is definitional for the card, not re-derived per
     // owner — the spouse's own ratio can differ only if a hand-edit changed one line since).
     corpus: selfTotal,
-    debtSharePercent: selfTotal > 0 ? Math.round((n(selfDebtInv?.value) / selfTotal) * 100) : 0,
-    depositSharePercent: selfTotal > 0 ? Math.round((quickDeposits(self.id) / selfTotal) * 100) : 0,
+    debtSharePercent: shareOf(n(selfDebtInv?.value) + n(spouseDebtInv?.value)),
+    depositSharePercent:
+      n(selfDebtInv?.value) + n(spouseDebtInv?.value) > 0 && quickPlanMayHoldDepositsAsPpf(household)
+        ? undefined
+        : shareOf(quickDeposits(self.id) + (spouse ? quickDeposits(spouse.id) : 0)),
     sip,
     includeSpouse: Boolean(spouse),
-    spouseCorpus: n(spouseInv?.value) + n(spouseDebtInv?.value) + (spouse ? quickDeposits(spouse.id) : 0),
+    spouseCorpus: spouseTotal,
     kids: kids.length,
     kidsAge: kids.length > 0 ? ageOf(kids[0]) : 0,
     education: n(goal("education")?.todayAmount),

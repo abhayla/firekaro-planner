@@ -35,6 +35,7 @@ import {
   shareOgTitle,
   SHARE_OG_DESCRIPTION,
 } from "@/lib/quick-share";
+import { quickShares } from "@/lib/quick-number";
 import { getAuthProvider } from "@/lib/auth-provider";
 
 const props = defineProps<{ answers: QuickAnswers }>();
@@ -135,8 +136,8 @@ const answerRows = computed(() => {
     ["Spend / month (excl. EMI)", money(q.spend)],
     ["Take-home / month", money(q.income)],
     ["All investments", money(q.corpus)],
-    ["— of which PF / PPF / NPS", q.debtSharePercent ? `${q.debtSharePercent}%` : "—"],
-    ["— of which bank FDs / RDs", q.depositSharePercent ? `${q.depositSharePercent}%` : "—"],
+    ["— of which PF / PPF / NPS", quickShares(q).debt ? `${quickShares(q).debt}%` : "—"],
+    ["— of which bank FDs / RDs", quickShares(q).deposits ? `${quickShares(q).deposits}%` : "—"],
     ["Spouse investments", q.includeSpouse ? money(q.spouseCorpus) : "—"],
     ["Investing / month", money(q.sip)],
     ["Kids", q.kids ? `${q.kids} · age ${q.kidsAge ?? 0}` : "—"],

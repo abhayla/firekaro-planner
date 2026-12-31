@@ -37,6 +37,8 @@ const FIELD_ORDER = [
   "loanRateBps",
   "loanYearsLeft",
   "flags",
+  "debtSharePercent",
+  "depositSharePercent",
 ] as const;
 
 /** Bit positions in the `flags` integer — also append-only. */
@@ -45,6 +47,7 @@ const FLAG_HOUSE = 2;
 const FLAG_LOAN = 4;
 const FLAG_DIRECT_KNOWN = 8;
 const FLAG_DIRECT_TRUE = 16;
+const FLAG_NO_EPF = 32;
 
 function b64urlEncode(s: string): string {
   const bytes = new TextEncoder().encode(s);
@@ -70,6 +73,7 @@ export function encodeQuickAnswers(a: QuickAnswers): string {
   if (a.includeSpouse) flags |= FLAG_SPOUSE;
   if (a.includeHouse) flags |= FLAG_HOUSE;
   if (a.hasLoan) flags |= FLAG_LOAN;
+  if (a.hasEpf === false) flags |= FLAG_NO_EPF;
   if (a.directPlans === true || a.directPlans === false) {
     flags |= FLAG_DIRECT_KNOWN;
     if (a.directPlans === true) flags |= FLAG_DIRECT_TRUE;
@@ -94,6 +98,8 @@ export function encodeQuickAnswers(a: QuickAnswers): string {
     loanRateBps: Math.round((a.loanRate ?? 0) * 10_000),
     loanYearsLeft: n(a.loanYearsLeft),
     flags,
+    debtSharePercent: n(a.debtSharePercent),
+    depositSharePercent: n(a.depositSharePercent),
   };
   return b64urlEncode(FIELD_ORDER.map((k) => values[k].toString(36)).join("|"));
 }
@@ -132,6 +138,9 @@ export function decodeQuickAnswers(token: string | null | undefined): QuickAnswe
     corpus: at("corpus") ?? base.corpus,
     sip: at("sip") ?? base.sip,
     includeSpouse: (flags & FLAG_SPOUSE) !== 0,
+    hasEpf: (flags & FLAG_NO_EPF) === 0,
+    debtSharePercent: at("debtSharePercent") ?? base.debtSharePercent,
+    depositSharePercent: at("depositSharePercent") ?? base.depositSharePercent,
     spouseCorpus: at("spouseCorpus") ?? base.spouseCorpus,
     kids: at("kids") ?? base.kids,
     kidsAge: at("kidsAge") ?? base.kidsAge,

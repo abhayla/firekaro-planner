@@ -370,9 +370,10 @@ export const PLAN_HONESTY_LINE =
  * — the corpus really is one equity line then, not a hidden simplification.
  */
 export function quickPortfolioCaveat(debtSharePercentValue: number, depositSharePercentValue = 0): string {
-  const deposits = Math.min(depositSharePercentValue, 100 - debtSharePercentValue);
+  const deposits = Math.min(100, depositSharePercentValue);
+  const debt = Math.min(debtSharePercentValue, 100 - deposits);
   const parts = [
-    debtSharePercentValue > 0 ? `${debtSharePercentValue}% in EPF, PPF or NPS (locked, ~7%)` : "",
+    debt > 0 ? `${debt}% in EPF, PPF or NPS (locked, ~7%)` : "",
     deposits > 0 ? `${deposits}% in bank FDs or RDs (~7%, taxed as income)` : "",
   ].filter(Boolean);
   if (parts.length > 0) {

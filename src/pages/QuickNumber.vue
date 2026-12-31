@@ -381,7 +381,7 @@ function editAnswers() {
               />
               <div class="text-body-2 mt-4 mb-1">And how much is in bank FDs or RDs?</div>
               <div class="text-caption text-medium-emphasis mb-2">
-                Their interest is taxed every year, and you can use them before 60.
+                Their interest is taxable, and you can use them before 60.
               </div>
               <v-text-field
                 v-model.number="answers.depositSharePercent"
@@ -400,7 +400,7 @@ function editAnswers() {
                 class="text-caption text-error mt-1"
                 data-testid="quick-share-over"
               >
-                These two add up to more than 100%. We count FDs only up to what is left.
+                These two add up to more than 100%. We count the FDs first, and PF, PPF and NPS from what is left.
               </div>
               <div class="text-body-2 mt-4 mb-2">Are your mutual funds direct plans?</div>
               <div class="d-flex flex-wrap ga-2">

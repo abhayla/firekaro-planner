@@ -727,3 +727,26 @@ describe("applyQuickAnswers — a bank deposit is booked as a deposit", () => {
     expect(quickPlanMayHoldDepositsAsPpf(household)).toBe(true);
   });
 });
+
+describe("applyQuickAnswers — shares of FDs and PF on re-entry", () => {
+  it("counts the FDs first, so typing FDs on an old all-PF answer books them", () => {
+    const { household } = apply({ ...AMIT, includeSpouse: false, debtSharePercent: 100, depositSharePercent: 100 });
+    expect(household.investments.find((i) => i.id === "quick-fd-quick-self")?.value).toBe(AMIT.corpus);
+    expect(household.investments.some((i) => i.id === "quick-debt-quick-self")).toBe(false);
+  });
+
+  it("keeps asking about FDs until that question is answered", () => {
+    const first = apply({ ...AMIT, debtSharePercent: 100, depositSharePercent: undefined }).household;
+    expect(quickPlanMayHoldDepositsAsPpf(first)).toBe(true);
+    const back = quickAnswersFromHousehold(first)!;
+    expect(back.depositSharePercent).toBeUndefined();
+    expect(quickPlanMayHoldDepositsAsPpf(apply(back).household)).toBe(true);
+    expect(quickPlanMayHoldDepositsAsPpf(apply({ ...back, depositSharePercent: 0 }).household)).toBe(false);
+  });
+
+  it("keeps the spouse's FDs when only the spouse has money, and holds a half per cent", () => {
+    const answers = { ...AMIT, includeSpouse: true, corpus: 0, spouseCorpus: 3 * CR, debtSharePercent: 0, depositSharePercent: 66.5 };
+    const back = quickAnswersFromHousehold(apply(answers).household)!;
+    expect([back.spouseCorpus, back.depositSharePercent]).toEqual([3 * CR, 66.5]);
+  });
+});

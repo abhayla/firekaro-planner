@@ -94,7 +94,6 @@ export type QuickAnswersDraft = QuickAnswers &
       | "hasEpf"
       | "corpus"
       | "debtSharePercent"
-      | "depositSharePercent"
       | "sip"
       | "includeSpouse"
       | "spouseCorpus"
