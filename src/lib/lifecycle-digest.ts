@@ -18,6 +18,7 @@
  * `ui` storage blob unchanged.
  */
 import type { DerivedFinancials } from "@/lib/derive";
+import { APP_BUILD } from "@/lib/app-build";
 import { runMonteCarloFire, headlineBandInputs, MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 
 /**
@@ -49,6 +50,19 @@ export const UNREACHABLE_FIRE_AGE = -1;
  */
 export const FRAME_VERSION = "adr-0009";
 
+/** A short fingerprint of what the user entered, to tell their edits apart from time passing. */
+export function inputsFingerprint(inputs: unknown): string {
+  // Keys sorted, so the same entries read back from the server give the same fingerprint.
+  const text = JSON.stringify(inputs, (_key, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value,
+  );
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash >>> 0}`;
+}
+
 /**
  * The exact `derive()` fields the snapshot is built from. Typed as a Pick so the
  * dashboard can pass an object assembled from `useFireDerive()` computeds (reading
@@ -77,6 +91,8 @@ export type SnapshotInputs = Pick<
   /** Set when the date falls after the planned age; the range is run on that plan. */
   latePlan?: DerivedFinancials["latePlan"];
   waitsForAge?: boolean;
+  /** `inputsFingerprint` of the household and assumptions this state was worked out from. */
+  inputsKey?: string;
   /** The FIRE number for the planned stop age (planned-progress.ts); milestones measure against it. */
   plannedNeed: number;
 };
@@ -110,11 +126,14 @@ export interface LifecycleSnapshot {
    * ADR-0006 — which is how a pre-frame-change baseline is recognised.
    */
   frameVersion?: string;
+  /** `APP_BUILD` at capture. Absent on older snapshots, which are therefore not diffed. */
+  build?: string;
+  inputsKey?: string;
 }
 
 /** True when a stored snapshot can honestly be differenced against a live one. */
 export function isSnapshotFrameCurrent(snapshot: LifecycleSnapshot | null | undefined): boolean {
-  return !!snapshot && snapshot.frameVersion === FRAME_VERSION;
+  return !!snapshot && snapshot.frameVersion === FRAME_VERSION && snapshot.build === APP_BUILD;
 }
 
 export interface LifecycleDigest {
@@ -133,6 +152,8 @@ export interface LifecycleDigest {
   milestoneCrossed: MilestoneBand | null;
   /** baseline.capturedAt, or null when there is no baseline. */
   sinceCapturedAt: string | null;
+  /** The user's own entries differ from the baseline's, so the move is theirs. */
+  afterYourChanges: boolean;
 }
 
 /** Noise thresholds — below these a change is not worth surfacing. */
@@ -194,6 +215,8 @@ export function captureSnapshot(
   return {
     capturedAt: now.toISOString(),
     frameVersion: FRAME_VERSION,
+    build: APP_BUILD,
+    inputsKey: derived.inputsKey,
     fireAge,
     fireYear,
     currentCorpus,
@@ -242,6 +265,7 @@ export function computeLifecycleDigest(
       newNudgeIds: [],
       milestoneCrossed: null,
       sinceCapturedAt: null,
+      afterYourChanges: false,
     };
   }
 
@@ -280,5 +304,7 @@ export function computeLifecycleDigest(
     newNudgeIds,
     milestoneCrossed,
     sinceCapturedAt: baseline.capturedAt,
+    afterYourChanges:
+      !!baseline.inputsKey && !!current.inputsKey && baseline.inputsKey !== current.inputsKey,
   };
 }
