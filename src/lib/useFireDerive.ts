@@ -275,6 +275,18 @@ export function useFireDerive() {
     };
   });
 
+  const memberProgress = computed<{ target: number; percent: number }>(() => {
+    const adult = d.value.individualFireByMember.find((m) => m.memberId === ui.viewingMemberId);
+    if (!adult) return { target: 0, percent: 0 };
+    const solved = requiredContribution.value;
+    const target = solved.hasTarget && solved.needReal > 0 ? solved.needReal : adult.individualFireNumber;
+    const percent =
+      target > 0 && Number.isFinite(adult.attributableCorpus)
+        ? Math.min(100, Math.max(0, Math.round((adult.attributableCorpus / target) * 100)))
+        : 0;
+    return { target, percent };
+  });
+
   const heroHeadline = computed<HeroHeadline>(() => {
     const k = d.value;
     const r = k.individualFireByMember.find((m) => m.memberId === ui.viewingMemberId) ?? null;
@@ -283,7 +295,7 @@ export function useFireDerive() {
         isMember: false,
         memberName: null,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
-        fireAge: k.householdFireAge != null && Number.isFinite(k.householdFireAge) ? k.householdFireAge : null,
+        fireAge: k.householdFireAge != null && withinPlanToAge(k.householdFireAge) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
         corpusForProgress: k.totalCorpus,
@@ -310,9 +322,9 @@ export function useFireDerive() {
       yearsToFire: r.yearsToIndividualFire,
       fireNumber: r.individualFireNumber,
       corpusForProgress: r.attributableCorpus,
-      fireTargetForProgress: r.individualFireNumber,
-      // The one canonical member progress formula lives in memberFinancials (same lens id).
-      progressPercent: mf.fireProgressPercent,
+      // As for the household: progress is against the need the headline quotes for this adult.
+      fireTargetForProgress: memberProgress.value.target,
+      progressPercent: memberProgress.value.percent,
       annualSavings: mf.surplus,
       monthlyTakeHome: mf.monthlyTakeHome,
       reachable,
@@ -405,13 +417,17 @@ export function useFireDerive() {
     });
   }
 
+  /** A date past the plan-to age is not a date: nothing is quoted or priced for it. */
+  const withinPlanToAge = (age: number) => Number.isFinite(age) && age <= d.value.planToAge;
+
   /**
    * The amount to show for someone (`null` = the whole household) who stops at `age`, in today's
    * rupees. Without an age there is nothing to price it to, so the caller's today's-prices figure
    * is returned.
    */
   function needAmount(age: number | null | undefined, memberId: string | null, atTodaysPrices: number): number {
-    if (age == null || !Number.isFinite(age)) return atTodaysPrices;
+    // A member's age is already capped at their own plan-to age by the kernel.
+    if (age == null || !Number.isFinite(age) || (memberId === null && !withinPlanToAge(age))) return atTodaysPrices;
     const need = needAtAge(age, memberId);
     return need.hasTarget ? need.needReal : atTodaysPrices;
   }
@@ -422,7 +438,11 @@ export function useFireDerive() {
   const householdPlanAge = computed<number>(() =>
     d.value.applyMemberLens ? (d.value.targetRetirementAge ?? sliderTargetAge.value) : sliderTargetAge.value,
   );
-  const householdNeed = computed<number>(() => needAmount(householdPlanAge.value, null, d.value.fireNumber));
+  // A chosen stop age, not a computed date, so the plan-to cut-off above does not apply.
+  const householdNeed = computed<number>(() => {
+    const need = needAtAge(householdPlanAge.value, null);
+    return need.hasTarget ? need.needReal : d.value.fireNumber;
+  });
 
   /** The "+3 years → ₹X" slider hint (mockup: "Three more years … Drag to feel it."). */
   const requiredContributionAtTargetPlus3 = computed<RequiredContributionResult>(() =>
@@ -467,6 +487,7 @@ export function useFireDerive() {
     requiredContributionAtTargetPlus3,
     needAtAge,
     needAmount,
+    withinPlanToAge,
     householdNeed,
     householdPlanAge,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
@@ -495,7 +516,10 @@ export function useFireDerive() {
     // #81 Phase 2 — standalone individual FIRE per adult + the household−Σ(adults) gap.
     individualFireByMember: computed(() => d.value.individualFireByMember),
     individualFireExpenseGapAnnual: computed(() => d.value.individualFireExpenseGapAnnual),
-    householdFireAge: computed(() => d.value.householdFireAge),
+    householdFireAge: computed(() => {
+      const age = d.value.householdFireAge;
+      return age != null && withinPlanToAge(age) ? age : null;
+    }),
     anchorAge: computed(() => d.value.anchorAge),
     targetRetirementAge: computed(() => d.value.targetRetirementAge),
     annualExpensesToday: computed(() => d.value.annualExpensesToday),

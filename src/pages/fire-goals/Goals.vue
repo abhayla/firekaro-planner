@@ -55,7 +55,9 @@ const retirementCard = computed<GoalCard>(() => {
     const percent =
       need?.hasTarget && need.needReal > 0
         ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / need.needReal) * 100)))
-        : hh.progressPercent;
+        : hh.fireNumber > 0
+          ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / hh.fireNumber) * 100)))
+          : 0;
     return {
       id: "retirement",
       label: reachable
@@ -87,7 +89,8 @@ const retirementCard = computed<GoalCard>(() => {
   );
   // The amounts belong to the age in the title, not to the saved target age: the same figure the
   // FIRE screen shows when set to this age, in today's rupees and in that year's rupees.
-  const need = Number.isFinite(fire.yearsToRegular.value) ? fire.needAtAge(age) : null;
+  const need =
+    Number.isFinite(fire.yearsToRegular.value) && fire.withinPlanToAge(age) ? fire.needAtAge(age) : null;
   const amount = need?.hasTarget ? need.needReal : fire.fireNumber.value;
   const percent =
     need?.hasTarget && need.needReal > 0
