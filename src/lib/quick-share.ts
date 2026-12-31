@@ -98,8 +98,9 @@ export function encodeQuickAnswers(a: QuickAnswers): string {
     loanRateBps: Math.round((a.loanRate ?? 0) * 10_000),
     loanYearsLeft: n(a.loanYearsLeft),
     flags,
-    debtSharePercent: n(a.debtSharePercent),
-    depositSharePercent: n(a.depositSharePercent),
+    // Over 100 would fail the decoder's check and blank the link: clipped, FDs first.
+    debtSharePercent: Math.min(n(a.debtSharePercent), 100 - Math.min(100, n(a.depositSharePercent))),
+    depositSharePercent: Math.min(100, n(a.depositSharePercent)),
   };
   return b64urlEncode(FIELD_ORDER.map((k) => values[k].toString(36)).join("|"));
 }

@@ -67,6 +67,11 @@ describe("quick-share codec (#187)", () => {
     expect([back.hasEpf, back.debtSharePercent, back.depositSharePercent]).toEqual([false, 20, 80]);
   });
 
+  it("still opens when a share over 100 was typed", () => {
+    const back = decodeQuickAnswers(encodeQuickAnswers({ ...FULL, debtSharePercent: 150, depositSharePercent: 101 }))!;
+    expect([back.debtSharePercent, back.depositSharePercent]).toEqual([0, 100]);
+  });
+
   it("keeps the token URL-safe and short enough for a WhatsApp message", () => {
     // MEASURED 2026-09-28: a maximal answer set (every field, crore-scale amounts) is 108 chars,
     // so the whole link is ~145 chars — well under WhatsApp's preview cut and any URL limit. The
