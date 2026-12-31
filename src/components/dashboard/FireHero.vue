@@ -345,6 +345,13 @@ const unreachableAtAssumptions = computed(
     req.value.solved &&
     (!requiredFinite.value || req.value.paceFireAge == null),
 );
+/** True when the unreachable block already says that today's pace never gets there. */
+const paceAlreadySaid = computed(
+  () =>
+    unreachableAtAssumptions.value &&
+    !fire.reachableTargetAge.value &&
+    withinPlan(req.value.paceFireAge) == null,
+);
 /** The action question: does the user have to put MORE in every month than they do today? */
 const mustInvestMore = computed(
   () => !requiredFinite.value || req.value.requiredMonthlyReal > req.value.currentMonthlyReal,
@@ -554,14 +561,33 @@ function yearsLabel(years: number): string {
           </v-btn>
           <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Assumptions ›</RouterLink>
         </div>
-        <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
-          There is no honest monthly amount that closes this — so we're not going to invent one.
+        <p
+          v-if="!fire.reachableTargetAge.value"
+          class="fire-hero__unreachable-body fire-hero__unreachable-body--long"
+        >
+          <template v-if="!requiredFinite">
+            There is no honest monthly amount that closes this — so we're not going to invent one.
+          </template>
+          <template v-else>Today's pace does not get you there.</template>
           Two things can change it: the <b>plan</b> (drag the age slider, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
           your savings step-up.
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">
             Review your assumptions
           </RouterLink>.
+        </p>
+        <!-- The same two levers in fewer words, so a phone shows the whole card. -->
+        <p
+          v-if="!fire.reachableTargetAge.value"
+          class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
+        >
+          <template v-if="!requiredFinite">
+            No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace never gets there</template>.
+          </template>
+          <template v-else>Today's pace does not get you there.</template>
+          Change the <b>plan</b> (slider, moves below) or spending and return
+          <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions-phone">
+            assumptions</RouterLink>.
         </p>
         <p v-else class="fire-hero__unreachable-body fire-hero__unreachable-body--alt">
           Or change the <b>plan</b> (the moves further down) or your
@@ -577,7 +603,8 @@ function yearsLabel(years: number): string {
         :class="{ 'fire-hero__pace--folded': !showMore }"
         data-testid="fire-hero-pace"
       >
-        <span v-html="paceLine"></span>
+        <!-- On phones the short explanation above already says this, so it is not repeated. -->
+        <span v-html="paceLine" :class="{ 'fire-hero__pace-line--said': paceAlreadySaid }"></span>
         <template v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null">
           <span class="fire-hero__sep fire-hero__extra">·</span>
           <span class="fire-hero__extra" data-testid="fire-hero-expected">
@@ -688,7 +715,8 @@ function yearsLabel(years: number): string {
             <template v-else-if="!mustInvestMore">You're already there</template>
             <template v-else>{{ formatINRCompact(req.requiredMonthlyReal) }} / month to start</template>
           </div>
-          <div class="gap-tile__s">
+          <!-- On phones the short explanation above already says no amount works. -->
+          <div class="gap-tile__s" :class="{ 'gap-tile__s--said': !requiredFinite && paceAlreadySaid }">
             <template v-if="!requiredFinite">
               retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later
             </template>
@@ -1162,6 +1190,9 @@ function yearsLabel(years: number): string {
   color: var(--text-secondary);
   margin: 4px 0 0;
 }
+.fire-hero__unreachable-body--short {
+  display: none;
+}
 .fire-hero__sep {
   margin: 0 4px;
   color: var(--text-muted);
@@ -1316,7 +1347,16 @@ function yearsLabel(years: number): string {
   .fire-hero__verdict > * + * {
     margin-top: 6px;
   }
-  .fire-hero__unreachable-body--alt {
+  .fire-hero__unreachable-body--alt,
+  .fire-hero__unreachable-body--long {
+    display: none;
+  }
+  .fire-hero__unreachable-body--short {
+    display: block;
+  }
+  .gap-tile__s--said,
+  .fire-hero__pace-line--said,
+  .fire-hero__pace-line--said + .fire-hero__sep {
     display: none;
   }
   .fire-hero__phone-link {

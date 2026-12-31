@@ -55,6 +55,8 @@ export default createVuetify({
     VTextarea: { variant: "outlined", density: "comfortable", rounded: "lg" },
     VDataTable: { hover: true },
     VChip: { rounded: "sm" },
+    // Without a colour a slider takes surface-variant, which is near-white in this theme.
+    VSlider: { color: "primary" },
     VAlert: { rounded: "lg", variant: "tonal" },
     VDialog: { rounded: "lg" },
     VMenu: { rounded: "lg" },
