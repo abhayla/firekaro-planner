@@ -8,6 +8,7 @@
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useUiStore } from "@/stores/ui";
+import { useHouseholdStore } from "@/stores/household";
 import { formatINRCompact } from "@/lib/formatters";
 
 const fire = useFireDerive();
@@ -24,6 +25,27 @@ const householdFireNumber = computed(() => fire.householdNeed.value);
 // round-vs-ceil drift). null when FIRE is unreachable within the horizon.
 const householdFireAge = computed(() => fire.householdFireAge.value);
 const gapAnnual = computed(() => fire.individualFireExpenseGapAnnual.value);
+const household = useHouseholdStore();
+const earnerCount = computed(() => household.earners.length);
+
+// Each adult is priced at the age they plan to stop, like the household row, so their amount and
+// age here are the ones their own FIRE screen shows. The date at today's pace sits beside it.
+const rows = computed(() =>
+  adults.value.map((r) => {
+    if (r.memberId === ui.viewingMemberId) {
+      const solved = fire.requiredContribution.value;
+      return {
+        ...r,
+        stopAge: fire.heroTargetAge.value,
+        need: solved.hasTarget ? solved.needReal : r.individualFireNumber,
+      };
+    }
+    const planned = household.members.find((m) => m.id === r.memberId)?.targetRetirementAge;
+    const stopAge = Math.max(planned ?? fire.targetRetirementAge.value, Math.round(r.anchorAge));
+    return { ...r, stopAge, need: fire.needAmount(stopAge, r.memberId, r.individualFireNumber) };
+  }),
+);
+
 const selected = computed(
   () => adults.value.find((r) => r.memberId === ui.viewingMemberId) ?? null,
 );
@@ -48,10 +70,7 @@ function ageLabel(age: number | null): string {
       class="mb-3 mt-1"
       data-testid="individual-fire-caveat"
     >
-      <strong>{{ selected.name }}'s personal FIRE</strong> funds only their own lifestyle — it
-      excludes the children's costs and the family-level goals and contingencies. The <strong>household FIRE</strong>
-      ({{ formatINRCompact(householdFireNumber) }} to stop at {{ fire.householdPlanAge.value }}<template v-if="householdFireAge != null">;
-      at today's pace, {{ ageLabel(householdFireAge) }}</template>) decides when the family can actually stop.
+      The <strong>household</strong> figure, not {{ selected.name }}'s own, decides when the family can stop.
     </v-alert>
 
     <!-- Household — the primary, decision-driving number. -->
@@ -69,7 +88,7 @@ function ageLabel(age: number | null): string {
 
     <!-- Each adult's standalone personal FIRE (secondary). -->
     <div
-      v-for="r in adults"
+      v-for="r in rows"
       :key="r.memberId"
       class="d-flex justify-space-between align-center py-2 ifire-adult"
       :class="{ 'ifire-selected': r.memberId === ui.viewingMemberId }"
@@ -79,13 +98,19 @@ function ageLabel(age: number | null): string {
         <div class="text-body-2 font-weight-medium">
           {{ r.name }} <span class="text-caption text-medium-emphasis">· personal</span>
         </div>
-        <div class="text-caption text-medium-emphasis">own lifestyle + their split of shared; excludes children’s costs and family-level goals and contingencies</div>
+        <div class="text-caption text-medium-emphasis">own costs + their share of shared; no dependents’ costs or family goals</div>
       </div>
       <div class="text-right">
-        <div class="text-body-1">{{ formatINRCompact(fire.needAmount(r.individualFireAge, r.memberId, r.individualFireNumber)) }}<span v-if="!Number.isFinite(r.individualFireAge)" class="text-caption"> at today's prices</span></div>
-        <div class="text-caption text-medium-emphasis">{{ ageLabel(r.individualFireAge) }}</div>
+        <div class="text-caption text-medium-emphasis">to stop at {{ r.stopAge }}</div>
+        <div class="text-body-1">{{ formatINRCompact(r.need) }}</div>
+        <div class="text-caption text-medium-emphasis">at today’s pace, {{ ageLabel(r.individualFireAge) }}</div>
       </div>
     </div>
+
+    <p v-if="earnerCount > 1" class="text-body-2 mt-1 mb-2" data-testid="individual-fire-stop-first">
+      <strong>Can one of us stop first?</strong> This plan cannot say yet: separate stop ages for each
+      earner cannot be set for the household date.
+    </p>
 
     <!-- The gap: what no individual view covers (children + unsplit remainder). -->
     <template v-if="gapAnnual > 0">

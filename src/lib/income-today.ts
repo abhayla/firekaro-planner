@@ -1,8 +1,8 @@
 /**
  * F4: what the money held today would pay each month after tax if work stopped now.
  *
- * Only money that can be drawn today is counted: no property, no NPS, and no PPF or EPF while its
- * owner is under 60.
+ * Only money that can be drawn today is counted: no property, no NPS, no ESOP without an entered
+ * vested value, and no PPF or EPF while its owner is under 60.
  * Loans, planned goals and six months of spending are set aside first. What is left goes through the
  * same method as the public withdrawal page. PURE.
  */
@@ -25,6 +25,8 @@ import {
 } from "@/lib/decumulation";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
 import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
+import { estimatedFamilyPremium } from "@/lib/health-after-job";
+import { isEarningMember } from "@/lib/member-earning";
 
 export interface IncomeTodayClock {
   today: string;
@@ -60,6 +62,16 @@ export interface IncomeToday {
   monthlySpendToday: number;
   /** What `howLongItLasts` runs on: the same money, tax and returns as the figure above. */
   basis: RunwayBasis;
+  /** The same basis with the planned goals given up, for when keeping them leaves nothing. */
+  basisWithoutGoals: RunwayBasis;
+  /** Only the loans paid off, for when no income for life is possible. */
+  basisAfterLoans: RunwayBasis;
+  /** Whose age `lastsToAge` is in a household of several; null means the person themselves. */
+  ageOwner: string | null;
+  /** Money that can be drawn today, before anything is set aside. */
+  reachable: number;
+  /** False when no health premium after the job is in the figures. */
+  healthCounted: boolean;
   /** Held but not counted. */
   leftOut: {
     property: number;
@@ -67,6 +79,8 @@ export interface IncomeToday {
     lockedPf: number;
     /** The quick form's one figure for EPF, PPF, NPS and deposits; it cannot be told apart. */
     lockedMixed: number;
+    /** ESOP with no vested value entered. */
+    unvestedEsop: number;
   };
 }
 
@@ -100,14 +114,25 @@ export function incomeIfYouStopToday(
   const isPf = (i: Investment) => i.type === "PPF" || i.type === "EPF_VPF";
   const locked = (i: Investment) => isPf(i) && !((ageOf.get(i.ownerId) ?? youngestAdult) >= 60);
   const mixed = (i: Investment) => i.type === "PPF" && i.quickSource === true;
-  const drawable = household.investments.filter(
-    (i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0,
-  );
+  // Unvested ESOP is lost when the job ends, so only an entered vested figure counts: the vested
+  // value itself, or a grant with its vested percent (the form saves `value` from those two).
+  const vested = (i: Investment) =>
+    i.vestedValueINR ??
+    (i.totalGrantValue != null && i.vestedPercent != null
+      ? (i.totalGrantValue * i.vestedPercent) / 100
+      : 0);
+  const unentered = (i: Investment) =>
+    i.type === "ESOP" && i.vestedValueINR == null &&
+    (i.totalGrantValue == null || i.vestedPercent == null);
+  const drawable = household.investments
+    .map((i) => (i.type === "ESOP" ? { ...i, value: vested(i) } : i))
+    .filter((i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0);
   const leftOut = {
     property: sum(household.investments.filter((i) => i.type === "RealEstate")),
     nps: sum(household.investments.filter((i) => i.type === "NPS")),
     lockedPf: sum(household.investments.filter((i) => locked(i) && !mixed(i))),
     lockedMixed: sum(household.investments.filter((i) => locked(i) && mixed(i))),
+    unvestedEsop: sum(household.investments.filter(unentered)),
   };
 
   // The same household with only that money, nothing more going in and work stopping now.
@@ -135,18 +160,28 @@ export function incomeIfYouStopToday(
     drawable.map((i) => ({ ...i, type: mixed(i) ? ("FD" as const) : i.type, monthlyContribution: 0 })),
   );
 
+  // Selling to pay a lump sum is taxed.
+  const saleTax = saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);
   const goals =
     withPricedForeignGoals(household, clock.year).expenses.plannedFuture.reduce((s, g) => {
-      // A goal abroad can rise faster than the money held for it earns: hold back the difference.
-      const behind = g.foreign
-        ? Math.max(1, (1 + foreignRise(g.foreign)) / (1 + assumptions.debtReturn)) **
-          Math.max(0, g.targetYear - clock.year)
-        : 1;
+      // A goal abroad, or an education goal, can rise faster than the money held for it earns:
+      // hold back the difference.
+      const rise = g.foreign
+        ? foreignRise(g.foreign)
+        : g.kind === "education" || g.inflationBucket === "education"
+          ? assumptions.educationInflation
+          : null;
+      const behind =
+        rise == null
+          ? 1
+          : Math.max(1, (1 + rise) / (1 + assumptions.debtReturn)) **
+            Math.max(0, g.targetYear - clock.year);
       return s + Math.max(0, g.todayAmount || 0) * behind;
-    }, 0) *
-    saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);
+    }, 0) * saleTax;
   const setAside = {
-    loans: household.liabilities.reduce((s, l) => s + Math.max(0, l.outstandingBalance || 0), 0),
+    loans:
+      household.liabilities.reduce((s, l) => s + Math.max(0, l.outstandingBalance || 0), 0) *
+      saleTax,
     goals,
     emergency: (actual.annualExpensesToday / 12) * EMERGENCY_MONTHS,
     // F10: premiums that start now that the employer's cover has ended.
@@ -185,9 +220,24 @@ export function incomeIfYouStopToday(
     },
   };
 
+  // The member whose age the plan runs on: the first earner, else the youngest adult.
+  const anchor =
+    household.members.find((m) => isEarningMember(m, household.businesses)) ??
+    household.members.find((m) => isAdultRole(m.role) && ageOf.get(m.id) === youngestAdult);
+  const ageOwner =
+    household.members.length > 1 && anchor && anchor.name.toLowerCase() !== "you"
+      ? anchor.name
+      : null;
+
   return {
+    ageOwner,
+    basisAfterLoans: { ...basis, money: Math.max(0, held - setAside.loans) },
     monthlySpendToday: actual.annualExpensesToday / 12,
     basis,
+    basisWithoutGoals: { ...basis, money: Math.max(0, spare) },
+    reachable: held,
+    healthCounted:
+      (household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, clock.year)) > 0,
     status:
       k.planToAge <= age
         ? "past-plan"

@@ -6,7 +6,12 @@ import type { useFireDerive } from "@/lib/useFireDerive";
 import { useUiStore } from "@/stores/ui";
 
 type Stops = ReturnType<typeof useFireDerive>["salaryStops"]["value"];
-const props = defineProps<{ stops: Stops; planReaches: boolean }>();
+const props = defineProps<{
+  stops: Stops;
+  planReaches: boolean;
+  /** How to refer to the date, where more than one date is on screen. */
+  dateName?: string;
+}>();
 const ui = useUiStore();
 
 /** New partners once got 50 without being asked, so a saved 50 is checked with the user. */
@@ -36,7 +41,7 @@ const shown = computed(() =>
       </template>
       <template v-else>
         <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
-        }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
+        }}<template v-if="planReaches">, so {{ dateName ?? "your FIRE date" }} can be later than if it continued</template>. If
         they will work longer,
         <RouterLink to="/profile">change their retirement age</RouterLink>.
       </template>

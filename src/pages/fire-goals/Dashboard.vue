@@ -12,14 +12,14 @@ import { useFreedomScore } from "@/composables/useFreedomScore";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
+import HouseholdFigureTag from "@/components/dashboard/HouseholdFigureTag.vue";
+import { isAdultRole } from "@/types/household";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
-import { computeRunway } from "@/lib/runway";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
-import RunwayCard from "@/components/dashboard/RunwayCard.vue";
 import PlanVarianceCard from "@/components/dashboard/PlanVarianceCard.vue";
 import AccelerationCard from "@/components/dashboard/AccelerationCard.vue";
 import IndividualFireCard from "@/components/dashboard/IndividualFireCard.vue";
@@ -39,6 +39,7 @@ const household = useHouseholdStore();
 const features = useFeaturesStore();
 features.hydrate();
 const fire = useFireDerive();
+const ui = useUiStore();
 // D-2026-06-13-02 option B: the whole-household-only analytics (projection chart, milestone
 // ladder) hide under a member lens — the hero carries the member headline + caveat instead.
 // Driven by heroHeadline.isMember (not a raw viewingMemberId null-check) so a STALE persisted
@@ -46,19 +47,33 @@ const fire = useFireDerive();
 // analytics under a household headline.
 const memberLensActive = computed(() => fire.heroHeadline.value.isMember);
 
-const incomeHeadline = computed(() => formatINRCompact(fire.annualIncome.value.total) + " / yr");
-const incomeSub = computed(
-  () => `${fire.lensedEarners.value.length} earner${fire.lensedEarners.value.length === 1 ? "" : "s"}`,
+// Named on screen whenever there is someone to switch to; the app bar offers the same adults.
+const hasMemberChoice = computed(() => household.members.filter((m) => isAdultRole(m.role)).length > 1);
+const memberName = computed(() => fire.heroHeadline.value.memberName);
+const viewedMember = computed(() =>
+  memberLensActive.value ? household.members.find((m) => m.id === ui.viewingMemberId) : undefined,
 );
+// A card group made only of household figures says so while it is closed, too.
+const householdNote = (text: string) => (memberLensActive.value ? `Whole household: ${text}` : text);
+
+const incomeHeadline = computed(() => formatINRCompact(fire.annualIncome.value.total) + " / yr");
+// A member's tile counts shared ("Joint" / household) rows in full, so say so.
+const incomeSub = computed(() => {
+  const n = fire.lensedEarners.value.length;
+  const base = `${n} earner${n === 1 ? "" : "s"}`;
+  const joint = [...fire.lensedOtherIncome.value, ...fire.lensedBusinesses.value].some((r) => r.ownerId === "Joint");
+  return memberLensActive.value && joint ? `${base} • incl. all joint income` : base;
+});
 
 // Member-lens fix: the section-card VALUE must re-scope with its already-lensed COUNT under
 // "Viewing as <member>" (the bug was a household value beside a per-member count → frozen value).
 // All three read lensed twins; on the default "Whole household" view they equal the household totals.
 const expensesHeadline = computed(() => formatINRCompact(fire.lensedMonthlyExpenses.value) + " / mo");
-const expensesSub = computed(
-  () =>
-    `${fire.lensedRecurringExpenses.value.length} recurring line${fire.lensedRecurringExpenses.value.length === 1 ? "" : "s"}`,
-);
+const expensesSub = computed(() => {
+  if (memberLensActive.value) return "Own + all shared household spending";
+  const n = fire.lensedRecurringExpenses.value.length;
+  return `${n} recurring line${n === 1 ? "" : "s"}`;
+});
 
 const investmentsHeadline = computed(
   () => `${formatINRCompact(fire.heroHeadline.value.corpusForProgress)} usable`,
@@ -134,17 +149,15 @@ const monthlyEMI = computed(() =>
 const dtiPercent = computed(() =>
   fire.monthlyTakeHome.value > 0 ? (monthlyEMI.value / fire.monthlyTakeHome.value) * 100 : 0,
 );
-// What a closed group must still say (the runway and bridge warnings live inside it).
+// What a closed group must still say (the bridge warning lives inside it).
 const stopWarning = computed(() => {
   const bridge = fire.bridgeCoverage.value;
-  if (bridge && !bridge.covered) return "Locked savings open too late, so your FIRE age moves later.";
-  const runway = computeRunway({
-    investments: household.data.investments,
-    monthlyBurn: monthlyBurn.value,
-    marginalRate: fire.householdMarginalRate.value,
-  });
-  if (runway.volatilePortion <= 0) return "";
-  return `${Math.round(runway.volatilePortion * 100)}% of the money you can reach moves with markets.`;
+  return bridge && !bridge.covered ? "Locked savings open too late, so your FIRE age moves later." : "";
+});
+// The bridge card hides itself when there is nothing locked or assumed; its group goes with it.
+const showBridge = computed(() => {
+  const b = fire.bridgeCoverage.value;
+  return !!b && (b.lockedCorpus > 0 || b.unlockTimeline.length > 0 || b.assumptions.length > 0);
 });
 // An estimate that moves the date a lot is said next to the date, not only further down.
 const health = useHealthEffect();
@@ -193,6 +206,17 @@ const planningHorizonYears = computed(() =>
   ),
 );
 
+// Under a member view the horizon is that adult's own: their stop age to their plan-to age.
+const horizonText = computed(() => {
+  const m = viewedMember.value;
+  if (m) {
+    const stop = fire.heroTargetAge.value;
+    const to = m.planToAge ?? 90;
+    return `${m.name}'s planning horizon: ${Math.max(0, to - stop)} yrs (retire @${stop} → money lasts to age ${to})`;
+  }
+  return `Planning horizon: ${planningHorizonYears.value} yrs (retire @${fire.targetRetirementAge.value} → money lasts to age ${fire.planToAge.value})`;
+});
+
 // A36 estate-readiness + A27.3 stress-test red-flags moved OUT of the header chips into
 // the severity-coded suggestions (NudgeStack synthetic entries — Option-D decision 8).
 
@@ -200,7 +224,6 @@ const planningHorizonYears = computed(() =>
 // number + target year so the trajectory chart has a real point. Idempotent
 // per period — replaces, never duplicates. The target year is today + the
 // years-to-regular-FIRE estimate (used by the goal-post-shift detector).
-const ui = useUiStore();
 onMounted(() => {
   if (household.members.length === 0) return;
   const years = fire.yearsToRegular.value;
@@ -284,14 +307,32 @@ onMounted(() => {
         </template>
       </LeafPageHeader>
 
+      <!-- Whose figures are on screen. Further down, the app bar's clear button does the same in one tap. -->
+      <div
+        v-if="hasMemberChoice"
+        class="d-flex flex-wrap align-center ga-2 mb-2"
+        data-testid="viewing-line"
+      >
+        <span class="text-body-2 font-weight-medium">Viewing: {{ memberName ?? "whole household" }}</span>
+        <v-btn
+          v-if="memberLensActive"
+          size="small"
+          variant="tonal"
+          color="primary"
+          data-testid="back-to-household"
+          @click="ui.setViewingMemberId(null)"
+        >
+          Back to household
+        </v-btn>
+      </div>
+
       <!-- P5 (A5.x / A36) — horizon + estate-readiness chips beside the hero. -->
       <div class="d-none d-sm-flex flex-wrap ga-2 mb-2">
         <!-- D-2026-06-13-02: the WholeHouseholdBadge was REMOVED here — the FIRE headline now
              LENSES to the selected member, so a "does not change when you view X" badge would be
              actively false on this screen. The hero's member caveat carries the household anchor. -->
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
-          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          {{ horizonText }}
         </v-chip>
       </div>
 
@@ -312,47 +353,40 @@ onMounted(() => {
       <!-- Phones: the horizon note sits under the card so the card starts higher. -->
       <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
-          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          {{ horizonText }}
         </v-chip>
       </div>
+
+      <HouseholdFigureTag />
+      <IncomeTodayCard class="mb-4" />
 
       <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
       <v-row dense>
         <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
-        <v-col cols="12" md="6">
+        <!-- The locked plan is the household's, so it is folded away under a member view. -->
+        <v-col v-if="!memberLensActive" cols="12" md="6">
           <PlanVarianceCard class="h-100" />
         </v-col>
         <!-- #48 obj-2 — ranked accelerator impact bars + the save-more what-if. -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" :md="memberLensActive ? 12 : 6">
           <AccelerationCard class="h-100" />
         </v-col>
       </v-row>
 
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-shield-half-full" tone="sky" title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
-      <IncomeTodayCard class="mb-4" />
-      <!-- Honesty pair: is my money actually reachable when I need it? -->
-      <v-row dense>
-        <!-- #15 — accessible-money bridge (compact, #74/#76): honest verdict + the unlock
-             timeline; links to Readiness for the full per-holding detail. Self-hides for a
-             fully-liquid household. -->
-        <v-col cols="12" md="6">
-          <BridgeBreakdownCard variant="compact" class="h-100" />
-        </v-col>
-        <!-- #140 — layoff runway gauge: months of FULL obligations covered from post-tax
-             liquid savings with zero income. -->
-        <v-col cols="12" md="6">
-          <RunwayCard class="h-100" />
-        </v-col>
-      </v-row>
-
+      <!-- #15 — accessible-money bridge (compact, #74/#76): honest verdict + the unlock
+           timeline; links to Readiness for the full per-holding detail. -->
+      <DashboardGroup v-if="showBridge" icon="mdi-shield-half-full" tone="sky" title="Money you can reach" note="Whether locked savings open in time." :warning="stopWarning">
+        <HouseholdFigureTag v-if="fire.bridgeCoverage.value" />
+        <BridgeBreakdownCard variant="compact" class="mb-4" />
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Health cover after your job ends, and whether to buy a home." :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">
+      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" :note="householdNote('Health cover after your job ends, and whether to buy a home.')" :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">
+      <HouseholdFigureTag />
       <HealthAfterJobCard class="mb-4" />
+      <HouseholdFigureTag />
       <OwnOrRentCard class="mb-4" />
       </DashboardGroup>
 
@@ -390,6 +424,7 @@ onMounted(() => {
       </DashboardGroup>
 
       <!-- Suggestions stay outside the groups: some are warnings. -->
+      <HouseholdFigureTag />
       <NudgeStack class="mb-4" />
 
       <DashboardGroup icon="mdi-chart-line" tone="navy" title="Charts and all sections" note="Projection over the years, and every part of your plan.">
@@ -402,6 +437,7 @@ onMounted(() => {
       <!-- P3 Stage (A30.3) — real FIRE-number trajectory from monthly snapshots. -->
       <v-row dense>
         <v-col cols="12">
+          <HouseholdFigureTag />
           <FireTrajectoryChart />
         </v-col>
       </v-row>
