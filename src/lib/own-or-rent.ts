@@ -149,6 +149,23 @@ export function ownOrRent(
       : (year < input.loanYears ? emi : 0) +
         input.price * input.upkeep * Math.pow(1 + priceRise, year);
 
+  // Stopping before the planned age takes more than the planned-age need (lower withdrawal rate, bills still running).
+  const needAtStop = new Map<number, ReturnType<typeof run>>();
+  const earlyStopFactor = (stopAge: number, year: number): number => {
+    if (stopAge >= base.targetRetirementAge) return 1;
+    let at = needAtStop.get(stopAge);
+    if (!at) {
+      at = derive(withoutRent(household, input), assumptions, lens, {
+        currentYear: clock.year,
+        targetRetirementAge: stopAge,
+        npsExitYears: stopAge - base.anchorAge,
+      });
+      needAtStop.set(stopAge, at);
+    }
+    const planned = base.regularTargetSchedule(year);
+    return planned > 0 ? Math.max(1, at.regularTargetSchedule(year) / planned) : 1;
+  };
+
   const solve = (
     costIn: (year: number) => number,
     saleYear: number | null,
@@ -195,7 +212,9 @@ export function ownOrRent(
       const year = Math.floor(month / 12);
       if (saleYear != null && month === saleYear * 12) corpus += saleCash;
       if (corpus < 0) break;
-      if (corpus >= target(month / 12)) return { fireNumber, fireAge: base.anchorAge + Math.ceil(month / 12) };
+      const stopAge = base.anchorAge + Math.ceil(month / 12);
+      if (corpus >= target(month / 12) * earlyStopFactor(stopAge, month / 12))
+        return { fireNumber, fireAge: stopAge };
       const annual = typeof returns === "function" ? returns(year) : returns;
       const saving = typeof contributions === "function" ? contributions(year) : contributions;
       corpus = corpus * Math.pow(1 + annual, 1 / 12) + saving - costIn(year) / 12;

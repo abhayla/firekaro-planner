@@ -156,7 +156,16 @@ const showEmpty = computed(() => household.members.length === 0);
 // A5.x — household planning horizon (plan-to age − retirement age), shown
 // read-only beside the hero. Drives the horizon-based SWR.
 const planningHorizonYears = computed(() =>
-  Math.max(0, fire.planToAge.value - fire.targetRetirementAge.value),
+  Math.max(
+    0,
+    fire.planToAge.value -
+      Math.min(
+        fire.targetRetirementAge.value,
+        Number.isFinite(fire.yearsToRegular.value)
+          ? fire.anchorAge.value + Math.ceil(fire.yearsToRegular.value)
+          : fire.targetRetirementAge.value,
+      ),
+  ),
 );
 
 // A36 estate-readiness + A27.3 stress-test red-flags moved OUT of the header chips into
