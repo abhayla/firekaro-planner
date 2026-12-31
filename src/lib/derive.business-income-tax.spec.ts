@@ -12,7 +12,7 @@ function shopOwner(annualProfit: number): Household {
   h.members = [
     { id: "a", name: "A", dateOfBirth: "1986-01-01", role: "ADULT", targetRetirementAge: 55, city: "Metro", health: "Healthy", riskAppetite: "Moderate", marital: "Single" },
   ];
-  h.businesses = [{ id: "b", name: "Shop", ownerId: "a", annualProfit, frequency: "A", sharePercent: 100, isOperated: true }];
+  h.businesses = [{ id: "b", name: "Shop", ownerId: "a", annualProfit, frequency: "A", sharePercent: 100, isOperated: true, legalKind: "SoleProp" }];
   h.investments = [{ id: "mf", type: "MutualFunds", label: "MF", value: 5_000_000, monthlyContribution: 40_000, ownerId: "a" }];
   h.expenses.avgMonthly = 150_000;
   return h;
