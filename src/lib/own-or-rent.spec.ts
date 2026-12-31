@@ -7,6 +7,7 @@ import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
   buyVersusRent,
+  buyVersusStaying,
   minDownPayment,
   emiFor,
   ownOrRent,
@@ -73,6 +74,21 @@ describe("own or rent (F8)", () => {
     expect(withoutRent(lined as never, { ...input, monthlyRent: 40_000 }).expenses.avgMonthly).toBe(100_000);
   });
 
+  it("leaves rent paid for someone else in spending", () => {
+    const h = emptyHousehold();
+    const line = (label: string) => ({ id: label, label, amount: 15_000, frequency: "M" as const });
+    const lines = [line("House rent"), line("Parents' house rent"), line("Shop rent")];
+    const out = withoutRent({ ...h, expenses: { ...h.expenses, recurring: lines } } as never, input);
+    expect(out.expenses.recurring.map((r) => r.label)).toEqual(["Parents' house rent", "Shop rent"]);
+  });
+
+  it("gives no date when spending leaves nothing to save", () => {
+    const h = household();
+    h.expenses.avgMonthly = 10_000_000;
+    const r = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    expect(r.rent.fireAge).toBeNull();
+  });
+
   it("works out the loan and the sale", () => {
     expect(emiFor(6_400_000, 0.085, 20)).toBeCloseTo(55_541, -1);
     const soon = saleProceeds(input, 1, 0.06);
@@ -107,5 +123,13 @@ describe("house price rise and bank limits", () => {
     expect(minDownPayment(3e6)).toBeCloseTo(3e5);
     expect(minDownPayment(5e6)).toBeCloseTo(1e6);
     expect(minDownPayment(1e7)).toBeCloseTo(2.5e6);
+  });
+});
+
+describe("buying set against staying put", () => {
+  it("says what another home costs an owner who pays no rent", () => {
+    expect(buyVersusStaying({ fireNumber: 1e7, fireAge: 53 }, { fireNumber: 1.2e7, fireAge: 55 })).toBe(
+      "Buying another home needs ₹20.00 L more than staying as you are; FIRE comes 2 years later.",
+    );
   });
 });

@@ -17,7 +17,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
   "yearsToFat": 21.25,
-  "yearsToLean": 9.4167,
+  "yearsToLean": 9.5,
   "yearsToRegular": 20.0833,
 }
 `;
@@ -61,7 +61,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
   "yearsToFat": 21.25,
-  "yearsToLean": 10.4167,
+  "yearsToLean": 10.5,
   "yearsToRegular": 20.4167,
 }
 `;
