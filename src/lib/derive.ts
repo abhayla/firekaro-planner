@@ -513,6 +513,15 @@ function deriveAtPlannedAge(
     later.anchorAge + later.yearsToRegular > 60 &&
     Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
+  // Say 60 only if stopping at 60, taxed and unlocked as of then, really gets there.
+  const atSixty = deriveWithNpsExit(
+    household,
+    assumptions,
+    lens,
+    { ...overrides, targetRetirementAge: 60 },
+    to60,
+  );
+  if (!(atSixty.yearsToRegular <= to60)) return later;
   return withChanges(later, {
     yearsToRegular: to60,
     salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
