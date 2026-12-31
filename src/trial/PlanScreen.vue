@@ -8,7 +8,7 @@
         <p class="big age">{{ head.canStopNow ? "Now" : head.age }}</p>
         <p><b>in {{ head.year }}</b>, {{ gap }}</p>
         <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
-        <p>{{ head.canStopNow ? "Check it holds before you stop." : "Save more to stop sooner." }}</p>
+        <p>{{ head.canStopNow ? "Check it holds before you stop." : "Save more, stop sooner." }}</p>
       </div>
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
@@ -18,14 +18,14 @@
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
-      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>To stop at {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money<template v-if="need!.paidFirst > 0">, after goals of about {{ money(need!.paidFirst) }} paid before then</template></span><span class="link">Why</span></button>
-      <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
-      <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
+      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>At {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
         <button v-if="head.age != null" class="btn" @click="emit('go', 'retire')">Try another age</button>
         <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
       </div>
+      <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
+      <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
     </div>
     <div class="col only-wide">
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
@@ -100,7 +100,7 @@ const warning = computed(() => {
   };
   const u = props.trial.unpaid.value;
   if (u)
-    add(`Savings will not cover ${u.label} in ${u.year}.`, `Short by about ${money(u.shortToday)} in today's money. The age assumes you borrow that and repay it from later savings.`);
+    add(`Savings fall short for a goal in ${u.year}.`, `Savings will not cover ${u.label}. Short by about ${money(u.shortToday)} in today's money. The age assumes you borrow that and repay it from later savings.`);
   const w = head.value.age == null ? null : props.trial.worstCase.value;
   const you = own.value ? "you" : "they";
   const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;
@@ -120,7 +120,7 @@ const warning = computed(() => {
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
   const leftover = () => add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
-  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age} instead.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
+  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
   if (!big && own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;

@@ -90,6 +90,13 @@ export function useTrial() {
     return {
       age: stopAge,
       need: n.needReal,
+      // Monthly investing the calculation assumes, first and last working year, today's money.
+      ...(() => {
+        const s = d.householdContributionSchedule;
+        const at = (year: number) => (typeof s === "function" ? s(year) : s);
+        const last = Math.max(0, stopAge - fire.anchorAge.value - 1);
+        return { investNow: at(0), investLast: at(last) };
+      })(),
       // Goals due before this age: not in the need, paid from savings first.
       paidFirst: Math.max(0, n.progressNeedReal - n.needReal),
       have: n.haveAtTargetReal,

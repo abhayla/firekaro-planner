@@ -8,7 +8,7 @@
       <p v-if="spend > 0">Spending {{ money(spend) }} a month lasts {{ lasting }}.</p>
     </template>
     <template v-else-if="afterLoans >= 1">
-      <p><b>Not enough to cover your spending for life.</b></p>
+      <p><b>Not enough to cover {{ own ? "your" : "their" }} spending for life.</b></p>
       <p v-if="spend > 0">{{ r.setAside.loans >= 1 ? "After paying the loans (balance estimated), " : "" }}{{ money(afterLoans) }} covers {{ money(spend) }} of spending a month {{ lasting.startsWith("until") ? lasting : `for ${lasting}` }}.</p>
       <p>Goals and later health cover are not paid for.</p>
       <p>{{ next }}</p>
@@ -16,7 +16,7 @@
     <p v-else>Loans take all the money that can be drawn today.</p>
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
-    <p><b>Held back:</b> the home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p>
+    <details><summary>What is held back</summary><p> the home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
   </Sheet>
@@ -48,7 +48,7 @@ const text = ref("");
 const spend = computed(() => amount(text.value) ?? Math.round(r.value.monthlySpendToday));
 const next = computed(() => {
   const age = props.trial.head.value.age;
-  return age == null ? "No age works yet. See \"What would change this\" on the plan." : `On the plan, you could stop at ${age}.`;
+  return age == null ? "No age works yet. See \"What would change this\" on the plan." : `On the plan, ${own.value ? "you" : props.trial.household.data.members[0]?.name ?? "they"} could stop at ${age}.`;
 });
 const whose = computed(() => (r.value.ageOwner ? `${r.value.ageOwner} is` : "you are"));
 const fallShort = computed(() => howLongItLasts(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis, monthly.value).badStartUntil != null);

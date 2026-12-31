@@ -52,6 +52,7 @@ h1.tab{font-size:24px}
 .stops .dotg{width:16px;height:16px;border-radius:999px;background:var(--violet)}
 .stops .marriage .dotg{background:var(--coral)}.stops .general .dotg{background:var(--sun)}
 .stops .me{color:var(--green-ink);font-weight:700}.stops .me .dotg{background:var(--teal)}
+.stops .today{font-weight:700}.stops .today .dotg{background:var(--blue)}
 .bars{display:flex;align-items:flex-end;justify-content:center;gap:32px;height:216px;padding:16px;background:var(--card);border-radius:16px}
 .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;width:120px;text-align:center}
 .bar i{width:64px;border-radius:8px 8px 0 0;background:var(--teal);min-height:2px}

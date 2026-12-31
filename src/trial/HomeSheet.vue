@@ -1,12 +1,12 @@
 <template>
   <Sheet title="Rent or buy a home?" @close="emit('close')">
-    <p>This only compares. It does not change your plan.</p>
+    <p>This only compares. It does not change the plan.</p>
     <form class="stack" novalidate @submit.prevent="show">
       <Amount v-model="form.rent" label="Rent now, a month" name="rent" money />
       <Amount v-model="form.price" label="Home price" name="price" money />
       <Amount v-model="form.down" label="Down payment" name="down" money />
       <fieldset v-if="!rentListed" class="yesno">
-        <legend>Does your monthly spending include this rent?</legend>
+        <legend>Does {{ own ? "your" : "their" }} monthly spending include this rent?</legend>
         <label class="check"><input v-model="form.inSpending" type="radio" name="inSpending" :value="true" />Yes</label>
         <label class="check"><input v-model="form.inSpending" type="radio" name="inSpending" :value="false" />No</label>
       </fieldset>
@@ -16,13 +16,13 @@
       <button class="btn">Compare</button>
     </form>
     <template v-if="out">
-      <p>Cash needed now: <b>{{ money(out.upfront) }}</b> (down payment and fees). You have {{ money(out.spendable) }} you can use, before keeping anything for emergencies.</p>
+      <p>Cash needed now: <b>{{ money(out.upfront) }}</b> (down payment and fees). {{ own ? "You have" : "The family has" }} {{ money(out.spendable) }} to use, before keeping anything for emergencies.</p>
       <p v-if="!out.buy">That is not enough, so buying is not worked out.</p>
       <template v-else>
         <p>Buying: {{ money(out.monthly) }} a month. Rent: {{ money(out.rentNow) }} a month.</p>
         <p><b>{{ out.verdict }}</b></p>
         <p v-if="income && out.monthly > income">The monthly cost is more than comes home each month.</p>
-        <p v-if="out.buy.fireNumber < out.rent.fireNumber">Buying needs less partly because rent keeps rising for life while a loan ends. The down payment still leaves your savings today.</p>
+        <p v-if="out.buy.fireNumber < out.rent.fireNumber">Buying needs less partly because rent keeps rising for life while a loan ends. The down payment still leaves the savings today.</p>
       </template>
       <p v-if="owns">This adds another home.</p>
       <p class="mute">Assumed: rent rises {{ pct(d.rentRise) }} a year, house prices {{ pct(out.rise) }}, loan at {{ pct(d.loanRate) }} for {{ d.loanYears }} years, fees {{ pct(d.buyingCost) }}, upkeep {{ pct(d.upkeep) }} a year. No tax benefit counted.{{ own ? " Deposits and provident funds are not counted as cash for buying." : "" }}</p>
@@ -77,7 +77,7 @@ function show() {
     const need = gap === 0 ? "Buying needs about the same" : `Buying needs ${money(Math.abs(gap))} ${gap > 0 ? "more" : "less"} at today's prices`;
     const a = r.rent.fireAge;
     const b = r.buy.fireAge;
-    const years = a == null || b == null ? (b == null ? "; no age works if you buy" : "; no age works if you rent") : a === b ? "; the age is the same" : `; you stop ${Math.abs(b - a)} ${Math.abs(b - a) > 1 ? "years" : "year"} ${b > a ? "later" : "sooner"} than renting at this rent`;
+    const years = a == null || b == null ? (b == null ? "; no age works if you buy" : "; no age works if you rent") : `. Renting, stop at ${a}. Buying, stop at ${b}`;
     verdict = `${need}${years}.`;
   }
   out.value = { ...r, monthly: emiFor(price - down, d.loanRate, d.loanYears) + (price * d.upkeep) / 12, rentNow: rent, verdict, rise };

@@ -91,7 +91,7 @@ const preview = computed(() => {
   const old = editing.value == null ? undefined : saved.value[editing.value];
   const replaces = old ? old.replaces : form.replace ? clash.value?.label : undefined;
   const e = studyGoalEffect(props.trial.household.data, props.trial.assumptions.values, line, { today: todayIsoLocal(), year, fy: getCurrentFinancialYear() }, old ? `trial-abroad-${editing.value}` : form.replace ? (clash.value?.id ?? null) : null);
-  const effect = e.after == null ? (e.before == null ? "No age works yet, with or without it." : `With it, no age works yet (${e.before} without).`) : e.before == null ? `Age you could stop: ${e.after}.` : e.before === e.after ? `Age you could stop stays ${e.after}.` : `Age you could stop: ${e.before} → ${e.after}.`;
+  const effect = e.after == null ? (e.before == null ? "No age works yet, with or without it." : `With it, no age works yet (${e.before} without).`) : e.before == null ? `Stopping age: ${e.after}.` : e.before === e.after ? `Stopping age stays ${e.after}.` : `Stopping age: ${e.before} → ${e.after}.`;
   return { line, replaces, effect, stuck: e.after == null, today: line.todayAmount, later: line.todayAmount * Math.pow(1 + foreignRise(foreign), line.targetYear - year), rate, fall: rupeeFall };
 });
 function add() {

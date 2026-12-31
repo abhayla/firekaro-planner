@@ -5,7 +5,7 @@
       <h1>Goals</h1>
       <template v-if="goals.length">
         <p class="big">{{ money(total) }}</p>
-        <p>of big costs ahead, at today's prices. All counted in what {{ own ? "you" : "they" }} need.</p>
+        <p>of big costs ahead, at today's prices. {{ where }}</p>
         <ul class="stops narrow-only">
           <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b v-if="goals.length > 1">{{ g.amount }}</b></li>
         </ul>
@@ -15,12 +15,12 @@
         <p>No big goals yet. Children's college and weddings can change {{ own ? "your" : "the" }} age.</p>
         <Scene class="narrow-only" />
       </template>
-      <button class="row" @click="extra = 'abroad'"><span>Child studying abroad</span><span class="link">{{ trial.abroad.value.length ? "Change" : "Add" }}</span></button>
-      <button class="row" @click="extra = 'home'"><span>Rent or buy a home?</span><span class="link">Compare</span></button>
       <div class="btnrow">
         <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ goals.length ? "Change these costs" : "Add children's costs" }}</button>
         <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
       </div>
+      <button class="row" @click="extra = 'abroad'"><span>Child studying abroad</span><span class="link">{{ trial.abroad.value.length ? "Change" : "Add" }}</span></button>
+      <button class="row" @click="extra = 'home'"><span>Rent or buy a home?</span><span class="link">Compare</span></button>
     </div>
     <div class="col only-wide">
       <ul v-if="goals.length" class="stops full">
@@ -63,12 +63,22 @@ const goals = computed(() =>
     amount: money(g.todayAmount),
   })),
 );
+// Which side of the need each goal falls on, at the plan's own age.
+const where = computed(() => {
+  const h = props.trial.head.value;
+  if (h.age == null) return "The plan saves for them as they fall due.";
+  if (props.trial.unpaid.value) return "Savings will not cover all of them: the age assumes the gap is borrowed.";
+  const before = lines.value.filter((g) => g.targetYear < h.year).length;
+  if (!before) return `Counted inside what ${own.value ? "you" : "they"} need to stop.`;
+  if (before === lines.value.length) return "Paid from savings when due, on top of the need. The age allows for them.";
+  return `Those before ${h.year} are paid from savings, on top of the need. Later ones are inside it.`;
+});
 const stopRow = computed(() => {
   const h = props.trial.head.value;
   return h.age == null ? null : { key: "stop", year: h.year, kind: "me", label: own.value ? "You could stop" : `${props.trial.household.data.members[0]?.name ?? "They"} could stop`, amount: "" };
 });
 // Today, the big costs and the stop year on one line of time.
 const withMarks = (list: typeof goals.value) =>
-  [{ key: "today", year: new Date().getFullYear(), kind: "me", label: "Today", amount: "" }, ...list, ...(stopRow.value ? [stopRow.value] : [])].sort((x, y) => x.year - y.year);
+  [{ key: "today", year: new Date().getFullYear(), kind: "today", label: "Today", amount: "" }, ...list, ...(stopRow.value ? [stopRow.value] : [])].sort((x, y) => x.year - y.year);
 const first = computed(() => goals.value.slice(0, 3));
 </script>
