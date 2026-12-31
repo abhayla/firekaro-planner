@@ -513,7 +513,7 @@ function yearsLabel(years: number): string {
               v-if="req.hasTarget && !hh.isMember"
               class="fire-hero__ring"
               role="img"
-              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
+              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need`"
               data-testid="hero-ring"
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -528,7 +528,7 @@ function yearsLabel(years: number): string {
               </svg>
               <div class="fire-hero__ring-text">
                 <b>{{ hh.progressPercent }}%</b>
-                <span>{{ formatINRCompact(ringSaved) }} saved</span>
+                <span>{{ formatINRCompact(ringSaved) }} usable</span>
               </div>
             </div>
             <div class="fire-hero__headline-text">
@@ -537,6 +537,7 @@ function yearsLabel(years: number): string {
       </div>
       <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
       <DateCondition />
+      <slot name="under-age" />
       <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
         we can't put a number on this yet —
         <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.
@@ -885,7 +886,7 @@ function yearsLabel(years: number): string {
       </div>
 
       <div class="kpi">
-        <div class="kpi__label">Corpus progress</div>
+        <div class="kpi__label">Usable for retirement</div>
         <div class="kpi__value text-currency" data-testid="hero-kpi-corpus">
           {{ formatINRCompact(hh.corpusForProgress) }}
           <span class="kpi__target">/ {{ formatINRCompact(hh.fireTargetForProgress) }}
@@ -906,6 +907,14 @@ function yearsLabel(years: number): string {
              solver's `needReal` at the target age), so the label says WHICH target it is. Two
              unlabelled targets on one card is what this replaced. Under a member lens the figure
              is that member's own number, so the label stays generic there. -->
+        <router-link
+          to="/financial-health/net-worth"
+          class="d-flex align-center text-body-2"
+          style="min-height: 44px"
+          data-testid="hero-net-worth"
+        >
+          Net worth {{ formatINRCompact(fire.memberFinancials.value.netWorth) }} ›
+        </router-link>
         <div class="kpi__sub" data-testid="hero-kpi-corpus-sub">
           <span v-if="!hh.isMember && otherProperty > 0" data-testid="hero-kpi-property">
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you

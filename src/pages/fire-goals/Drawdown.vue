@@ -106,7 +106,7 @@ const checkInLine = computed(() => {
           <v-col cols="6" md="3">
             <div class="checkin-card__stat" data-testid="drawdown-checkin-corpus">
               <div class="checkin-card__value">{{ formatINRCompact(corpus) }}</div>
-              <div class="checkin-card__label">Withdrawable corpus</div>
+              <div class="checkin-card__label">Usable for retirement</div>
             </div>
           </v-col>
           <v-col cols="6" md="3">

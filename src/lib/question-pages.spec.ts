@@ -180,3 +180,15 @@ describe("4% at 40", () => {
     expect(age(r.planner.everythingFalls)).toBeGreaterThanOrEqual(age(r.tested.everythingFalls));
   });
 });
+
+describe("the smaller-cover line", () => {
+  it("never pays less for more savings", () => {
+    const at = (deposits: number) =>
+      monthlyWithdrawal(
+        emptyHousehold(),
+        { retireAge: 60, planToAge: 90, savings: { equity: 0, deposits, locked: 0 } },
+        { today: "2026-12-29", year: 2026, fy: "2026-27" },
+      ).monthlyAfterTax;
+    expect(at(19_900_000)).toBeGreaterThanOrEqual(at(19_800_000));
+  });
+});
