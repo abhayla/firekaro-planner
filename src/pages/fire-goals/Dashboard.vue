@@ -12,6 +12,7 @@ import { useFreedomScore } from "@/composables/useFreedomScore";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
+import { useMoneyLasts } from "@/lib/useMoneyLasts";
 import HouseholdFigureTag from "@/components/dashboard/HouseholdFigureTag.vue";
 import { isAdultRole } from "@/types/household";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
@@ -170,6 +171,19 @@ const healthMoves = computed(() => {
   return e.months != null && e.months >= 24
     ? `The FIRE age includes a health premium we estimated: ${aboutHowLong(e.months)} later than without it.`
     : "";
+});
+// Whether the money lasts, said under the age. The same figures as the "After you retire" page.
+const moneyLasts = useMoneyLasts();
+const lastsLine = computed(() => {
+  const { status, steadyRunsOutAge: steady, badStartRunsOutAge: bad } = moneyLasts.lasts.value;
+  if (status !== "ok" || memberLensActive.value) return "";
+  const money = moneyLasts.money.value;
+  const stop = moneyLasts.atFire.value ? "Stop now" : `Stop at ${moneyLasts.stopAge.value}`;
+  if (steady !== null) return `${stop}: your money runs out at ${steady}.`;
+  const planTo = money.anchorAge + money.endYear;
+  return bad === null
+    ? `${stop}: your money lasts to ${planTo}, even after a bad start.`
+    : `${stop}: your money lasts to ${planTo}; after a bad start, only to ${bad}.`;
 });
 function showCard(selector: string) {
   const reveal = () => window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
@@ -356,6 +370,11 @@ onMounted(() => {
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero>
+        <template #under-need>
+          <router-link v-if="lastsLine" to="/fire-goals/drawdown" class="dash-lasts d-block text-body-2 my-1" data-testid="money-lasts-line">
+            {{ lastsLine }} ›
+          </router-link>
+        </template>
         <template #under-age>
           <p v-if="healthMoves" class="text-body-2 mb-1" data-testid="health-moves-date">
             {{ healthMoves }}
@@ -600,5 +619,9 @@ onMounted(() => {
   .dash-header--shared :deep(.page-header__row) {
     justify-content: flex-end;
   }
+}
+.dash-lasts {
+  color: inherit;
+  font-weight: 600;
 }
 </style>

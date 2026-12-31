@@ -6,10 +6,10 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatINRCompact } from "@/lib/formatters";
-import { moneyFix, type MoneyFix } from "@/lib/money-fix";
+import { moneyFixes, type MoneyFix } from "@/lib/money-fix";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 
-const { stopAge, input, money, lasts } = useMoneyLasts();
+const { stopAge, input, money, lasts, home } = useMoneyLasts();
 
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
 const shortAt = computed(() => lasts.value.steadyRunsOutAge);
@@ -31,18 +31,18 @@ const beforeStopReason = computed(() => {
 });
 
 // Finding the change runs the plan many times over, so it waits until the card is on screen.
-const fix = ref<MoneyFix | null>(null);
+const fixes = ref<MoneyFix[]>([]);
 const looking = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(
   () => (state.value === "short" ? JSON.stringify(input.value) : null),
   (key) => {
     clearTimeout(timer);
-    fix.value = null;
+    fixes.value = [];
     looking.value = key !== null;
     if (key === null) return;
     timer = setTimeout(() => {
-      fix.value = moneyFix(input.value);
+      fixes.value = moneyFixes(input.value);
       looking.value = false;
     }, 50);
   },
@@ -81,14 +81,49 @@ const badStart = computed(() => {
   if (age === null) return "It still lasts after a bad start: a 30% fall in shares as you stop.";
   return `After a bad start, a 30% fall in shares as you stop, it would run out at ${age}.`;
 });
-const change = computed(() => {
-  const f = fix.value;
+const spendingNow = computed(() => home.value.annualExpensesToday / 12);
+function sentence(f: MoneyFix): string {
   const until = `to ${planToAge.value} in steady markets`;
-  if (!f) return "No single change is enough. Try more than one on the What-If page.";
   // Today's saving is already all that is left over, so more of it comes out of spending.
-  if (f.kind === "save-more") return `Spending ${formatINRCompact(f.monthlyMore)} a month less from now, and saving it, would make it last ${until}.`;
+  if (f.kind === "save-more") {
+    const left = spendingNow.value - f.monthlyMore;
+    const from = left > 0 ? ` (${formatINRCompact(spendingNow.value)} a month now, ${formatINRCompact(left)} then)` : "";
+    return `Spending ${formatINRCompact(f.monthlyMore)} a month less from now${from}, and saving it, would make it last ${until}.`;
+  }
   if (f.kind === "stop-later") return `Stopping at ${f.age} instead would make it last ${until}.`;
   return `Spending ${formatINRCompact(f.monthlySpend)} a month instead of ${formatINRCompact(f.monthlyPlanned)} from then would make it last ${until}.`;
+}
+const change = computed(() =>
+  fixes.value[0]
+    ? sentence(fixes.value[0])
+    : "No single change is enough. Try more than one on the What-If page.",
+);
+const otherChanges = computed(() => fixes.value.slice(1).map(sentence));
+
+const ageIn = (year: number) => money.value.anchorAge + year;
+/** The largest one-off goals the money still has to pay, at the age they are paid. */
+const bigGoals = computed(() =>
+  money.value.goals
+    .filter((g) => g.amount > 0 && g.year < money.value.endYear)
+    .map((g) => ({
+      ...g,
+      // One due while still working is counted against this money at the stop.
+      when:
+        g.year < money.value.workStopsYear
+          ? `due before you stop, taken from this money`
+          : `at ${ageIn(g.year)}`,
+    }))
+    .sort((a, b) => b.amount - a.amount),
+);
+/** Money counted in the total that cannot be touched at the stop, by the age it opens. */
+const locked = computed(() => {
+  const byAge = new Map<number, number>();
+  for (const p of money.value.pots) {
+    if (p.opensYear > money.value.stopYear && p.valueAtStop > 0) {
+      byAge.set(ageIn(p.opensYear), (byAge.get(ageIn(p.opensYear)) ?? 0) + p.valueAtStop);
+    }
+  }
+  return [...byAge].sort((a, b) => a[0] - b[0]);
 });
 const answered = computed(() => ["lasts", "short", "short-before-stop"].includes(state.value));
 const tone = computed(() => {
@@ -111,6 +146,10 @@ const tone = computed(() => {
       <div v-if="state === 'short'" class="text-body-2 font-weight-medium mt-2" data-testid="money-lasts-fix">
         {{ looking ? "Looking for the change that would fix it…" : change }}
       </div>
+      <details v-if="state === 'short' && otherChanges.length" class="text-body-2 mt-1" data-testid="money-lasts-other">
+        <summary>Or change something else</summary>
+        <div v-for="line in otherChanges" :key="line" class="mt-1">{{ line }}</div>
+      </details>
       <div
         v-if="state === 'short-before-stop'"
         class="text-body-2 font-weight-medium mt-2"
@@ -119,6 +158,21 @@ const tone = computed(() => {
         {{ beforeStopReason }}
       </div>
     </v-alert>
+
+    <details
+      v-if="(state === 'lasts' || state === 'short') && (bigGoals.length || locked.length)"
+      class="text-body-2 mb-2"
+      data-testid="money-lasts-drains"
+    >
+      <summary>Goals and locked money</summary>
+      <div v-for="(g, i) in bigGoals.slice(0, 5)" :key="i" class="mt-1">
+        {{ g.label || "A planned goal" }}: {{ formatINRCompact(g.amount) }}, {{ g.when }}
+      </div>
+      <div v-if="bigGoals.length > 5" class="mt-1">and {{ bigGoals.length - 5 }} smaller goals</div>
+      <div v-for="[age, amount] in locked" :key="age" class="mt-1">
+        {{ formatINRCompact(amount) }} is locked until you are {{ age }}
+      </div>
+    </details>
 
     <p v-if="state === 'lasts' || state === 'short'" class="text-body-2 text-medium-emphasis mb-0">
       <template v-if="haveAtStop !== null">

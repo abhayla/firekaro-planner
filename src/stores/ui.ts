@@ -51,7 +51,7 @@ export interface QuickPrefs {
 }
 
 /** T-377: the ONE retirement-age range both the dashboard hero and /what-if honour. */
-export const SHARED_TARGET_AGE_MIN = 40;
+export const SHARED_TARGET_AGE_MIN = 21;
 export const SHARED_TARGET_AGE_MAX = 75;
 
 // Q10.1 (v3) — dark mode removed. darkMode field dropped from this store; older
