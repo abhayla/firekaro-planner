@@ -1385,12 +1385,19 @@ function deriveWithNpsExit(
   const glide = household.glidePath;
   const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
   const equityRiskPremium = Math.max(0, assumptions.equityReturn - assumptions.debtReturn);
+  // Remembered by year: the solvers ask for the same few years hundreds of thousands of times.
+  const returnSeen = new Map<number, number>();
   const expectedReturnSchedule: ReturnSchedule = glide?.enabled
     ? (yearIndex: number) => {
-        const startEquity = glide.startEquityPercent / 100;
-        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-        const equityShed = Math.max(0, startEquity - equityNow);
-        return blendedReturn - equityShed * equityRiskPremium;
+        let value = returnSeen.get(yearIndex);
+        if (value === undefined) {
+          const startEquity = glide.startEquityPercent / 100;
+          const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+          const equityShed = Math.max(0, startEquity - equityNow);
+          value = blendedReturn - equityShed * equityRiskPremium;
+          returnSeen.set(yearIndex, value);
+        }
+        return value;
       }
     : blendedReturn;
   // What the holdings, left as they are, earn in retirement.
