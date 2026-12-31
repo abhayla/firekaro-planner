@@ -83,7 +83,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
   "targetRetirementAge": 50,
   "totalCorpus": 25850000,
   "yearsToFat": 21,
-  "yearsToLean": 6.5833,
+  "yearsToLean": 7.5,
   "yearsToRegular": 16.75,
 }
 `;

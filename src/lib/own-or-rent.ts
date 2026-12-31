@@ -55,7 +55,7 @@ const RENT_LINE = /\brent\b/i;
 const LOCKED = new Set<Investment["type"]>(["PPF", "EPF_VPF", "NPS", "RealEstate"]);
 
 /** The household with today's rent taken out of its spending. */
-function withoutRent(household: Household, input: OwnOrRentInput): Household {
+export function withoutRent(household: Household, input: OwnOrRentInput): Household {
   const { expenses } = household;
   const recurring = expenses.recurring.filter(
     (r) => r.source !== "manual" && r.source !== undefined ? true : !RENT_LINE.test(r.label),

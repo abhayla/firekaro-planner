@@ -245,11 +245,14 @@ function yearsHeldToStopAge(
   return Math.max(years, plannedAge - 1 - anchorAge + 1 / 12);
 }
 
+/** How far past a date the search for an age that works goes. */
+const LATE_AGES_TRIED = 8;
+
 /**
  * The other side of the same rule. A date after the planned age was solved with the planned age's
  * bigger need, though stopping that late takes less: the date shows up to a year late and moves
  * with the age being asked about. Returns the first stop age after the planned one that works on
- * its own need. Only ever earlier than `years`, never later.
+ * its own need.
  */
 function yearsBroughtToStopAge(
   years: number,
@@ -262,7 +265,17 @@ function yearsBroughtToStopAge(
   const late = anchorAge + Math.ceil(years);
   if (late <= plannedAge || sameNeed(late)) return years;
   const onLate = solveAt(late);
-  if (anchorAge + Math.ceil(onLate) > late) return years;
+  // The planned age's plan can also be the kinder one: then the date is the first later age that
+  // works on its own.
+  if (anchorAge + Math.ceil(onLate) > late) {
+    for (let stopAge = late + 1; stopAge <= late + LATE_AGES_TRIED; stopAge++) {
+      const tried = solveAt(stopAge);
+      if (anchorAge + Math.ceil(tried) <= stopAge) {
+        return Math.max(years, tried, stopAge - 1 - anchorAge + 1 / 12);
+      }
+    }
+    return Math.max(years, onLate);
+  }
   // `works` is the earliest stop age known to work, `short` the latest known not to.
   let short = Math.max(plannedAge, anchorAge);
   let works = late;
@@ -382,13 +395,9 @@ function heldToStopAge(
     plannedAge: number,
     solveAt: (stopAge: number) => number,
   ) => {
-    // A glide path moves money to safer assets ahead of the stop age, and NPS pays out by its own
-    // rules at it, so for those the date depends on the age asked about and is solved on that age.
-    const ownAgeMatters =
-      entered.glidePath?.enabled || entered.investments.some((i) => i.type === "NPS" && i.value > 0);
-    const same = (age: number) =>
-      !ownAgeMatters &&
-      (age < plannedAge ? sameNeed(age, plannedAge, anchorAge) : sameNeed(plannedAge, age, anchorAge));
+    // The glide, the locks before 60, NPS and the tax on withdrawals all turn on the stop age, so
+    // only the plan's own age can be taken without solving it.
+    const same = (age: number) => age === plannedAge;
     const notEarlier = yearsHeldToStopAge(years, anchorAge, plannedAge, same, solveAt);
     return notEarlier > years
       ? notEarlier
