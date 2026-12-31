@@ -36,7 +36,7 @@ export const TERM_GLOSSARY = {
   swr: {
     label: "Safe Withdrawal Rate (SWR)",
     explanation:
-      "The share of your corpus you withdraw in the first year, raised with prices after that. On FireKaro's planning returns it lasted in about 9 of 10 simulated futures (somewhat fewer at 50 years), before tax and fees. On lower published returns, plans of 40 years or more would need a lower rate.",
+      "The share of your corpus you withdraw in the first year, raised with prices after that. With about half the money in shares and FireKaro's planning returns, it lasted in about 9 of 10 simulated futures (somewhat fewer at 50 years), before tax and fees. On lower published returns, plans of 30 years or more would need a lower rate, and so would money kept mostly in deposits.",
     formula: "By years the money must last: 20 → 4%, 30 → 3.5%, 40 → 3.25%, 50 → 3%, in a straight line between (FireKaro's judgement)",
   },
   dti: {

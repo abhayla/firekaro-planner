@@ -48,10 +48,10 @@ export function getAdjustedSWR(age?: number): number {
  * The rate moves in a straight line between the points below, so one more year of work never
  * drops the need in one jump (it did, by about 7%, when this was a table of brackets).
  *
- * What the points rest on: FireKaro's own planning returns (equity 12%, deposits 7%, prices +6%),
- * in a simulation of 100,000 runs where the rate lasted about 9 in 10 times (somewhat fewer at 50
- * years), before tax and fees. On lower published returns (10% / 7.5%) plans of 40 years or more
- * would need a lower rate. Only the 30 and 50 year figures are quoted by the research pack
+ * What the points rest on: half shares and half deposits at FireKaro's own planning returns
+ * (equity 12%, deposits 7%, prices +6%), in a simulation of 100,000 runs where the rate lasted
+ * about 9 in 10 times (somewhat fewer at 50 years), before tax and fees. On lower published returns
+ * (10% / 7.5%) plans of 30 years or more would need a lower rate, as would money mostly in deposits. Only the 30 and 50 year figures are quoted by the research pack
  * (Ch 02 §2.3, Ch 01 §1.4); the 10 and 20 year points and the straight lines are judgement.
  */
 export const SWR_HORIZON_TABLE: Array<{ minHorizon: number; swr: number }> = [

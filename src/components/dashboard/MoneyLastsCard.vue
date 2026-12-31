@@ -107,15 +107,16 @@ const thisYear = new Date().getFullYear();
  * calculation takes also holds selling tax and lost growth, so it is not quoted as the goal.
  */
 const bigGoals = computed(() =>
-  money.value.goals
+  [...money.value.paidGoals.map((g) => ({ ...g, paid: true })), ...money.value.goals.map((g) => ({ ...g, paid: false }))]
     .filter((g) => (g.todayAmount ?? 0) > 0 && g.year < money.value.endYear)
     .sort((a, b) => (b.todayAmount ?? 0) - (a.todayAmount ?? 0))
     .map((g) => ({
       label: g.label || "A planned goal",
       cost: g.todayAmount ?? 0,
       // One due while still working is counted against this money at the stop.
-      when:
-        g.year < money.value.workStopsYear
+      when: g.paid
+        ? `due ${thisYear + g.year}, before you stop, and paid out of your savings then`
+        : g.year < money.value.workStopsYear
           ? `due ${thisYear + g.year}, before you stop, and counted against this money`
           : `due ${thisYear + g.year}, at ${ageIn(g.year)}`,
     })),

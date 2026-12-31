@@ -36,7 +36,7 @@ export const SAFE_RATE: SourceRow = {
   what: "Safe yearly withdrawal, by how long the money must last",
   value: `${swrTable}; in a straight line between these`,
   source:
-    "FireKaro's points, tested on its own returns: lasted in about 9 of 10 simulated futures (somewhat fewer at 50 years), before tax and fees. On lower published returns, plans of 40 years or more would need a lower rate: a BasuNivesh simulation found a 4% rate lasted 30 years in 77.7% of runs, 3.5% in 89.9% and 3% in 96.5%",
+    "FireKaro's points, tested with about half the money in shares on its own returns: lasted in about 9 of 10 simulated futures (somewhat fewer at 50 years), before tax and fees. On lower published returns, plans of 30 years or more would need a lower rate, and so would money kept mostly in deposits: a BasuNivesh simulation found a 4% rate lasted 30 years in 77.7% of runs, 3.5% in 89.9% and 3% in 96.5%",
   date: "Set 31 Dec 2026; simulation published 27 Aug 2025",
   url: "https://www.basunivesh.com/safe-withdrawal-rate-india/",
 };

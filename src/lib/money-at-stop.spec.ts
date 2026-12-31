@@ -110,6 +110,8 @@ describe("the sample households' money at a stop age", () => {
     const before = at(car(YEAR + 2));
     // Already out of the money, so it is not paid a second time after the stop...
     expect(before.goals).toEqual([]);
+    // It stays listed, so the screen can say it was counted.
+    expect(before.paidGoals).toEqual([{ year: 2, label: "Car", todayAmount: 2e6 }]);
     // ...and the money is short by more than its price, which would have earned until the stop.
     expect(none.haveAtStop - before.haveAtStop).toBeGreaterThan(2e6);
 
@@ -118,6 +120,7 @@ describe("the sample households' money at a stop age", () => {
       const later = at(car(YEAR + year));
       expect(later.haveAtStop).toBe(none.haveAtStop);
       expect(later.goals).toHaveLength(1);
+      expect(later.paidGoals).toEqual([]);
       expect(later.goals[0]!.year).toBe(year);
     }
   });

@@ -30,6 +30,8 @@ export interface MoneyAtStopInput {
  */
 export interface MoneyAtStop extends MoneyLastsInput {
   workStopsYear: number;
+  /** Goals paid before work stops: already out of the money, so listed and never taken again. */
+  paidGoals: { year: number; label: string; todayAmount: number }[];
   /** What today's saving reaches by the stop, today's rupees. */
   haveAtStop: number;
   /** ₹ a year that spending and tax exceed take-home pay today; 0 when something is left over. */
@@ -191,6 +193,9 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     anchorAge,
     stopYear: fromYear,
     workStopsYear: stopYear,
+    paidGoals: k.familyLayer.allPlannedGoals
+      .map((g) => ({ year: Math.max(0, g.targetYear - currentYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
+      .filter((g) => g.year < fromYear),
     haveAtStop: solved.haveAtTargetReal,
     endYear: k.planToAge - anchorAge,
     pots,
