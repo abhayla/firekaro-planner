@@ -84,7 +84,7 @@ defineSlots<{
 .rail__count { font-size: 0.78rem; color: rgba(var(--v-theme-on-surface), 0.55); }
 .rail__total {
   margin-left: auto;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 800;
   color: var(--rail-accent);
   font-variant-numeric: tabular-nums;
@@ -136,7 +136,7 @@ defineSlots<{
 }
 .rail-featured__title { font-size: 1.05rem; font-weight: 700; }
 .rail-featured__amt {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -163,7 +163,7 @@ defineSlots<{
 }
 .rail-compact:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.2); border-color: var(--rail-accent); }
 .rail-compact__amt {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: -0.02em;

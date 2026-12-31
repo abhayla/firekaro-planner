@@ -140,7 +140,7 @@ const ariaLabel = computed(
 .bridge-tl__axis {
   font-family: var(--font-display, Inter, sans-serif);
   font-size: 10px;
-  fill: var(--text-muted, #64748b);
+  fill: var(--text-muted, #54628a);
 }
 .bridge-tl__legend {
   display: flex;

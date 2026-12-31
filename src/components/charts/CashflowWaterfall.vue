@@ -38,15 +38,15 @@ const chartData = computed(() => {
   // Income starts at 0 going up; Expenses descend from income; Investments descend further;
   // Net is the leftover (positive) shown as a separate bar from 0
   const steps = [
-    { label: "Income", base: 0, value: monthlyIncome, color: "#10b981" },
+    { label: "Income", base: 0, value: monthlyIncome, color: "#0a8f66" },
     { label: "Expenses", base: monthlyIncome - monthlyExpenses, value: monthlyExpenses, color: "#ef4444" },
     {
       label: "Investments",
       base: monthlyIncome - monthlyExpenses - monthlyInvestments,
       value: monthlyInvestments,
-      color: "#6366f1",
+      color: "#4338ca",
     },
-    { label: "Net Saved", base: 0, value: Math.max(0, monthlyNet), color: "#2563eb" },
+    { label: "Net Saved", base: 0, value: Math.max(0, monthlyNet), color: "#1550d8" },
   ];
 
   return {
@@ -77,11 +77,11 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       filter: (ctx: { datasetIndex: number }) => ctx.datasetIndex === 1,
       callbacks: {
         label: (ctx: { parsed: { y: number | null }; label: string }) =>
@@ -93,14 +93,14 @@ const chartOptions = computed(() => ({
     x: {
       stacked: true,
       grid: { display: false },
-      ticks: { font: { family: "Inter", size: 12, weight: 500 as const }, color: "#52525b" },
+      ticks: { font: { family: "Plus Jakarta Sans", size: 12, weight: 500 as const }, color: "#3b4a6b" },
     },
     y: {
       stacked: true,
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

@@ -148,7 +148,7 @@ const savedLabel = computed(() => {
       </span>
     </div>
 
-    <div class="d-flex align-center ga-2 flex-wrap">
+    <div class="app-bar-actions d-flex align-center justify-end ga-2">
       <!-- v4 F.5 — seed switcher dropdown. DEMO-ONLY: in server/authenticated mode it
            must NOT render — loadSeed() would overwrite the real user's household (gh #36). -->
       <v-menu v-if="!isServerMode" offset="4">
@@ -189,11 +189,16 @@ const savedLabel = computed(() => {
         item-value="value"
         density="compact"
         hide-details
-        prepend-inner-icon="mdi-eye"
+        :prepend-inner-icon="display.xs.value ? undefined : 'mdi-eye'"
         :label="display.xs.value ? undefined : 'Viewing as'"
         aria-label="Viewing as"
-        :style="display.xs.value ? 'min-width: 108px; max-width: 150px' : 'min-width: 210px; max-width: 220px'"
-      />
+        class="viewing-as"
+      >
+        <!-- On a phone "Whole household" does not fit, so the closed control says "Household". -->
+        <template v-if="display.xs.value" #selection="{ item }">
+          {{ item.value === memberOptions[0]?.value ? "Household" : item.title }}
+        </template>
+      </v-select>
 
       <!-- FY selector removed: the current FY is now auto-derived from the wall
            clock (getCurrentFinancialYear). Manual FY selection lives on the
@@ -242,6 +247,16 @@ const savedLabel = computed(() => {
 <style scoped>
 .app-bar-inner {
   letter-spacing: -0.01em;
+  min-width: 0;
+}
+/* One row at every width: a wrapped second row falls outside the 48px bar and cannot be reached. */
+.app-bar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.viewing-as {
+  flex: 0 1 220px;
+  min-width: 0;
 }
 
 .cmdk-trigger {

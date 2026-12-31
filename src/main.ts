@@ -1,10 +1,13 @@
-// v4 — Fonts loaded before tokens.css so CSS can reference them
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
+// Fonts loaded before tokens.css so CSS can reference them: Plus Jakarta Sans (text), Outfit (headings, numbers)
+import "@fontsource/plus-jakarta-sans/400.css";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/plus-jakarta-sans/800.css";
+import "@fontsource/outfit/500.css";
+import "@fontsource/outfit/600.css";
+import "@fontsource/outfit/700.css";
+import "@fontsource/outfit/800.css";
 
 // v4 — Design tokens + motion system (load AFTER Vuetify styles to override defaults)
 import { createApp } from "vue";
@@ -14,6 +17,7 @@ import router from "./router";
 import vuetify from "./plugins/vuetify";
 import "./styles/tokens.css";
 import "./styles/motion.css";
+import "./styles/look.css";
 import { setAdapter } from "./lib/storage-adapter";
 import { setAuthProvider, ServerAuthProvider, AnonymousAuthProvider } from "./lib/auth-provider";
 import { ServerAdapter } from "./lib/server-adapter";

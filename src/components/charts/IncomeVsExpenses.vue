@@ -37,7 +37,7 @@ const bar = (label: string, value: number, colour: string) => ({
 const chartData = computed(() => ({
   labels: ["A month today"],
   datasets: [
-    bar("Income", monthly.value.income, "#10b981"),
+    bar("Income", monthly.value.income, "#0a8f66"),
     bar("Tax", monthly.value.tax, "#f59e0b"),
     bar("Expenses", monthly.value.expenses, "#ef4444"),
   ],
@@ -49,10 +49,10 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: {
       position: "top" as const,
-      align: "end" as const,
+      align: "center" as const,
       labels: {
-        font: { family: "Inter", size: 12 },
-        color: "#52525b",
+        font: { family: "Plus Jakarta Sans", size: 12 },
+        color: "#3b4a6b",
         boxWidth: 12,
         boxHeight: 12,
         padding: 12,
@@ -61,11 +61,11 @@ const chartOptions = computed(() => ({
       },
     },
     tooltip: {
-      backgroundColor: "#18181b",
+      backgroundColor: "#0b1b3f",
       padding: 12,
       cornerRadius: 8,
-      titleFont: { family: "Inter", size: 12, weight: 600 as const },
-      bodyFont: { family: "JetBrains Mono", size: 12 },
+      titleFont: { family: "Plus Jakarta Sans", size: 12, weight: 600 as const },
+      bodyFont: { family: "Outfit", size: 12 },
       callbacks: {
         label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
           `${ctx.dataset.label}: ${formatINRCompact(ctx.parsed.y ?? 0)}`,
@@ -75,13 +75,13 @@ const chartOptions = computed(() => ({
   scales: {
     x: {
       grid: { display: false },
-      ticks: { font: { family: "Inter", size: 11 }, color: "#71717a" },
+      ticks: { font: { family: "Plus Jakarta Sans", size: 11 }, color: "#54628a" },
     },
     y: {
       grid: { color: "rgba(0,0,0,0.04)" },
       ticks: {
-        font: { family: "JetBrains Mono", size: 11 },
-        color: "#71717a",
+        font: { family: "Outfit", size: 11 },
+        color: "#54628a",
         callback: (val: number | string) => formatINRCompact(Number(val)),
       },
     },

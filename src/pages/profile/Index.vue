@@ -229,7 +229,7 @@ const combinedCTC = computed(() => household.totalAnnualIncome.salaryIncome);
   margin-bottom: 6px;
 }
 .hh-tile__value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;

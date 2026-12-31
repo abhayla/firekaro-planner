@@ -211,8 +211,12 @@ function effectLabel(
 </template>
 
 <style scoped>
-.lever-picker--embedded {
-  border: none !important;
+/* Inside the dashboard card it is a section, not a second card: no outline or shadow to hug or
+   clip the text. The doubled class outranks the app-wide card look. */
+.v-card.v-card.v-card--variant-outlined.lever-picker--embedded {
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
 }
 .lever {
   display: grid;

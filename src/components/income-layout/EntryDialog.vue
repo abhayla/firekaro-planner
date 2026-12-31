@@ -117,7 +117,7 @@ const open = computed({
   border-radius: 8px;
 }
 .entry-dialog__hint :deep(kbd) {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   background: rgb(var(--v-theme-surface));
   border: 1px solid rgba(var(--v-theme-on-surface), 0.15);

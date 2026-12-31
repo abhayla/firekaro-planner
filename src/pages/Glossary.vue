@@ -142,6 +142,6 @@ onMounted(async () => {
   box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.25);
 }
 .font-mono {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
 }
 </style>

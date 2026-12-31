@@ -1,0 +1,137 @@
+/* The app-wide look: shape and colour of the shared Vuetify pieces, so every screen follows one
+   design without repeating it. SSOT: SCREEN-STANDARD.md "Look". Values come from tokens.css. */
+
+/* Cards: round, lifted off the pale blue page by a soft blue shadow. */
+:is(.v-application, .v-overlay-container) .v-card {
+  border-radius: var(--radius-md) !important;
+}
+:is(.v-application, .v-overlay-container) .v-card.elevation-0:not(.v-card--variant-tonal) {
+  box-shadow: var(--shadow-md) !important;
+}
+/* Low specificity on purpose, so a component's own highlight, accent or tint still wins. */
+:where(.v-application) .v-card:where(.v-card--variant-outlined:not(.text-primary, .text-secondary, .text-success, .text-warning, .text-error, .text-info)) {
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-subtle);
+  background: rgb(var(--v-theme-surface));
+}
+:is(.v-application, .v-overlay-container) .v-overlay__content > .v-card {
+  border-radius: var(--radius-lg) !important;
+}
+:is(.v-application, .v-overlay-container) .v-card-title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+/* Buttons: pills with plain sentence-case labels. */
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-tab):not(.v-btn--icon) {
+  border-radius: var(--radius-full) !important;
+}
+:is(.v-application, .v-overlay-container) .v-btn {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: var(--weight-bold);
+}
+:is(.v-application, .v-overlay-container) .v-btn-group {
+  border-radius: var(--radius-full);
+}
+:is(.v-application, .v-overlay-container) .v-btn-group .v-btn:not(.v-btn--icon) {
+  border-radius: 0 !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-chip {
+  border-radius: var(--radius-full) !important;
+  font-weight: var(--weight-semibold);
+}
+:is(.v-application, .v-overlay-container) .v-alert {
+  border-radius: 16px !important;
+}
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__start,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__end {
+  --v-field-border-opacity: 0.28;
+}
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined {
+  border-radius: var(--radius-sm);
+  background: rgb(var(--v-theme-surface));
+}
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__start {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm) !important;
+  flex-basis: 14px;
+}
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__end {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0 !important;
+}
+
+.v-application h1,
+.v-application h2,
+.v-application h3 {
+  font-family: var(--font-display);
+}
+:is(.v-application, .v-overlay-container) .v-table thead th {
+  background: var(--color-primary-50) !important;
+  color: var(--color-primary-900);
+  font-weight: var(--weight-bold) !important;
+}
+:is(.v-application, .v-overlay-container) .v-expansion-panel-title {
+  font-weight: var(--weight-bold);
+}
+
+/* Navigation rail: the current screen is a filled blue pill. */
+:is(.v-application, .v-overlay-container) .sidebar-nav .v-list-item {
+  border-radius: 14px !important;
+}
+:is(.v-application, .v-overlay-container) .sidebar-nav .v-list-item--active:not(.v-list-group__header) {
+  background: var(--gradient-accent);
+  color: #ffffff;
+}
+:is(.v-application, .v-overlay-container) .sidebar-nav .v-list-item--active:not(.v-list-group__header) .v-list-item__overlay {
+  opacity: 0;
+}
+:is(.v-application, .v-overlay-container) .sidebar-nav .v-list-item--active:focus-visible {
+  outline: 3px solid var(--color-primary-900);
+}
+:is(.v-application, .v-overlay-container) .sidebar-nav .v-list-group__header.v-list-item--active {
+  color: rgb(var(--v-theme-primary));
+}
+:is(.v-application, .v-overlay-container) .v-app-bar {
+  border-bottom: 1px solid var(--border-subtle);
+}
+:is(.v-application, .v-overlay-container) .v-navigation-drawer {
+  border-color: var(--border-subtle);
+}
+
+/* Vuetify's text classes name Roboto themselves, which is not loaded. */
+:is(.v-application, .v-overlay-container) [class*="text-body-"],
+:is(.v-application, .v-overlay-container) [class*="text-subtitle-"],
+:is(.v-application, .v-overlay-container) .text-caption,
+:is(.v-application, .v-overlay-container) .text-overline,
+:is(.v-application, .v-overlay-container) .text-button {
+  font-family: var(--font-sans) !important;
+}
+:is(.v-application, .v-overlay-container) .text-h4,
+:is(.v-application, .v-overlay-container) .text-h5,
+:is(.v-application, .v-overlay-container) .text-h6 {
+  font-family: var(--font-display) !important;
+}
+
+.v-application a:where(:not(.v-btn, .v-list-item, .v-card)) {
+  color: rgb(var(--v-theme-primary));
+}
+:is(.v-application, .v-overlay-container) .v-table td.text-right {
+  white-space: nowrap;
+}
+
+/* Phone: a long chip wraps instead of being cut off. */
+@media (max-width: 600px) {
+  :is(.v-application, .v-overlay-container) .v-chip {
+    height: auto;
+    max-width: 100%;
+    min-height: var(--v-chip-height);
+    white-space: normal;
+  }
+}
+
+/* The desktop menu stays on screen while the page scrolls. */
+.v-application .v-navigation-drawer {
+  position: fixed !important;
+}

@@ -423,7 +423,7 @@ const perEarner = computed(() =>
 );
 
 // Per-earner avatar visuals (mirror the Profile per-member colour language).
-const EARNER_COLORS = ["#2563eb", "#f59e0b", "#10b981", "#6366f1", "#ef4444"];
+const EARNER_COLORS = ["#1550d8", "#f59e0b", "#0a8f66", "#4338ca", "#ef4444"];
 function earnerColor(i: number): string {
   return EARNER_COLORS[i % EARNER_COLORS.length];
 }

@@ -17,6 +17,7 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
+import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
@@ -38,7 +39,9 @@ import {
   EXPECTED_HEADLINE_CAVEAT,
 } from "@/lib/fire-milestone-copy";
 import InfoTip from "@/components/shared/InfoTip.vue";
+import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
+import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
 
 const fire = useFireDerive();
 const h = useHouseholdStore();
@@ -67,6 +70,7 @@ const hh = computed(() => fire.heroHeadline.value);
 
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
+const { xs } = useDisplay();
 const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
@@ -452,6 +456,25 @@ function resetTargetAge() {
   ui.setWhatIfTargetAge(null);
 }
 
+// ---- Version 3 hero: the saved ring, the next-step button, and where the slider sits on the chart ----
+const RING = 2 * Math.PI * 52;
+/** The money the percentage counts (NPS is partly locked), so the ring's two figures match.
+ *  Household view only: a member's percentage is measured against a different target. */
+const ringSaved = computed(() => fire.fireWithdrawableCorpus.value);
+const savedPercent = computed(() => {
+  const v = hh.value.progressPercent;
+  return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+});
+/** Phones fold the second-number line so the card fits the first screen. */
+const showMore = ref(false);
+const chartNeed = computed(() => req.value.needReal);
+/** Insets the slider so its thumb sits under the same age on the chart. */
+const sliderInset = computed(() => {
+  const first = req.value.savingsPath[0]?.age;
+  if (first == null || HERO_AGE_MAX <= first) return "0%";
+  return `${(Math.max(0, HERO_AGE_MIN.value - first) / (HERO_AGE_MAX - first)) * 100}%`;
+});
+
 function yearsLabel(years: number): string {
   const abs = Math.abs(years);
   if (abs < 1) return `${Math.round(abs * 12)} mo`;
@@ -464,12 +487,38 @@ function yearsLabel(years: number): string {
     id="lifecycle-digest"
     ref="heroEl"
     variant="outlined"
-    class="fire-hero pa-5 mb-4"
+    class="fire-hero mb-4"
     :class="toneClass"
     data-testid="fire-hero"
   >
-    <!-- ===== T-377 (QN-2) gap hero: ONE headline = the age you WANT ===== -->
-    <div class="text-center">
+    <!-- ===== Version 3 hero: the answer on blue, the workings below on white ===== -->
+    <div class="fire-hero__top">
+      <div class="fire-hero__grid" :class="{ 'fire-hero__grid--chart': req.hasTarget }">
+        <div class="fire-hero__main">
+          <div class="fire-hero__headline">
+            <div
+              v-if="req.hasTarget && !hh.isMember"
+              class="fire-hero__ring"
+              role="img"
+              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
+              data-testid="hero-ring"
+            >
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" class="fire-hero__ring-track" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  class="fire-hero__ring-fill"
+                  :stroke-dasharray="`${(savedPercent / 100) * RING} ${RING}`"
+                />
+              </svg>
+              <div class="fire-hero__ring-text">
+                <b>{{ hh.progressPercent }}%</b>
+                <span>{{ formatINRCompact(ringSaved) }} saved</span>
+              </div>
+            </div>
+            <div class="fire-hero__headline-text">
       <div class="fire-hero__eyebrow">
         {{ hh.isMember ? `${hh.memberName}'s individual plan — to retire at` : "To retire at" }}
       </div>
@@ -483,48 +532,14 @@ function yearsLabel(years: number): string {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
-      <p
-        v-if="req.hasTarget && !hh.isMember && req.withdrawalTaxAnnualReal >= 1000"
-        class="fire-hero__frame-note"
-        data-testid="fire-hero-tax-note"
-      >
-        includes about {{ formatINRCompact(req.withdrawalTaxAnnualReal) }} a year of tax on what you
-        withdraw, under today's tax rules with the limits rising with prices.
-      </p>
-
-      <!-- ADR-0006: the today's-rupee figure is the target AT {{ targetAge }}, not today's target.
-           It is larger than today's number because your spending basket grows a little faster than
-           general inflation, so the target creeps up even after deflating. Saying "today's money"
-           without that read as a target standing still — the optimism gh #167 removed. -->
-      <p v-if="req.hasTarget" class="fire-hero__frame-note" data-testid="fire-hero-frame-note">
-        today's rupees, at age {{ targetAge }} — the target rises with your
-        <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
-        ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
-        deflate by.
-      </p>
-      <p
-        v-for="stop in salaryStops"
-        :key="stop.memberId"
-        class="fire-hero__frame-note"
-        data-testid="fire-hero-salary-stop"
-      >
-        <template v-if="stop.chosenAge !== undefined">
-          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted until age {{ stop.stopAge }}, though
-          their <RouterLink to="/profile">retirement age</RouterLink> is {{ stop.chosenAge }}. If they really
-          stop at {{ stop.chosenAge }}, <template v-if="planReaches">this FIRE date is hopeful and the real one
-          would be later</template><template v-else>you are further from FIRE than this shows</template>.
-        </template>
-        <template v-else>
-          <b>{{ stop.name || "Your partner" }}'s</b> salary is counted only until age {{ stop.stopAge
-          }}<template v-if="planReaches">, so your FIRE date can be later than if it continued</template>. If
-          they will work longer,
-          <RouterLink to="/profile">change their retirement age</RouterLink>.
-        </template>
-      </p>
       <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
         The ages for the whole household are <b>{{ agesOwner }}'s</b>.
       </p>
 
+            </div>
+          </div>
+
+          <div v-if="req.hasTarget" class="fire-hero__verdict">
       <!-- ADR-0006 item 4 — the honest headline-level state when no monthly amount closes the gap.
            It prints NO figure of its own (that is the whole point): it names the two things that
            can move, the plan and the assumptions behind it. The "Move the age" tile below stays as
@@ -534,136 +549,38 @@ function yearsLabel(years: number): string {
           At these assumptions you don't get there by {{ targetAge }}.
         </div>
         <div v-if="fire.reachableTargetAge.value" class="mb-2" data-testid="fire-hero-next-step">
-          <p class="mb-2">
-            At today's pace you get there at <b>{{ fire.reachableTargetAge.value }}</b>.
-          </p>
           <v-btn color="primary" size="small" @click="ui.setWhatIfTargetAge(fire.reachableTargetAge.value)">
             Show the plan for {{ fire.reachableTargetAge.value }}
           </v-btn>
+          <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Assumptions ›</RouterLink>
         </div>
         <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
           There is no honest monthly amount that closes this — so we're not going to invent one.
-          Two things can change it: the <b>plan</b> (drag the age below, or switch on a move further down),
+          Two things can change it: the <b>plan</b> (drag the age slider, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
           your savings step-up.
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">
             Review your assumptions
           </RouterLink>.
         </p>
-        <p v-else class="fire-hero__unreachable-body">
+        <p v-else class="fire-hero__unreachable-body fire-hero__unreachable-body--alt">
           Or change the <b>plan</b> (the moves further down) or your
           <RouterLink to="/preferences#pref-section-inflation">assumptions</RouterLink>.
         </p>
       </div>
 
-      <!-- Gut-feel comparison (only when the /quick path recorded a guess). -->
-      <p v-if="guessLine" class="fire-hero__guess" data-testid="fire-hero-guess">{{ guessLine }}</p>
-
-      <!-- The four numbers: need (above) · have by target · gap · do this. -->
-      <div v-if="req.hasTarget" class="gap-tiles mt-3" data-testid="hero-gap-tiles">
-        <div class="gap-tile">
-          <div class="gap-tile__k">You'll have by {{ targetAge }}</div>
-          <div class="gap-tile__v text-currency" data-testid="hero-have">
-            {{ formatINRCompact(req.haveAtTargetReal) }}
-          </div>
-          <div class="gap-tile__s">
-            at {{ formatINRCompact(req.currentMonthlyReal) }}/month, today's rupees
-          </div>
-        </div>
-        <div class="gap-tile">
-          <div class="gap-tile__k">Gap</div>
-          <div
-            class="gap-tile__v text-currency"
-            :class="gapTone === 'short' ? 'text-warning' : gapTone === 'surplus' ? 'text-success' : ''"
-            data-testid="hero-gap"
-          >
-            <template v-if="gapTone === 'unknown'">—</template>
-            <template v-else>{{ gapTone === "short" ? "−" : "+" }}{{ formatINRCompact(Math.abs(req.gapReal)) }}</template>
-          </div>
-          <div class="gap-tile__s">
-            {{ gapTone === "short" ? "short" : gapTone === "surplus" ? "surplus" : "not enough data to say" }}
-          </div>
-        </div>
-        <div class="gap-tile gap-tile--act">
-          <div class="gap-tile__k">Do this</div>
-          <div class="gap-tile__v text-currency" data-testid="hero-required-monthly">
-            <template v-if="!requiredFinite">Move the age</template>
-            <template v-else-if="!mustInvestMore">You're already there</template>
-            <template v-else>{{ formatINRCompact(req.requiredMonthlyReal) }} / month to start</template>
-          </div>
-          <div class="gap-tile__s">
-            <template v-if="!requiredFinite">
-              retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later
-            </template>
-            <template v-else-if="!mustInvestMore">
-              your current {{ formatINRCompact(req.currentMonthlyReal) }}/month is enough for {{ targetAge }}
-            </template>
-            <template v-else>
-              <!-- #207: the solved figure is the STARTING real amount of a plan that rises with income
-                   (`contribution(t) = required x income(t)/income(0)`), NOT a flat amount held for the
-                   whole horizon. Saying "invest this every month" understates the later years.
-                   `PRESCRIPTION_GROWTH_CLAUSE` is the one exported wording; the drift-lock in
-                   `lens-coverage-invariant.spec.ts` asserts it renders here. -->
-              {{ PRESCRIPTION_GROWTH_CLAUSE }} (you do
-              {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
-              {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
-            </template>
-            <template v-if="hh.isMember">
-              <br />This funds {{ hh.memberName }}'s own lifestyle only — see the caveat below for what
-              the household plan additionally covers.
-            </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
-      <div v-if="req.hasTarget" class="hero-slider mt-4">
-        <div class="hero-slider__row">
-          <span>Drag your retirement age</span>
-          <b class="font-mono" data-testid="hero-target-age">{{ sliderAge }}</b>
-        </div>
-        <v-slider
-          :model-value="sliderAge"
-          :min="HERO_AGE_MIN"
-          @start="dragging = true"
-          @update:model-value="onSliderInput"
-          @end="commitSliderAge"
-          :max="HERO_AGE_MAX"
-          :step="1"
-          density="compact"
-          color="primary"
-          hide-details
-          aria-label="Target retirement age"
-          data-testid="hero-age-slider"
-        />
-        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
-        <div v-if="sliderMoved" class="mt-2">
-          <v-btn
-            size="small"
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-target"
-            data-testid="hero-set-target"
-            @click="setAsMyTarget"
-          >
-            Set {{ targetAge }} as my target
-          </v-btn>
-          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
-            Reset
-          </v-btn>
-          <div class="fire-hero__when mt-1">
-            dragging is a what-if — nothing is saved until you set it as your target
-          </div>
-        </div>
-      </div>
-
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
-      <p v-if="req.hasTarget" class="fire-hero__pace" data-testid="fire-hero-pace">
+      <p
+        v-if="req.hasTarget"
+        class="fire-hero__pace"
+        :class="{ 'fire-hero__pace--folded': !showMore }"
+        data-testid="fire-hero-pace"
+      >
         <span v-html="paceLine"></span>
         <template v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null">
-          <span class="fire-hero__sep">·</span>
-          <span data-testid="fire-hero-expected">
+          <span class="fire-hero__sep fire-hero__extra">·</span>
+          <span class="fire-hero__extra" data-testid="fire-hero-expected">
             {{ expectedPaceCopy }}
             <v-tooltip location="bottom" max-width="380" aria-label="How the second number is modelled">
               <template #activator="{ props: tipProps }">
@@ -719,10 +636,168 @@ function yearsLabel(years: number): string {
         </template>
       </p>
 
+      <!-- Beside the date it qualifies: a partner's salary stopping can move it. -->
+      <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
+
+      <button
+        v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null"
+        type="button"
+        class="fire-hero__more"
+        :aria-expanded="showMore"
+        @click="showMore = !showMore"
+      >
+        {{ showMore ? "Show less" : "If your pay keeps rising" }}
+      </button>
+
       <p v-if="bridgeSubline" class="fire-hero__subline" data-testid="fire-hero-bridge-subline">
         <v-icon icon="mdi-lock-clock" size="16" color="warning" class="mr-1" />
         {{ bridgeSubline }}
       </p>
+
+          </div>
+
+      <!-- The four numbers: need (above) · have by target · gap · do this. -->
+      <div v-if="req.hasTarget" class="gap-tiles" data-testid="hero-gap-tiles">
+        <div class="gap-tile">
+          <div class="gap-tile__k">You'll have by {{ targetAge }}</div>
+          <div class="gap-tile__v text-currency" data-testid="hero-have">
+            {{ formatINRCompact(req.haveAtTargetReal) }}
+          </div>
+          <div class="gap-tile__s">
+            at {{ formatINRCompact(req.currentMonthlyReal) }}/month, today's rupees
+          </div>
+        </div>
+        <div class="gap-tile">
+          <div class="gap-tile__k">Gap</div>
+          <div
+            class="gap-tile__v text-currency"
+            :class="gapTone === 'short' ? 'text-warning' : gapTone === 'surplus' ? 'text-success' : ''"
+            data-testid="hero-gap"
+          >
+            <template v-if="gapTone === 'unknown'">—</template>
+            <template v-else>{{ gapTone === "short" ? "−" : "+" }}{{ formatINRCompact(Math.abs(req.gapReal)) }}</template>
+          </div>
+          <div class="gap-tile__s">
+            {{ gapTone === "short" ? "short" : gapTone === "surplus" ? "surplus" : "not enough data to say" }}
+          </div>
+        </div>
+        <div class="gap-tile gap-tile--act">
+          <div class="gap-tile__k">Do this</div>
+          <div class="gap-tile__v text-currency" data-testid="hero-required-monthly">
+            <template v-if="!requiredFinite">Move the age</template>
+            <template v-else-if="!mustInvestMore">You're already there</template>
+            <template v-else>{{ formatINRCompact(req.requiredMonthlyReal) }} / month to start</template>
+          </div>
+          <div class="gap-tile__s">
+            <template v-if="!requiredFinite">
+              retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later
+            </template>
+            <template v-else-if="!mustInvestMore">
+              your current {{ formatINRCompact(req.currentMonthlyReal) }}/month is enough for {{ targetAge }}
+            </template>
+            <template v-else>
+              <!-- #207: the solved figure is the STARTING real amount of a plan that rises with income
+                   (`contribution(t) = required x income(t)/income(0)`), NOT a flat amount held for the
+                   whole horizon. Saying "invest this every month" understates the later years.
+                   `PRESCRIPTION_GROWTH_CLAUSE` is the one exported wording; the drift-lock in
+                   `lens-coverage-invariant.spec.ts` asserts it renders here. -->
+              {{ PRESCRIPTION_GROWTH_CLAUSE }} (you do
+              {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
+              {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
+            </template>
+            <template v-if="hh.isMember">
+              <br />This funds {{ hh.memberName }}'s own lifestyle only — see the caveat below for what
+              the household plan additionally covers.
+            </template>
+          </div>
+        </div>
+      </div>
+
+        </div>
+
+        <div v-if="req.hasTarget" class="fire-hero__side">
+          <SavingsPathChart
+            class="fire-hero__chart"
+            :points="req.savingsPath"
+            :need-real="chartNeed"
+            :max-age="HERO_AGE_MAX"
+          />
+      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
+      <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">
+        <div class="hero-slider__row">
+          <span>Drag your retirement age</span>
+          <b class="font-mono" data-testid="hero-target-age">{{ sliderAge }}</b>
+        </div>
+        <v-slider
+          :model-value="sliderAge"
+          :min="HERO_AGE_MIN"
+          @start="dragging = true"
+          @update:model-value="onSliderInput"
+          @end="commitSliderAge"
+          :max="HERO_AGE_MAX"
+          :step="1"
+          density="compact"
+          color="fire-gold"
+          track-color="white"
+          hide-details
+          aria-label="Target retirement age"
+          data-testid="hero-age-slider"
+        />
+        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
+        <div v-if="sliderMoved" class="mt-2">
+          <v-btn
+            size="small"
+            color="white"
+            variant="flat"
+            prepend-icon="mdi-target"
+            data-testid="hero-set-target"
+            @click="setAsMyTarget"
+          >
+            Set {{ targetAge }} as my target
+          </v-btn>
+          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
+            Reset
+          </v-btn>
+          <div class="fire-hero__when mt-1">
+            dragging is a what-if — nothing is saved until you set it as your target
+          </div>
+        </div>
+      </div>
+
+        </div>
+      </div>
+    </div>
+
+    <div class="fire-hero__body">
+    <div class="text-center">
+      <!-- On phones it sits just under the blue card, so the card still fits the first screen. -->
+      <SalaryStopNotes
+        v-if="xs && req.hasTarget && salaryStops.length"
+        class="mb-2"
+        :stops="salaryStops"
+        :plan-reaches="planReaches"
+      />
+      <p
+        v-if="req.hasTarget && !hh.isMember && req.withdrawalTaxAnnualReal >= 1000"
+        class="fire-hero__frame-note"
+        data-testid="fire-hero-tax-note"
+      >
+        includes about {{ formatINRCompact(req.withdrawalTaxAnnualReal) }} a year of tax on what you
+        withdraw, under today's tax rules with the limits rising with prices.
+      </p>
+
+      <!-- ADR-0006: the today's-rupee figure is the target AT {{ targetAge }}, not today's target.
+           It is larger than today's number because your spending basket grows a little faster than
+           general inflation, so the target creeps up even after deflating. Saying "today's money"
+           without that read as a target standing still — the optimism gh #167 removed. -->
+      <p v-if="req.hasTarget" class="fire-hero__frame-note" data-testid="fire-hero-frame-note">
+        today's rupees, at age {{ targetAge }} — the target rises with your
+        <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
+        ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
+        deflate by.
+      </p>
+      <!-- Gut-feel comparison (only when the /quick path recorded a guess). -->
+      <p v-if="guessLine" class="fire-hero__guess" data-testid="fire-hero-guess">{{ guessLine }}</p>
 
       <!-- D-2026-06-13-02 member caveat — the honesty anchor under the lens: names what the
            individual view excludes (children + shared split) and what it still skips vs the
@@ -746,7 +821,7 @@ function yearsLabel(years: number): string {
     <!-- KPI strip (3 slots, hairline-separated; stacks < md). Under a member lens the
          household-only "Vs your plan" + "Biggest win" slots are hidden (option B) — only the
          lensed corpus-progress slot remains. -->
-    <div class="kpi-strip mt-4" :class="{ 'kpi-strip--single': hh.isMember }" data-testid="hero-kpi-strip">
+    <div class="kpi-strip" :class="{ 'kpi-strip--single': hh.isMember }" data-testid="hero-kpi-strip">
       <div v-if="!hh.isMember" class="kpi">
         <div class="kpi__label">Vs your plan</div>
         <template v-if="planSlot">
@@ -867,40 +942,183 @@ function yearsLabel(years: number): string {
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
+    </div>
   </v-card>
 </template>
 
 <style scoped>
-/* Neutral (no-baseline / no projectable date) — the pre-Option-D fire-orange gradient. */
-.fire-hero,
-.fire-hero--no-baseline {
-  background: linear-gradient(135deg, rgba(249, 115, 22, 0.06), rgba(24, 103, 192, 0.04));
-  border-color: rgba(249, 115, 22, 0.3) !important;
+.fire-hero {
+  overflow: hidden;
 }
-/* Verdict tints (contract §2.3): ahead/on-track → success; behind → warning; never red. */
-.fire-hero--ahead,
-.fire-hero--on-track {
-  background: linear-gradient(135deg, rgba(var(--v-theme-success), 0.08), rgba(var(--v-theme-success), 0.01));
-  border-color: rgba(var(--v-theme-success), 0.4) !important;
+.fire-hero__top {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  padding: 28px;
+  background: var(--gradient-hero);
+  color: #ffffff;
 }
-.fire-hero--behind {
-  background: linear-gradient(135deg, rgba(var(--v-theme-warning), 0.09), rgba(var(--v-theme-warning), 0.01));
-  border-color: rgba(var(--v-theme-warning), 0.45) !important;
+/* Two faint circles, top right: decoration only. */
+.fire-hero__top::before,
+.fire-hero__top::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(125, 225, 255, 0.16);
+  pointer-events: none;
+}
+.fire-hero__top::before {
+  width: 320px;
+  height: 320px;
+  right: -100px;
+  top: -140px;
+}
+.fire-hero__top::after {
+  width: 200px;
+  height: 200px;
+  right: -40px;
+  top: -80px;
+}
+.fire-hero__grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 32px;
+}
+@container (min-width: 880px) {
+  .fire-hero__grid--chart {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+.fire-hero__main,
+.fire-hero__side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.fire-hero__side {
+  justify-content: center;
+  /* In one column (tablet) the chart would otherwise stretch to the full card and tower. */
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+}
+.fire-hero__headline {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.fire-hero__headline-text {
+  min-width: 0;
+}
+.fire-hero__ring {
+  position: relative;
+  flex: none;
+  width: 116px;
+  height: 116px;
+}
+.fire-hero__ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.fire-hero__ring circle {
+  fill: none;
+  stroke-width: 12;
+}
+.fire-hero__ring-track {
+  stroke: rgba(255, 255, 255, 0.24);
+}
+.fire-hero__ring-fill {
+  stroke: #ffd45c;
+  stroke-linecap: round;
+}
+.fire-hero__ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.15;
+}
+.fire-hero__ring-text b {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+.fire-hero__ring-text span {
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  max-width: 84px;
+}
+.fire-hero__verdict {
+  background: #ffffff;
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+.fire-hero__body {
+  padding: 20px 24px;
+  border-top: 4px solid transparent;
+}
+/* The verdict against the locked plan: success or warning, never red (contract 2.3). */
+.fire-hero--ahead .fire-hero__body,
+.fire-hero--on-track .fire-hero__body {
+  border-top-color: rgb(var(--v-theme-success));
+}
+.fire-hero--behind .fire-hero__body {
+  border-top-color: rgb(var(--v-theme-warning));
+}
+@media (max-width: 600px) {
+  .fire-hero__top {
+    padding: 18px 14px;
+  }
+  .fire-hero__body {
+    padding: 16px 14px;
+  }
+  .fire-hero__ring {
+    width: 92px;
+    height: 92px;
+  }
+  .fire-hero__ring-text b {
+    font-size: 20px;
+  }
+  .fire-hero__ring-text span {
+    font-size: 9px;
+    max-width: 68px;
+  }
+  .fire-hero__chart {
+    display: none;
+  }
+}
+
+/* 360px phones: tighten the edges so the whole blue card stays on the first screen. */
+@media (max-width: 380px) {
+  .fire-hero__top {
+    padding-top: 12px;
+    padding-bottom: 8px;
+  }
+}
+
+.fire-hero__phone-link,
+.fire-hero__more {
+  display: none;
 }
 
 .fire-hero__eyebrow {
-  font-size: 12px;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  font-weight: var(--weight-semibold);
-  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: var(--weight-bold);
 }
 .fire-hero__age {
   font-family: var(--font-display);
   font-size: clamp(44px, 7vw, 62px);
   font-weight: 800;
   line-height: 1.05;
-  color: var(--text-primary);
+  color: #ffd45c;
 }
 .fire-hero__when {
   font-size: var(--type-sm);
@@ -910,6 +1128,20 @@ function yearsLabel(years: number): string {
 .fire-hero__when b {
   color: var(--text-primary);
 }
+/* On the blue: white text, and the amount you need is the biggest thing on the card. */
+.fire-hero__top .fire-hero__when,
+.fire-hero__top .fire-hero__frame-note,
+.fire-hero__top .fire-hero__when b,
+.fire-hero__top .fire-hero__frame-note b,
+.fire-hero__top .fire-hero__when a {
+  color: #ffffff;
+}
+.fire-hero__headline-text .fire-hero__when b:first-of-type {
+  display: block;
+  font-size: clamp(32px, 4.5vw, 46px);
+  line-height: 1.1;
+  font-weight: 800;
+}
 .fire-hero__frame-note {
   font-size: var(--type-xs, 12px);
   color: var(--text-muted);
@@ -918,13 +1150,7 @@ function yearsLabel(years: number): string {
 /* ADR-0006 — the unreachable state. Warning-toned, never red: it is an honest limit of the
    current assumptions, not a failure (contract 2.3 — red is never a hero state). */
 .fire-hero__unreachable {
-  margin: 12px auto 0;
-  max-width: 640px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  text-align: left;
-  background: rgba(var(--v-theme-warning), 0.08);
-  border: 1px solid rgba(var(--v-theme-warning), 0.35);
+  padding: 0;
 }
 .fire-hero__unreachable-title {
   font-weight: var(--weight-semibold);
@@ -963,29 +1189,51 @@ function yearsLabel(years: number): string {
   font-size: var(--type-sm);
   line-height: var(--leading-snug);
   color: var(--text-secondary);
-  margin: var(--space-3) auto 0;
-  max-width: 760px;
+  margin: 0;
 }
 .fire-hero__pace b {
   color: var(--text-primary);
 }
+.fire-hero__verdict > * + * {
+  margin-top: 8px;
+}
 .gap-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
   text-align: left;
+  background: #ffffff;
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 .gap-tile {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg, 12px);
-  padding: var(--space-3);
-  background: rgba(var(--v-theme-surface), 0.55);
+  padding: 14px 16px;
+  min-width: 0;
 }
 /* "Do this" is the single action — full width, tinted, visually the loudest tile. */
 .gap-tile--act {
   grid-column: 1 / -1;
-  border-color: rgba(var(--v-theme-primary), 0.35);
-  background: rgba(var(--v-theme-primary), 0.06);
+  border-top: 1.5px solid var(--border-subtle);
+  background: var(--color-primary-50);
+}
+.gap-tile + .gap-tile:not(.gap-tile--act) {
+  border-left: 1.5px solid var(--border-subtle);
+}
+/* A dot per figure: green what you will have, amber the gap, blue what to do. */
+.gap-tile__k::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #12b981;
+}
+.gap-tile + .gap-tile .gap-tile__k::before {
+  background: #f59e0b;
+}
+.gap-tile--act .gap-tile__k::before {
+  background: #2f7bff;
 }
 .gap-tile__k {
   font-size: var(--type-xs);
@@ -994,10 +1242,11 @@ function yearsLabel(years: number): string {
   color: var(--text-muted);
 }
 .gap-tile__v {
-  font-size: var(--type-lg);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 700;
   line-height: var(--leading-tight);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .gap-tile__s {
   font-size: var(--type-xs);
@@ -1009,15 +1258,96 @@ function yearsLabel(years: number): string {
   justify-content: space-between;
   align-items: center;
   font-size: var(--type-sm);
-  color: var(--text-secondary);
+  font-weight: var(--weight-bold);
 }
-.hero-slider__hint {
+.hero-slider__row b {
+  font-size: 22px;
+  color: #ffd45c;
+}
+.hero-slider__hint,
+.hero-slider .fire-hero__when {
   font-size: var(--type-xs);
-  color: var(--text-muted);
 }
+/* Under the chart the thumb lines up with the age above it. */
+@container (min-width: 600px) {
+  .hero-slider :deep(.v-slider) {
+    margin-left: var(--slider-inset);
+    margin-right: 0;
+  }
+}
+
+/* Phone: the whole top card fits the first screen. Nothing is dropped; one line folds. */
 @media (max-width: 600px) {
-  .gap-tiles {
-    grid-template-columns: 1fr;
+  .fire-hero__main,
+  .fire-hero__side {
+    gap: 10px;
+  }
+  .fire-hero__grid {
+    gap: 10px;
+  }
+  .fire-hero__headline {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fire-hero__ring {
+    width: 80px;
+    height: 80px;
+  }
+  .fire-hero__ring-text b {
+    font-size: 17px;
+  }
+  .fire-hero__eyebrow,
+  .fire-hero__age {
+    display: inline;
+    font-size: 16px;
+  }
+  /* With no ring (member view) the text must still start at the left edge. */
+  .fire-hero__headline-text {
+    flex: 1;
+  }
+  .fire-hero__age {
+    margin-left: 4px;
+  }
+  .fire-hero__verdict {
+    padding: 10px 14px;
+  }
+  .fire-hero__verdict > * + * {
+    margin-top: 6px;
+  }
+  .fire-hero__unreachable-body--alt {
+    display: none;
+  }
+  .fire-hero__phone-link {
+    display: inline;
+    margin-left: 14px;
+    font-size: var(--type-sm);
+    font-weight: var(--weight-bold);
+  }
+  .fire-hero__pace--folded .fire-hero__extra {
+    display: none;
+  }
+  .fire-hero__more {
+    display: block;
+    background: transparent;
+    border: none;
+    padding: 2px 0;
+    font-size: var(--type-xs);
+    font-weight: var(--weight-bold);
+    color: rgb(var(--v-theme-primary));
+    cursor: pointer;
+  }
+  .gap-tile {
+    padding: 8px 12px;
+  }
+  .gap-tile__v {
+    font-size: 19px;
+    margin-top: 0;
+  }
+  .gap-tile__s {
+    margin-top: 0;
+    line-height: 1.3;
   }
 }
 

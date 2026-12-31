@@ -113,6 +113,13 @@ export interface RequiredContributionInput {
   solve?: boolean;
 }
 
+/** One year of the hero chart, both figures in today's rupees. */
+export interface SavingsPathPoint {
+  age: number;
+  /** Savings at today's pace. At the target age this is `haveAtTargetReal`. */
+  haveReal: number;
+}
+
 export interface RequiredContributionResult {
   /** Rupees/month in today's money needed to reach the number by `targetAge`. Infinity = unreachable. */
   requiredMonthlyReal: number;
@@ -173,6 +180,8 @@ export interface RequiredContributionResult {
    * It is 0 when there is no feasible headroom (and `requiredMonthlyReal` is then Infinity).
    */
   feasibleMonthlyCeilingReal: number;
+  /** Savings year by year from today to the target age. Empty without a target. */
+  savingsPath: SavingsPathPoint[];
 }
 
 /**
@@ -226,6 +235,7 @@ export function requiredMonthlyContributionFor(
       netAnnualExpensesReal: 0,
       withdrawalTaxAnnualReal: 0,
       feasibleMonthlyCeilingReal: 0,
+      savingsPath: [],
     };
   }
   const targetAge = Math.round(input.targetAge);
@@ -340,19 +350,18 @@ export function requiredMonthlyContributionFor(
   const wholeYears = Math.max(0, Math.round(yearsToTarget));
   // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
   // forced a minimum of 1, inventing returns that have not happened (code-review H1).
-  const points =
-    wholeYears === 0
-      ? []
-      : projectCorpus({
-          currentCorpus: safe(startCorpus),
-          monthlyContribution: inflow,
-          expectedReturns: returns,
-          inflation: 0, // only the corpus line is read here, never the target/expense lines
-          annualExpensesToday: safe(atTarget.annualExpensesToday),
-          startAge: anchorAge,
-          swr: swrUsed,
-          horizonYears: wholeYears,
-        });
+  const project = (horizonYears: number) =>
+    projectCorpus({
+      currentCorpus: safe(startCorpus),
+      monthlyContribution: inflow,
+      expectedReturns: returns,
+      inflation: 0, // only the corpus line is read here, never the target/expense lines
+      annualExpensesToday: safe(atTarget.annualExpensesToday),
+      startAge: anchorAge,
+      swr: swrUsed,
+      horizonYears,
+    });
+  const points = wholeYears === 0 ? [] : project(wholeYears);
   const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
   // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
   const haveAtTargetNominal = safe(atTargetPoint?.corpus ?? startCorpus);
@@ -360,6 +369,16 @@ export function requiredMonthlyContributionFor(
     0,
     Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears)),
   );
+
+  // ---- the hero chart: the same projection as "what you'll have", year by year up to the target ----
+  // Stops at the target on purpose: other ages have their own need, NPS exit and tax rules.
+  const savingsPath: SavingsPathPoint[] =
+    needReal > 0
+      ? points.map((pt, t) => ({
+          age: anchorAge + t,
+          haveReal: Math.max(0, Math.round(safe(pt.corpus) / Math.pow(1 + inflation, t))),
+        }))
+      : [];
 
   // ---- binary search on the real monthly contribution ----
   const reaches = (monthly: number): boolean => {
@@ -515,5 +534,6 @@ export function requiredMonthlyContributionFor(
     // gh #218 round 2 — the very `hi` the bisection used, so a consumer's affordability check and
     // the prescription share one basis (see the interface doc).
     feasibleMonthlyCeilingReal: Math.max(0, Math.round(safe(hi))),
+    savingsPath,
   };
 }

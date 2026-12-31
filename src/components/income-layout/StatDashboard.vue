@@ -77,7 +77,7 @@ defineProps<{
 </template>
 
 <style scoped>
-.dash-card { border-radius: 18px !important; border-color: rgba(var(--v-theme-on-surface), 0.08) !important; }
+.dash-card { border-radius: var(--radius-lg) !important; border-color: var(--border-subtle) !important; }
 .dash-body { padding: 22px 24px !important; }
 
 .dash-kpi {
@@ -89,12 +89,12 @@ defineProps<{
 @media (max-width: 900px) { .dash-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dash-kpi__tile {
   padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
   background: rgb(var(--v-theme-surface));
 }
 .dash-kpi__tile--accent {
-  background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.08), rgba(var(--v-theme-primary), 0.02) 70%);
+  background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.14), rgba(var(--v-theme-primary), 0.04) 70%);
   border-color: rgba(var(--v-theme-primary), 0.2);
 }
 .dash-kpi__tile--accent .kpi-value { color: rgb(var(--v-theme-primary)); }
@@ -108,7 +108,7 @@ defineProps<{
   margin-bottom: 6px;
 }
 .kpi-value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -163,7 +163,7 @@ defineProps<{
   fill: rgba(var(--v-theme-on-surface), 0.55);
 }
 .donut-total {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.5px;

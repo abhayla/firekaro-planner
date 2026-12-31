@@ -723,3 +723,23 @@ describe("pace age takes NPS when work actually stops, not at the slider age", (
     expect(r.paceFireAge).toBe(pinned <= targetAge ? Math.min(own, targetAge) : own > targetAge ? own : pinned);
   });
 });
+
+describe("savingsPath — the hero chart reads the same figures as the hero", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it.each([45, 50, 60])("ends on what you'll have at target age %i", (targetAge) => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    const r = requiredMonthlyContributionFor({
+      snapshot: h.data,
+      assumptions: a.values,
+      lens: LENS,
+      targetAge,
+      solve: false,
+    });
+    expect(r.savingsPath[0]?.age).toBe(r.anchorAgeUsed);
+    expect(r.savingsPath.at(-1)).toEqual({ age: targetAge, haveReal: r.haveAtTargetReal });
+    expect(r.savingsPath.every((p) => Number.isFinite(p.haveReal))).toBe(true);
+  });
+});

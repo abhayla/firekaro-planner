@@ -40,13 +40,13 @@ defineProps<{ bars: RankedBar[] }>();
 .comp-bar__label { font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.85); }
 .comp-bar__amt {
   margin-left: auto;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.92);
   font-variant-numeric: tabular-nums;
 }
 .comp-bar__share {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 600;
   color: rgba(var(--v-theme-on-surface), 0.5);

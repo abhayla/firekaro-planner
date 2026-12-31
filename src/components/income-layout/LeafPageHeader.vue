@@ -44,7 +44,7 @@ defineProps<{
   font-size: 0.72rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: rgb(var(--v-theme-primary));
   font-weight: 700;
   margin-bottom: 6px;
 }
@@ -53,7 +53,7 @@ defineProps<{
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.05;
-  color: rgba(var(--v-theme-on-surface), 0.96);
+  color: var(--text-primary);
 }
 @media (max-width: 600px) {
   .page-title-xl { font-size: 1.9rem; }

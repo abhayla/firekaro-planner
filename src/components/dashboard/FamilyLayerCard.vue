@@ -162,7 +162,7 @@ const showCard = computed(
 .layer-value {
   font-size: 1.25rem;
   font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 .layer-detail {
   font-size: 0.75rem;
@@ -185,7 +185,7 @@ const showCard = computed(
   color: rgba(var(--v-theme-on-surface), 0.75);
 }
 .edu-row__nums {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: rgba(var(--v-theme-on-surface), 0.85);
   text-align: right;

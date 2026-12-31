@@ -35,6 +35,7 @@ async function signInWithGoogle() {
 <template>
   <v-container tag="main" class="fill-height d-flex flex-column align-center justify-center">
     <v-card variant="outlined" max-width="420" class="pa-8 text-center" rounded="xl">
+      <div class="login-logo mb-3"><v-icon icon="mdi-fire" size="32" color="white" /></div>
       <h1 class="text-h5 font-weight-bold mb-1">FireKaro</h1>
       <div class="text-body-2 text-medium-emphasis mb-6">
         Sign in to plan your financial independence.
@@ -93,3 +94,15 @@ async function signInWithGoogle() {
     <PublicFooter />
   </v-container>
 </template>
+
+<style scoped>
+.login-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--gradient-brand);
+}
+</style>

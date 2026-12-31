@@ -1150,7 +1150,7 @@ export default {
 }
 .statutory-row:last-child { border-bottom: none; }
 .statutory-label { font-weight: 500; }
-.statutory-value { font-family: 'JetBrains Mono', monospace; text-align: right; }
+.statutory-value { font-family: var(--font-mono); text-align: right; }
 .statutory-source {
   color: rgba(var(--v-theme-on-surface), 0.6);
   font-size: 0.875rem;

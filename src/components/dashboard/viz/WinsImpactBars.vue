@@ -142,12 +142,12 @@ const rows = computed(() =>
   margin-bottom: 12px;
 }
 .wins-bars__label {
-  color: var(--text-primary, #1e293b);
+  color: var(--text-primary, #0b1b3f);
 }
 .wins-bars__note {
   display: block;
   font-size: 11px;
-  color: var(--text-muted, #64748b);
+  color: var(--text-muted, #54628a);
 }
 .wins-bars__track {
   width: 100%;
@@ -165,7 +165,7 @@ const rows = computed(() =>
   fill: rgb(var(--v-theme-success));
 }
 .wins-bars__value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   text-align: right;
@@ -173,6 +173,6 @@ const rows = computed(() =>
 }
 .wins-bars__legend {
   font-size: 11px;
-  color: var(--text-muted, #64748b);
+  color: var(--text-muted, #54628a);
 }
 </style>

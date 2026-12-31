@@ -100,14 +100,14 @@ const ariaLabel = computed(
   stroke-width: 3;
 }
 .ladder__amount {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  fill: var(--text-primary, #1e293b);
+  fill: var(--text-primary, #0b1b3f);
 }
 .ladder__sub {
   font-family: var(--font-display, Inter, sans-serif);
   font-size: 11px;
-  fill: var(--text-muted, #64748b);
+  fill: var(--text-muted, #54628a);
 }
 </style>

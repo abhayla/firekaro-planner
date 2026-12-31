@@ -334,7 +334,7 @@ const baristaProgress = computed(() => {
 .variant-value {
   font-size: 1.25rem;
   font-weight: 700;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   margin: 4px 0;
 }
 .variant-detail {

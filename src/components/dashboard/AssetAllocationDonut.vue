@@ -118,6 +118,7 @@ function pctOf(bucket: number): string {
       </div>
       <v-chip
         size="small"
+        class="allocation-status"
         :color="allocation.status === 'adequate' ? 'success' : 'warning'"
         variant="tonal"
       >
@@ -145,6 +146,17 @@ function pctOf(bucket: number): string {
   position: relative;
   height: 200px;
   width: 200px;
+}
+/* The warning is a sentence, so it wraps inside the card instead of being cut off. */
+.allocation-status {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  padding-block: 4px;
+  line-height: 1.35;
+}
+.allocation-status :deep(.v-chip__content) {
+  white-space: normal;
 }
 .legend-row {
   font-size: 11px;

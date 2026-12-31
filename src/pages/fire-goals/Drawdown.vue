@@ -142,7 +142,7 @@ const checkInLine = computed(() => {
   padding: var(--space-1) 0;
 }
 .checkin-card__value {
-  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 1.15rem;
   font-weight: var(--weight-semibold);

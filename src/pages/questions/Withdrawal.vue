@@ -4,6 +4,7 @@ import { reportCalculation } from "@/lib/activation-events";
 import QuestionShell from "@/components/questions/QuestionShell.vue";
 import NumberField from "@/components/questions/NumberField.vue";
 import SavingsInputs from "@/components/questions/SavingsInputs.vue";
+import WithdrawalAnswer from "@/components/questions/WithdrawalAnswer.vue";
 import { emptyHousehold } from "@/stores/household";
 import { inputProblem, monthlyWithdrawal, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
 import {
@@ -63,21 +64,15 @@ watch(
         Tax on the deposit interest would be as large as the safe withdrawal, so this mix gives no
         safe amount to spend.
       </v-alert>
-      <v-alert v-else type="info" variant="tonal" data-testid="q-verdict">
-        About {{ formatINRCompact(result.monthlyAfterTax) }} a month after tax, in today's rupees,
-        raised every year with prices.
-      </v-alert>
-      <v-table density="compact" class="mt-3">
+      <WithdrawalAnswer v-else :result="result" />
+      <h2 class="question-section mt-5">How we got there</h2>
+      <v-table density="compact">
         <tbody>
           <tr><td>Kept aside for family and medical shocks</td><td class="text-right">{{ formatINRCompact(result.setAside) }}</td></tr>
           <tr><td>Safe withdrawal on the rest, {{ (result.safeRate * 100).toFixed(2) }}% a year</td><td class="text-right">{{ formatINRCompact(result.yearlyBeforeTax) }}</td></tr>
           <tr><td>Tax on equity gains</td><td class="text-right" data-testid="q-tax-equity">{{ formatINRCompact(result.tax.equity) }}</td></tr>
           <tr><td>Tax on deposit interest</td><td class="text-right" data-testid="q-tax-interest">{{ formatINRCompact(result.tax.interest) }}</td></tr>
           <tr><td>Yearly, after tax</td><td class="text-right">{{ formatINRCompact(result.yearlyAfterTax) }}</td></tr>
-          <tr v-for="l in result.later" :key="l.years">
-            <td>Same buying power in {{ l.years }} years, per month</td>
-            <td class="text-right">{{ formatINRCompact(l.monthly) }}</td>
-          </tr>
         </tbody>
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">
