@@ -1,4 +1,5 @@
 import { computed } from "vue";
+import { quickPfInSip } from "@/lib/quick-number";
 import { toQuick } from "./answers";
 import type { Trial } from "./model";
 
@@ -6,7 +7,10 @@ import type { Trial } from "./model";
 export function useFacts(trial: Trial) {
   const money_ = computed(() => {
     const q = toQuick(trial.state.saved);
-    return { sip: q.sip ?? 0, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (q.sip ?? 0) };
+    // PF is cut before take-home, so that part of the investing never came out of it.
+    const sip = q.sip ?? 0;
+    const inSip = quickPfInSip(q, trial.assumptions.values, trial.household.data);
+    return { sip, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (sip - inSip) };
   });
   const pf = computed(() => trial.household.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0));
   // The app counts provident fund cut from pay even when it is more than what was typed.

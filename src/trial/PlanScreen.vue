@@ -18,7 +18,7 @@
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
-      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>To stop at {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
+      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>To stop at {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money<template v-if="need!.paidFirst > 0">, after goals of about {{ money(need!.paidFirst) }} paid before then</template></span><span class="link">Why</span></button>
       <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
       <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
@@ -98,6 +98,9 @@ const warning = computed(() => {
     shortText ||= s;
     notes.push(long);
   };
+  const u = props.trial.unpaid.value;
+  if (u)
+    add(`Savings will not cover ${u.label} in ${u.year}.`, `Short by about ${money(u.shortToday)} in today's money. The age assumes you borrow that and repay it from later savings.`);
   const w = head.value.age == null ? null : props.trial.worstCase.value;
   const you = own.value ? "you" : "they";
   const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;

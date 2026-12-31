@@ -7,6 +7,7 @@
     <template v-else>
     <p>In today's money, to stop at {{ need.age }} and last to age {{ need.planToAge }}.</p>
     <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
+    <p v-if="need.paidFirst > 0">This is what must be left on the day {{ own ? "you" : "they" }} stop. Goals due before then, about {{ money(need.paidFirst) }}, are paid from savings first, so both have to be saved for.</p>
     <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. Pay rises {{ a.salaryGrowthRealPercent }}% above prices, and investing with it. Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. {{ own ? "You take" : "They take" }} out {{ pct(need.swr) }} of the money to live on.</p>
     <p>All the money, including what is added later, is taken to grow like {{ own ? "your" : "their" }} savings today: about {{ pct(need.growth) }} a year.</p>
     <p v-if="own"><b>Invested now:</b> {{ investing }}</p>

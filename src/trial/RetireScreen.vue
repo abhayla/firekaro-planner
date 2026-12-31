@@ -10,6 +10,7 @@
       </div>
       <p class="big verdict" :class="x.ok ? (conditional ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
+      <p v-if="x.paidFirst > 0" class="mute">Before that, goals of about {{ money(x.paidFirst) }} are paid from savings.</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
@@ -67,6 +68,8 @@ const why = computed(() => {
     return `Your home loan is paid off by ${age.value}, so you need less than at ${age.value - 1}.`;
   if (Math.abs(now.tax - before.tax) > before.tax * 0.1 && now.tax < before.tax === now.need < before.need)
     return `From ${age.value}, ${now.tax < before.tax ? "less" : "more"} tax is taken on the money you take out, so the need ${now.need < before.need ? "drops" : "rises"}.`;
+  if (now.need < before.need && now.paidFirst > before.paidFirst + 10_000)
+    return `By ${age.value} more goals are already paid, so less is needed on that day.`;
   // Name only the parts that moved the same way as the total.
   const up = now.need > before.need;
   const goals = props.trial.household.data.expenses.plannedFuture.length;

@@ -90,6 +90,8 @@ export function useTrial() {
     return {
       age: stopAge,
       need: n.needReal,
+      // Goals due before this age: not in the need, paid from savings first.
+      paidFirst: Math.max(0, n.progressNeedReal - n.needReal),
       have: n.haveAtTargetReal,
       ok: d.householdFireAge != null && d.householdFireAge <= stopAge && Number.isFinite(d.yearsToRegular),
       parts: { living: n.needBaseReal, family: n.needPlannedGoalsReal, health: n.needHealthcareReservationReal },
@@ -104,6 +106,9 @@ export function useTrial() {
     if (!r) memo.value.set(stopAge, (r = atUncached(stopAge)));
     return r;
   }
+
+  // The first goal the savings cannot pay on its date.
+  const unpaid = computed(() => fire.goalShortfalls.value[0]);
 
   const head = computed(() => {
     const hero = fire.heroHeadline.value;
@@ -240,6 +245,6 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  return { unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;
