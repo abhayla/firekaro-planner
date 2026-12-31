@@ -9,6 +9,7 @@ import { applyQuickAnswers } from "@/lib/quick-number";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { monthlyEpfContributionFor } from "@/lib/salary-cash";
+import { feasibilityNoteCopy } from "@/lib/fire-milestone-copy";
 import { emptyHousehold } from "@/stores/household";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { quickAnswersSchema } from "@/types/quick-number";
@@ -64,12 +65,15 @@ describe("audit households", () => {
   });
 
   it("quick calculator: PF is taken off pay once, so the typed take-home comes out", () => {
+    let checked = 0;
     for (const q of quick()) {
       const pf = q.household.investments.find((i) => i.type === "EPF_VPF")?.monthlyContribution ?? 0;
       // Only where the answers leave something over: over-committed answers cannot all be true.
       if (!(q.answers.income! > 0) || q.unaccountedMonthly < 0 || !((q.answers.sip ?? 0) >= pf)) continue;
       expect(Math.abs(run(q.household).monthlyTakeHome - q.answers.income!), q.id).toBeLessThan(2_000);
+      checked += 1;
     }
+    expect(checked).toBeGreaterThanOrEqual(14);
   });
 
   it("quick calculator: bank deposits are booked as deposits", () => {
@@ -79,17 +83,45 @@ describe("audit households", () => {
   });
 
   it("'left to live on' adds back the PF inside the monthly amount", () => {
+    let notes = 0;
     for (const q of quick()) {
       const r = requiredMonthlyContributionFor({
         snapshot: q.household,
         assumptions: DEFAULT_ASSUMPTIONS,
         lens: LENS,
-        targetAge: q.answers.targetAge,
+        // Two years before the date at today's pace: more than they invest now, yet within reach.
+        targetAge: Math.min(100, (run(q.household).householdFireAge ?? 100) - 2),
         currentYear: 2026,
       });
+      const takeHome = run(q.household).monthlyTakeHome;
+      const note = feasibilityNoteCopy({
+        requiredMonthlyReal: r.requiredMonthlyReal,
+        feasibleMonthlyCeilingReal: r.feasibleMonthlyCeilingReal,
+        monthlyTakeHome: takeHome,
+        monthlyPfSaved: r.monthlyPfSavedReal,
+        mustInvestMore: r.requiredMonthlyReal > r.currentMonthlyReal,
+        formatCurrency: (n) => `[${Math.round(n)}]`,
+      });
+      const left = note?.match(/leave \[(\d+)\]/)?.[1];
+      if (!left) continue;
       const hasPf = q.household.investments.some((i) => i.type === "EPF_VPF");
       expect(r.monthlyPfSavedReal > 0, q.id).toBe(hasPf);
+      expect(Number(left), q.id).toBe(Math.round(takeHome - Math.max(0, r.requiredMonthlyReal - r.monthlyPfSavedReal)));
+      notes += 1;
     }
+    expect(notes).toBeGreaterThan(0);
   });
+
+  it("a family that already pays more than the chart for health cover is planned at what it pays", () => {
+    const h = plannerHouseholds()["P20 mix42"]!;
+    const paying: Household = {
+      ...h,
+      insurance: [
+        { id: "h", type: "Health", provider: "Made up", insuredPersonId: "a", sumAssured: 1_000_000, annualPremium: 200_000 },
+      ],
+    };
+    expect(run(paying).healthPremiumReserve).toBeGreaterThan(run(h).healthPremiumReserve);
+  });
+
   // Business income taxed in what gets saved has its own spec: derive.business-income-tax.spec.ts.
 });
