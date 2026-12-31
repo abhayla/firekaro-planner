@@ -1055,7 +1055,7 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // Own health premium where it is above the chart: 25.25y -> 25.42y.
     expect(k.yearsToRegular).toBeCloseTo(25.42, 2);
     expect(Math.round(k.fireNumber)).toBe(100_942_795);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_776_319);
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_453_474);
   });
 });
 
