@@ -169,6 +169,12 @@ describe("spending more than is left after the partner stops", () => {
     expect(run(0, 60).drawsDownBeforeDate).toBe(false);
   });
 
+  it("says so even when no date is ever reached and the target age comes first", () => {
+    const k = run(400_000, 60);
+    expect(Number.isFinite(k.yearsToRegular) && k.yearsToRegular < 55).toBe(false);
+    expect(k.drawsDownBeforeDate).toBe(true);
+  });
+
   it("is never helped in a stress test by spending more", () => {
     const k = run(210_000, 31);
     const args = {

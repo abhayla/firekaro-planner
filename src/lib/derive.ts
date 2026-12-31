@@ -2466,9 +2466,10 @@ function deriveWithNpsExit(
     effectiveTargetDriftRate,
     effectiveTargetGrowthNominal,
     effectiveInflowRealGrowthPercent,
-    drawsDownBeforeDate: Array.from({ length: Math.max(0, Math.ceil(effectiveDriftHorizon)) }).some(
-      (_, y) => inflowAt(y) < 0,
-    ),
+    // With no date, every year of the plan counts.
+    drawsDownBeforeDate: Array.from({
+      length: Math.max(0, Math.ceil(Number.isFinite(yearsToRegular) ? effectiveDriftHorizon : planToAge - anchorAge)),
+    }).some((_, y) => inflowAt(y) < 0),
     // ADR-0006: the NOMINAL corpus inflow the headline was actually solved with (the real
     // schedule above grown at general CPI). Exposed so no consumer rebuilds it.
     nominalContributionSchedule,

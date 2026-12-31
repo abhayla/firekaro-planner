@@ -270,6 +270,7 @@ export function useAcceleration() {
     () =>
       !fire.dateHeld.value &&
       !fire.waitsForAge.value &&
+      !fire.drawsDownBeforeDate.value &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,
