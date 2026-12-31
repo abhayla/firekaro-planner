@@ -251,7 +251,7 @@ const columns = computed(() => {
             </div>
             <template v-else-if="side">
               <div class="text-body-2">
-                To stop working: {{ formatINRCompact(side.fireNumber) }} at today's prices
+                Needed, priced today: {{ formatINRCompact(side.fireNumber) }}
               </div>
               <div class="text-body-2">
                 {{
@@ -268,6 +268,10 @@ const columns = computed(() => {
             </div>
           </v-col>
         </v-row>
+        <p class="text-caption text-medium-emphasis mt-2">
+          The main screen's figure can be larger: it is the need at the age you stop, after your costs have
+          risen faster than prices.
+        </p>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
           <template v-if="asNow && result.mainAge != null">
             "As you are now" is the age on your main screen; buying is counted from it.
