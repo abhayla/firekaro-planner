@@ -14,7 +14,7 @@
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { sequenceRiskWarning } from "@/lib/decumulation";
+import { previewReturn, sequenceRiskWarning } from "@/lib/decumulation";
 
 const fire = useFireDerive();
 
@@ -26,13 +26,16 @@ const planStopAge = computed(
   () => fire.householdFireAge.value ?? fire.targetRetirementAge.value ?? 0,
 );
 // The test assumes the return the date needs; a lower one today is said beside the verdict.
-const shortfall = computed(() => fire.dateCondition.value);
 const realReturn = computed(() => {
   const plan = fire.datePlan.value;
-  const needed = shortfall.value
-    ? (1 + shortfall.value.needs) / (1 + plan.householdInflation) - 1
-    : plan.realLivingReturn;
-  return needed ?? 0;
+  return previewReturn({
+    swr: plan.effectiveSWR,
+    stopAge: planStopAge.value,
+    planToAge: fire.planToAge.value,
+    retirementReturn: plan.retirementReturn,
+    realLivingReturn: plan.realLivingReturn,
+    householdInflation: plan.householdInflation,
+  });
 });
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 

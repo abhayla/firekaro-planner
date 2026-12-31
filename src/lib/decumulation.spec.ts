@@ -1,4 +1,4 @@
-import { returnShortfall } from "./decumulation";
+import { previewReturn, returnShortfall } from "./decumulation";
 import { describe, it, expect } from "vitest";
 import {
   safeWithdrawalBands,
@@ -247,6 +247,14 @@ describe("return shortfall behind a date", () => {
     const short = returnShortfall({ ...plan, realLivingReturn: 0.0135 })!;
     const real = (1 + short.needs) / (1 + plan.householdInflation) - 1;
     expect(simulateDrawdown(1, plan.swr, 39, () => real).depletionYear).toBeNull();
+  });
+
+  it("never previews the required amount running short in normal markets", () => {
+    for (const realLivingReturn of [-0.01, 0, 0.0135, 0.018, 0.03]) {
+      const tested = previewReturn({ ...plan, realLivingReturn });
+      const w = sequenceRiskWarning({ corpus: 1, annualRealWithdrawal: plan.swr, expectedRealReturn: tested, yearsInRetirement: 39, fireAge: 51 });
+      expect(w.depletes).toBe(false);
+    }
   });
 
   it("is silent when today's mix already carries the money to the plan-to age", () => {

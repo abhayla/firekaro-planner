@@ -290,3 +290,13 @@ export function returnShortfall(plan: {
     runsShortAge: Math.floor(stopAge) + sim.depletionYear,
   };
 }
+
+/**
+ * The return the fall warning previews the required amount with: the one that amount assumes.
+ * A lower one today is the date's condition to state, or is covered by what will really be held;
+ * either way the preview of the required amount must not contradict the date.
+ */
+export function previewReturn(plan: Parameters<typeof returnShortfall>[0]): number {
+  const short = returnShortfall(plan);
+  return short ? (1 + short.needs) / (1 + plan.householdInflation) - 1 : plan.realLivingReturn;
+}

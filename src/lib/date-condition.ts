@@ -42,7 +42,8 @@ export function dateConditionFor(
   const atPlanned = workingAge(own, shown.planToAge);
   // Compared in years, not ages: two dates months apart can round to the same age.
   const extraYears = atPlanned == null ? 0 : own.yearsToRegular - shown.yearsToRegular;
-  if (atPlanned != null && extraYears <= 1 / 12) return null;
+  // Under half a month rounds to no extra saving at all.
+  if (atPlanned != null && extraYears < 1 / 24) return null;
   const todaysMixAge = atPlanned ?? laterAge(age, shown.planToAge, atTodaysMix);
   if (atPlanned == null && todaysMixAge != null && todaysMixAge < age) return null;
   return {
