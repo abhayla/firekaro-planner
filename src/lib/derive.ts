@@ -229,8 +229,21 @@ function once<T>(work: () => T): () => T {
   return () => (done ??= { value: work() }).value;
 }
 
+/**
+ * Reads every value derive() works out on first use. A caller that keeps the result inside a Vue
+ * computed must do this, or a later edit to an input only those values read would not rebuild it.
+ */
+export function readNow<R extends ReturnType<typeof derive>>(result: R): R {
+  void result.crossovers;
+  void result.expectedYearsToRegular;
+  void result.yearsToLean;
+  void result.yearsToFat;
+  void result.individualFireByMember;
+  return result;
+}
+
 /** `{ ...base, ...changes }` without reading either side's lazy values. */
-function withChanges<B extends object, C extends object>(base: B, changes: C) {
+function withChanges<B extends object, C extends Partial<Record<keyof B, unknown>>>(base: B, changes: C) {
   return Object.defineProperties(
     {},
     { ...Object.getOwnPropertyDescriptors(base), ...Object.getOwnPropertyDescriptors(changes) },

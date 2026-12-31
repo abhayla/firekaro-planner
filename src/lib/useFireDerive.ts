@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
-import { derive } from "@/lib/derive";
+import { derive, readNow } from "@/lib/derive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import {
   netCashSalary,
@@ -115,7 +115,7 @@ export function useFireDerive() {
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
   const d = computed(() =>
-    derive(
+    readNow(derive(
       h.data,
       a.values,
       {
@@ -131,7 +131,7 @@ export function useFireDerive() {
       // pure and never calls Date, so a dated goal's "years from now" cannot silently change under
       // a golden master on 1 January (see DeriveOverrides.currentYear).
       { currentYear: new Date().getFullYear() },
-    ),
+    )),
   );
 
   // #81 Phase 3 — the SAME-SCOPE Financial-Health resolver. When an adult is selected in "Viewing
