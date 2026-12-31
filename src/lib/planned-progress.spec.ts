@@ -13,7 +13,8 @@ describe("planned progress", () => {
   it("household: same need and percentage as the FIRE screen", () => {
     loadSeedPersona(useHouseholdStore(), useAssumptionsStore());
     const fire = useFireDerive();
-    expect(fire.savedPlan.value.need).toBe(fire.requiredContribution.value.needReal);
+    expect(fire.savedPlan.value.need).toBe(fire.requiredContribution.value.progressNeedReal);
+    expect(fire.savedPlan.value.need).toBeGreaterThan(fire.requiredContribution.value.needReal);
     expect(fire.savedPlan.value.percent).toBe(fire.householdProgressPercent.value);
     expect(fire.memberFinancials.value.fireProgressPercent).toBe(fire.savedPlan.value.percent);
     expect(fire.savedPlan.value.need).toBeGreaterThan(fire.fireNumber.value);

@@ -174,14 +174,13 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const basketAt = (year: number) => Math.pow(1 + k.realTargetDriftRate, year);
 
   const goalGrossUp = saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);
-  const goals = k.familyLayer.allPlannedGoals.map((g) => {
+  // A goal paid before work stops is already out of what will be had then (ADR-0010). Drawing from
+  // today's holdings, every goal still has to be paid.
+  const goals = k.familyLayer.allPlannedGoals.flatMap((g) => {
     const due = Math.max(0, g.targetYear - currentYear);
+    if (due < fromYear) return [];
     const rise = (1 + plannedGoalRise(g, assumptions)) / (1 + assumptions.inflation);
-    // One paid before work stops has also lost what that money would have earned until then.
-    let lostGrowth = 1;
-    for (let year = due; year < fromYear; year++) lostGrowth *= 1 + realReturn(year);
-    const price = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
-    return { year: due, amount: price * lostGrowth };
+    return [{ year: due, amount: Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp }];
   });
 
   const atStop = k.regularTargetComponentsRealAt(stopYear);

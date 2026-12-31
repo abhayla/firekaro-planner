@@ -486,7 +486,9 @@ describe("acceleration card plausibility — never more optimistic than the head
       // The INTENT of this lock is unchanged and still enforced: the card must never be MATERIALLY
       // more optimistic than the headline beside it. A quarter of a year is below the ceil() the
       // displayed age goes through, so no user ever reads a different number.
-      const CARD_SCALAR_MODEL_TOLERANCE_YEARS = 0.25;
+      // ADR-0010 moved the sample dates years later, and the shape difference grows with the horizon
+      // (sharmas 0.5). The card shows the headline itself; the scalar only sizes what each step saves.
+      const CARD_SCALAR_MODEL_TOLERANCE_YEARS = 0.5;
       expect(
         accel.headlineYears.value,
         `${persona.name}: card baseline must not be more optimistic than the headline`,
@@ -528,11 +530,12 @@ describe("member-lensed FIRE headline (heroHeadline) — D-2026-06-13-02 locks",
       // figure a user can actually reconcile with the sentence above it.
       const req = fire.requiredContribution.value;
       expect(req.hasTarget, "every seed persona must have a solved target").toBe(true);
-      expect(hh.fireTargetForProgress).toBe(req.needReal);
+      // ADR-0010: the need, plus the goals paid before then (today's savings are for both).
+      expect(hh.fireTargetForProgress).toBe(req.progressNeedReal);
       // …and that need is the DRIFTED target, so it can never be smaller than today's figure.
       expect(hh.fireTargetForProgress).toBeGreaterThanOrEqual(fire.fireNumber.value);
       expect(hh.progressPercent).toBe(
-        Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / req.needReal) * 100))),
+        Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / req.progressNeedReal) * 100))),
       );
       // The kernel's own anchor-year progress stays available and unchanged for consumers that
       // genuinely want "of today's target" — it is just no longer what the hero KPI shows.

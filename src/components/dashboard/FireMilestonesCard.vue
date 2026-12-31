@@ -96,6 +96,12 @@ const targetRealAt = computed(() => {
   return (t: number) => componentsAt(t).total;
 });
 
+const goalsPaidRealAt = computed(() => {
+  const paidAt = fire.planRun.value.goalsPaidNominalAt;
+  const inflation = assumptions.values.inflation;
+  return (t: number) => paidAt(t) / Math.pow(1 + inflation, Math.max(0, t));
+});
+
 const baristaIncome = computed(() => {
   // Assume half of current household income as barista income — a useful
   // illustrative default. The user can override on /preferences §Variants
@@ -259,6 +265,7 @@ const baristaProgress = computed(() => {
           :real-return="realReturn"
           :start-year="startYear"
           :target-real-at="targetRealAt"
+          :goals-paid-real-at="goalsPaidRealAt"
         />
       </div>
 

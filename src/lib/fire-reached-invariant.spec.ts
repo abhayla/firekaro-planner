@@ -156,14 +156,14 @@ describe("the range never starts before a date held for an early stop", () => {
 describe("looking at a later plan age does not move the sample family's date earlier", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  it('"show the plan for 51" still says 51', () => {
+  it('"show the plan for 55" still says 55', () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a, "2026-27");
     const lens = { ...LENS, currentFY: "2026-27", asOfDate: "2026-12-31" };
     const date = derive(h.data, a.values, lens, { currentYear: YEAR }).householdFireAge;
-    expect(date).toBe(51);
-    for (const targetAge of [51, 52, 55, 60]) {
+    expect(date).toBe(55);
+    for (const targetAge of [55, 56, 58, 60]) {
       const look = requiredMonthlyContributionFor({
         snapshot: h.data, assumptions: a.values, lens, targetAge, currentYear: YEAR, solve: false,
       });

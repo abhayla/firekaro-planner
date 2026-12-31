@@ -71,6 +71,14 @@ const otherProperty = computed(() =>
 // under "Viewing as <member>" it carries that adult's honest individual FIRE (option B —
 // the household-only sub-parts below are hidden and the member caveat renders instead).
 const hh = computed(() => fire.heroHeadline.value);
+// ADR-0010: say when a goal comes out of the savings before the age shown, and when it cannot.
+const paysGoalsFirst = computed(
+  () => !hh.value.isMember && fire.goalsPaidNominalAt.value(Math.max(0, targetAge.value - fire.anchorAge.value)) > 0,
+);
+const goalsInProgressTarget = computed(
+  () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
+);
+const unpaidGoal = computed(() => (hh.value.isMember ? undefined : fire.goalShortfalls.value[0]));
 
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
@@ -570,6 +578,14 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p v-if="unpaidGoal" class="fire-hero__frame-note" data-testid="fire-hero-goal-short">
+        Your savings will not cover <b>{{ unpaidGoal.label }}</b> in {{ unpaidGoal.year }}: short by about
+        {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. These figures assume you borrow that
+        and repay it from later savings.
+      </p>
+      <p v-else-if="paysGoalsFirst" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
+        Goals due before then come out of your savings when they are due.
+      </p>
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
       </button>
@@ -920,6 +936,9 @@ function showStopToday() {
           <span class="kpi__target">/ {{ formatINRCompact(hh.fireTargetForProgress) }}
             <InfoTip term="fire-number"><span class="d-sr-only">target</span></InfoTip>
           </span>
+        </div>
+        <div v-if="goalsInProgressTarget" class="kpi__sub" data-testid="hero-kpi-goals-in-target">
+          includes the goals you pay on the way
         </div>
         <div class="progress-wrap my-1">
           <v-progress-linear

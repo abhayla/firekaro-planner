@@ -1046,9 +1046,12 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     //
     // RE-ANCHORED 2026-12-31 (the insurer's chart read directly: children at their own rates and
     // the floater discount): 20.3333y -> 20.25y, one month sooner, as the estimate is lower.
-    expect(k.yearsToRegular).toBeCloseTo(20.25, 2);
-    expect(Math.round(k.fireNumber)).toBe(98_474_409);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_569_144);
+    //
+    // RE-ANCHORED (ADR-0010, dated goals are paid out of the savings on their dates): 20.25y ->
+    // 24.5y. The goals were in the FIRE number but never left the savings.
+    expect(k.yearsToRegular).toBeCloseTo(24.5, 2);
+    expect(Math.round(k.fireNumber)).toBe(98_271_975);
+    expect(Math.round(k.healthPremiumReserve)).toBe(3_566_506);
   });
 });
 
@@ -1136,6 +1139,8 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
     const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 
     const before = derive(h.data, a.values, lens);
+    const lumps = (r: typeof before) => r.familyLayer.allPlannedGoals.reduce((s, g) => s + g.todayAmount, 0);
+    const lumpsBefore = lumps(before);
 
     h.addPlannedFuture({
       label: "House upgrade",
@@ -1147,8 +1152,10 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
 
     const after = derive(h.data, a.values, lens);
 
-    // The lump is a one-shot addition to the family-layer corpus — not divided by SWR.
-    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeCloseTo(10_000_000 * saleTaxGrossUp(after.taxProfile.mixes.at(-1)!), -4);
+    // The lump is a one-shot addition to the family-layer corpus — not divided by SWR. (The tax
+    // share moves too, as the date does, so the goals themselves are what is compared.)
+    expect(lumps(after) - lumpsBefore).toBe(10_000_000);
+    expect(after.familyLayerCorpus - before.familyLayerCorpus).toBeGreaterThan(10_000_000);
     expect(after.fireNumber).toBeGreaterThan(before.fireNumber);
     expect(after.corpusOnlyYearsToRegular).toBeGreaterThan(before.corpusOnlyYearsToRegular);
     expect(after.yearsToRegular).toBeGreaterThan(before.yearsToRegular);

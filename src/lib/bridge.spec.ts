@@ -999,7 +999,7 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 64 },
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 65 }, // 64 before ADR-0010 moved the date
     ravi: { propertyLabel: null, saleAge: null },
   };
 

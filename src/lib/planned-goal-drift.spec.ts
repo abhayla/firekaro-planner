@@ -86,31 +86,13 @@ describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and th
     });
     expect(r.yearsToTarget, "the fixture must actually be a 17-year plan").toBe(17);
 
-    // THE FRAME, stated precisely. `needPlannedGoalsReal` is TODAY's rupees AT THE TARGET AGE:
-    // the goal's NOMINAL value at year 17 — which is its today's amount grown at education
-    // inflation for only the 8 years to its due date, then held flat for years 9..17 — deflated
-    // back to today's rupees at general CPI over the full 17 years.
-    //
-    //   ₹50,00,000 x (1 + educationInflation)^8 / (1 + CPI)^17
-    //
-    // Note the direction: because the lump stops growing at 9% while the deflator keeps running
-    // at 6%, its REAL value FALLS after the due year. That is the correct statement — a bill paid
-    // in year 8 does not get more expensive in year 12 — and it is exactly what the pre-1c model
-    // could not express.
-    const goalCost = Math.round(
-      5_000_000 * Math.pow(1 + a.values.educationInflation, 8) / Math.pow(1 + a.values.inflation, 17),
-    );
-    // ₹50 L → ₹99.63 L nominal by year 8, worth ₹36.998 L in today's money at year 17.
-    expect(goalCost).toBe(3_699_834);
-    // ADR-0009: selling investments to pay it is taxed, so more than its price is set aside.
-    const expected = goalCost * grossUp(k);
-    expect(expected).toBeGreaterThan(goalCost);
-    expect(Math.abs(r.needPlannedGoalsReal - expected)).toBeLessThanOrEqual(1);
-
-    // The uncapped model would have compounded all 17 years — materially bigger, and wrong.
-    const uncapped =
-      5_000_000 * Math.pow(1 + a.values.educationInflation, 17) / Math.pow(1 + a.values.inflation, 17);
-    expect(uncapped).toBeGreaterThan(expected * 1.3);
+    // ADR-0010: paid in year 8, so it is no longer in the need at year 17. It is in the savings'
+    // outflows, and in what progress is measured against, at its price when due (9% for 8 years,
+    // then back to today's rupees at general CPI), with the tax on selling to pay it (ADR-0009).
+    expect(r.needPlannedGoalsReal).toBe(0);
+    const expected =
+      (5_000_000 * Math.pow(1 + a.values.educationInflation, 8) / Math.pow(1 + a.values.inflation, 8)) * grossUp(k);
+    expect(Math.abs(r.progressNeedReal - r.needReal - expected)).toBeLessThanOrEqual(1);
 
     // …and the three narrated steps still add up to the headline need (the T-378 e2e contract).
     // #176 note (2026-09-29): tolerance ±1 rupee — the three components and the total are each
@@ -153,17 +135,16 @@ describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and th
     ).toBeLessThanOrEqual(1);
   });
 
-  it("the goal leg never grows past its due year — the schedule is flat in nominal ₹ from year 8 on", () => {
+  it("leaves the need after its due year, and the savings pay it (ADR-0010)", () => {
     const { h, a } = oneEducationGoal(8);
     const k = derive(h.data, a.values, LENS, PINNED);
-    // Isolate the goal leg by differencing two horizons: everything else in the target grows
-    // monotonically, so a flat NOMINAL goal leg is visible as equal successive increments.
     const nominalAt = (t: number) =>
       k.regularTargetComponentsRealAt(t).plannedGoals * Math.pow(1 + a.values.inflation, t);
-    const atDue = nominalAt(8);
-    expect(nominalAt(12), "no growth after the due year").toBeCloseTo(atDue, 4);
-    expect(nominalAt(30), "still no growth 22 years later").toBeCloseTo(atDue, 4);
-    expect(nominalAt(4), "…but it DOES grow before the due year").toBeLessThan(atDue);
+    expect(nominalAt(4), "it grows before the due year").toBeLessThan(nominalAt(8));
+    expect(nominalAt(12), "gone once paid").toBe(0);
+    expect(k.goalsPaidNominalAt(8)).toBe(0);
+    // What was paid also stops earning: the outflow grows with the plan's return.
+    expect(k.goalsPaidNominalAt(12)).toBeGreaterThan(nominalAt(8));
   });
 });
 
@@ -179,23 +160,21 @@ describe("ADR-0006 Phase 1c (b) — a dated goal inflates to its due year and th
 describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still inflates at education inflation", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  /** The goal leg at a 17-year target, in today's rupees, for the current fixture. */
-  function plannedGoalsRealAt17(h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) {
+  /** The goal's own price when due (year 8), today's rupees: the tax on selling is divided out. */
+  function goalRealWhenDue(h: ReturnType<typeof useHouseholdStore>, a: ReturnType<typeof useAssumptionsStore>) {
     const k = derive(h.data, a.values, LENS, PINNED);
-    // Returns the goal's own price: the tax on selling to pay for it is divided back out.
-    return Math.round(
-      requiredMonthlyContributionFor({
-        snapshot: h.data,
-        assumptions: a.values,
-        lens: LENS,
-        targetAge: k.anchorAge + 17,
-        currentYear: PINNED_CURRENT_YEAR,
-      }).needPlannedGoalsReal / grossUp(k),
-    );
+    const r = requiredMonthlyContributionFor({
+      snapshot: h.data,
+      assumptions: a.values,
+      lens: LENS,
+      targetAge: k.anchorAge + 17,
+      currentYear: PINNED_CURRENT_YEAR,
+    });
+    return Math.round((r.progressNeedReal - r.needReal) / grossUp(k));
   }
 
-  /** 9% to the due year, then flat, deflated at 6% over 17 years — the bucketed answer. */
-  const EDUCATION_ANSWER = 3_699_834;
+  /** 9% to the due year, back to today's rupees at 6% — the bucketed answer. */
+  const EDUCATION_ANSWER = Math.round(5_000_000 * Math.pow(1.09 / 1.06, 8));
 
   it("the two rates are genuinely different, else nothing below proves anything", () => {
     const a = useAssumptionsStore();
@@ -204,7 +183,7 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
 
   it("an EXPLICIT education bucket prices the goal at education inflation", () => {
     const { h, a } = oneEducationGoal(8, "education");
-    expect(plannedGoalsRealAt17(h, a)).toBeCloseTo(EDUCATION_ANSWER, -1);
+    expect(goalRealWhenDue(h, a)).toBeCloseTo(EDUCATION_ANSWER, -1);
   });
 
   it("kind: 'education' with NO bucket prices IDENTICALLY — it does not fall through to CPI", () => {
@@ -215,12 +194,12 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
     expect(goal.inflationBucket ?? "general").toBe("general");
     expect(goal.kind).toBe("education");
 
-    const got = plannedGoalsRealAt17(h, a);
+    const got = goalRealWhenDue(h, a);
     expect(got, "a bucket-less education goal must cost the same as a bucketed one").toBeCloseTo(EDUCATION_ANSWER, -1);
 
     // …and strictly more than the all-items-CPI answer the pre-1d routing gave it.
     const atGeneralCpi = Math.round(
-      (5_000_000 * Math.pow(1 + a.values.inflation, 8)) / Math.pow(1 + a.values.inflation, 17),
+      5_000_000,
     );
     expect(got, "the pre-1d fallback under-priced this goal").toBeGreaterThan(atGeneralCpi);
   });

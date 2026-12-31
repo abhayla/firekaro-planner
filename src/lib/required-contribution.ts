@@ -156,6 +156,8 @@ export interface RequiredContributionResult {
    */
   needBaseReal: number;
   needPlannedGoalsReal: number;
+  /** `needReal` plus the goals paid before then: what progress from today's savings is measured against. */
+  progressNeedReal: number;
   needHealthcareReservationReal: number;
   /** The part of it that pays health insurance after the job (F10). */
   needHealthPremiumReal: number;
@@ -233,6 +235,7 @@ export function requiredMonthlyContributionFor(
       solved: true,
       needBaseReal: 0,
       needPlannedGoalsReal: 0,
+      progressNeedReal: 0,
       needHealthcareReservationReal: 0,
       needHealthPremiumReal: 0,
       netAnnualExpensesReal: 0,
@@ -369,9 +372,12 @@ export function requiredMonthlyContributionFor(
   const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
   // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
   const haveAtTargetNominal = safe(atTargetPoint?.corpus ?? startCorpus);
+  // ADR-0010: goals paid on the way are gone. A member lens has no household goals in it.
+  const goalsGoneReal = (years: number): number =>
+    lensedMemberId ? 0 : safe(atTarget.goalsPaidNominalAt(years)) / Math.pow(1 + inflation, Math.max(0, years));
   const haveAtTargetReal = Math.max(
     0,
-    Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears)),
+    Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears) - goalsGoneReal(yearsToTarget)),
   );
 
   // ---- the hero chart: the same projection as "what you'll have", year by year up to the target ----
@@ -380,7 +386,7 @@ export function requiredMonthlyContributionFor(
     needReal > 0
       ? points.map((pt, t) => ({
           age: anchorAge + t,
-          haveReal: Math.max(0, Math.round(safe(pt.corpus) / Math.pow(1 + inflation, t))),
+          haveReal: Math.max(0, Math.round(safe(pt.corpus) / Math.pow(1 + inflation, t) - goalsGoneReal(t))),
         }))
       : [];
 
@@ -514,6 +520,8 @@ export function requiredMonthlyContributionFor(
     // They sum to `needReal` by construction for the household scope.
     needBaseReal: Math.max(0, Math.round(safe(atTargetComponents.base))),
     needPlannedGoalsReal: Math.max(0, Math.round(safe(atTargetComponents.plannedGoals))),
+    // Progress is measured against the need and the goals paid on the way: today's savings are for both.
+    progressNeedReal: Math.max(0, Math.round(needReal + (lensedMemberId ? 0 : safe(atTarget.goalsDueBeforeReal(yearsToTarget))))),
     needHealthPremiumReal: Math.max(0, Math.round(safe(atTargetComponents.healthPremium))),
     needHealthcareReservationReal: Math.max(
       0,
