@@ -994,7 +994,8 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // ADR-0009 (2026-12-29): the corpus is adequate later with tax on withdrawals: 53 -> 55, 69 -> 72
     // (tax is worked out for the date reached, not the hoped-for age of 50).
     // 2026-12-31: the need is that of stopping at the date too: 55 -> 54.
-    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 54 },
+    // The partner's salary now stops at the age they chose (48), so the date is a year later: 55.
+    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.

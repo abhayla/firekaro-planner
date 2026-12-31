@@ -478,7 +478,7 @@ function setAsMyTarget() {
   // (code-review M2). On the household view, all earners share the household target.
   const targets = hh.value.isMember
     ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
-    : h.earners;
+    : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
   for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
   ui.setWhatIfTargetAge(null); // follow the plan again now that the plan IS this age
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.

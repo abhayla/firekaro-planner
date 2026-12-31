@@ -54,15 +54,20 @@ export interface OwnOrRentResult {
 }
 
 const RENT_LINE = /\brent\b/i;
+/** Rent that is not for this family's home: it stays in spending whatever is compared. */
+const OTHER_RENT = /\b(parents?'?s?|father'?s?|mother'?s?|shop|office|godown|clinic|car|bike|furniture|appliance|locker|received|income)\b/i;
+
+/** A typed spending line that is the rent of the home the family lives in. */
+export function isHomeRent(r: { label: string; source?: string; kind?: string }): boolean {
+  return (r.source ?? "manual") === "manual" && r.kind !== "parents" && RENT_LINE.test(r.label) && !OTHER_RENT.test(r.label);
+}
 /** Money that cannot pay a down payment today. */
 const LOCKED = new Set<Investment["type"]>(["PPF", "EPF_VPF", "NPS", "RealEstate"]);
 
 /** The household with today's rent taken out of its spending. */
 export function withoutRent(household: Household, input: OwnOrRentInput): Household {
   const { expenses } = household;
-  const recurring = expenses.recurring.filter(
-    (r) => r.source !== "manual" && r.source !== undefined ? true : !RENT_LINE.test(r.label),
-  );
+  const recurring = expenses.recurring.filter((r) => !isHomeRent(r));
   const removed = expenses.recurring
     .filter((r) => !recurring.includes(r))
     .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
@@ -90,6 +95,23 @@ export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string
   if (buy.fireAge == null) return `${need}, and FIRE is not reached if you buy.`;
   if (rent.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;
   const years = buy.fireAge - rent.fireAge;
+  if (years === 0) return `${need}; FIRE age is the same.`;
+  const gap = `${Math.abs(years)} ${Math.abs(years) === 1 ? "year" : "years"}`;
+  return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
+}
+
+/** The same line for an owner who pays no rent: buying set against today's plan. */
+export function buyVersusStaying(now: HousingOutcome, buy: HousingOutcome): string {
+  const extra = buy.fireNumber - now.fireNumber;
+  const need =
+    Math.abs(extra) < 1e5
+      ? "Buying another home needs about the same as staying as you are"
+      : `Buying another home needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"} than staying as you are`;
+  if (buy.fireAge == null) {
+    return now.fireAge == null ? `${need}. Neither reaches FIRE in your plan.` : `${need}, and FIRE is not reached if you buy.`;
+  }
+  if (now.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;
+  const years = buy.fireAge - now.fireAge;
   if (years === 0) return `${need}; FIRE age is the same.`;
   const gap = `${Math.abs(years)} ${Math.abs(years) === 1 ? "year" : "years"}`;
   return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
@@ -243,6 +265,9 @@ export function ownOrRent(
       if (corpus >= target(month / 12) * earlyStopFactor(stopAge, month / 12))
         return { fireNumber, fireAge: stopAge };
       const annual = typeof returns === "function" ? returns(year) : returns;
+      // The planner reads a flat nothing-left-over as never reached (the overspend is not drawn
+      // anywhere), so no age is given here either.
+      if (typeof contributions === "number" && contributions <= 0) break;
       const saving = typeof contributions === "function" ? contributions(year) : contributions;
       corpus = corpus * Math.pow(1 + annual, 1 / 12) + saving - costIn(year) / 12;
     }
