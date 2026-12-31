@@ -310,6 +310,44 @@ function withChanges<B extends object, C extends Partial<Record<keyof B, unknown
   ) as Omit<B, keyof C> & C;
 }
 
+/**
+ * The plan for stopping at a given age depends on the inputs and that age only, not on the age the
+ * caller asked about, so moving the age slider re-uses the ones already solved.
+ */
+const stopAgeSolves = new Map<string, Map<number, PlannedDerive>>();
+const STOP_AGE_INPUTS_KEPT = 6;
+
+function stopAgeSolver(
+  entered: Household,
+  assumptions: Assumptions,
+  lens: DeriveLens,
+  overrides: DeriveOverrides | undefined,
+) {
+  let found: ((stopAge: number) => PlannedDerive) | null = null;
+  const open = () => {
+    const rest = { ...overrides, targetRetirementAge: undefined };
+    const key = JSON.stringify([entered, assumptions, lens, rest]);
+    let solved = stopAgeSolves.get(key);
+    stopAgeSolves.delete(key);
+    stopAgeSolves.set(key, (solved ??= new Map()));
+    if (stopAgeSolves.size > STOP_AGE_INPUTS_KEPT) {
+      stopAgeSolves.delete(stopAgeSolves.keys().next().value!);
+    }
+    // Copies, so that a value worked out later never reads an input edited since.
+    const [household, rates] = JSON.parse(key) as [Household, Assumptions];
+    const kept = solved;
+    return (stopAge: number) => {
+      let result = kept.get(stopAge);
+      if (!result) {
+        result = deriveAtPlannedAge(household, rates, lens, { ...rest, targetRetirementAge: stopAge });
+        kept.set(stopAge, result);
+      }
+      return result;
+    };
+  };
+  return (stopAge: number) => (found ??= open())(stopAge);
+}
+
 function heldToStopAge(
   planned: PlannedDerive,
   entered: Household,
@@ -317,18 +355,7 @@ function heldToStopAge(
   lens: DeriveLens,
   overrides: DeriveOverrides | undefined,
 ): PlannedDerive {
-  const solved = new Map<number, PlannedDerive>();
-  const at = (stopAge: number) => {
-    let result = solved.get(stopAge);
-    if (!result) {
-      result = deriveAtPlannedAge(entered, assumptions, lens, {
-        ...overrides,
-        targetRetirementAge: stopAge,
-      });
-      solved.set(stopAge, result);
-    }
-    return result;
-  };
+  const at = stopAgeSolver(entered, assumptions, lens, overrides);
   const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4));
