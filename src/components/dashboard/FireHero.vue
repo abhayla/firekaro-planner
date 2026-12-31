@@ -360,7 +360,7 @@ const returnNote = computed(() => {
   const short = fire.returnShortfall.value;
   if (hh.value.isMember || !short || fire.yearsToRegular.value >= fire.planToAge.value - fire.anchorAge.value) return "";
   const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
-  return `This date needs your money to earn about ${pct(short.needs)} a year after you stop. As invested today it earns about ${pct(short.earns)}, and would run short around age ${short.runsShortAge}.`;
+  return `This date needs the money you live on to earn about ${pct(short.needs)} a year after you stop, with your goal and health money kept aside. As invested today it earns about ${pct(short.earns)}, and would run short around age ${short.runsShortAge}.`;
 });
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(

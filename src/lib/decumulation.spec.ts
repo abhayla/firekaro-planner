@@ -243,6 +243,12 @@ describe("return shortfall behind a date", () => {
     expect(short?.runsShortAge).toBeGreaterThan(80);
   });
 
+  it("names a return at which the money does last", () => {
+    const short = returnShortfall({ ...plan, realLivingReturn: 0.0135 })!;
+    const real = (1 + short.needs) / (1 + plan.householdInflation) - 1;
+    expect(simulateDrawdown(1, plan.swr, 39, () => real).depletionYear).toBeNull();
+  });
+
   it("is silent when today's mix already carries the money to the plan-to age", () => {
     expect(returnShortfall({ ...plan, realLivingReturn: 0.03 })).toBeNull();
   });

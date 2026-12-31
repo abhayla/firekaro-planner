@@ -285,7 +285,8 @@ export function returnShortfall(plan: {
   const realNeeded = impliedRealRate(swr, years);
   return {
     earns: plan.retirementReturn,
-    needs: (1 + realNeeded) * (1 + plan.householdInflation) - 1,
+    // Rounded up to a tenth of a percent: at the exact rate the last year ends at zero.
+    needs: Math.ceil(((1 + realNeeded) * (1 + plan.householdInflation) - 1) * 1000) / 1000,
     runsShortAge: Math.floor(stopAge) + sim.depletionYear,
   };
 }

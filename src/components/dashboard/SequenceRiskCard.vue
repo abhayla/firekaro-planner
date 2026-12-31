@@ -159,7 +159,7 @@ const presentation = computed(() => {
         <div class="seq-card__headline">{{ presentation.headline }}</div>
         <div class="text-body-2 mt-1">{{ warning.note }}</div>
         <div v-if="shortfall && !unplannable" class="text-body-2 mt-2" data-testid="sequence-risk-shortfall">
-          That assumes your money earns about {{ (shortfall.needs * 100).toFixed(1) }}% a year after you
+          That assumes the money you live on earns about {{ (shortfall.needs * 100).toFixed(1) }}% a year after you
           stop. As invested today it earns about {{ (shortfall.earns * 100).toFixed(1) }}%, and would run
           short around age {{ shortfall.runsShortAge }}.
         </div>
