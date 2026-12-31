@@ -1052,9 +1052,10 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     //
     // RE-ANCHORED (withdrawal rate steps down gradually with the years after stopping): 24.5y ->
     // 25.25y. FIRE_NUMBER is re-pinned with it.
-    expect(k.yearsToRegular).toBeCloseTo(25.25, 2);
-    expect(Math.round(k.fireNumber)).toBe(100_265_640);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_776_319);
+    // Own health premium where it is above the chart: 25.25y -> 25.42y.
+    expect(k.yearsToRegular).toBeCloseTo(25.42, 2);
+    expect(Math.round(k.fireNumber)).toBe(100_942_795);
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_453_474);
   });
 });
 

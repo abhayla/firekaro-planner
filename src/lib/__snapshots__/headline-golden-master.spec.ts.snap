@@ -4,10 +4,10 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
 {
   "anchorAge": 38,
   "annualSavings": 1725208,
-  "corpusOnlyYearsToRegular": 22.75,
+  "corpusOnlyYearsToRegular": 23.0833,
   "effectiveSWR": 0.0337,
-  "fireAge": 60.75,
-  "fireNumber": 102388128,
+  "fireAge": 61.08,
+  "fireNumber": 103811770,
   "fireWithdrawableCorpus": 17192000,
   "lensedEarners": 2,
   "monthlyContribution": 139602,
@@ -16,9 +16,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "savingsRate": 47,
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
-  "yearsToFat": 24.0833,
-  "yearsToLean": 13,
-  "yearsToRegular": 22.75,
+  "yearsToFat": 24.1667,
+  "yearsToLean": 13.0833,
+  "yearsToRegular": 23.0833,
 }
 `;
 
@@ -26,21 +26,21 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3407804,
-  "corpusOnlyYearsToRegular": 10.25,
+  "corpusOnlyYearsToRegular": 11.0833,
   "effectiveSWR": 0.0317,
-  "fireAge": 55.25,
-  "fireNumber": 117103739,
+  "fireAge": 56.08,
+  "fireNumber": 119173119,
   "fireWithdrawableCorpus": 79160000,
   "lensedEarners": 2,
   "monthlyContribution": 279819,
   "monthlyTakeHome": 421817,
-  "progressPercent": 68,
+  "progressPercent": 66,
   "savingsRate": 57.3,
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
-  "yearsToFat": 14.0833,
+  "yearsToFat": 14.9167,
   "yearsToLean": 0,
-  "yearsToRegular": 10.25,
+  "yearsToRegular": 11.0833,
 }
 `;
 
@@ -48,10 +48,10 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
 {
   "anchorAge": 31,
   "annualSavings": 2376444,
-  "corpusOnlyYearsToRegular": 25.9167,
+  "corpusOnlyYearsToRegular": 26.0833,
   "effectiveSWR": 0.0317,
-  "fireAge": 56.92,
-  "fireNumber": 100243114,
+  "fireAge": 57.08,
+  "fireNumber": 100900359,
   "fireWithdrawableCorpus": 10896000,
   "lensedEarners": 2,
   "monthlyContribution": 193872,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 53.4,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 31,
-  "yearsToLean": 11.3333,
-  "yearsToRegular": 25.9167,
+  "yearsToFat": 31.0833,
+  "yearsToLean": 11.5,
+  "yearsToRegular": 26.0833,
 }
 `;
 
