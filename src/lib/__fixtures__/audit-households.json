@@ -1,0 +1,159 @@
+[
+ {
+  "id": "Q01 single30",
+  "age": 30,
+  "targetAge": 50,
+  "spend": 50000,
+  "income": 100000,
+  "sip": 35000,
+  "corpus": 1000000
+ },
+ {
+  "id": "Q02 couple35+kid",
+  "age": 35,
+  "targetAge": 50,
+  "spend": 90000,
+  "income": 200000,
+  "sip": 70000,
+  "corpus": 3000000,
+  "includeSpouse": true,
+  "spouseCorpus": 2000000,
+  "kids": 1,
+  "kidsAge": 5,
+  "education": 2500000,
+  "wedding": 1500000
+ },
+ {
+  "id": "Q03 nosavings32",
+  "age": 32,
+  "targetAge": 55,
+  "spend": 60000,
+  "income": 60000,
+  "sip": 0,
+  "corpus": 0
+ },
+ {
+  "id": "Q04 onlyPF40",
+  "age": 40,
+  "targetAge": 55,
+  "spend": 45000,
+  "income": 80000,
+  "sip": 15000,
+  "corpus": 4000000,
+  "debtSharePercent": 100
+ },
+ {
+  "id": "Q05 onlyDeposits45",
+  "age": 45,
+  "targetAge": 55,
+  "spend": 50000,
+  "income": 80000,
+  "sip": 30000,
+  "corpus": 10000000,
+  "debtSharePercent": 0,
+  "hasEpf": false,
+  "depositSharePercent": 100
+ },
+ {
+  "id": "Q06 pastGoal50",
+  "age": 50,
+  "targetAge": 55,
+  "spend": 80000,
+  "income": 200000,
+  "sip": 50000,
+  "corpus": 80000000
+ },
+ {
+  "id": "Q07 age25",
+  "age": 25,
+  "targetAge": 45,
+  "spend": 30000,
+  "income": 60000,
+  "sip": 20000,
+  "corpus": 100000
+ },
+ {
+  "id": "Q08 age58",
+  "age": 58,
+  "targetAge": 60,
+  "spend": 70000,
+  "income": 150000,
+  "sip": 50000,
+  "corpus": 15000000
+ },
+ {
+  "id": "Q09 homeloan38",
+  "age": 38,
+  "targetAge": 55,
+  "spend": 60000,
+  "income": 180000,
+  "sip": 40000,
+  "corpus": 2500000,
+  "hasLoan": true,
+  "emi": 45000,
+  "loanRate": 0.085,
+  "loanYearsLeft": 12
+ },
+ {
+  "id": "Q10 goalBefore35",
+  "age": 35,
+  "targetAge": 55,
+  "spend": 60000,
+  "income": 150000,
+  "sip": 60000,
+  "corpus": 4000000,
+  "includeHouse": true,
+  "house": 4000000,
+  "houseInYears": 5
+ },
+ {
+  "id": "Q11 goalAfter50",
+  "age": 50,
+  "targetAge": 52,
+  "spend": 60000,
+  "income": 200000,
+  "sip": 80000,
+  "corpus": 30000000,
+  "kids": 1,
+  "kidsAge": 3,
+  "wedding": 5000000
+ },
+ {
+  "id": "Q12 highEarner35",
+  "age": 35,
+  "targetAge": 48,
+  "spend": 150000,
+  "income": 500000,
+  "sip": 250000,
+  "corpus": 10000000
+ },
+ {
+  "id": "Q13 lowIncome28",
+  "age": 28,
+  "targetAge": 55,
+  "spend": 20000,
+  "income": 25000,
+  "sip": 4000,
+  "corpus": 50000
+ },
+ {
+  "id": "Q14 couple45rich",
+  "age": 45,
+  "targetAge": 52,
+  "spend": 100000,
+  "income": 250000,
+  "sip": 100000,
+  "corpus": 10000000,
+  "includeSpouse": true,
+  "spouseCorpus": 10000000
+ },
+ {
+  "id": "Q15 early40",
+  "age": 30,
+  "targetAge": 40,
+  "spend": 60000,
+  "income": 250000,
+  "sip": 150000,
+  "corpus": 20000000
+ }
+]
