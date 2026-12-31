@@ -143,7 +143,7 @@ const lifeEventCards = computed<GoalCard[]>(() => {
       category: "life-event",
       icon: "mdi-target",
       color: "primary",
-      note: p.isMultiYear ? `Spans ${p.durationYears} years from ${p.targetYear}` : undefined,
+      note: p.isMultiYear ? `Total for ${p.durationYears} years from ${p.targetYear}` : undefined,
     };
   });
 });

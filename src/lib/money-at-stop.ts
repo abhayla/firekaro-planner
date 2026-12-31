@@ -1,3 +1,4 @@
+import { SHARE_TYPES } from "./money-lasts";
 /**
  * The household's own figures, as they stand in the year work stops, for `howLongMoneyLasts`.
  * The total is what today's saving reaches by the stop age; the holdings only say how it is split.
@@ -13,9 +14,6 @@ import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
-
-/** Holdings a fall in the share market hits. */
-const SHARE_TYPES = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
 
 export interface MoneyAtStopInput {
   snapshot: Household;
@@ -121,6 +119,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
           ? stopYear
           : fromYear,
       taxAs: h.bucket,
+      property: h.asset.type === "RealEstate",
       untaxedWhileLocked: h.untaxedWhileLocked,
       sharesShare: SHARE_TYPES.has(h.asset.type) ? 1 : 0,
     };
@@ -180,7 +179,8 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     const due = Math.max(0, g.targetYear - currentYear);
     if (due < fromYear) return [];
     const rise = (1 + plannedGoalRise(g, assumptions)) / (1 + assumptions.inflation);
-    return [{ year: due, amount: Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp }];
+    const amount = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
+    return [{ year: due, amount, label: g.label, todayAmount: g.todayAmount }];
   });
 
   const atStop = k.regularTargetComponentsRealAt(stopYear);

@@ -126,7 +126,7 @@ function inflatedAt(amount: number, year: number, rise: number): number {
           <v-icon icon="mdi-calendar-star-outline" color="primary" />
         </template>
         <template #meta>
-          {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
+          {{ p.isMultiYear ? `Total for ${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
           · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values))) }}
         </template>
       </EntityRow>

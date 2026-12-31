@@ -16,6 +16,7 @@ import {
   type ContributionSchedule,
   type ReturnSchedule,
 } from "@/lib/fire-math";
+import { DECUMULATION_EARLY_SHOCK, DECUMULATION_SHOCK_YEARS } from "@/lib/decumulation";
 
 export interface StressBaseline {
   annualExpenses: number;
@@ -28,6 +29,8 @@ export interface StressScenario {
   name: string;
   description: string;
   apply: (b: StressBaseline) => StressBaseline;
+  /** Shares fall by DECUMULATION_EARLY_SHOCK in the first year, then nothing beats prices. */
+  earlyFall?: boolean;
   /** Remediation copy shown on failures. */
   remediation: string;
 }
@@ -42,8 +45,9 @@ export const STRESS_SCENARIOS: StressScenario[] = [
   {
     id: "market-correction-3yr",
     name: "30% market correction in first 3 years",
-    description: "Modelled as 4 percentage points a year less return.",
-    apply: (b) => ({ ...b, expectedReturn: b.expectedReturn - 0.04 }),
+    description: "Modelled as shares falling 30% at once, then no growth above rising prices for two more years. You keep saving.",
+    apply: (b) => b,
+    earlyFall: true,
     remediation: "Build Bucket 1 (cash + breakable FDs) to cover the first 3 years of expenses. See /investments/buckets.",
   },
   {
@@ -163,6 +167,10 @@ export interface StressRunArgs extends StressBaseline {
   expectedReturnSchedule?: ReturnSchedule;
   /** `derive().yearsToRegular`: the figure the rest of the app prints. */
   headlineYears?: number;
+  /** `derive().sharesShare`: the part of the money a fall in shares hits. All of it when not given. */
+  sharesShare?: number;
+  /** `derive().householdInflation`, for the years after a fall in the nominal model. */
+  inflation?: number;
   /** Years from today to the age the plan runs to. A date later than that counts as not reached. */
   planYears?: number;
 }
@@ -200,7 +208,7 @@ function targetScale(args: StressRunArgs, shifted: StressBaseline): number {
  * the family layer + reservation scale with it exactly as `derive()` builds them) and ADDITIVELY to
  * the nominal return schedule — so a scenario means the same thing in both modes.
  */
-function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
+function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall = false): number {
   const takeHome = args.annualIncomeTotal - (args.annualTaxTotal ?? 0);
   const monthlyReal = Math.max(0, (takeHome - shifted.annualExpenses) / 12);
   const kernelMode =
@@ -211,7 +219,9 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
 
   if (!kernelMode) {
     const target = standaloneTarget(args, shifted);
-    return calculateYearsToTarget(args.totalCorpus, target, monthlyReal, shifted.expectedReturn);
+    // This path is in today's rupees, so "no growth above prices" is a return of nothing.
+    const returns = earlyFall ? fallingReturns(args, shifted.expectedReturn, 0) : shifted.expectedReturn;
+    return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, earlyFall ? () => monthlyReal : monthlyReal, returns);
   }
 
   // Proportional expense/SWR shock on the headline target, then grown at the rate the headline
@@ -223,7 +233,7 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
 
   const returnDelta = shifted.expectedReturn - args.expectedReturn;
   const baseReturns = args.expectedReturnSchedule as ReturnSchedule;
-  const returns: ReturnSchedule =
+  const shiftedReturns: ReturnSchedule =
     returnDelta === 0
       ? baseReturns
       : (yearIndex: number) =>
@@ -241,7 +251,32 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
           (typeof baseInflow === "function" ? baseInflow(yearIndex) : baseInflow) -
           extraMonthly * Math.pow(1 + growth, yearIndex);
 
-  return calculateYearsToTarget(args.totalCorpus, target, inflow, returns);
+  const inflation = Number.isFinite(args.inflation) ? (args.inflation as number) : growth;
+  const returns = earlyFall ? fallingReturns(args, shiftedReturns, inflation) : shiftedReturns;
+  return calculateYearsToTarget(
+    earlyFall ? afterFall(args) : args.totalCorpus,
+    target,
+    // As a plain number, no saving reads as "never"; money that fell can still grow back.
+    earlyFall && typeof inflow === "number" ? () => inflow : inflow,
+    returns,
+  );
+}
+
+const partHit = (args: StressRunArgs): number => Math.min(1, Math.max(0, args.sharesShare ?? 1));
+
+/**
+ * The fall lands at once, so money already at the target is tested too. The shares earn nothing
+ * more that year, and the two years after it earn no more than prices rise.
+ */
+const afterFall = (args: StressRunArgs): number =>
+  args.totalCorpus * (1 - DECUMULATION_EARLY_SHOCK * partHit(args));
+
+function fallingReturns(args: StressRunArgs, planned: ReturnSchedule, inflation: number): ReturnSchedule {
+  return (year: number) => {
+    const rate = typeof planned === "function" ? planned(year) : planned;
+    if (year === 0) return (1 - partHit(args)) * rate;
+    return year < DECUMULATION_SHOCK_YEARS ? Math.min(rate, inflation) : rate;
+  };
 }
 
 /** Baseline years-to-FIRE before any scenario shift. */
@@ -274,7 +309,7 @@ export function runStressScenarios(args: StressRunArgs): {
 
   const results: StressResult[] = STRESS_SCENARIOS.map((s) => {
     const shifted = s.apply(base);
-    const raw = yearsToFireFor(args, shifted);
+    const raw = yearsToFireFor(args, shifted, s.earlyFall);
     // A plan the app calls out of reach cannot be reached under stress either.
     const years = outOfReach ? headline : isReached(raw) ? Math.max(0, raw + close) : raw;
     const target =

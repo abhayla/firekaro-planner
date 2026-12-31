@@ -235,3 +235,39 @@ describe("a date after the age the plan runs to", () => {
     expect(isReached(52, 45)).toBe(false);
   });
 });
+
+describe("the 30% fall is a real fall, once", () => {
+  const row = (args: StressRunArgs) =>
+    runStressScenarios(args).results.find((r) => r.scenario.id === "market-correction-3yr")!;
+
+  it("costs more time the more of the money is in shares", () => {
+    const none = row({ ...base, sharesShare: 0 }).delta;
+    const half = row({ ...base, sharesShare: 0.5 }).delta;
+    const all = row({ ...base, sharesShare: 1 }).delta;
+    expect(half).toBeGreaterThanOrEqual(none);
+    expect(all).toBeGreaterThan(none);
+    expect(all).toBeLessThan(STRESS_TOLERANCE_YEARS);
+  });
+
+  it("is tested against money already at the target", () => {
+    const rich = { ...base, totalCorpus: 1_200_000 / 0.0325 * 1.1, sharesShare: 1 };
+    expect(baselineYearsToFire(rich)).toBe(0);
+    expect(row(rich).yearsToFire).toBeGreaterThan(0);
+  });
+
+  it("lets money grow back after the fall with nothing being saved", () => {
+    const target = 1_200_000 / 0.0325;
+    const retired = {
+      ...base,
+      totalCorpus: target * 1.05,
+      sharesShare: 0.4,
+      fireNumberToday: target,
+      targetGrowthNominal: 0.06,
+      inflation: 0.06,
+      contributionSchedule: 0,
+      expectedReturnSchedule: 0.1,
+    };
+    expect(row(retired).yearsToFire).toBeGreaterThan(0);
+    expect(row(retired).yearsToFire).toBeLessThan(15);
+  });
+});

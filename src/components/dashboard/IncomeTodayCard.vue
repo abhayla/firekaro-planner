@@ -103,9 +103,17 @@ const list = (rows: [string, number][]) =>
     .filter(([, value]) => value >= 1)
     .map(([label, value]) => `${label} ${formatINRCompact(value)}`)
     .join(", ");
+// The amount is more than what is owed: selling investments to clear it is taxed.
+const loanLabel = computed(() => {
+  const owed = household.data.liabilities.reduce((s, l) => s + Math.max(0, l.outstandingBalance || 0), 0);
+  const tax = result.value.setAside.loans - owed;
+  return tax >= 1000
+    ? `loans (${formatINRCompact(owed)} owed and ${formatINRCompact(tax)} tax on selling to pay them)`
+    : "loans";
+});
 const setAside = computed(() =>
   list([
-    ["loans", result.value.setAside.loans],
+    [loanLabel.value, result.value.setAside.loans],
     ["planned goals", goalsDropped.value ? 0 : result.value.setAside.goals],
     ["six months of spending (not part of the years shown)", result.value.setAside.emergency],
     [`health premiums to age ${result.value.lastsToAge}`, result.value.setAside.health],

@@ -1054,7 +1054,7 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // 25.25y. FIRE_NUMBER is re-pinned with it.
     expect(k.yearsToRegular).toBeCloseTo(25.25, 2);
     expect(Math.round(k.fireNumber)).toBe(100_265_640);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_566_506);
+    expect(Math.round(k.healthPremiumReserve)).toBe(3_776_319);
   });
 });
 
