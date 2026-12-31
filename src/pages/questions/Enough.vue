@@ -7,7 +7,7 @@ import SavingsInputs from "@/components/questions/SavingsInputs.vue";
 import LakhInput from "@/components/quick/LakhInput.vue";
 import { emptyHousehold } from "@/stores/household";
 import { inputProblem, isItEnough, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
-import { BUFFERS, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX } from "@/lib/question-sources";
+import { BUFFERS, HEALTH_COVER, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -50,7 +50,7 @@ watch(
     current="q-enough"
     title="Is my money enough to retire?"
     intro="Enter what you spend and what you have. This checks whether you could stop working today."
-    :sources="[SAFE_RATE, INFLATION, RETURNS, BUFFERS, EQUITY_TAX, SLAB_TAX, GAIN_SHARE]"
+    :sources="[SAFE_RATE, INFLATION, RETURNS, BUFFERS, HEALTH_COVER, EQUITY_TAX, SLAB_TAX, GAIN_SHARE]"
   >
     <template #inputs>
       <v-row dense>
@@ -59,7 +59,7 @@ watch(
           <NumberField v-model="planToAge" label="Money must last to age" testid="q-plan-to" />
         </v-col>
       </v-row>
-      <LakhInput v-model="spend" label="Monthly spending, without loan EMIs" testid="q-spend" placeholder="0.8 means ₹80,000" class="my-3" />
+      <LakhInput v-model="spend" label="Monthly spending, without loan EMIs or health insurance" testid="q-spend" placeholder="0.8 means ₹80,000" class="my-3" />
       <SavingsInputs v-model="savings" />
     </template>
 
@@ -76,6 +76,7 @@ watch(
           <tr><td>· for spending, at {{ (result.safeRate * 100).toFixed(2) }}% a year</td><td class="text-right">{{ formatINRCompact(result.parts.spending) }}</td></tr>
           <tr><td>· for family emergencies</td><td class="text-right">{{ formatINRCompact(result.parts.familyBuffer) }}</td></tr>
           <tr><td>· for medical shocks</td><td class="text-right">{{ formatINRCompact(result.parts.medicalBuffer) }}</td></tr>
+          <tr><td>· for your own health insurance once no employer pays it</td><td class="text-right" data-testid="q-health-cover">{{ formatINRCompact(result.parts.healthCover) }}</td></tr>
         </tbody>
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">

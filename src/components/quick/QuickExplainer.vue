@@ -58,6 +58,7 @@ const input = computed<ExplainerInput>(() => ({
   // steps stop summing to the headline six inches above them (blind verification finding 2).
   plannedGoalsCorpus: req.value.needPlannedGoalsReal,
   healthcareReservation: req.value.needHealthcareReservationReal,
+  healthPremium: req.value.needHealthPremiumReal,
   currentCorpus: fire.fireWithdrawableCorpus.value,
   monthlyContributionReal: req.value.currentMonthlyReal,
   expectedReturn: fire.blendedReturn.value,

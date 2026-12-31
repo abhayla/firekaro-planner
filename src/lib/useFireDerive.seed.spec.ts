@@ -43,9 +43,12 @@ describe("useFireDerive — Sharmas seed (research-spine proof)", () => {
     expect(headline).toBeGreaterThan(base);
     // Headline must equal base + familyLayerCorpus + base×reservation% exactly.
     const expected =
-      base + d.familyLayerCorpus.value + base * d.healthcareReservationPercent.value;
+      base +
+      d.familyLayerCorpus.value +
+      base * d.healthcareReservationPercent.value +
+      d.healthPremiumReserve.value; // F10: health cover is counted by default
     expect(headline).toBeCloseTo(expected, 0);
-    expect(d.healthcareReservation.value).toBeCloseTo(base * 0.2, 0);
+    expect(d.healthcareReservation.value).toBeCloseTo(base * 0.2 + d.healthPremiumReserve.value, 0);
   });
 
   it("progress is measured against the full research target (corpus ÷ full FIRE number)", () => {

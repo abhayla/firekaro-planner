@@ -459,6 +459,8 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadRaviSeed(h, a);
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    h.data.healthPremiumAfterJob = 0;
     const targetAge = 60;
     const solveAt = (growthPct: number) =>
       requiredMonthlyContributionFor({

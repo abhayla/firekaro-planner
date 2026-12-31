@@ -119,8 +119,8 @@ export interface EnoughResult {
   need: number;
   /** need − have, floored at 0. */
   gap: number;
-  /** need split into its three parts; they add up to `need`. */
-  parts: { spending: number; familyBuffer: number; medicalBuffer: number };
+  /** need split into its four parts; they add up to `need`. */
+  parts: { spending: number; familyBuffer: number; medicalBuffer: number; healthCover: number };
   safeRate: number;
   /** With `locked-money`: the age from which the money that can be reached lasts. */
   workableFromAge: number | null;
@@ -164,7 +164,8 @@ export function isItEnough(
     parts: {
       spending: k.baseFireNumber,
       familyBuffer: k.familyLayerCorpus,
-      medicalBuffer: k.healthcareReservation,
+      medicalBuffer: k.healthcareReservation - k.healthPremiumReserve,
+      healthCover: k.healthPremiumReserve,
     },
     safeRate: k.effectiveSWR,
     workableFromAge: verdict === "locked-money" ? readiness.readyAtAge : null,
@@ -183,7 +184,7 @@ export interface WithdrawalInput {
 
 export interface WithdrawalResult {
   safeRate: number;
-  /** Part of the money held back for the planner's family and medical buffers. */
+  /** Part of the money held back for the family and medical buffers and for health premiums. */
   setAside: number;
   yearlyBeforeTax: number;
   tax: { equity: number; interest: number; total: number };
@@ -199,6 +200,8 @@ export interface WithdrawalResult {
 
 /** Only used to read the rate, buffers and tax profile off the planner. */
 const REFERENCE_MONTHLY_SPEND = 100_000;
+/** A yearly share of the money small enough to be affordable on the retiring date. */
+const REFERENCE_SHARE = 0.015;
 
 export function monthlyWithdrawal(
   base: Household,
@@ -210,23 +213,30 @@ export function monthlyWithdrawal(
   const plan = (monthlySpend: number) =>
     planFor(base, { age: input.retireAge, planToAge: input.planToAge, monthlySpend, savings: input.savings }, clock, assumptions);
 
-  // One reference run gives the planner's safe rate, buffers and tax profile; none of the three
-  // depends on the spending.
-  const k = plan(REFERENCE_MONTHLY_SPEND);
+  // The rate, buffers and tax profile are the planner's, read at the spending found. The tax
+  // profile depends on whether that spending is affordable on the retiring date, so the first run
+  // uses a spending that surely is, and each later run the figure found before it. The health
+  // premium money is a fixed sum on top, so it comes off the total first.
+  const usableInput = input.planToAge > input.retireAge && total > 0;
+  let spend = usableInput ? (total * REFERENCE_SHARE) / 12 : REFERENCE_MONTHLY_SPEND;
+  let k = plan(spend);
+  const usable = usableInput && k.effectiveSWR > 0;
+  const contingencyOf = (run: typeof k, monthly: number) =>
+    (run.familyLayer.extendedContingency?.amount ?? 0) / monthly;
+  let low = 0;
+  for (let i = 0; usable && i < 5; i++) {
+    low = spendSupportedBy(total - k.healthPremiumReserve, {
+      rate: k.effectiveSWR,
+      profile: k.taxProfile,
+      contingency: contingencyOf(k, spend),
+      healthcarePercent: k.healthcareReservationPercent,
+    });
+    if (!(low > 0)) break;
+    spend = low / 12;
+    k = plan(spend);
+  }
   const safeRate = k.effectiveSWR;
-  const contingency =
-    ((k.familyLayer.extendedContingency?.amount ?? 0) * 12) / (REFERENCE_MONTHLY_SPEND * 12);
   const corpusAt = (yearly: number) => corpusFor(yearly, safeRate, k.taxProfile);
-  const usable = input.planToAge > input.retireAge && safeRate > 0 && total > 0;
-  // Page 1 (corpus, family buffer and medical buffer) read backwards.
-  const low = usable
-    ? spendSupportedBy(total, {
-        rate: safeRate,
-        profile: k.taxProfile,
-        contingency,
-        healthcarePercent: k.healthcareReservationPercent,
-      })
-    : 0;
   const corpus = usable ? corpusAt(low) : 0;
   const yearlyBeforeTax = corpus * safeRate;
   const taxTotal = Math.max(0, yearlyBeforeTax - low);

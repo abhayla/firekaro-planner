@@ -82,6 +82,7 @@ export const uiBodySchema = z.object({
   // visitor got a new ID on every load and was counted as a new visitor each time.
   anonId: z.string().max(64).optional(),
   taxNote: z.enum(["show", "dismissed"]).optional(),
+  healthNote: z.enum(["show", "dismissed"]).optional(),
 });
 
 export const expenseSnapshotSchema = z.object({

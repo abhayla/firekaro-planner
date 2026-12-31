@@ -20,6 +20,8 @@ describe("useAcceleration — Sharmas seed (derive→engine wiring proof)", () =
   beforeEach(() => {
     setActivePinia(createPinia());
     loadSeedPersona(useHouseholdStore(), useAssumptionsStore());
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    useHouseholdStore().data.healthPremiumAfterJob = 0;
   });
 
   it("BASELINE COHERENCE: the engine baseline years == the FireHero headline (Rule 26, #20/#47)", () => {
@@ -96,6 +98,8 @@ describe("useAcceleration — Iyers seed (bridge-binding honesty, gh-48 HIGH 202
   beforeEach(() => {
     setActivePinia(createPinia());
     loadIyersSeed(useHouseholdStore(), useAssumptionsStore());
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    useHouseholdStore().data.healthPremiumAfterJob = 0;
   });
 
   it("headlineYears equals the FireHero headline (the honest, bridge-adjusted number the card shows)", () => {

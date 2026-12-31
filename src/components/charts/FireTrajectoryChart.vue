@@ -10,8 +10,7 @@ import { computed } from "vue";
 import { Line } from "vue-chartjs";
 import { registerChartJSOnce } from "@/lib/chart-setup";
 import { useHouseholdStore } from "@/stores/household";
-import { loadAllSnapshots, periodLabel } from "@/lib/expense-history";
-import { FRAME_VERSION } from "@/lib/plan-variance";
+import { loadAllSnapshots, SNAPSHOT_METHOD, periodLabel } from "@/lib/expense-history";
 import { formatINRCompact } from "@/lib/formatters";
 
 registerChartJSOnce();
@@ -23,7 +22,7 @@ const household = useHouseholdStore();
 const points = computed(() => {
   void household.snapshotVersion;
   // Only points worked out the current way: a change of method is not a change in the plan.
-  return loadAllSnapshots().filter((s) => typeof s.fireNumber === "number" && s.method === FRAME_VERSION);
+  return loadAllSnapshots().filter((s) => typeof s.fireNumber === "number" && s.method === SNAPSHOT_METHOD);
 });
 
 const isEmpty = computed(() => points.value.length <= 1);

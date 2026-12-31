@@ -6,7 +6,7 @@ import type { Household } from "@/types/household";
 
 /**
  * Yearly premium by age: New India Floater, ₹10 lakh, zone 1, per member (the insurer's own
- * chart, newindia.co.in). Only the SHAPE is used, to age the premium the user types.
+ * chart, newindia.co.in). Summed person by person: the starting estimate, and how a typed premium ages.
  */
 const AGE_CURVE: ReadonlyArray<readonly [number, number]> = [
   [20, 6380], [25, 7530], [30, 7636], [35, 8729], [40, 11153], [45, 14788], [50, 21821],
@@ -29,6 +29,12 @@ export const PREMIUM_RISE_HOLD_YEARS = 5;
 export const PREMIUM_RISE_EASED_BY = 20;
 export const PREMIUM_RISE_LONG_RUN_EXCESS = 0.01;
 
+/** A "never reached" plan passes an endless wait; no one is insured longer than this. */
+const LONGEST_WAIT_YEARS = 120;
+
+/** Whole-year factors per (rise, inflation): the plan asks for these many thousands of times. */
+const factorTables = new Map<string, number[]>();
+
 /** The premium's price rise over prices, compounded over `years`. */
 export function premiumPriceFactor(rise: number, inflation: number, years: number): number {
   const floor = Math.min(rise, inflation + PREMIUM_RISE_LONG_RUN_EXCESS);
@@ -36,11 +42,22 @@ export function premiumPriceFactor(rise: number, inflation: number, years: numbe
     const eased = (y - PREMIUM_RISE_HOLD_YEARS + 1) / (PREMIUM_RISE_EASED_BY - PREMIUM_RISE_HOLD_YEARS);
     return rise + (floor - rise) * Math.min(1, Math.max(0, eased));
   };
-  let factor = 1;
-  for (let y = 0; y < years; y++) {
-    factor *= Math.pow((1 + rateIn(y)) / (1 + inflation), Math.min(1, years - y));
+  const span = Math.min(years, LONGEST_WAIT_YEARS);
+  // A rate that is not a number must not reach the user: the premium then stays in today's money.
+  if (!(span > 0) || !Number.isFinite(rise) || !Number.isFinite(inflation)) return 1;
+  const key = `${rise}|${inflation}`;
+  let table = factorTables.get(key);
+  if (!table) {
+    if (factorTables.size >= 64) factorTables.clear();
+    factorTables.set(key, (table = [1]));
   }
-  return factor;
+  const whole = Math.floor(span);
+  for (let y = table.length - 1; y < whole; y++) {
+    table.push(table[y]! * ((1 + rateIn(y)) / (1 + inflation)));
+  }
+  const part = span - whole;
+  const factor = table[whole]!;
+  return part > 0 ? factor * Math.pow((1 + rateIn(whole)) / (1 + inflation), part) : factor;
 }
 
 export function premiumAgeFactor(age: number): number {
@@ -81,35 +98,87 @@ export function ownHealthPremiums(household: Household): number {
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
 }
 
-export function eldestAdultAge(household: Household, year: number): number {
-  const ages = covered(household)
-    .filter((m) => m.role === "ADULT")
-    .map((m) => year - Number(m.dateOfBirth.slice(0, 4)))
-    .filter((a) => a > 0);
-  return ages.length ? Math.max(...ages) : 0;
+/** A child leaves the family policy at this age and buys their own (our assumption). */
+export const CHILD_COVER_ENDS_AT = 25;
+const CHILD = /\b(child|children|son|daughter)\b/i;
+const IN_LAW = /in-law/i;
+
+export interface Insured {
+  name: string;
+  age: number;
+  /** Age from which this person is no longer on the family policy. */
+  until?: number;
+}
+
+/** The people on the family policy today, with their ages. */
+export function insuredPeople(household: Household, year: number): Insured[] {
+  const first = household.members.find((m) => m.role === "ADULT");
+  return covered(household)
+    .map((m): Insured => {
+      const age = year - Number(m.dateOfBirth.slice(0, 4));
+      const relation = m.relation ?? "";
+      // "Son" or "Daughter-in-law" can describe the user or their partner, who stay on the policy.
+      const child =
+        m !== first &&
+        !IN_LAW.test(relation) &&
+        (CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT));
+      return child ? { name: m.name, age, until: CHILD_COVER_ENDS_AT } : { name: m.name, age };
+    })
+    .filter((p) => Number.isFinite(p.age) && p.age >= 0 && p.age < (p.until ?? Infinity));
+}
+
+/** The insurer's chart value for everyone still on the policy `years` from now. */
+function chartTotal(people: Insured[], years: number): number {
+  return people
+    .filter((p) => p.age + years < (p.until ?? Infinity))
+    .reduce((sum, p) => sum + premiumAgeFactor(p.age + years), 0);
+}
+
+/** A starting figure for a family that has not typed one: the chart, person by person. */
+export function estimatedFamilyPremium(household: Household, year: number): number {
+  const { expenses } = household;
+  // Nothing to plan for yet: an estimate alone must not create a FIRE number.
+  if (!(expenses.avgMonthly > 0) && !expenses.recurring.length) return 0;
+  return Math.round(chartTotal(insuredPeople(household, year), 0));
 }
 
 export interface PremiumInput {
   /** Family premium if bought today, per year. */
   premiumToday: number;
   ownPremiums: number;
-  eldestAge: number;
+  insured: Insured[];
   premiumRise: number;
   generalInflation: number;
   /** The household's price rise, which premiums already in spending follow. */
   householdInflation: number;
 }
 
+/** Answers already worked out for one input. An input is never changed after it is built. */
+const extraCache = new WeakMap<PremiumInput, Map<number, number>>();
+
 /** What the premium costs beyond what spending already holds, `t` years from now. */
-export function extraPremiumAt(input: PremiumInput, t: number): number {
-  const { premiumToday, ownPremiums, eldestAge } = input;
-  if (!(premiumToday > 0) || !(eldestAge > 0)) return 0;
-  const years = Math.max(0, t);
+export function extraPremiumAt(input: PremiumInput, t: number, heldFrom: number = t): number {
+  let seen = extraCache.get(input);
+  if (!seen) extraCache.set(input, (seen = new Map()));
+  let gross = seen.get(t);
+  if (gross === undefined) seen.set(t, (gross = familyPremiumAt(input, t)));
+  if (!(gross > 0)) return 0;
+  // `heldFrom` is when the premiums already in spending stop growing: after the day work stops,
+  // the FIRE number holds them level in today's money, so no more of them can be taken off.
+  const years = Math.min(LONGEST_WAIT_YEARS, Math.max(0, heldFrom));
+  const ownRise = (1 + input.householdInflation) / (1 + input.generalInflation);
+  const own = input.ownPremiums * (Number.isFinite(ownRise) ? Math.pow(ownRise, years) : 1);
+  return Math.max(0, gross - own);
+}
+
+/** The whole family premium `t` years from now, before taking off what spending holds. */
+function familyPremiumAt(input: PremiumInput, t: number): number {
+  const { premiumToday, insured } = input;
+  const startingTotal = chartTotal(insured, 0);
+  if (!(premiumToday > 0) || !(startingTotal > 0)) return 0;
+  const years = Math.min(LONGEST_WAIT_YEARS, Math.max(0, t));
   const excess = premiumPriceFactor(input.premiumRise, input.generalInflation, years);
-  const ageing = premiumAgeFactor(eldestAge + years) / premiumAgeFactor(eldestAge);
-  const own =
-    ownPremiums * Math.pow((1 + input.householdInflation) / (1 + input.generalInflation), years);
-  return Math.max(0, premiumToday * excess * ageing - own);
+  return premiumToday * excess * (chartTotal(insured, years) / startingTotal);
 }
 
 /**
@@ -146,7 +215,7 @@ export function premiumReserve(
   const n = Math.max(0, payYears);
   for (let k = 0; k < Math.ceil(n); k++) {
     const part = Math.min(1, n - k);
-    total += (part * extraPremiumAt(input, stopIn + k)) / Math.pow(1 + rate, k);
+    total += (part * extraPremiumAt(input, stopIn + k, stopIn)) / Math.pow(1 + rate, k);
   }
   return total;
 }
