@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useUiStore } from "@/stores/ui";
-import { hasOlderMethodSnapshot, hasSnapshotWithoutTax } from "@/lib/expense-history";
+import { hasSnapshotWithoutHealthCover, hasSnapshotWithoutTax } from "@/lib/expense-history";
 import { computed, onMounted } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
@@ -187,7 +187,7 @@ onMounted(() => {
   // Read before this month's point is replaced by one worked out the current way.
   if (hasSnapshotWithoutTax()) ui.raiseTaxNote();
   // Only when the estimate is what moved their number: they typed nothing and it is counted.
-  if (hasOlderMethodSnapshot()) {
+  if (hasSnapshotWithoutHealthCover()) {
     // A figure they chose themselves is not news, now or if they later go back to the estimate.
     if (household.data.healthPremiumAfterJob !== undefined) ui.dismissHealthNote();
     else if (fire.healthPremiumReserve.value > 0) ui.raiseHealthNote();

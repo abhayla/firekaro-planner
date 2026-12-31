@@ -10,13 +10,12 @@
  * Option-D split of controls: the HERO hosts the one canonical "Lock this as my plan" CTA (no
  * baseline); THIS card hosts Re-lock once locked (#155: with a transient ✓ acknowledgement).
  */
-import { APP_BUILD } from "@/lib/app-build";
 import { computed, ref, onBeforeUnmount } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { usePlanBaseline } from "@/composables/usePlanBaseline";
-import { computePlanVariance, isBaselineFrameCurrent } from "@/lib/plan-variance";
+import { computePlanVariance } from "@/lib/plan-variance";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 import PlanVarianceWaterfall from "@/components/dashboard/viz/PlanVarianceWaterfall.vue";
@@ -24,17 +23,16 @@ import PlanVarianceWaterfall from "@/components/dashboard/viz/PlanVarianceWaterf
 const h = useHouseholdStore();
 const a = useAssumptionsStore();
 const ui = useUiStore();
-const { baseline, lockBaseline } = usePlanBaseline();
+const { baseline, lockedPlan, lockBaseline } = usePlanBaseline();
 
 // A persisted Infinity yearsToFire JSON-round-trips to null and would fabricate a finite
 // claim ((null − current)×12 → "N mo behind"). An unusable baseline renders the empty state
 // (re-lock from the hero once the plan is projectable) — never a fabricated verdict.
-// ADR-0006 — a baseline captured under the OLD modelling frame is equally unusable: the delta
-// against today's plan would be almost entirely the model change, shown as if the user had slipped.
-// The card falls to its explainer state carrying the honest reason + the re-lock (below).
-const baselineFrameStale = computed(() => !!baseline.value && !isBaselineFrameCurrent(baseline.value));
+// A plan worked out by an older calculation is re-worked by usePlanBaseline; until it can be, the
+// comparison pauses and the card says so.
+const comparisonPaused = computed(() => !!lockedPlan.value && !baseline.value);
 const baselineUsable = computed(
-  () => !!baseline.value && Number.isFinite(baseline.value.yearsToFire) && !baselineFrameStale.value,
+  () => !!baseline.value && Number.isFinite(baseline.value.yearsToFire),
 );
 
 const variance = computed(() => {
@@ -68,7 +66,16 @@ function monthsPhrase(m: number): { text: string; tone: "ahead" | "behind" | "fl
     : { text: `${mag} ${unit} later`, tone: "behind" };
 }
 
-const lockedEarlierRelease = computed(() => !!baseline.value && baseline.value.build !== APP_BUILD);
+const measuredFromCopy = computed(() => !!baseline.value && baseline.value !== lockedPlan.value);
+const originalOn = computed(() =>
+  lockedPlan.value
+    ? new Date(lockedPlan.value.capturedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    : "",
+);
+const originalAge = computed(() => {
+  const age = lockedPlan.value?.fireAge;
+  return age != null && Number.isFinite(age) ? Math.round(age) : null;
+});
 
 const headline = computed(() => (variance.value ? monthsPhrase(variance.value.fireDateDeltaMonths) : null));
 
@@ -161,26 +168,27 @@ const changedAssumptionLabels = computed(() =>
 
     <div
       class="text-h6 font-weight-bold mb-1"
-      :class="{ 'text-success': headline.tone === 'ahead' && !lockedEarlierRelease, 'text-error': headline.tone === 'behind' && !lockedEarlierRelease }"
+      :class="{ 'text-success': headline.tone === 'ahead', 'text-error': headline.tone === 'behind' }"
       data-testid="plan-variance-headline"
     >
-      <template v-if="headline.tone === 'flat'">Your FIRE date is {{ headline.text }}</template>
+      <template v-if="headline.tone === 'flat' && measuredFromCopy">Progress tracking restarted on {{ lockedOn }}</template>
+      <template v-else-if="headline.tone === 'flat'">Your FIRE date is {{ headline.text }}</template>
       <template v-else-if="headline.tone === 'unknown'">Your FIRE date is {{ headline.text }}</template>
       <template v-else>
         Your FIRE date is {{ headline.text }}
-        <span class="text-body-2 text-medium-emphasis font-weight-regular">than when you locked this plan</span>
+        <span class="text-body-2 text-medium-emphasis font-weight-regular">{{ measuredFromCopy ? `than on ${lockedOn}` : "than when you locked this plan" }}</span>
       </template>
     </div>
 
-    <div v-if="lockedEarlierRelease" class="text-body-2 text-medium-emphasis mb-2" data-testid="plan-variance-release-note">
-      This includes updates to FireKaro's calculation since you locked, so it is not all your own
-      progress. Re-lock to compare from today.
+    <div v-if="measuredFromCopy" class="text-body-2 text-medium-emphasis mb-2" data-testid="plan-variance-release-note">
+      FireKaro's calculation changed, so progress is now measured from {{ lockedOn }}. The plan you
+      locked on {{ originalOn }}<template v-if="originalAge !== null"> (FIRE at {{ originalAge }} then)</template> is kept.
     </div>
 
     <!-- Option-D waterfall — the drivers as columns. Renders NOTHING when attribution is
          all-zero (the honest un-attributed state; the alert below explains a goalpost move). -->
     <PlanVarianceWaterfall
-      v-if="wf && !lockedEarlierRelease"
+      v-if="wf"
       :progress-months="wf.progress"
       :reality-months="wf.reality"
       :goalpost-months="wf.goalpost"
@@ -190,7 +198,7 @@ const changedAssumptionLabels = computed(() =>
     <!-- Caption gate mirrors the viz's own finite-clamp render gate exactly — never a
          caption pointing at a chart that (honestly) refused to draw. -->
     <p
-      v-if="wf && [wf.progress, wf.reality, wf.goalpost].some((x) => Number.isFinite(x) && Math.round(x) !== 0) && !lockedEarlierRelease"
+      v-if="wf && [wf.progress, wf.reality, wf.goalpost].some((x) => Number.isFinite(x) && Math.round(x) !== 0)"
       class="text-caption text-medium-emphasis mb-2"
     >
       What moved your date (the parts add up to the move above).
@@ -210,43 +218,31 @@ const changedAssumptionLabels = computed(() =>
 
     <div class="text-caption text-medium-emphasis" data-testid="plan-variance-realdelta">
       <template v-if="Math.abs(variance.netWorthDeltaReal) < 100000">
-        In today's ₹, your net worth is essentially unchanged since you locked on {{ lockedOn }}.
+        In today's ₹, your net worth is essentially unchanged since {{ measuredFromCopy ? "" : "you locked on " }}{{ lockedOn }}.
       </template>
       <template v-else>
         In today's ₹, your net worth has changed
         <strong :class="variance.netWorthDeltaReal >= 0 ? 'text-success' : 'text-error'">
           {{ variance.netWorthDeltaReal >= 0 ? "+" : "−" }}{{ formatINRCompact(Math.abs(variance.netWorthDeltaReal)) }}
         </strong>
-        (inflation-adjusted) since you locked on {{ lockedOn }}.
+        (inflation-adjusted) since {{ measuredFromCopy ? "" : "you locked on " }}{{ lockedOn }}.
       </template>
     </div>
   </v-card>
 
-  <!-- ADR-0006: a baseline locked under the old model — say so, offer the re-lock, claim nothing. -->
+  <!-- The calculation changed and today's plan has no date to measure from yet: claim nothing. -->
   <v-card
-    v-else-if="baselineFrameStale"
+    v-else-if="comparisonPaused"
     variant="outlined"
     class="pa-4 text-center"
     data-testid="plan-variance-stale-frame"
   >
-    <v-icon icon="mdi-lock-reset" size="40" color="grey-lighten-1" />
-    <div class="text-subtitle-2 mt-2">Your plan was locked under the old model — re-lock to compare</div>
+    <v-icon icon="mdi-target" size="40" color="grey-lighten-1" />
+    <div class="text-subtitle-2 mt-2">Comparison paused: our calculation changed</div>
     <p class="text-caption text-medium-emphasis mb-2">
-      We changed how your plan is worked out: your FIRE number now counts tax on withdrawals and, unless you
-      left it out, health cover after your job ends, so it is usually higher. Comparing today's plan with a baseline taken under the old model would report
-      that change as you falling behind, which would not be true — so we're showing no verdict until you
-      re-lock. Nothing about your money has changed.
+      The plan you locked on {{ originalOn }} is kept. We will compare again as soon as today's plan
+      has a date. Nothing about your money has changed.
     </p>
-    <v-btn
-      size="small"
-      color="primary"
-      variant="flat"
-      prepend-icon="mdi-lock-reset"
-      data-testid="plan-variance-relock-frame"
-      @click="lockBaseline"
-    >
-      Re-lock my plan
-    </v-btn>
   </v-card>
 
   <!-- No (usable) baseline → explainer; the ONE canonical lock CTA lives in the hero above. -->

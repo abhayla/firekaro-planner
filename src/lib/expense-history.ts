@@ -19,7 +19,11 @@
 import type { Household, InflationBucket } from "@/types/household";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
-import { FRAME_VERSION, TAX_FRAME_VERSION } from "@/lib/plan-variance";
+import { FRAME_VERSION } from "@/lib/plan-variance";
+import { CALC_VERSION } from "@/lib/calc-version";
+
+/** What a history point is stamped with: the frame and the calculation that worked it out. */
+export const SNAPSHOT_METHOD = `${FRAME_VERSION}+calc${CALC_VERSION}`;
 
 export interface ExpenseSnapshot {
   /**
@@ -53,7 +57,7 @@ export interface ExpenseSnapshot {
    */
   netWorth?: number;
   /**
-   * The calculation method behind `fireNumber` and `fireTargetYear` (`FRAME_VERSION`). Points made
+   * The calculation method behind `fireNumber` and `fireTargetYear` (`SNAPSHOT_METHOD`). Points made
    * by different methods are never compared: the change would look like the user's own doing.
    */
   method?: string;
@@ -154,7 +158,7 @@ export function captureSnapshot(
     fireNumber: opts.fireNumber,
     netWorth: opts.netWorth,
     method:
-      opts.fireNumber !== undefined || opts.fireTargetYear !== undefined ? FRAME_VERSION : undefined,
+      opts.fireNumber !== undefined || opts.fireTargetYear !== undefined ? SNAPSHOT_METHOD : undefined,
   };
 
   const existing = loadAllSnapshots();
@@ -169,14 +173,23 @@ export function captureSnapshot(
 /** Load all snapshots in chronological (period) order, oldest first. */
 /** True when saved history holds a FIRE number worked out by an earlier method. */
 export function hasOlderMethodSnapshot(): boolean {
-  return loadAllSnapshots().some((s) => s.fireNumber !== undefined && s.method !== FRAME_VERSION);
+  return loadAllSnapshots().some((s) => s.fireNumber !== undefined && s.method !== SNAPSHOT_METHOD);
 }
 
-/** A point older than the method that first put tax on withdrawals into the FIRE number. */
+/** A point older than the frame that first put tax on withdrawals into the FIRE number. */
 export function hasSnapshotWithoutTax(): boolean {
-  const withTax = [TAX_FRAME_VERSION, FRAME_VERSION];
   return loadAllSnapshots().some(
-    (s) => s.fireNumber !== undefined && !withTax.includes(s.method ?? ""),
+    (s) => s.fireNumber !== undefined && !s.method?.startsWith(FRAME_VERSION),
+  );
+}
+
+/** The first `CALC_VERSION` that counts health cover after the job (F10). */
+const HEALTH_COVER_CALC = 2;
+
+/** A point worked out before health cover was counted. Later releases leave this answer alone. */
+export function hasSnapshotWithoutHealthCover(): boolean {
+  return loadAllSnapshots().some(
+    (s) => s.fireNumber !== undefined && Number(s.method?.split("+calc")[1] ?? 1) < HEALTH_COVER_CALC,
   );
 }
 
@@ -265,7 +278,7 @@ export function analyzeLifestyleInflation(
  */
 export function detectGoalPostShift(): { shiftCount: number; totalYearsAdded: number } {
   const snapshots = loadAllSnapshots().filter(
-    (s) => s.fireTargetYear !== undefined && s.method === FRAME_VERSION,
+    (s) => s.fireTargetYear !== undefined && s.method === SNAPSHOT_METHOD,
   );
   let shiftCount = 0;
   let totalYearsAdded = 0;

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { APP_BUILD } from "@/lib/app-build";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
@@ -28,7 +27,7 @@ import { isAdultRole } from "@/types/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
 import { usePlanBaseline } from "@/composables/usePlanBaseline";
-import { computePlanVariance, isBaselineFrameCurrent } from "@/lib/plan-variance";
+import { computePlanVariance } from "@/lib/plan-variance";
 import { useAcceleration } from "@/composables/useAcceleration";
 import { useLifecycleDigest } from "@/composables/useLifecycleDigest";
 import { resolveHeroTone, resolveGapTone } from "@/lib/dashboard-verdict";
@@ -156,18 +155,15 @@ onMounted(() => {
 const deltaClass = computed(() => (digest.accentColor.value === "success" ? "text-success" : "text-warning"));
 
 // ---- KPI slot 1: Vs your plan (plan-variance #138) ----
-const { baseline, lockBaseline } = usePlanBaseline();
+const { baseline, lockedPlan, lockBaseline } = usePlanBaseline();
 // A baseline whose stored yearsToFire is not a finite number can't support ANY verdict: an
 // Infinity captured pre-guard JSON-round-trips to null, and (null − current)×12 coerces to a
 // finite-but-FABRICATED "behind" claim (code-review H1, 2026-06-10). Validate at the seam.
-// ADR-0006 — a baseline captured under the OLD modelling frame cannot support a verdict either.
-// Differencing it against today's plan would report the frame change as the user falling behind:
-// a fabricated "N months behind" for every existing user on their first visit after deploy. We say
-// so and offer the re-lock instead. Never a number, and never a silent re-lock (that would erase
-// the starting point the user consciously chose).
-const baselineFrameStale = computed(() => !!baseline.value && !isBaselineFrameCurrent(baseline.value));
+// A locked plan worked out by an older calculation is never differenced against today's: the gap
+// would be our change, shown as the user's. usePlanBaseline re-works it; until it can, we pause.
+const comparisonPaused = computed(() => !!lockedPlan.value && !baseline.value);
 const baselineUsable = computed(
-  () => !!baseline.value && Number.isFinite(baseline.value.yearsToFire) && !baselineFrameStale.value,
+  () => !!baseline.value && Number.isFinite(baseline.value.yearsToFire),
 );
 const variance = computed(() => {
   if (!baseline.value || !baselineUsable.value) return null;
@@ -199,45 +195,35 @@ const heroTone = computed(() => {
 // member lens (the verdict tones depend on the household plan-variance, hidden while lensed).
 const toneClass = computed(() => {
   if (hh.value.isMember) return "fire-hero--no-baseline";
-  // A plan locked under an earlier release gets no ahead or behind colour either.
-  if (baseline.value && baseline.value.build !== APP_BUILD) return "fire-hero--no-baseline";
   return finiteYears.value ? `fire-hero--${heroTone.value}` : "fire-hero--no-baseline";
 });
 
-const lockedOn = computed(() =>
-  baseline.value
-    ? new Date(baseline.value.capturedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-    : "",
-);
+const dayOf = (iso: string): string =>
+  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const lockedOn = computed(() => (lockedPlan.value ? dayOf(lockedPlan.value.capturedAt) : ""));
 const planSlot = computed(() => {
-  if (!baseline.value) return null;
-  // Stale frame → no verdict at all, just the honest reason (the re-lock button renders beside it).
-  if (baselineFrameStale.value) {
-    return {
-      cls: "",
-      value: "—",
-      sub: `your plan was locked under the old model — re-lock to compare`,
-      relock: true,
-    };
+  if (!lockedPlan.value) return null;
+  if (!baseline.value) {
+    return { cls: "", value: "—", sub: `paused: our calculation changed. Your plan of ${lockedOn.value} is kept` };
   }
   const d = variance.value?.fireDateDeltaMonths;
   // Guarded for display: heroTone already falls back to "no-baseline" (the "—" branch below)
   // whenever d is non-finite, so m is only ever rendered for a real, finite claim.
   const m = d != null && Number.isFinite(d) ? Math.abs(Math.round(d)) : 0;
-  // Locked under an earlier release: some of the gap may be our calculation, so claim no progress.
-  if (baseline.value.build !== APP_BUILD && d != null && Number.isFinite(d)) {
-    return { cls: "", value: m ? `${m} mo ${d > 0 ? "earlier" : "later"}` : "Same date", sub: `than your plan of ${lockedOn.value}, including updates to our calculation`, relock: true };
-  }
+  // After a calculation change, progress counts from the re-worked copy; say so.
+  const since = baseline.value === lockedPlan.value
+    ? ""
+    : `measured from ${dayOf(baseline.value.capturedAt)}, after our calculation changed. Your plan of ${lockedOn.value} is kept`;
   switch (heroTone.value) {
     case "ahead":
-      return { cls: "text-success", value: `▲ ${m} mo ahead`, sub: `vs the plan you locked ${lockedOn.value}`, relock: false };
+      return { cls: "text-success", value: `▲ ${m} mo ahead`, sub: since || `vs the plan you locked ${lockedOn.value}` };
     case "behind":
-      return { cls: "text-warning", value: `▼ ${m} mo behind`, sub: `vs the plan you locked ${lockedOn.value}`, relock: false };
+      return { cls: "text-warning", value: `▼ ${m} mo behind`, sub: since || `vs the plan you locked ${lockedOn.value}` };
     case "on-track":
-      return { cls: "text-success", value: fire.dateCondition.value ? "Same date" : "✓ On track", sub: `right on the plan you locked ${lockedOn.value}`, relock: false };
+      return { cls: since ? "" : "text-success", value: since ? "Restarted" : fire.dateCondition.value ? "Same date" : "✓ On track", sub: since || `right on the plan you locked ${lockedOn.value}` };
     default:
       // Baseline exists but the delta is indeterminate — make no claim (rule 20/31).
-      return { cls: "", value: "—", sub: `plan locked ${lockedOn.value}`, relock: false };
+      return { cls: "", value: "—", sub: `plan locked ${lockedOn.value}` };
   }
 });
 
@@ -879,19 +865,6 @@ function yearsLabel(years: number): string {
         <template v-if="planSlot">
           <div class="kpi__value" :class="planSlot.cls" data-testid="hero-kpi-plan">{{ planSlot.value }}</div>
           <div class="kpi__sub">{{ planSlot.sub }}</div>
-          <!-- ADR-0006: the re-lock is the user's call, offered here rather than taken silently. -->
-          <v-btn
-            v-if="planSlot.relock"
-            size="small"
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-lock-reset"
-            class="mt-1"
-            data-testid="plan-variance-relock-frame"
-            @click="lockBaseline"
-          >
-            Re-lock my plan
-          </v-btn>
         </template>
         <!-- Lock only when there is a projectable plan to lock — capturing an Infinity
              yearsToFire seeds the fabricated-claim class (code-review M4/H1). -->
