@@ -41,18 +41,24 @@ const fire = useFireDerive();
 const leanMult = computed(() => assumptions.values.leanMultiplier);
 const fatMult = computed(() => assumptions.values.fatMultiplier);
 const variants = computed(() => {
-  const base = fire.baseFireNumber.value;
-  const fixed = fire.familyLayerCorpus.value + fire.healthcareReservation.value;
+  // All three are priced for stopping at one age, the one Regular names, so they can be compared.
+  // Priced at different times, Lean can come out above Regular.
+  const age = fire.householdFireAge.value;
+  const plan = fire.datePlan.value;
+  const today = plan.regularTargetComponentsRealAt(0);
+  const then = age == null ? today : plan.regularTargetComponentsRealAt(Math.max(0, age - fire.anchorAge.value));
+  const drift = today.base > 0 ? then.base / today.base : 1;
+  const fixed = then.total - then.base;
   // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
   const lifestyle = (mult: number) =>
     corpusFor(
       fire.retirementAnnualExpensesToday.value * mult,
-      fire.effectiveSWR.value,
-      fire.taxProfile.value,
-    );
+      plan.effectiveSWR,
+      plan.taxProfile,
+    ) * drift;
   return {
     lean: lifestyle(leanMult.value) + fixed,
-    regular: base + fixed, // === fire.fireNumber (the headline target)
+    regular: then.total,
     fat: lifestyle(fatMult.value) + fixed,
   };
 });
@@ -168,7 +174,7 @@ const ladderMilestones = computed<LadderMilestone[]>(() => [
   // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
   // Fat = primary — the mockup's pin colors.
   { label: "Lean", amount: variants.value.lean, age: null, color: "#7cb342" },
-  { label: "Regular", amount: fire.needAmount(regularAge.value, null, variants.value.regular), age: regularAge.value, color: "rgb(var(--v-theme-success))" },
+  { label: "Regular", amount: variants.value.regular, age: regularAge.value, color: "rgb(var(--v-theme-success))" },
   { label: "Fat", amount: variants.value.fat, age: null, color: "rgb(var(--v-theme-primary))" },
 ]);
 
@@ -201,8 +207,8 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. <template v-if="regularAge != null">Regular is your FIRE number for stopping at the age shown.
-          Lean and Fat are at today's prices.</template><template v-else>All three are at today's prices.</template>
+          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. <template v-if="regularAge != null">All three are the amounts for stopping at {{ regularAge }}, in
+          today's rupees.</template><template v-else>All three are at today's prices.</template>
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->
