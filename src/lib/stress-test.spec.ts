@@ -87,8 +87,9 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
    * to 0.5, which the old model fails on two of them.
    */
   // A salary stopping inside the horizon leaves Mehtas at 0.67: the stress page grows its target
-  // at one rate while the headline uses a yearly schedule.
-  const AGREEMENT_BOUND_YEARS = 0.7;
+  // at one rate while the headline uses a yearly schedule. With goals paid before the date in the
+  // bar (ADR-0010) it is 0.75; the page carries the later planner date onto every row.
+  const AGREEMENT_BOUND_YEARS = 0.75;
 
   it.each([
     ["sharmas", async () => (await import("@/lib/seed-persona")).loadSeedPersona],

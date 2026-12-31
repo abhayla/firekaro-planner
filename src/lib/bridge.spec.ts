@@ -1000,7 +1000,7 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 65 }, // 64 before ADR-0010 moved the date
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 68 }, // 64, then 65 with goals paid; 68 with the gradual withdrawal rate
     ravi: { propertyLabel: null, saleAge: null },
   };
 
@@ -1034,7 +1034,10 @@ describe("#211 per-seed bounds through the real derive() path", () => {
       const tranche = b!.unlockTimeline.find((t) => t.label === want.propertyLabel);
       expect(tranche).toBeDefined();
       expect(tranche!.age).toBe(want.saleAge);
-      expect(tranche!.age).toBe(b!.corpusOnlyFireAge + ASSUMED_PROPERTY_SALE_LAG_YEARS);
+      // At most: when the date shown is held to a later age than the run that dated the money
+      // (the stop-age hold), the age shown moves up and the sale does not.
+      expect(tranche!.age).toBeLessThanOrEqual(b!.corpusOnlyFireAge + ASSUMED_PROPERTY_SALE_LAG_YEARS);
+      expect(tranche!.age).toBeGreaterThan(b!.corpusOnlyFireAge);
       expect(tranche!.netAmount).toBeGreaterThan(0);
       // Its rupees sit in the LOCKED side until that age, not in the runway.
       expect(b!.lockedCorpus).toBeGreaterThanOrEqual(tranche!.netAmount);

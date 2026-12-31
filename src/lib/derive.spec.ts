@@ -1049,8 +1049,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     //
     // RE-ANCHORED (ADR-0010, dated goals are paid out of the savings on their dates): 20.25y ->
     // 24.5y. The goals were in the FIRE number but never left the savings.
-    expect(k.yearsToRegular).toBeCloseTo(24.5, 2);
-    expect(Math.round(k.fireNumber)).toBe(98_271_975);
+    //
+    // RE-ANCHORED (withdrawal rate steps down gradually with the years after stopping): 24.5y ->
+    // 25.25y. FIRE_NUMBER is re-pinned with it.
+    expect(k.yearsToRegular).toBeCloseTo(25.25, 2);
+    expect(Math.round(k.fireNumber)).toBe(100_265_640);
     expect(Math.round(k.healthPremiumReserve)).toBe(3_566_506);
   });
 });
