@@ -11,6 +11,7 @@ import {
   sanityLine,
   overCommitmentWarning,
   epfNote,
+  pfAboveSipNote,
   type ExplainerInput,
 } from "./quick-number-copy";
 import { formatINRCompact } from "@/lib/formatters";
@@ -274,5 +275,21 @@ describe("the spending sentence follows from what was typed", () => {
     const step = howWeGotThis({ ...base, spendTodayAnnual: 40_07_000 })[0];
     expect(step).toContain("You spend ₹40.07 L a year today. To draw that");
     expect(step).not.toContain("At age");
+  });
+});
+
+describe("PF in the investing figure", () => {
+  it("names what is left out, and adds up the same figures", () => {
+    const line = sanityLine(115_000, 30_000, 120_000, 0, 18_000);
+    expect(line).toContain("plus investing outside PF (about");
+    const warn = overCommitmentWarning(115_000, 30_000, 120_000, 0, 18_000);
+    expect(warn).toContain("investing outside PF (about");
+    expect(warn).toContain(formatINRCompact(127_000));
+  });
+
+  it("says when the PF alone is above what was typed", () => {
+    expect(pfAboveSipNote(5_000, 18_000)).toContain("we count the PF");
+    expect(pfAboveSipNote(30_000, 18_000)).toBe("");
+    expect(pfAboveSipNote(0, 18_000)).toBe("");
   });
 });

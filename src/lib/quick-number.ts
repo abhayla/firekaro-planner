@@ -40,7 +40,9 @@ import { monthlyEpfContributionFor } from "@/lib/salary-cash";
 
 /** Every row the quick path owns carries this id prefix — that is what makes a re-run idempotent. */
 export const QUICK_ID_PREFIX = "quick-";
-export const QUICK_INVESTMENT_LABEL = "All investments (quick estimate)";
+export const QUICK_INVESTMENT_LABEL = "Investments (quick estimate)";
+/** The label before PF was taken out of the investing: how such a saved plan is recognised. */
+export const QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX = "All investments (quick estimate)";
 /**
  * gh #169 — the debt/locked slice the user carved out of card 4's corpus (EPF/PPF/NPS/FD money).
  * Booked as `PPF` — the most CONSERVATIVE of the four instruments the question names: `PPF`
@@ -227,6 +229,60 @@ function currentFinancialYearLabel(now: Date = new Date()): string {
   const y = now.getFullYear();
   const start = now.getMonth() >= 3 ? y : y - 1;
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
+/** The spending line for take-home that the answers do not account for. */
+export const QUICK_UNACCOUNTED_ID = `${QUICK_ID_PREFIX}unaccounted-net`;
+
+/** Take-home pay to PF, by the figures that decide it: one salary solve per pair. */
+const pfForTakeHome = new Map<string, number>();
+
+/**
+ * The PF cut from pay, worked out from the typed take-home. Zero when there is no PF or no
+ * take-home.
+ */
+export function quickPfFromPay(
+  answers: Pick<QuickAnswers, "income" | "sip" | "hasEpf"> | QuickAnswersDraft,
+  assumptions: Assumptions,
+  household: Household,
+): number {
+  const income = n(answers.income);
+  if (answers.hasEpf === false || !(income > 0)) return 0;
+  const others = household.members.filter((m) => m.id !== `${QUICK_ID_PREFIX}self`).map((m) => m.salary?.annualCTC ?? 0);
+  const key = `${income}|${currentFinancialYearLabel()}|${others.join(",")}`;
+  let pf = pfForTakeHome.get(key);
+  if (pf === undefined) {
+    // Before the answers are saved there is no one to pay yet: solve on a stand-in.
+    const memberId = `${QUICK_ID_PREFIX}self`;
+    const base = clone(household);
+    if (!base.members.some((m) => m.id === memberId)) {
+      base.members.push({
+        id: memberId,
+        name: "You",
+        dateOfBirth: birthDateFor(35, new Date()),
+        role: "ADULT",
+        targetRetirementAge: 50,
+        city: "Metro",
+        health: "Healthy",
+        riskAppetite: "Moderate",
+        marital: "Single",
+      });
+    }
+    const byPay = solveSalary(base, memberId, assumptions, income, (k) => k.monthlyTakeHome, true);
+    pf = byPay.reachable ? monthlyEpfContributionFor({ annualCTC: byPay.ctc }) : 0;
+    pfForTakeHome.set(key, pf);
+  }
+  return pf;
+}
+
+/** The part of "monthly investing, PF included" that is PF cut from pay. */
+export function quickPfInSip(
+  answers: Pick<QuickAnswers, "income" | "sip" | "hasEpf"> | QuickAnswersDraft,
+  assumptions: Assumptions,
+  household: Household,
+): number {
+  const sip = n(answers.sip);
+  return sip > 0 ? Math.min(sip, quickPfFromPay(answers, assumptions, household)) : 0;
 }
 
 export function applyQuickAnswers(
@@ -479,10 +535,16 @@ export function applyQuickAnswers(
   // (A negative leak means the three answers cannot all be true; card 3's sanity line flags that
   // at entry time and we keep what they told us rather than quietly shrinking a number.)
   const emiMonthly = answers.hasLoan ? n(answers.emi) : 0;
-  const leakMonthly = Math.round(n(answers.income) - n(answers.spend) - emiMonthly - sip);
+  const hasEpf = answers.hasEpf !== false;
+  // PF is cut from pay before the take-home, so that part of "invested, PF included" never left
+  // the take-home. Counting it again understated spending, and the date came out too early.
+  const pfFromPay = quickPfFromPay(answers, assumptions, hh);
+  const unaccountedWith = (pf: number) =>
+    Math.round(n(answers.income) - n(answers.spend) - emiMonthly - (sip - Math.min(sip, pf)));
+  let leakMonthly = unaccountedWith(pfFromPay);
   if (leakMonthly > 0) {
     const unaccounted: RecurringExpenseLine = {
-      id: `${QUICK_ID_PREFIX}unaccounted`,
+      id: QUICK_UNACCOUNTED_ID,
       label: "Unaccounted spending (from your take-home)",
       amount: leakMonthly,
       frequency: "M",
@@ -510,8 +572,9 @@ export function applyQuickAnswers(
       solvedContributionMonthly: 0,
     };
   }
-  const hasEpf = answers.hasEpf !== false;
-  if (sip > 0) {
+  // PF is invested whatever was typed. An investing figure below the PF cut from this take-home
+  // cannot set the salary, so the take-home does.
+  if (sip > 0 && sip >= pfFromPay) {
     // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
     // then stays out of the corpus (gh #244).
     const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.annualSavings / 12, hasEpf);
@@ -531,6 +594,24 @@ export function applyQuickAnswers(
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = 0;
   }
+  // With no take-home, a salary that covers the spending may carry more PF than the investing
+  // typed. The PF is then all that is invested, so solve for take-home equal to what goes out.
+  if (
+    sip > 0 &&
+    hasEpf &&
+    !(n(answers.income) > 0) &&
+    monthlyEpfContributionFor({ annualCTC: salaryAnnualCTC }) > sip * 1.02
+  ) {
+    const goingOut = n(answers.spend) + emiMonthly;
+    const byPay = solveSalary(hh, self.id, assumptions, goingOut, (k) => k.monthlyTakeHome, true);
+    if (goingOut > 0 && byPay.reachable) {
+      // Then match savings to that PF, so re-opening and saving again lands on the same salary.
+      const pf = monthlyEpfContributionFor({ annualCTC: byPay.ctc });
+      const settled = solveSalary(hh, self.id, assumptions, pf, (k) => k.annualSavings / 12, true);
+      salaryAnnualCTC = settled.ctc;
+      solvedContributionMonthly = settled.value;
+    }
+  }
   if (salaryAnnualCTC > 0) {
     self.salary = {
       annualCTC: salaryAnnualCTC,
@@ -543,16 +624,25 @@ export function applyQuickAnswers(
       hh.investments = hh.investments.filter((i) => i.id !== epf.id);
       hh.investments.push(epf);
       createdIds.push(epf.id);
+      // Restate the gap with the PF actually booked, so re-opening gives back the typed take-home.
+      // Only where the two agree: other expenses added in the planner raise the salary, and its
+      // PF then says nothing about this take-home.
+      if (n(answers.income) > 0 && Math.abs(n(epf.monthlyContribution) - pfFromPay) <= pfFromPay * 0.02) {
+        const line = hh.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
+        leakMonthly = unaccountedWith(n(epf.monthlyContribution));
+        if (line) line.amount = Math.max(0, leakMonthly);
+      }
       // The stated monthly investing ALREADY includes PF (card 5 says so). The EPF line the
       // salary auto-flow adds is therefore part of that same total, not extra — so the quick
       // line carries the remainder. Display-only, but a visible double-count would still read
       // as "we think you invest more than you do".
       const quickSelf = hh.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${self.id}`);
       if (quickSelf) {
-        quickSelf.monthlyContribution = Math.max(
-          0,
-          Math.round(n(quickSelf.monthlyContribution) - n(epf.monthlyContribution)),
-        );
+        const left = Math.round(n(quickSelf.monthlyContribution) - n(epf.monthlyContribution));
+        quickSelf.monthlyContribution = Math.max(0, left);
+        // PF above this person's share of the investing comes off the spouse's line, so the total stays.
+        const other = hh.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${QUICK_ID_PREFIX}spouse`);
+        if (left < 0 && other) other.monthlyContribution = Math.max(0, Math.round(n(other.monthlyContribution) + left));
       }
     }
   }
@@ -586,6 +676,7 @@ export function quickAnswersFromHousehold(
   household: Household,
   quickGuess?: number,
   now: Date = new Date(),
+  assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
 ): QuickAnswersDraft | null {
   const self = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}self`);
   if (!self) return null;
@@ -600,19 +691,39 @@ export function quickAnswersFromHousehold(
   const goal = (suffix: string) =>
     household.expenses.plannedFuture.find((p) => p.id === `${QUICK_ID_PREFIX}goal-${suffix}`);
   const loan = household.liabilities.find((l) => l.id === `${QUICK_ID_PREFIX}home-loan`);
-  const unaccounted = household.expenses.recurring.find(
-    (r) => r.id === `${QUICK_ID_PREFIX}unaccounted`,
-  );
+  const unaccounted = household.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
+  // A plan saved before then: PF was counted twice, so the figure typed is the old sum.
+  const before = household.expenses.recurring.find((r) => r.id === `${QUICK_ID_PREFIX}unaccounted`);
   const selfInv = quickInv(self.id);
   const spouseInv = spouse ? quickInv(spouse.id) : undefined;
   const selfDebtInv = quickDebtInv(self.id);
   const spouseDebtInv = spouse ? quickDebtInv(spouse.id) : undefined;
   const epf = household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}epf-${self.id}`);
-  const sip =
-    n(selfInv?.monthlyContribution) + n(spouseInv?.monthlyContribution) + n(epf?.monthlyContribution);
+  const outsidePf = n(selfInv?.monthlyContribution) + n(spouseInv?.monthlyContribution);
+  const pf = n(epf?.monthlyContribution);
+  const beforePfFix = selfInv?.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX;
+  const leakLine = beforePfFix ? before : unaccounted;
+  // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
+  const sip = outsidePf > 0 || !epf || !leakLine ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
+
+  // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
+  // no take-home can be told, so it stays blank rather than being made up.
+  let income = 0;
+  if (leakLine) {
+    const beforePf = spend + emi + n(leakLine.amount);
+    income = beforePf + (beforePfFix ? sip : outsidePf);
+    // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses
+    // raised the salary), solve for the take-home again, so re-saving changes nothing.
+    if (!beforePfFix && epf && sip > 0) {
+      const pfAt = (take: number) => quickPfFromPay({ income: take, hasEpf: true }, assumptions, household);
+      if (Math.abs(pfAt(income) - pf) > pf * 0.02) {
+        for (let i = 0; i < 6; i += 1) income = beforePf + sip - Math.min(sip, pfAt(income));
+      }
+    }
+  }
 
   return {
     ...emptyQuickAnswers(ageOf(self)),
@@ -620,8 +731,7 @@ export function quickAnswersFromHousehold(
     age: ageOf(self),
     targetAge: self.targetRetirementAge ?? 50,
     spend,
-    // The take-home is the identity the mapping enforces, so it reconstructs exactly.
-    income: spend + emi + sip + n(unaccounted?.amount),
+    income: Math.round(income),
     // #223 round 2 — `salary.hasEpf` is now household state (round-1 fix only lived in `/quick`
     // answers, so a Profile/Salary save could silently rebuild the row and this read would then
     // wrongly say "yes"). Prefer the persisted flag; fall back to row presence for a household
@@ -653,4 +763,18 @@ export function quickAnswersFromHousehold(
     loanRate: loan ? loan.interestRate / 100 : 0.085,
     loanYearsLeft: loan?.derivedEndYear ? Math.max(0, loan.derivedEndYear - year) : 10,
   };
+}
+
+/**
+ * A quick plan with PF saved before the take-home stopped including it: its spending may be
+ * understated by the PF, which shows the date too early. Re-entering the answers clears it.
+ */
+export function quickPlanMayCountPfTwice(household: Household): boolean {
+  const self = `${QUICK_ID_PREFIX}self`;
+  return (
+    household.investments.some((i) => i.id === `${QUICK_ID_PREFIX}epf-${self}`) &&
+    household.investments.some(
+      (i) => i.id === `${QUICK_ID_PREFIX}inv-${self}` && i.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
+    )
+  );
 }

@@ -21,7 +21,12 @@ import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
-import { FULL_PLANNER_ADDS, quickPortfolioCaveat, overCommitmentWarning } from "@/lib/quick-number-copy";
+import {
+  FULL_PLANNER_ADDS,
+  quickPortfolioCaveat,
+  overCommitmentWarning,
+  pfAboveSipNote,
+} from "@/lib/quick-number-copy";
 import { formatINRCompact } from "@/lib/formatters";
 import type { QuickAnswers } from "@/types/quick-number";
 import {
@@ -42,6 +47,13 @@ const ui = useUiStore();
 const req = computed(() => fire.requiredContribution.value);
 const portfolioCaveat = computed(() => quickPortfolioCaveat(props.answers.debtSharePercent ?? 0));
 
+const bookedPf = computed(
+  () =>
+    h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")
+      ?.monthlyContribution ?? 0,
+);
+const pfAboveSip = computed(() => pfAboveSipNote(props.answers.sip ?? 0, bookedPf.value));
+
 // T-378C F3 — the over-commitment guard was architecturally dead in the forward flow (it only
 // rendered on card 3, before the SIP and EMI were known). By the result screen all three answers
 // are locked in, so this is where the guard can actually fire.
@@ -52,6 +64,7 @@ const overCommitted = computed(() => {
     q.sip ?? 0,
     q.income ?? 0,
     q.hasLoan ? (q.emi ?? 0) : 0,
+    bookedPf.value,
   );
 });
 
@@ -220,6 +233,16 @@ watch(fireAge, applyOgTags);
       data-testid="quick-overcommit-warning"
     >
       {{ overCommitted }}
+    </v-alert>
+    <v-alert
+      v-if="pfAboveSip"
+      type="info"
+      variant="tonal"
+      density="comfortable"
+      class="mb-4"
+      data-testid="quick-result-pf-above-sip"
+    >
+      {{ pfAboveSip }}
     </v-alert>
 
     <div class="result-grid">
