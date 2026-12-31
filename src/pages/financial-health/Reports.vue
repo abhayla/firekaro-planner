@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ALL_YOU_OWN, USABLE } from "@/lib/useMoneyTotals";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { progressTowards } from "@/lib/progress-percent";
 import { computed } from "vue";
@@ -85,7 +86,6 @@ function printReport() {
       <DateCondition />
       <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
       <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
-      <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>
       <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ planPercent }}%</span></div>
       <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : `Not by age ${fire.planToAge.value}` }}</span></div>
     </PanelCard>
@@ -98,8 +98,8 @@ function printReport() {
     </PanelCard>
 
     <PanelCard title="Investments &amp; Liabilities" icon="mdi-scale-balance" icon-color="info" class="mb-4">
-      <div class="report-row"><span>Total assets, including your home</span><span class="text-currency">{{ formatINRCompact(totalAssets) }}</span></div>
-      <div class="report-row"><span>Counted towards FIRE</span><span class="text-currency">{{ formatINRCompact(fire.fireWithdrawableCorpus.value) }}</span></div>
+      <div class="report-row"><span>{{ ALL_YOU_OWN }}</span><span class="text-currency">{{ formatINRCompact(totalAssets) }}</span></div>
+      <div class="report-row"><span>{{ USABLE }}</span><span class="text-currency">{{ formatINRCompact(fire.fireWithdrawableCorpus.value) }}</span></div>
       <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.totalLiabilitiesValue.value) }}</span></div>
       <div class="report-row"><span>Net worth</span><span class="text-currency text-primary font-weight-bold">{{ formatINRCompact(totalAssets - fire.totalLiabilitiesValue.value) }}</span></div>
     </PanelCard>

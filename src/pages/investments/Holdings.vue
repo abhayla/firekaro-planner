@@ -4,9 +4,11 @@ import { useFireDerive } from "@/lib/useFireDerive";
 import InvestmentForm from "@/components/forms/InvestmentForm.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
+import { useEditFromQuery } from "@/lib/useEditFromQuery";
 
 const fire = useFireDerive();
 const showForm = ref(false);
+const { editId, editClosed } = useEditFromQuery();
 // gh #66: member-lensed — an empty lensed view (selected member owns no holdings) shows the empty
 // state; on the default "Whole household" view this equals the full holdings count.
 const hasHoldings = computed(
@@ -30,7 +32,7 @@ const hasHoldings = computed(
       cta-icon="mdi-plus"
       @cta="showForm = true"
     />
-    <InvestmentForm v-else />
+    <InvestmentForm v-else :edit-id="editId" @edit-closed="editClosed" />
   </v-container>
 </template>
 

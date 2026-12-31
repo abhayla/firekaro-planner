@@ -513,7 +513,7 @@ function yearsLabel(years: number): string {
               v-if="req.hasTarget && !hh.isMember"
               class="fire-hero__ring"
               role="img"
-              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
+              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need`"
               data-testid="hero-ring"
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -528,7 +528,7 @@ function yearsLabel(years: number): string {
               </svg>
               <div class="fire-hero__ring-text">
                 <b>{{ hh.progressPercent }}%</b>
-                <span>{{ formatINRCompact(ringSaved) }} saved</span>
+                <span>{{ formatINRCompact(ringSaved) }} usable</span>
               </div>
             </div>
             <div class="fire-hero__headline-text">
@@ -885,7 +885,7 @@ function yearsLabel(years: number): string {
       </div>
 
       <div class="kpi">
-        <div class="kpi__label">Corpus progress</div>
+        <div class="kpi__label">Usable for retirement</div>
         <div class="kpi__value text-currency" data-testid="hero-kpi-corpus">
           {{ formatINRCompact(hh.corpusForProgress) }}
           <span class="kpi__target">/ {{ formatINRCompact(hh.fireTargetForProgress) }}
