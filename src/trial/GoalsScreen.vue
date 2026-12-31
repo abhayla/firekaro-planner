@@ -1,0 +1,60 @@
+<template>
+  <main class="two">
+    <div class="col">
+      <Who :trial="trial" @go="(s) => emit('go', s)" />
+      <h1>Goals</h1>
+      <template v-if="goals.length">
+        <p class="big">{{ money(total) }}</p>
+        <p>of big costs ahead, at today's prices. All counted in what {{ own ? "you" : "they" }} need.</p>
+        <ul class="stops narrow-only">
+          <li v-for="g in first" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+        </ul>
+        <button v-if="goals.length > first.length" class="link" @click="sheet = true">{{ goals.length - first.length }} more {{ goals.length - first.length > 1 ? "goals" : "goal" }}</button>
+      </template>
+      <template v-else>
+        <p>No big goals yet. Children's college and weddings can change {{ own ? "your" : "the" }} age.</p>
+        <Scene class="narrow-only" />
+      </template>
+      <div class="btnrow">
+        <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ goals.length ? "Change these costs" : "Add children's costs" }}</button>
+        <button v-else class="btn" @click="emit('go', 'q1')">Use my own numbers</button>
+      </div>
+    </div>
+    <div class="col only-wide">
+      <ul v-if="goals.length" class="stops">
+        <li v-for="g in first" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+      </ul>
+      <Scene v-else class="pic" />
+    </div>
+    <Sheet v-if="sheet" title="All goals" @close="sheet = false">
+      <ul class="stops">
+        <li v-for="g in goals" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+      </ul>
+    </Sheet>
+  </main>
+</template>
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import Who from "./Who.vue";
+import Scene from "./Scene.vue";
+import Sheet from "./Sheet.vue";
+import { money } from "./format";
+import type { Trial } from "./model";
+
+const props = defineProps<{ trial: Trial }>();
+const emit = defineEmits<{ go: [string] }>();
+const sheet = ref(false);
+const own = computed(() => props.trial.state.mode === "own");
+const lines = computed(() => [...props.trial.household.data.expenses.plannedFuture].sort((x, y) => x.targetYear - y.targetYear));
+const total = computed(() => lines.value.reduce((s, g) => s + g.todayAmount, 0));
+const goals = computed(() =>
+  lines.value.map((g) => ({
+    key: g.id,
+    year: g.targetYear,
+    kind: g.kind ?? "general",
+    label: g.label.replace(" — all kids", "").replace(" (every 3 yrs)", " (one trip)").replace("overseas Masters", "study abroad"),
+    amount: money(g.todayAmount),
+  })),
+);
+const first = computed(() => goals.value.slice(0, 4));
+</script>

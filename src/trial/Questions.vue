@@ -1,0 +1,53 @@
+<template>
+  <main class="one">
+    <form class="card" novalidate @submit.prevent="next">
+      <div class="qtop">
+        <button type="button" class="link" @click="emit('go', step ? `q${step}` : trial.state.mode ? 'plan' : 'first')">‹ Back</button>
+        <span class="mute">{{ step + 1 }} of {{ STEPS.length }}</span>
+      </div>
+      <div class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
+      <h1 tabindex="-1">{{ q.title }}</h1>
+      <p v-if="q.note" class="mute">{{ q.note }}</p>
+      <label v-if="step === 1" class="check"><input v-model="draft.hasEpf" type="checkbox" />PF is cut from pay</label>
+      <label v-if="step === 1" class="check"><input v-model="draft.partner" type="checkbox" />Count my partner too (taken as my age)</label>
+      <label v-for="f in fields" :key="f.key" class="field">
+        <span>{{ f.label }}</span>
+        <span class="box"><i v-if="f.unit">₹</i><input v-model="draft.typed[f.key]" :name="f.key" inputmode="numeric" autocomplete="off" :aria-invalid="!!errors[f.key]" /></span>
+        <small v-if="echo(f, draft.typed[f.key])">{{ echo(f, draft.typed[f.key]) }}</small>
+        <small v-if="errors[f.key]" class="err" role="alert">{{ errors[f.key] }}</small>
+      </label>
+      <div class="btnrow"><button class="btn">{{ last ? "Show my age" : "Next" }}</button></div>
+      <button v-if="step === 0 && Object.keys(draft.typed).length" type="button" class="link" @click="restart">Start over</button>
+    </form>
+  </main>
+</template>
+<script setup lang="ts">
+import { computed, reactive } from "vue";
+import { STEPS, fieldError, echo } from "./answers";
+import type { Trial } from "./model";
+
+const props = defineProps<{ trial: Trial; step: number }>();
+const emit = defineEmits<{ go: [string] }>();
+const draft = computed(() => props.trial.state.draft);
+const q = computed(() => STEPS[props.step] ?? STEPS[0]);
+const fields = computed(() => q.value.fields.filter((f) => !f.onlyWithPartner || draft.value.partner));
+const last = computed(() => props.step === STEPS.length - 1);
+const errors = reactive<Record<string, string>>({});
+
+function check(index: number) {
+  return STEPS[index].fields.filter((f) => fieldError(f, draft.value));
+}
+function next() {
+  for (const k of Object.keys(errors)) delete errors[k];
+  for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
+  if (Object.keys(errors).length) return;
+  if (!last.value) return emit("go", `q${props.step + 2}`);
+  const bad = STEPS.findIndex((_, i) => check(i).length);
+  if (bad >= 0) return emit("go", `q${bad + 1}`);
+  props.trial.useOwn();
+  emit("go", "plan");
+}
+function restart() {
+  props.trial.startOver();
+}
+</script>
