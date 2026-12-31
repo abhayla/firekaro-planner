@@ -130,8 +130,8 @@ function saveRise(input: HTMLInputElement) {
     />
 
     <p class="text-body-2 mt-2" data-testid="health-schemes">
-      Government schemes may pay some hospital bills: from age 70 everyone can get the Ayushman Vay
-      Vandana card (₹5 lakh a year, shared by the family members over 70), and some families qualify
+      Government schemes may pay some hospital bills: anyone aged 70 or over can get the Ayushman Vay
+      Vandana card (₹5 lakh a year, shared by the family members aged 70 or over; CGHS, ECHS and CAPF members pick one), and some families qualify
       earlier under PM-JAY or a state scheme. We have not assumed any of this.
     </p>
 

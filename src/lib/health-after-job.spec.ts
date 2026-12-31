@@ -186,6 +186,15 @@ describe("premiums typed as spending", () => {
     );
   });
 
+  it("takes no typed line off when someone at home is not on the policy", () => {
+    const h = home([line("Health insurance")]);
+    h.members = [
+      { id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT", relation: "Self" },
+      { id: "m", name: "M", dateOfBirth: "1961-01-01", role: "DEPENDENT", relation: "Mother" },
+    ] as Household["members"];
+    expect(ownHealthPremiums(h)).toBe(0);
+  });
+
   it("leaves lines that are not the family's lasting health premium", () => {
     const lines = [
       line("Parents health insurance"),

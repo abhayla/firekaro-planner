@@ -122,7 +122,10 @@ export function ownHealthPremiums(household: Household): number {
   const policies = household.insurance
     .filter((p) => p.type === "Health" && ids.has(p.insuredPersonId))
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
-  const typed = household.expenses.recurring
+  // With someone in the home who is not on this policy, a plain "Health insurance" line may be
+  // theirs, so no typed line is taken off.
+  const othersPresent = family.length < household.members.length;
+  const typed = (othersPresent ? [] : household.expenses.recurring)
     .filter(
       (r) =>
         (r.source ?? "manual") === "manual" &&
