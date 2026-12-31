@@ -6,7 +6,8 @@
     "src/lib/fire-math.ts",
     "src/lib/tax.ts",
     "src/lib/withdrawal-strategy.ts",
-    "src/lib/epf-vpf.ts"
+    "src/lib/epf-vpf.ts",
+    "src/lib/money-lasts.ts"
   ],
   "reporters": ["clear-text", "progress"],
   "coverageAnalysis": "perTest",
