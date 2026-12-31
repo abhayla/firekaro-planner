@@ -112,16 +112,16 @@ describe("quick-number copy — the ten cards", () => {
 });
 
 describe("quick-number copy — QN-4 explainers", () => {
-  it("why-so-big has the six Option-C bullets incl. broken compounding and the survey line", () => {
+  it("why-so-big has five bullets incl. broken compounding, and no unsourced survey claim", () => {
     const bullets = whySoBigBullets(explainer);
-    expect(bullets).toHaveLength(6);
+    expect(bullets).toHaveLength(5);
     const all = bullets.join(" ").toLowerCase();
     expect(all).toContain("40 years");
     expect(all).toContain("lifestyle");
     expect(all).toContain("healthcare");
     expect(all).toContain("tax");
     expect(all).toContain("restarts the clock");
-    expect(all).toContain("4–6×");
+    expect(all).not.toContain("4–6×");
   });
 
   it("the healthcare bullet names the RATE it actually uses, not a vibe (ADR-0006)", () => {
@@ -133,10 +133,10 @@ describe("quick-number copy — QN-4 explainers", () => {
     expect(bullet).not.toMatch(/1[34]%/);
   });
 
-  it("echoes the user's own guess in the survey bullet when one was given", () => {
-    expect(whySoBigBullets(explainer)[5]).toContain("₹10.00 Cr");
+  it("echoes the user's own guess in the first bullet when one was given", () => {
+    expect(whySoBigBullets(explainer)[0]).toContain("₹10.00 Cr");
     // No guess → no fabricated echo (rule 31: never invent the user's answer).
-    const noGuess = whySoBigBullets({ ...explainer, guess: undefined })[5];
+    const noGuess = whySoBigBullets({ ...explainer, guess: undefined })[0];
     expect(noGuess).not.toContain("Your gut said");
   });
 

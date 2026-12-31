@@ -20,6 +20,8 @@ import {
   whySoBigBullets,
   type ExplainerInput,
 } from "@/lib/quick-number-copy";
+import { numberParts } from "@/lib/number-parts";
+import { formatINRCompact } from "@/lib/formatters";
 
 withDefaults(defineProps<{ dense?: boolean }>(), { dense: false });
 
@@ -77,6 +79,13 @@ const input = computed<ExplainerInput>(() => ({
 // Rule 31: with no FIRE target there is nothing honest to explain — make NO claim rather than
 // narrating a story around zeroes.
 const hasTarget = computed(() => req.value.hasTarget && req.value.needReal > 0);
+const parts = computed(() =>
+  numberParts({
+    living: req.value.needBaseReal,
+    goals: req.value.needPlannedGoalsReal,
+    medical: req.value.needHealthcareReservationReal,
+  }),
+);
 const bullets = computed(() => whySoBigBullets(input.value));
 const steps = computed(() => howWeGotThis(input.value));
 const assumptions = computed(() => assumptionsLine(input.value));
@@ -89,6 +98,26 @@ const note = computed(() =>
 
 <template>
   <div v-if="hasTarget" class="quick-explainer" data-testid="quick-explainer">
+    <div class="mb-4" data-testid="number-bar">
+      <p class="text-body-2 font-weight-bold mb-2">
+        {{ formatINRCompact(req.needReal) }} at age {{ fire.heroTargetAge.value }} is made of
+      </p>
+      <div class="number-bar" aria-hidden="true">
+        <span
+          v-for="p in parts"
+          :key="p.key"
+          :class="`number-bar__part number-bar__part--${p.key}`"
+          :style="{ width: `${p.share}%` }"
+        />
+      </div>
+      <ul class="number-bar__legend">
+        <li v-for="p in parts" :key="p.key" class="text-body-2">
+          <span :class="`number-bar__dot number-bar__part--${p.key}`" aria-hidden="true" />
+          {{ p.label }}: <b>{{ formatINRCompact(p.value) }}</b> ({{ Math.round(p.share) }}%)
+        </li>
+      </ul>
+    </div>
+
     <v-card variant="outlined" :class="dense ? 'pa-4' : 'pa-6'" class="mb-4">
       <h3 class="text-subtitle-1 font-weight-bold font-display mb-3">
         Why is the number so big?
@@ -119,6 +148,34 @@ const note = computed(() =>
 </template>
 
 <style scoped>
+.number-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.number-bar__part--living {
+  background: rgb(var(--v-theme-primary));
+}
+.number-bar__part--goals {
+  background: rgb(var(--v-theme-fire-orange));
+}
+.number-bar__part--medical {
+  background: rgb(var(--v-theme-success));
+}
+.number-bar__legend {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+}
+.number-bar__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
 .quick-explainer__list {
   padding-left: 1.1rem;
 }

@@ -216,7 +216,7 @@ export interface ExplainerInput {
 
 const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
 
-/** B5 + A17 — the six "why is the number so big?" bullets, from Option C. */
+/** B5 + A17 — the five "why is the number so big?" bullets, from Option C. */
 export function whySoBigBullets(input: ExplainerInput): string[] {
   const drawdown = Math.max(0, Math.round(input.planToAge - input.targetAge));
   const guessEcho =
@@ -224,7 +224,7 @@ export function whySoBigBullets(input: ExplainerInput): string[] {
       ? ` Your gut said ${formatINRCompact(input.guess)}.`
       : "";
   return [
-    `You'll live off it for about ${drawdown} years, not 15. Retire at ${input.targetAge}, plan to ${input.planToAge}.`,
+    `You'll live off it for about ${drawdown} years, not 15. Retire at ${input.targetAge}, plan to ${input.planToAge}.${guessEcho}`,
     "Lifestyle creep. You came to the city by train; you won't go back by train. The Seltos doesn't become an Alto at 50.",
     "Healthcare and help cost more with age — and rise faster than everything else. We inflate the " +
       "medical slice of your spending at 9% a year (CPI-Health plus a private-tariff margin), and on " +
@@ -232,7 +232,6 @@ export function whySoBigBullets(input: ExplainerInput): string[] {
     "Taxes don't retire. Withdrawals get taxed, so your number is big enough to pay that tax as well as " +
       "your spending.",
     "Every withdrawal restarts the clock. Pulling money out for a wedding or a house every few years quietly kills the compounding you were counting on.",
-    `Every generation under-estimates by 4–6×. In 2006, people spending ₹30,000 a month said "₹1 Cr is enough"; the honest number was ₹4–6 Cr.${guessEcho}`,
   ];
 }
 
