@@ -95,6 +95,13 @@ export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string
   return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
 }
 
+/** The most an Indian bank lends against a home (RBI loan-to-value caps), by price. */
+export function minDownPayment(price: number): number {
+  if (!(price > 0)) return 0;
+  const cap = price <= 3e6 ? 0.9 : price <= 7.5e6 ? 0.8 : 0.75;
+  return price * (1 - cap);
+}
+
 export function emiFor(loan: number, annualRate: number, years: number): number {
   const n = Math.max(1, Math.round(years * 12));
   const r = annualRate / 12;

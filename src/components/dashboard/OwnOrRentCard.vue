@@ -6,6 +6,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import {
   buyVersusRent,
   emiFor,
+  minDownPayment,
   ownOrRent,
   OWN_OR_RENT_DEFAULTS,
   type HousingOutcome,
@@ -19,9 +20,10 @@ const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const open = ref(false);
 const more = ref(false);
-const ownsHome =
+const ownsHome = computed(() =>
   household.data.liabilities.some((l) => l.type === "HomeLoan") ||
-  household.data.investments.some((i) => i.type === "RealEstate");
+  household.data.investments.some((i) => i.type === "RealEstate"),
+);
 
 const rentNow = Math.round(
   household.data.expenses.recurring
@@ -72,10 +74,18 @@ const num = (v: unknown) =>
 // A blank rate means the default, not zero.
 const rate = (v: unknown, fallback: number) =>
   v === "" || v == null ? fallback : num(v) / 100;
+// Flat or falling house prices are a real case, so this one rate may be negative.
+const priceRise = computed(() => {
+  const typed = Number(form.priceRise);
+  return String(form.priceRise ?? "") === "" || !Number.isFinite(typed)
+    ? assumptions.values.realEstateReturn
+    : Math.min(0.5, Math.max(-0.2, typed / 100));
+});
 const ready = computed(
   () =>
     num(form.monthlyRent) > 0 &&
     num(form.price) > 0 &&
+    String(form.downPayment ?? "") !== "" &&
     num(form.downPayment) <= num(form.price),
 );
 
@@ -97,7 +107,7 @@ const result = computed(() => {
       buyingCost: rate(form.buyingCost, OWN_OR_RENT_DEFAULTS.buyingCost),
       upkeep: rate(form.upkeep, OWN_OR_RENT_DEFAULTS.upkeep),
       sellingCost: rate(form.sellingCost, OWN_OR_RENT_DEFAULTS.sellingCost),
-      priceRise: rate(form.priceRise, assumptions.values.realEstateReturn),
+      priceRise: priceRise.value,
     },
     {
       today: todayIsoLocal(),
