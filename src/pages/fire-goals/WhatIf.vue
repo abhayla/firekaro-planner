@@ -381,7 +381,7 @@ function resetTargetAge() {
         <v-card variant="outlined" class="pa-4 interactive-card delta-card">
           <div class="delta-card__label">
             <v-icon icon="mdi-bullseye-arrow" size="16" class="mr-1" />
-            <InfoTip term="fire-number">Required corpus</InfoTip>
+            <InfoTip term="fire-number">Target at today's prices</InfoTip>
           </div>
           <div class="delta-card__value text-currency">
             {{ formatINRCompact(whatIfFireNumber) }}
@@ -488,7 +488,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Expected return: <strong>{{ (returnLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.005" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="returnLever" :min="0.03" :max="0.18" :step="0.001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -496,7 +496,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption"><InfoTip term="swr">SWR</InfoTip>: <strong>{{ (swrLever * 100).toFixed(2) }}%</strong></span>
               </div>
-              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0025" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="swrLever" :min="0.02" :max="0.05" :step="0.0001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue, 2) }}</template>
               </v-slider>
             </v-col>
@@ -504,7 +504,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Inflation: <strong>{{ (inflationLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.0025" thumb-label="always" density="compact" hide-details>
+              <v-slider v-model="inflationLever" :min="0.02" :max="0.10" :step="0.001" thumb-label="always" density="compact" hide-details>
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -512,7 +512,7 @@ function resetTargetAge() {
               <div class="d-flex align-center justify-space-between mb-1">
                 <span class="text-caption">Health cost rise: <strong>{{ (healthcareLever * 100).toFixed(1) }}%</strong></span>
               </div>
-              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.005" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
+              <v-slider v-model="healthcareLever" :min="0.04" :max="0.15" :step="0.001" thumb-label="always" density="compact" hide-details aria-label="Yearly rise in health costs">
                 <template #thumb-label="{ modelValue }">{{ percent(modelValue) }}</template>
               </v-slider>
             </v-col>
@@ -554,7 +554,7 @@ function resetTargetAge() {
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
-              <div class="text-caption text-medium-emphasis"><InfoTip term="fire-number">Required corpus</InfoTip></div>
+              <div class="text-caption text-medium-emphasis"><InfoTip term="fire-number">Target at today's prices</InfoTip></div>
               <div class="text-body-2">
                 Baseline: <strong>{{ formatINRCompact(baselineFireNumber) }}</strong>
               </div>

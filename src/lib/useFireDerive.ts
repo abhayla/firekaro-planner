@@ -390,6 +390,21 @@ export function useFireDerive() {
     }),
   );
 
+  /**
+   * The need at a given age, for screens that name their own age (Goals). Same solver as the hero,
+   * without the bisection, so two screens quoting one age cannot quote two amounts.
+   */
+  function needAtAge(age: number): RequiredContributionResult {
+    return requiredMonthlyContributionFor({
+      snapshot: h.data,
+      assumptions: a.values,
+      lens: solverLens.value,
+      targetAge: age,
+      currentYear: new Date().getFullYear(),
+      solve: false,
+    });
+  }
+
   /** The "+3 years → ₹X" slider hint (mockup: "Three more years … Drag to feel it."). */
   const requiredContributionAtTargetPlus3 = computed<RequiredContributionResult>(() =>
     requiredMonthlyContributionFor({
@@ -431,6 +446,7 @@ export function useFireDerive() {
     sliderTargetAge,
     requiredContribution,
     requiredContributionAtTargetPlus3,
+    needAtAge,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
     planLevers,
     planBase,
