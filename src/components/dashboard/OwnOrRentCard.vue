@@ -6,7 +6,7 @@ const kept = new Map<string, { open: boolean; edits: KeptEdits }>();
 
 <script setup lang="ts">
 /** F8: what renting or buying does to the FIRE number and date. Shows both, recommends neither. */
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -31,6 +31,12 @@ const familyKey = household.data.members.map((m) => `${m.id}:${m.name}:${m.dateO
 const saved = kept.get(familyKey);
 const open = ref(saved?.open ?? false);
 const more = ref(false);
+// A link that brings the user here opens the comparison.
+function onReveal(e: Event) {
+  if ((e as CustomEvent<string>).detail === ".own-or-rent") open.value = true;
+}
+onMounted(() => window.addEventListener("fire:reveal", onReveal));
+onBeforeUnmount(() => window.removeEventListener("fire:reveal", onReveal));
 const ownsHome = computed(() =>
   household.data.liabilities.some((l) => l.type === "HomeLoan") ||
   household.data.investments.some((i) => i.type === "RealEstate"),

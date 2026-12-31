@@ -9,7 +9,7 @@ import { useDisplay } from "vuetify";
 
 type Tone = "royal" | "sky" | "violet" | "teal" | "navy";
 const props = withDefaults(
-  defineProps<{ title: string; note: string; icon: string; tone?: Tone; warning?: string; anchors?: string[] }>(),
+  defineProps<{ title: string; note?: string; icon: string; tone?: Tone; warning?: string; anchors?: string[] }>(),
   { tone: "royal", warning: "", anchors: () => [] },
 );
 
@@ -37,7 +37,7 @@ onBeforeUnmount(() => window.removeEventListener("fire:reveal", reveal));
       <span class="dashboard-group__tile"><v-icon :icon="icon" size="22" color="white" /></span>
       <span class="dashboard-group__text">
         <span class="dashboard-group__title">{{ title }}</span>
-        <span class="dashboard-group__note">{{ note }}</span>
+        <span v-if="note" class="dashboard-group__note">{{ note }}</span>
         <span v-if="warning" class="dashboard-group__warning" data-testid="dashboard-group-warning">
           <v-icon icon="mdi-alert-outline" size="14" /> {{ warning }}
         </span>

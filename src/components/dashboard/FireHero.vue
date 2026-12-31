@@ -413,7 +413,7 @@ const plus3Hint = computed(() => {
   if (!Number.isFinite(r)) {
     return `Three more years (to ${targetAge.value + 3}) still wouldn't be enough at any realistic monthly amount.`;
   }
-  return `Three more years (to ${targetAge.value + 3}) → ${formatINRCompact(r)}/month. Drag to feel it.`;
+  return `Three more years (to ${targetAge.value + 3}) → ${formatINRCompact(r)}/month.`;
 });
 
 /** Gut-feel comparison — only when the /quick path actually recorded a guess (QN-1 writes it). */
@@ -905,7 +905,6 @@ function showStopToday() {
           >
             Lock this as my plan
           </v-btn>
-          <div class="kpi__sub mt-1">then see — honestly — how you track against it</div>
         </template>
         <template v-else>
           <div class="kpi__value">—</div>
