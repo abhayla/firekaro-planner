@@ -172,6 +172,10 @@ export const SO_FAR_PLACEHOLDER = "Answer a few more and your number appears her
 
 /** Everything QN-4's explainers need. Every field is a LIVE derive()/solver output. */
 export interface ExplainerInput {
+  /** What is spent today, in all. Unset ⇒ only the figure at the stop age is known. */
+  spendTodayAnnual?: number;
+  /** The part of `spendTodayAnnual` that is take-home the visitor did not account for. */
+  unaccountedAnnual?: number;
   /** The yearly draw behind `baseCorpus`: spending after pension, plus `withdrawalTaxAnnual`. */
   annualExpensesToday: number;
   withdrawalTaxAnnual?: number;
@@ -230,6 +234,26 @@ export function whySoBigBullets(input: ExplainerInput): string[] {
   ];
 }
 
+/** What is spent today, and the different figure the plan carries at the stop age. */
+function spendingSentence(input: ExplainerInput, tax: number): string {
+  const atStop = input.annualExpensesToday - tax;
+  const today = input.spendTodayAnnual ?? atStop;
+  const unaccounted = input.unaccountedAnnual ?? 0;
+  const parts =
+    unaccounted >= 1000
+      ? ` That is ${formatINRCompact(today - unaccounted)} you typed and ${formatINRCompact(
+          unaccounted,
+        )} of take-home you did not account for, which we count as spending.`
+      : "";
+  const later =
+    Math.abs(atStop - today) >= 1000
+      ? ` At age ${input.targetAge} we count ${formatINRCompact(
+          atStop,
+        )} a year in today's money, after leaving out any pension and any loans or bills that end before then, and allowing for costs that rise faster than prices.`
+      : "";
+  return `You spend ${formatINRCompact(today)} a year today.${parts}${later}`;
+}
+
 /**
  * B1–B3 — "how we got this", carrying the live numbers.
  *
@@ -244,7 +268,7 @@ export function howWeGotThis(input: ExplainerInput): string[] {
   const tax = input.withdrawalTaxAnnual ?? 0;
   const taxClause = tax >= 1000 ? `, plus about ${formatINRCompact(tax)} a year of tax on those withdrawals` : "";
   return [
-    `You spend ${formatINRCompact(input.annualExpensesToday - tax)} a year today. To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
+    `${spendingSentence(input, tax)} To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
       input.swrUsed,
       2,
     )} of the corpus${taxClause}, which needs ${formatINRCompact(input.baseCorpus)}.`,

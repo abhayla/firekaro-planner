@@ -35,7 +35,14 @@ const plannedGoalsLumpToday = computed(() =>
   h.data.expenses.plannedFuture.reduce((s, p) => s + (p.todayAmount ?? 0), 0),
 );
 
+/** Take-home the quick visitor did not account for, counted as spending. */
+const unaccountedAnnual = computed(
+  () => 12 * (h.data.expenses.recurring.find((r) => r.id === "quick-unaccounted")?.amount ?? 0),
+);
+
 const input = computed<ExplainerInput>(() => ({
+  spendTodayAnnual: fire.heroHeadline.value.isMember ? undefined : fire.annualExpensesToday.value,
+  unaccountedAnnual: unaccountedAnnual.value,
   // NET of post-tax NPS annuity income — the base the kernel actually capitalises.
   annualExpensesToday: req.value.netAnnualExpensesReal,
   withdrawalTaxAnnual: req.value.withdrawalTaxAnnualReal,

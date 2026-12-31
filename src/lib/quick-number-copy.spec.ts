@@ -255,3 +255,20 @@ describe("quick-number copy — QN-4 explainers", () => {
     expect(epfNote(false)).toBe("");
   });
 });
+
+describe("the spending sentence follows from what was typed", () => {
+  const base = { ...explainer, withdrawalTaxAnnual: 0, annualExpensesToday: 40_07_000, targetAge: 50 };
+
+  it("shows today's total in its two parts and names the later figure's age", () => {
+    const step = howWeGotThis({ ...base, spendTodayAnnual: 39_00_000, unaccountedAnnual: 17_40_000 })[0];
+    expect(step).toContain("You spend ₹39.00 L a year today.");
+    expect(step).toContain("₹21.60 L you typed and ₹17.40 L of take-home you did not account for");
+    expect(step).toContain("At age 50 we count ₹40.07 L a year in today's money");
+  });
+
+  it("says one figure when nothing differs", () => {
+    const step = howWeGotThis({ ...base, spendTodayAnnual: 40_07_000 })[0];
+    expect(step).toContain("You spend ₹40.07 L a year today. To draw that");
+    expect(step).not.toContain("At age");
+  });
+});
