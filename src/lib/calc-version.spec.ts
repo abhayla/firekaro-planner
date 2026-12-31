@@ -34,18 +34,23 @@ function figures() {
       load();
       const d = derive(useHouseholdStore().data, useAssumptionsStore().values, lens, { currentYear: 2026 });
       const two = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : "never");
-      return [name, [two(d.yearsToRegular), Math.round(d.fireNumber / 1000), two(d.yearsToLean), two(d.yearsToFat)]];
+      return [name, [
+        two(d.yearsToRegular), Math.round(d.fireNumber / 1000), two(d.yearsToLean), two(d.yearsToFat),
+        // Plan variance also compares these, so a change in how they are worked out counts too.
+        Math.round((d.totalCorpus - d.totalLiabilitiesValue) / 1000), Math.round(d.monthlyContribution), Math.round(d.annualExpensesToday),
+      ]];
     }),
   );
 }
 
 const EXPECTED = { version: 1, figures: {
-  // years to FIRE, FIRE number in thousands, years to Lean, years to Fat
-  iyers: [19.08, 93138, 8.08, 20.17],
-  mehtas: [5.83, 112164, 0, 8.92],
-  ravi: [39.33, 9807, 27.33, 39.33],
-  sharmas: [20.08, 94938, 10.08, 20.25],
-  vermas: [17, 94286, 7.08, 21.25],
+  // years to FIRE, FIRE number (thousands), years to Lean, years to Fat, net worth (thousands),
+  // monthly contribution, yearly expenses
+  iyers: [19.08, 93138, 8.08, 20.17, 13800, 139602, 1942992],
+  mehtas: [5.83, 112164, 0, 8.92, 80600, 279819, 2534996],
+  ravi: [39.33, 9807, 27.33, 39.33, 0, 3126, 249996],
+  sharmas: [20.08, 94938, 10.08, 20.25, 7200, 193872, 2076996],
+  vermas: [17, 94286, 7.08, 21.25, 22850, 116771, 2006000],
 } };
 
 describe("calculation version", () => {

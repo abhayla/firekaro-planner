@@ -213,14 +213,14 @@ const planSlot = computed(() => {
   // After a calculation change, progress counts from the re-worked copy; say so.
   const since = baseline.value === lockedPlan.value
     ? ""
-    : `since ${dayOf(baseline.value.capturedAt)}, when our calculation changed. Your plan of ${lockedOn.value} is kept`;
+    : `measured from ${dayOf(baseline.value.capturedAt)}, after our calculation changed. Your plan of ${lockedOn.value} is kept`;
   switch (heroTone.value) {
     case "ahead":
       return { cls: "text-success", value: `▲ ${m} mo ahead`, sub: since || `vs the plan you locked ${lockedOn.value}` };
     case "behind":
       return { cls: "text-warning", value: `▼ ${m} mo behind`, sub: since || `vs the plan you locked ${lockedOn.value}` };
     case "on-track":
-      return { cls: "text-success", value: fire.dateCondition.value ? "Same date" : "✓ On track", sub: since || `right on the plan you locked ${lockedOn.value}` };
+      return { cls: since ? "" : "text-success", value: since ? "Restarted" : fire.dateCondition.value ? "Same date" : "✓ On track", sub: since || `right on the plan you locked ${lockedOn.value}` };
     default:
       // Baseline exists but the delta is indeterminate — make no claim (rule 20/31).
       return { cls: "", value: "—", sub: `plan locked ${lockedOn.value}` };

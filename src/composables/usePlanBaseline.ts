@@ -71,7 +71,6 @@ export function usePlanBaseline() {
   watchEffect(() => {
     const locked = sharedBaseline.value;
     if (!locked || comparisonBaseline(locked)) return;
-    if (!ui.isFamilyView && ui.viewingMemberId) return;
     const now = capture();
     // Nothing to measure from without a date and a target: an emptied or half-entered household.
     if (Number.isFinite(now.yearsToFire) && now.fireNumber > 0) save({ ...locked, rebased: now });

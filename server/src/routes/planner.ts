@@ -26,6 +26,7 @@ import {
   planBaselineSchema,
   persistedAssumptionsSchema,
 } from "../lib/planner-schemas";
+import { planToStore } from "../lib/plan-baseline-write";
 
 /**
  * /api/planner — DOCUMENT endpoints (GET+PUT per entityKey), mirroring
@@ -392,7 +393,8 @@ app.put("/plan-baseline", async (c) => {
         async (tx) => {
           const existing = await tx.userUiPrefs.findUnique({ where: { userId } });
           const existingPrefs = (existing?.prefs as Record<string, unknown> | null) ?? {};
-          const merged = { ...existingPrefs, planBaseline: parsed.data } as Prisma.InputJsonValue;
+          const planBaseline = planToStore(existingPrefs.planBaseline, parsed.data);
+          const merged = { ...existingPrefs, planBaseline } as Prisma.InputJsonValue;
           return tx.userUiPrefs.upsert({ where: { userId }, create: { userId, prefs: merged }, update: { prefs: merged } });
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

@@ -59,6 +59,20 @@ describe("usePlanBaseline after a calculation change", () => {
     expect(lockedPlan.value?.yearsToFire).toBe(30);
   });
 
+  it("re-works it from whole-household figures even in a member's view", async () => {
+    const ui = useUiStore();
+    use().lockBaseline();
+    const household = stored();
+    const member = useHouseholdStore().data.members[0].id;
+    ui.isFamilyView = false;
+    ui.viewingMemberId = member;
+    lockUnderOldCalculation();
+    use();
+    await nextTick();
+    const { rebased } = stored();
+    expect([rebased?.yearsToFire, rebased?.fireNumber]).toEqual([household.yearsToFire, household.fireNumber]);
+  });
+
   it("leaves a plan from the current calculation alone", async () => {
     use().lockBaseline();
     const before = stored();

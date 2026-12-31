@@ -171,7 +171,8 @@ const changedAssumptionLabels = computed(() =>
       :class="{ 'text-success': headline.tone === 'ahead', 'text-error': headline.tone === 'behind' }"
       data-testid="plan-variance-headline"
     >
-      <template v-if="headline.tone === 'flat'">Your FIRE date is {{ headline.text }}</template>
+      <template v-if="headline.tone === 'flat' && measuredFromCopy">Progress tracking restarted on {{ lockedOn }}</template>
+      <template v-else-if="headline.tone === 'flat'">Your FIRE date is {{ headline.text }}</template>
       <template v-else-if="headline.tone === 'unknown'">Your FIRE date is {{ headline.text }}</template>
       <template v-else>
         Your FIRE date is {{ headline.text }}
