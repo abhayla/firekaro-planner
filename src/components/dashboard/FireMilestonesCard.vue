@@ -12,7 +12,7 @@
  *  - Variant chips always shown (core FIRE concept).
  */
 import { progressTowards } from "@/lib/progress-percent";
-import { corpusFor } from "@/lib/withdrawal-tax";
+import { stopAgeVariants } from "@/lib/stop-age-variants";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -40,23 +40,11 @@ const fire = useFireDerive();
 // buffers constant.
 const leanMult = computed(() => assumptions.values.leanMultiplier);
 const fatMult = computed(() => assumptions.values.fatMultiplier);
-const variants = computed(() => {
-  // All three are priced from one plan, for stopping at one age, so they can be compared and
-  // Regular is the FIRE screen's number. Priced at different times, Lean can come out above Regular.
-  const run = fire.planRun.value;
-  const parts = fire.planParts.value;
-  const today = run.regularTargetComponentsRealAt(0);
-  const drift = today.base > 0 ? parts.base / today.base : 1;
-  const fixed = parts.total - parts.base;
-  // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
-  const lifestyle = (mult: number) =>
-    corpusFor(run.retirementAnnualExpensesToday * mult, run.effectiveSWR, run.taxProfile) * drift;
-  return {
-    lean: lifestyle(leanMult.value) + fixed,
-    regular: parts.total,
-    fat: lifestyle(fatMult.value) + fixed,
-  };
-});
+// All three are priced from one plan, for stopping at one age. Priced at different times, Lean can
+// come out above Regular.
+const variants = computed(() =>
+  stopAgeVariants(fire.planRun.value, fire.planParts.value, leanMult.value, fatMult.value),
+);
 const leanPctLabel = computed(() => `${Math.round(leanMult.value * 100)}% lifestyle + buffers`);
 const fatPctLabel = computed(() => `${Math.round(fatMult.value * 100)}% lifestyle + buffers`);
 
