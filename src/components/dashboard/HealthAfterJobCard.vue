@@ -83,8 +83,7 @@ function saveRise(input: HTMLInputElement) {
         {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}.
         {{ typed === undefined ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
         New India's chart read December 2026.
-        <template v-if="typed === undefined">These are Maharashtra and Gujarat prices, dearer than in the
-        rest of India. If yours is different, enter it with Change.</template>
+        <template v-if="typed === undefined">These are Maharashtra and Gujarat prices, this insurer's dearest; other insurers may differ. If yours is different, enter it with Change.</template>
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">

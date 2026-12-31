@@ -14,7 +14,6 @@ import { describe, it, expect } from "vitest";
 import { createSSRApp, type Component } from "vue";
 import { renderToString } from "@vue/server-renderer";
 import BridgeUnlockTimeline from "./BridgeUnlockTimeline.vue";
-import RunwayGauge from "./RunwayGauge.vue";
 import PlanVarianceWaterfall from "./PlanVarianceWaterfall.vue";
 import WinsImpactBars from "./WinsImpactBars.vue";
 import MilestoneLadder from "./MilestoneLadder.vue";
@@ -52,29 +51,6 @@ describe("BridgeUnlockTimeline", () => {
     expect(html).not.toContain("60 (EPF/PPF/NPS unlock)");
     expect(html).toContain("FIRE @62");
     expect(html).toContain("67"); // end label moves past the FIRE age
-  });
-});
-
-describe("RunwayGauge", () => {
-  it("renders the months figure (y/m form) and the gauge label", async () => {
-    const html = await render(RunwayGauge, { months: 40, conservativeMonths: 1, zone: "warn" });
-    expect(html).toContain("3y 4m");
-    expect(html).toContain("full-burn runway");
-    expect(html).toMatch(/aria-label="[^"]*runway[^"]*"/i);
-  });
-
-  it("renders sub-year months plainly", async () => {
-    const html = await render(RunwayGauge, { months: 8, conservativeMonths: 2, zone: "bad" });
-    expect(html).toContain("8m");
-  });
-
-  it("colors the filled arc by zone (ok→success, warn→warning, bad→error)", async () => {
-    const ok = await render(RunwayGauge, { months: 40, conservativeMonths: 1, zone: "ok" });
-    const warn = await render(RunwayGauge, { months: 9, conservativeMonths: 1, zone: "warn" });
-    const bad = await render(RunwayGauge, { months: 3, conservativeMonths: 1, zone: "bad" });
-    expect(ok).toContain("--v-theme-success");
-    expect(warn).toContain("--v-theme-warning");
-    expect(bad).toContain("--v-theme-error");
   });
 });
 

@@ -116,7 +116,7 @@ export interface ReturnAssumptions {
  *              (RealEstate, ESOP unvested, PPF first 7 years, NPS pre-60).
  *
  * RISK-DISCLOSURE NOTE (2026-06-10): when classifying "market-linked / volatile" for a RISK
- * disclosure (e.g. runway.ts's volatile-asset badge), enumerate the FULL set the LOCKED
+ * disclosure (e.g. a volatile-asset badge), enumerate the FULL set the LOCKED
  * salaried-accumulator persona actually holds — Stocks + MutualFunds + International + REIT +
  * Crypto + vested ESOP. The persona is SIP/MF-driven, NOT direct-equity: a partial set (e.g.
  * crypto+direct-equity only) understates risk = optimistic Tier-0 (FinTech caught it post-build;
