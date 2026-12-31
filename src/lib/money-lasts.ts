@@ -61,7 +61,13 @@ const TOLERANCE = 1;
 const MAX_TAX_STEPS = 400;
 
 const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
+/** ₹500 a month. */
+export const SMALL_GAP_A_YEAR = 6_000;
+
 const share = (v: number): number => Math.min(1, clean(v));
+
+/** Holdings a fall in the share market hits. */
+export const SHARE_TYPES: ReadonlySet<string> = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
 
 interface Balance extends MoneyPot {
   /** What may be spent. */
@@ -130,13 +136,24 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
   for (let year = stopYear; year < input.endYear; year++) {
     const corpus = pots.reduce((s, p) => s + p.balance + p.held, 0);
     const goals = input.goals.reduce((s, g) => (Math.max(stopYear, g.year) === year ? s + clean(g.amount) : s), 0);
-    const due =
-      drawWithTax(clean(input.spendAt(year)), corpus, mixFor(pots, year, corpus), year < workStops ? working : profile) + goals;
+    const spending = clean(input.spendAt(year));
+    const mix = mixFor(pots, year, corpus);
+    let drawn = drawWithTax(spending, corpus, mix, year < workStops ? working : profile);
+    // While still working, what is left of the pay goes first, the tax on interest included.
+    let putBy = 0;
+    if (year < workStops) {
+      const spare = clean(input.savedAt?.(year) ?? 0);
+      putBy = Math.max(0, spare - drawn);
+      drawn = Math.max(0, drawn - spare);
+    }
+    const due = drawn + goals;
 
     // Every open pot pays its share, so the order the pots are listed in cannot matter.
     const open = pots.filter((p) => p.opensYear <= year);
     const sellable = open.reduce((s, p) => s + p.balance, 0);
-    if (due - sellable > TOLERANCE) return input.anchorAge + year;
+    // A few hundred rupees a month short while the pay still comes in is rounding, not running out.
+    const allowed = year < workStops ? Math.max(TOLERANCE, SMALL_GAP_A_YEAR - goals) : TOLERANCE;
+    if (due - sellable > allowed) return input.anchorAge + year;
     const kept = sellable > 0 ? Math.max(0, 1 - due / sellable) : 0;
     for (const pot of open) pot.balance *= kept;
 
@@ -149,7 +166,7 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
       else if (badStart && since > 0 && since < DECUMULATION_SHOCK_YEARS) r = Math.min(steady, 0);
       pot.balance *= 1 + r;
     }
-    if (year < workStops) saved.balance += clean(input.savedAt?.(year) ?? 0);
+    saved.balance += putBy;
   }
   return null;
 }

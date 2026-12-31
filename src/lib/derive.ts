@@ -12,6 +12,7 @@
  * whole household; specific member + family-view OFF → that member's slice +
  * the always-visible joint pool.
  */
+import { SHARE_TYPES } from "./money-lasts";
 import { progressTowards } from "@/lib/progress-percent";
 import {
   isAdultRole,
@@ -161,6 +162,12 @@ export interface DeriveLens {
   asOfDate?: string;
 }
 
+function partInShares(holdings: ReadonlyArray<{ type: string; value: number }>): number {
+  const total = holdings.reduce((sum, h) => sum + Math.max(0, h.value), 0);
+  const shares = holdings.reduce((sum, h) => sum + (SHARE_TYPES.has(h.type) ? Math.max(0, h.value) : 0), 0);
+  return total > 0 ? shares / total : 0;
+}
+
 /**
  * ADR-0006 Phase 1b/1d — the within-year CPI re-index factor.
  *
@@ -198,6 +205,7 @@ type PlannedDerive = ReturnType<typeof deriveAtPlannedAge>;
 export interface DatePlanFields {
   fireNumber: number;
   effectiveSWR: number;
+  sharesShare: number;
   blendedReturn: number;
   effectiveTargetGrowthNominal: number;
   effectiveTargetDriftRate: number;
@@ -2461,6 +2469,8 @@ function deriveWithNpsExit(
     /** Each holding with its value (future rupees) and tax treatment when work stops. */
     /** Part of the shares the glide path has moved into deposits by then, 0 to 1. */
     equityShiftedAtStop: glideShift,
+    /** Part of today's holdings a fall in shares would hit, 0 to 1. */
+    sharesShare: partInShares(taxedHoldings),
     /** Income less tax and spending, ₹ a year in today's money, `year` years from now; can be negative. */
     annualSurplusAt: (year: number) => householdScope.signedAnnualSurplusAt(year, householdScope.conservativePaths),
     /** Years each earner's salary still runs; the first earner's is open-ended. */

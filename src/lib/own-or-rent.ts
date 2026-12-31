@@ -284,15 +284,20 @@ export function ownOrRent(
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
   const mainAge =
-    actual.householdFireAge != null && actual.householdFireAge < actual.planToAge
+    actual.householdFireAge != null && actual.householdFireAge <= actual.planToAge
       ? actual.householdFireAge
       : null;
   // With no rent to lay on top, that column IS today's plan: it takes the main screen's age, and
   // buying keeps its distance from it. This card steps month by month, so left alone the two can
   // round to different years.
   if (!(input.monthlyRent > 0) && !input.rentInSpending) {
-    if (buy?.fireAge != null && rent.fireAge != null && mainAge != null) {
-      buy.fireAge = Math.max(actual.anchorAge, mainAge + buy.fireAge - rent.fireAge);
+    // Without both ages there is nothing to count from: an age for buying alone would claim that
+    // taking on a house reaches a date today's plan does not.
+    if (buy?.fireAge != null) {
+      buy.fireAge =
+        rent.fireAge != null && mainAge != null
+          ? Math.max(actual.anchorAge, mainAge + buy.fireAge - rent.fireAge)
+          : null;
     }
     rent.fireAge = mainAge;
   }

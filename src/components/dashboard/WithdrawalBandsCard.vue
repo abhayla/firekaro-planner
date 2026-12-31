@@ -11,39 +11,29 @@
  * small number. Decision-support, never advice.
  */
 import { computed } from "vue";
-import { useFireDerive } from "@/lib/useFireDerive";
 import { safeWithdrawalBands } from "@/lib/decumulation";
+import { yearlyLivingNeed } from "@/lib/money-at-stop";
+import { useMoneyLasts } from "@/lib/useMoneyLasts";
 import { formatINRCompact } from "@/lib/formatters";
 import { isReached } from "@/lib/stress-test";
 
-const fire = useFireDerive();
+// The same household figures as the card above, whoever is being viewed.
+const { atFire, planAge, home, planRun, planParts, datePlan, money } = useMoneyLasts();
 
-const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
+const corpusNow = computed(() => home.value.fireWithdrawableCorpus);
 const planReaches = computed(() =>
-  isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
+  isReached(home.value.yearsToRegular, home.value.planToAge - home.value.anchorAge),
 );
-// At/past FIRE when the withdrawable corpus meets the FIRE number. Otherwise the user is still
-// accumulating — show the forward preview at the FIRE number, clearly labelled, never a
-// misleadingly-low band on today's small corpus.
-const atFire = computed(
-  () =>
-    corpusNow.value > 0 &&
-    fire.datePlan.value.fireNumber > 0 &&
-    fire.yearsToRegular.value <= 0 &&
-    corpusNow.value >= Math.max(fire.datePlan.value.fireNumber, fire.householdNeed.value),
-);
-// Drawing this year starts today; otherwise the amounts are those of the headline's stop age.
+// Drawing this year starts today; otherwise the amounts are those of the page's stop age.
 const parts = computed(() =>
-  atFire.value ? fire.datePlan.value.regularTargetComponentsRealAt(0) : fire.planParts.value,
+  atFire.value ? datePlan.value.regularTargetComponentsRealAt(0) : planParts.value,
 );
 const fireNumber = computed(() => parts.value.total ?? 0);
-const swr = computed(
-  () => (atFire.value ? fire.datePlan.value : fire.planRun.value).effectiveSWR ?? 0,
-);
+const swr = computed(() => (atFire.value ? datePlan.value : planRun.value).effectiveSWR ?? 0);
 /** Today's pace gets there later than the age these amounts are priced at. */
 const laterDate = computed(() => {
-  const age = fire.householdFireAge.value;
-  return age != null && planReaches.value && age > fire.stopAge.value ? age : null;
+  const age = home.value.householdFireAge;
+  return age != null && planReaches.value && age > planAge.value ? age : null;
 });
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
@@ -52,17 +42,35 @@ const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 const livingNumber = computed(() => parts.value.base ?? 0);
 const setAside = computed(() => Math.max(0, fireNumber.value - livingNumber.value));
 
-// The corpus the bands are evaluated on: the real one once at FIRE, the target while still
-// accumulating (the honest "what it will be" preview).
+// The corpus the bands are evaluated on: the real one once at FIRE; while still accumulating, what
+// the household is on course to hold, never more than the target pays for living.
+const onCourse = computed(() => money.value.haveAtStop);
 const evalCorpus = computed(() =>
-  atFire.value ? Math.max(0, corpusNow.value - setAside.value) : livingNumber.value,
+  atFire.value
+    ? Math.max(0, corpusNow.value - setAside.value)
+    : Math.max(0, Math.min(livingNumber.value, onCourse.value - setAside.value)),
 );
 
 const bands = computed(() =>
   safeWithdrawalBands({ corpus: evalCorpus.value, swr: swr.value, inflation: 0 }),
 );
 
-const plannable = computed(() => evalCorpus.value > 0 && swr.value > 0 && bands.value.suggested > 0);
+// Where income will not cover spending before the stop, there is no sum at the stop to draw on.
+const drawnBeforeStop = computed(() => !atFire.value && money.value.stopYear !== money.value.workStopsYear);
+/** Why no range can be shown although there is a FIRE number. */
+const noRange = computed(() => {
+  if (fireNumber.value <= 0) return null;
+  if (drawnBeforeStop.value) return "You spend more than comes in before you stop, so there is no range to show yet.";
+  if (livingNumber.value > 0 && evalCorpus.value <= 0) {
+    return "What you are on course to hold is all taken by family goals, medical shocks and health insurance, so there is no range to show.";
+  }
+  return null;
+});
+
+const yearlyNeed = computed(() => yearlyLivingNeed(money.value));
+const fallsShort = computed(() => yearlyNeed.value - bands.value.suggested >= 10_000);
+
+const plannable = computed(() => !drawnBeforeStop.value && evalCorpus.value > 0 && swr.value > 0 && bands.value.suggested > 0);
 // data-state reflects the ACTUAL rendered state (unplannable when there's no FIRE number yet).
 const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.value ? "at-fire" : "preview"));
 </script>
@@ -97,7 +105,8 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
       data-testid="withdrawal-bands-unplannable"
     >
       <div class="bands-card__headline">We can't show a safe range yet.</div>
-      <div class="text-body-2 mt-1">
+      <div v-if="noRange" class="text-body-2 mt-1">{{ noRange }}</div>
+      <div v-else class="text-body-2 mt-1">
         Add your income, expenses and investments so we can compute your FIRE number — then the safe
         withdrawal range follows from it.
       </div>
@@ -112,8 +121,8 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         data-testid="withdrawal-bands-range"
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
-          Preview for stopping at {{ fire.stopAge.value }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
-          in today's rupees.<template v-if="laterDate"> At today's pace you get there at {{ laterDate }}.</template><template
+          Preview for stopping at {{ planAge }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
+          in today's rupees<template v-if="onCourse < fireNumber">, and you are on course for ~{{ formatINRCompact(onCourse) }}</template>.<template v-if="laterDate"> At today's pace you get there at {{ laterDate }}.</template><template
             v-else-if="!planReaches"> At today's pace you do not reach it.</template>
         </div>
         <div class="bands-card__headline">
@@ -127,6 +136,9 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
           <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
             {{ formatINRCompact(setAside) }} kept for family goals, medical shocks and health insurance is not counted.
           </span>
+        </div>
+        <div v-if="fallsShort" class="text-body-2 font-weight-medium mt-1" data-testid="withdrawal-bands-short">
+          This is less than the ~{{ formatINRCompact(yearlyNeed) }} a year your living costs would be from then, before health insurance.
         </div>
       </v-alert>
 

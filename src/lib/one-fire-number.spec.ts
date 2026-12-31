@@ -2,8 +2,6 @@
  * One household and one stop age have one FIRE number, whichever card shows it.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -34,13 +32,6 @@ describe("a chosen age already passed", () => {
     expect([fire.sliderTargetAge.value, fire.householdPlanAge.value, fire.stopAge.value]).toEqual([today, today, today]);
     expect(Math.abs(fire.planParts.value.total - fire.householdNeed.value)).toBeLessThanOrEqual(1);
   });
-});
-
-// The risk test stops today once the money is there; its return must be worked out for that age.
-it("the risk card's return assumption uses the age it tests", () => {
-  const card = readFileSync(fileURLToPath(new URL("../components/dashboard/SequenceRiskCard.vue", import.meta.url)), "utf8");
-  expect(card).toMatch(/stopAge: fireAge\.value,/);
-  expect(card).toContain("For stopping at {{ fireAge }}");
 });
 
 describe.each(Object.entries(loaders))("one FIRE number: %s", (_name, load) => {

@@ -66,6 +66,22 @@ describe("own or rent (F8)", () => {
     expect(none.mainAge).toBe(k.householdFireAge);
   });
 
+  it("gives buying no age when today's plan has none", () => {
+    loadSeed("mehtas");
+    const store = useHouseholdStore();
+    store.hydrate();
+    const h = store.data;
+    h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
+    h.investments.forEach((i) => {
+      i.value *= 0.2;
+      i.monthlyContribution = (i.monthlyContribution ?? 0) * 0.2;
+    });
+    const r = ownOrRent(h, useAssumptionsStore().values, { ...input, monthlyRent: 0, rentInSpending: false, price: 2_000_000, downPayment: 200_000 }, CLOCK);
+    expect(r.rent.fireAge).toBeNull();
+    expect(r.buy).not.toBeNull();
+    expect(r.buy!.fireAge).toBeNull();
+  });
+
   it("gets later with more rent, or a dearer house", () => {
     expect(age(run({ monthlyRent: 60_000 }).rent.fireAge)).toBeGreaterThanOrEqual(age(run().rent.fireAge));
     expect(run({ monthlyRent: 60_000 }).rent.fireNumber).toBeGreaterThan(run().rent.fireNumber);

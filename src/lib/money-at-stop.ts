@@ -1,3 +1,4 @@
+import { SHARE_TYPES } from "./money-lasts";
 /**
  * The household's own figures, as they stand in the year work stops, for `howLongMoneyLasts`.
  * The total is what today's saving reaches by the stop age; the holdings only say how it is split.
@@ -8,14 +9,11 @@ import { isAdultRole, type Household, type Investment } from "@/types/household"
 import { accessibleAtAge } from "@/lib/accessibility";
 import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
-import type { MoneyLastsInput, MoneyPot } from "@/lib/money-lasts";
+import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
-
-/** Holdings a fall in the share market hits. */
-const SHARE_TYPES = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
 
 export interface MoneyAtStopInput {
   snapshot: Household;
@@ -32,6 +30,8 @@ export interface MoneyAtStopInput {
  */
 export interface MoneyAtStop extends MoneyLastsInput {
   workStopsYear: number;
+  /** What today's saving reaches by the stop, today's rupees. */
+  haveAtStop: number;
   /** ₹ a year that spending and tax exceed take-home pay today; 0 when something is left over. */
   gapNow: number;
   /** The part of `spendAt` that is health premiums, which cutting back does not reduce. */
@@ -73,7 +73,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   // The kernel's one total lets locked money pay an earlier bill, so a gap in any year means the
   // years before the stop have to be lived through here, starting from what is held today.
   let drawsBeforeStop = false;
-  for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -1;
+  for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
     ? derive(snapshot, assumptions, lens, { currentYear, targetRetirementAge: anchorAge }).holdingsAtStop
     : k.holdingsAtStop;
@@ -190,6 +190,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     anchorAge,
     stopYear: fromYear,
     workStopsYear: stopYear,
+    haveAtStop: solved.haveAtTargetReal,
     endYear: k.planToAge - anchorAge,
     pots,
     spendAt: (year) =>
@@ -204,4 +205,12 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     taxProfile,
     realReturn,
   };
+}
+
+/**
+ * A year's living costs from the stop. Health cover bought after the job is left out: it has its
+ * own money set aside, which the withdrawal range does not draw on.
+ */
+export function yearlyLivingNeed(money: Pick<MoneyAtStop, "spendAt" | "premiumAt" | "stopYear">): number {
+  return money.spendAt(money.stopYear) - money.premiumAt(money.stopYear);
 }
