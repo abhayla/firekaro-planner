@@ -20,7 +20,8 @@ import {
   whySoBigBullets,
   type ExplainerInput,
 } from "@/lib/quick-number-copy";
-import { numberParts } from "@/lib/number-parts";
+import { familyLines, numberParts } from "@/lib/number-parts";
+import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
 import { formatINRCompact } from "@/lib/formatters";
 
 withDefaults(defineProps<{ dense?: boolean }>(), { dense: false });
@@ -86,6 +87,17 @@ const parts = computed(() =>
     medical: req.value.needHealthcareReservationReal,
   }),
 );
+const family = computed(() => {
+  const mixes = fire.taxProfile.value.mixes;
+  const today = fire.planRun.value.regularTargetComponentsRealAt(0).base;
+  return familyLines({
+    goals: req.value.needPlannedGoalsReal,
+    familyToday: fire.familyLayerCorpus.value,
+    goalsToday: fire.familyLayer.value.allPlannedGoals.reduce((s, g) => s + (g.todayAmount ?? 0), 0),
+    taxGrossUp: saleTaxGrossUp(mixes[mixes.length - 1]!),
+    drift: today > 0 ? req.value.needBaseReal / today : 1,
+  });
+});
 const bullets = computed(() => whySoBigBullets(input.value));
 const steps = computed(() => howWeGotThis(input.value));
 const assumptions = computed(() => assumptionsLine(input.value));
@@ -114,6 +126,15 @@ const note = computed(() =>
         <li v-for="p in parts" :key="p.key" class="text-body-2">
           <span :class="`number-bar__dot number-bar__part--${p.key}`" aria-hidden="true" />
           {{ p.label }}: <b>{{ formatINRCompact(p.value) }}</b> ({{ Math.round(p.share) }}%)
+          <ul v-if="p.key === 'goals' && family.length" class="number-bar__sub" data-testid="number-bar-family">
+            <li v-for="f in family" :key="f.label" class="text-caption">
+              {{ f.label }}: {{ formatINRCompact(f.value) }}
+            </li>
+            <li v-if="plannedGoalsLumpToday > 0" class="text-caption text-medium-emphasis">
+              Your goals list adds to {{ formatINRCompact(plannedGoalsLumpToday) }} at today's prices. Some costs,
+              such as education, rise faster than other prices.
+            </li>
+          </ul>
         </li>
       </ul>
     </div>
@@ -168,6 +189,10 @@ const note = computed(() =>
   list-style: none;
   padding: 0;
   margin-top: 8px;
+}
+.number-bar__sub {
+  list-style: none;
+  padding-left: 16px;
 }
 .number-bar__dot {
   display: inline-block;
