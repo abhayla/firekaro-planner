@@ -206,7 +206,7 @@ onMounted(() => {
 
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
-    ? "Your FIRE number counts health cover after the job (yours, or an estimate)."
+    ? `Your FIRE number counts health cover after the job (${health.fromOwn.value ? "what you pay now" : "an estimate unless you typed one"}).`
     : "Health cover after the job is not counted in your FIRE number.",
 );
 const freedomScore = useFreedomScore();

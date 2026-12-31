@@ -16,7 +16,7 @@ import {
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
-const { typed, premium, effect } = useHealthEffect();
+const { typed, premium, fromOwn, effect } = useHealthEffect();
 
 const year = new Date().getFullYear();
 const covered = computed(() => {
@@ -40,8 +40,6 @@ async function change() {
 }
 const own = computed(() => ownHealthPremiums(household.data));
 const chart = computed(() => chartFamilyPremium(household.data, year));
-// Nothing typed and they already pay more than the chart: the figure is theirs, not an estimate.
-const fromOwn = computed(() => typed.value === undefined && own.value > chart.value);
 const risePercent = computed(
   () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
 );
@@ -155,7 +153,7 @@ function saveRise(input: HTMLInputElement) {
       min="0"
       prefix="₹"
       label="Yearly family premium if bought today"
-      hint="Leave blank to use the estimate"
+      :hint="own > chart ? 'Leave blank to use what you pay now' : 'Leave blank to use the estimate'"
       persistent-hint
       density="compact"
       class="mt-2"
@@ -190,7 +188,11 @@ function saveRise(input: HTMLInputElement) {
         @change="saveRise($event.target as HTMLInputElement)"
       />
       <p class="text-caption text-medium-emphasis mt-2">
-        The estimate adds each person's premium from New India Assurance's family floater chart
+        <template v-if="fromOwn">
+          We start from your own premiums, higher than New India's chart total. The chart is used for how
+          they climb with age.
+        </template>
+        {{ fromOwn ? "The chart" : "The estimate" }} adds each person's premium from New India Assurance's family floater chart
         (₹{{ coverLakh }} lakh cover, zone 1, without GST, read on 31 December 2026) and takes off its
         discount for two or more members. If your own health premiums are higher than that total, we start from them instead. Households spending under ₹5 lakh a year are priced at
         ₹5 lakh cover, others at ₹10 lakh; that line is our choice. It is not a quote. It is counted from the
