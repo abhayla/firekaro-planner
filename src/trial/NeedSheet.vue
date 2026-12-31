@@ -8,9 +8,10 @@
     <p>In today's money, to stop at {{ need.age }} and last to age {{ need.planToAge }}.</p>
     <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
     <p v-if="need.paidFirst > 0">This is what must be left on the day {{ own ? "you" : "they" }} stop. Goals due before then are not in it: {{ money(before) }} at today's prices, about {{ money(need.paidFirst) }} in today's money when paid{{ need.paidFirst > before * 1.02 ? " (these costs rise faster than other prices, and selling investments is taxed)" : "" }}. They are paid from savings first, so both have to be saved for.</p>
-    <p v-if="short">Savings will not cover {{ short.label }} in {{ short.year }}: about {{ money(short.shortToday) }} would have to be borrowed and repaid.</p>
+    <p v-if="short">Savings will not cover {{ goalName(short.label) }} in {{ short.year }}: about {{ money(short.shortToday) }} would have to be borrowed and repaid.</p>
     <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. Pay rises {{ a.salaryGrowthRealPercent }}% a year above prices until age {{ a.salaryGrowthTaperAge ?? 50 }}. Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. {{ own ? "You take" : "They take" }} out {{ pct(need.swr) }} of the money to live on.</p>
     <p v-if="need.investLast > need.investNow * 1.02"><b>All of each pay rise is assumed invested:</b> about {{ money(round100(need.investLast)) }} a month in all by the last working year, in today's money.</p>
+    <p v-else>Monthly investing is assumed to stay at about {{ money(round100(need.investNow)) }} until {{ own ? "you" : "they" }} stop, in today's money.</p>
     <p>All the money, including what is added later, is taken to grow like {{ own ? "your" : "their" }} savings today: about {{ pct(need.growth) }} a year.</p>
     <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
     <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ money(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ money(money_.spend) }} plus {{ money(money_.left) }} of take-home you did not say you invest.</p>
@@ -23,7 +24,7 @@
 import { computed, ref } from "vue";
 import HealthPanel from "./HealthPanel.vue";
 import Sheet from "./Sheet.vue";
-import { money, pct, partsThatAdd } from "./format";
+import { goalName, money, pct, partsThatAdd } from "./format";
 import { useHealthEffect } from "@/composables/useHealthEffect";
 import { useFacts } from "./facts";
 import type { Trial } from "./model";

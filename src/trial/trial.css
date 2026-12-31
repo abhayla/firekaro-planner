@@ -121,3 +121,5 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 summary::after{content:"See";margin-left:auto;color:var(--blue);text-decoration:underline}
 details[open] summary::after{content:"Hide"}
+.acts{display:flex;gap:16px;flex:none;margin-left:auto}
+.row:has(.acts){flex-wrap:wrap}

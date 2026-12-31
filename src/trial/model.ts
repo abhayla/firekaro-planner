@@ -192,6 +192,12 @@ export function useTrial() {
       const what = pf > sip ? `Invest ${total(spare.amount)} (about ${money(Math.round(sip + spare.amount - pf))} more than now).` : `Invest ${money(spare.amount)} more a month from what is left.`;
       return [`${what} You could stop at ${spare.age}.`];
     }
+    // Before asking anyone to spend less or earn more: does what is left over do it by 75?
+    const late = await least(left, (c) => ({ sip: sip + c }), 75);
+    if (late) {
+      const what = pf > sip ? `Invest ${total(late.amount)}.` : `Invest ${money(late.amount)} more a month from what is left.`;
+      return [`${what} You could stop at ${late.age}.`];
+    }
     const out: string[] = [];
     const less = await least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }));
     if (less) out.push(`Spend ${money(less.amount)} less a month and invest ${pf > sip ? total(less.amount) : "it"}. You could stop at ${less.age}.`);

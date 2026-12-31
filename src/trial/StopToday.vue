@@ -16,6 +16,7 @@
     <p v-else>Loans take all the money that can be drawn today.</p>
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
+    <p v-if="unread" class="err" role="alert">Use digits only, like 45000. The line above still uses {{ money(spend) }}.</p>
     <details><summary>What is held back</summary><p>The home, locked pension and provident funds, loans, goals, six months of spending and health cover.</p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
@@ -47,6 +48,7 @@ const showSpend = computed(() => hasFigure.value || (r.value.status === "all-set
 const monthly = computed(() => (goalsDropped.value ? r.value.monthlyWithoutGoals : r.value.monthlyAfterTax));
 const text = ref("");
 const spend = computed(() => amount(text.value) ?? Math.round(r.value.monthlySpendToday));
+const unread = computed(() => !!text.value.trim() && amount(text.value) == null);
 const next = computed(() => {
   const age = props.trial.head.value.age;
   return age == null ? "No age works yet. See \"What would change this\" on the plan." : `On the plan, ${own.value ? "you" : props.trial.household.data.members[0]?.name ?? "they"} could stop at ${age}.`;

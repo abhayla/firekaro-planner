@@ -11,7 +11,7 @@
       <p class="big verdict" :class="x.ok ? (conditional || borrow ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional || borrow ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
       <p v-if="stuck">Enough in total, but too much is locked in provident funds and pension until about 60.</p>
-      <p v-if="borrow">{{ x.ok ? `Only if you can borrow for ${borrow.label} in ${borrow.year} and repay it.` : `Savings will not cover ${borrow.label} in ${borrow.year}.` }}</p>
+      <p v-if="borrow">{{ x.ok ? `Only if you can borrow for ${goalName(borrow.label)} in ${borrow.year} and repay it.` : `Savings will not cover ${goalName(borrow.label)} in ${borrow.year}.` }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
@@ -38,7 +38,7 @@ import Who from "./Who.vue";
 import Bars from "./Bars.vue";
 import NeedSheet from "./NeedSheet.vue";
 import StopToday from "./StopToday.vue";
-import { money, pct, printed } from "./format";
+import { goalName, money, pct, printed } from "./format";
 import { useFacts } from "./facts";
 import type { Trial } from "./model";
 
@@ -61,8 +61,12 @@ const why = computed(() => {
   if (age.value <= min.value) return "";
   const before = props.trial.at(age.value - 1);
   const now = x.value;
-  if (printed(now.have) < printed(before.have) && now.paidFirst > before.paidFirst)
-    return `Goals paid by ${age.value} come out of the savings, so there is less money than at ${age.value - 1}.`;
+  if (now.paidFirst > before.paidFirst) {
+    const less = printed(now.have) < printed(before.have);
+    const lower = printed(now.need) < printed(before.need);
+    const parts = [less ? "there is less money" : "", lower ? `that cost is no longer inside what ${own.value ? "you need" : "they need"}` : ""].filter(Boolean);
+    if (parts.length) return `By ${age.value} more of the goals are paid from savings, so ${parts.join(" and ")}.`;
+  }
   if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
   // The calculation drops the EMI after the loan line's last year.
   const end = props.trial.household.data.expenses.recurring.find((r) => r.source === "auto-loan")?.endYear;

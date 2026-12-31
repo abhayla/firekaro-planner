@@ -49,7 +49,7 @@ import Who from "./Who.vue";
 import Road from "./Road.vue";
 import Bars from "./Bars.vue";
 import Sheet from "./Sheet.vue";
-import { money, pct, printed } from "./format";
+import { goalName, money, pct, printed } from "./format";
 import NeedSheet from "./NeedSheet.vue";
 import FamilySheet from "./FamilySheet.vue";
 import { useFacts } from "./facts";
@@ -100,7 +100,7 @@ const warning = computed(() => {
   };
   const u = props.trial.unpaid.value;
   if (u)
-    add(`Savings fall short for a goal in ${u.year}.`, `Savings will not cover ${u.label}. Short by about ${money(u.shortToday)} in today's money. The age assumes you borrow that and repay it from later savings.`);
+    add(`Savings fall short for a goal in ${u.year}.`, `Savings will not cover ${goalName(u.label)}. Short by about ${money(u.shortToday)} in today's money. The age assumes you borrow that and repay it from later savings.`);
   const w = head.value.age == null ? null : props.trial.worstCase.value;
   const you = own.value ? "you" : "they";
   const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;

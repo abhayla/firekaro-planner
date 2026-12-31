@@ -1,5 +1,6 @@
 <template>
   <Sheet title="Who is counted" @close="emit('close')">
+    <p>All amounts here are in today's money.</p>
     <template v-if="!own">
       <p>{{ head.age == null ? "No age works for the family yet." : `${rows[0]?.name ?? 'One earner'}'s age, for the whole family: ${head.age}.` }}</p>
       <p>Whole family, to stop at {{ head.goal }}: <b>{{ money(trial.at(head.goal).need) }}</b>. This decides when the family can stop.</p>

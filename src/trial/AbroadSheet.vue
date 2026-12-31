@@ -1,6 +1,6 @@
 <template>
   <Sheet title="Child studying abroad" @close="emit('close')">
-    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ a.line.label }}: {{ money(a.line.todayAmount) }} at today's prices, from {{ a.line.targetYear }}</span><button class="link" @click="edit(i)">Change</button><button class="link" @click="editing = null; trial.removeAbroad(i)">Remove</button></p>
+    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ a.line.label }}: {{ money(a.line.todayAmount) }} at today's prices, from {{ a.line.targetYear }}</span><span class="acts"><button class="link" @click="edit(i)">Change</button><button class="link" @click="editing = null; trial.removeAbroad(i)">Remove</button></span></p>
     <form class="stack" novalidate @submit.prevent="add">
       <label class="field"><span>Which child</span><span class="box"><input v-model="form.who" name="who" maxlength="40" autocomplete="off" list="kids" /></span></label>
       <datalist id="kids"><option v-for="n in names" :key="n" :value="n" /></datalist>
