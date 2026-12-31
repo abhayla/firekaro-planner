@@ -199,6 +199,8 @@ const heroTone = computed(() => {
 // member lens (the verdict tones depend on the household plan-variance, hidden while lensed).
 const toneClass = computed(() => {
   if (hh.value.isMember) return "fire-hero--no-baseline";
+  // A plan locked under an earlier release gets no ahead or behind colour either.
+  if (baseline.value && baseline.value.build !== APP_BUILD) return "fire-hero--no-baseline";
   return finiteYears.value ? `fire-hero--${heroTone.value}` : "fire-hero--no-baseline";
 });
 

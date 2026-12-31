@@ -180,7 +180,7 @@ const changedAssumptionLabels = computed(() =>
     <!-- Option-D waterfall — the drivers as columns. Renders NOTHING when attribution is
          all-zero (the honest un-attributed state; the alert below explains a goalpost move). -->
     <PlanVarianceWaterfall
-      v-if="wf"
+      v-if="wf && !lockedEarlierRelease"
       :progress-months="wf.progress"
       :reality-months="wf.reality"
       :goalpost-months="wf.goalpost"
@@ -190,7 +190,7 @@ const changedAssumptionLabels = computed(() =>
     <!-- Caption gate mirrors the viz's own finite-clamp render gate exactly — never a
          caption pointing at a chart that (honestly) refused to draw. -->
     <p
-      v-if="wf && [wf.progress, wf.reality, wf.goalpost].some((x) => Number.isFinite(x) && Math.round(x) !== 0)"
+      v-if="wf && [wf.progress, wf.reality, wf.goalpost].some((x) => Number.isFinite(x) && Math.round(x) !== 0) && !lockedEarlierRelease"
       class="text-caption text-medium-emphasis mb-2"
     >
       What moved your date (the parts add up to the move above).
