@@ -1,0 +1,159 @@
+/**
+ * How long a given sum lasts once work stops. It starts from the money actually there at the stop
+ * age, never from the FIRE target, so a household short of its target sees its own shortfall.
+ * Today's rupees throughout; `year` counts from today (0 = now). PURE.
+ */
+import { DECUMULATION_EARLY_SHOCK, DECUMULATION_SHOCK_YEARS } from "@/lib/decumulation";
+import { taxOnDraw, type WithdrawalMix, type WithdrawalTaxProfile } from "@/lib/withdrawal-tax";
+
+export interface MoneyPot {
+  /** First year the money can be spent. */
+  opensYear: number;
+  /** Value in the year work stops. */
+  valueAtStop: number;
+  /** Part that a fall in the market hits, 0 to 1. */
+  sharesShare: number;
+  /** How its gain is taxed when spent; "deposits" also pays tax on its interest every year. */
+  taxAs: keyof WithdrawalMix;
+  /** No tax on its interest while it cannot be spent: NPS only. EPF interest is taxed here. */
+  untaxedWhileLocked?: boolean;
+}
+
+export interface MoneyLastsInput {
+  /** Age today of the person whose age the answer is given in. */
+  anchorAge: number;
+  stopYear: number;
+  /** Year the plan ends (plan-to age less age today); that year itself needs no money. */
+  endYear: number;
+  pots: MoneyPot[];
+  spendAt: (year: number) => number;
+  /**
+   * One-off goals paid after work stops, already including the tax of selling for them. One dated
+   * before the stop year is paid in the stop year.
+   */
+  goals: { year: number; amount: number }[];
+  /** Money set aside for a medical shock, never spent on living. */
+  heldBack: number;
+  /** The most of the money that may be set aside, 0 to 1: the buffer is sized off a larger target. */
+  heldBackMaxShare: number;
+  /** A pension is counted from the stop year. Income that starts later is not counted at all. */
+  taxProfile: Omit<WithdrawalTaxProfile, "mixes">;
+  realReturn: (year: number) => number;
+}
+
+export interface MoneyLasts {
+  status: "ok" | "past-plan" | "no-spending" | "cannot-say";
+  /** Age in the first year the money falls short, or null if it lasts to the end of the plan. */
+  steadyRunsOutAge: number | null;
+  /** The same with a fall in shares as work stops and no growth for the next years. */
+  badStartRunsOutAge: number | null;
+}
+
+/** A shortfall under this is rounding, not running out. */
+const TOLERANCE = 1;
+const MAX_TAX_STEPS = 400;
+
+const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
+const share = (v: number): number => Math.min(1, clean(v));
+
+interface Balance extends MoneyPot {
+  /** What may be spent. */
+  balance: number;
+  /** Set aside: still owned and still taxed on its interest. */
+  held: number;
+}
+
+/**
+ * The tax mix of one year, from what is left. Gains come only from money that can be sold now;
+ * interest is earned on every deposit still owned, locked and set aside included.
+ */
+function mixFor(pots: Balance[], year: number, corpus: number): WithdrawalMix {
+  const open = pots.filter((p) => p.opensYear <= year);
+  const sellable = open.reduce((s, p) => s + p.balance, 0);
+  const sold = (bucket: keyof WithdrawalMix) =>
+    sellable > 0 ? open.reduce((s, p) => (p.taxAs === bucket ? s + p.balance : s), 0) / sellable : 0;
+  const interest = pots.reduce(
+    (s, p) =>
+      p.taxAs === "deposits" && !(p.untaxedWhileLocked && p.opensYear > year) ? s + p.balance + p.held : s,
+    0,
+  );
+  return {
+    equity: sold("equity"),
+    otherGains: sold("otherGains"),
+    crypto: sold("crypto"),
+    deposits: corpus > 0 ? interest / corpus : 0,
+    taxFree: 0,
+  };
+}
+
+/** The yearly amount to take so that spending and the tax on taking it are both paid. */
+function drawWithTax(spending: number, corpus: number, mix: WithdrawalMix, profile: WithdrawalTaxProfile): number {
+  const need = spending - clean(profile.pensionAnnual);
+  let draw = Math.max(0, need);
+  for (let step = 0; step < MAX_TAX_STEPS; step++) {
+    const next = Math.max(0, need + taxOnDraw(draw, corpus, mix, profile));
+    if (Math.abs(next - draw) < TOLERANCE) return next;
+    draw = next;
+  }
+  return draw;
+}
+
+function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean): number | null {
+  const total = input.pots.reduce((s, p) => s + clean(p.valueAtStop), 0);
+  const holding = Math.min(clean(input.heldBack), total * share(input.heldBackMaxShare));
+  const heldFraction = total > 0 ? holding / total : 0;
+  const pots: Balance[] = input.pots.map((p) => {
+    const value = clean(p.valueAtStop);
+    return { ...p, balance: value * (1 - heldFraction), held: value * heldFraction };
+  });
+  const profile: WithdrawalTaxProfile = { ...input.taxProfile, mixes: [] };
+
+  for (let year = stopYear; year < input.endYear; year++) {
+    const corpus = pots.reduce((s, p) => s + p.balance + p.held, 0);
+    const goals = input.goals.reduce((s, g) => (Math.max(stopYear, g.year) === year ? s + clean(g.amount) : s), 0);
+    const due =
+      drawWithTax(clean(input.spendAt(year)), corpus, mixFor(pots, year, corpus), profile) + goals;
+
+    // Every open pot pays its share, so the order the pots are listed in cannot matter.
+    const open = pots.filter((p) => p.opensYear <= year);
+    const sellable = open.reduce((s, p) => s + p.balance, 0);
+    if (due - sellable > TOLERANCE) return input.anchorAge + year;
+    const kept = sellable > 0 ? Math.max(0, 1 - due / sellable) : 0;
+    for (const pot of open) pot.balance *= kept;
+
+    const planned = input.realReturn(year);
+    const steady = Number.isFinite(planned) ? planned : 0;
+    const since = year - stopYear;
+    for (const pot of pots) {
+      let r = steady;
+      if (badStart && since === 0) r = Math.min(steady, -DECUMULATION_EARLY_SHOCK * share(pot.sharesShare));
+      else if (badStart && since < DECUMULATION_SHOCK_YEARS) r = Math.min(steady, 0);
+      pot.balance *= 1 + r;
+    }
+  }
+  return null;
+}
+
+export function howLongMoneyLasts(input: MoneyLastsInput): MoneyLasts {
+  const none = { steadyRunsOutAge: null, badStartRunsOutAge: null };
+  const stopYear = Math.max(0, Math.round(input.stopYear));
+  if (!(stopYear < input.endYear)) return { status: "past-plan", ...none };
+
+  // A figure that is not a number must not pass as zero: that would make the money look enough.
+  if (!Number.isFinite(input.heldBack + input.heldBackMaxShare) || input.goals.some((g) => !Number.isFinite(g.amount + g.year))) {
+    return { status: "cannot-say", ...none };
+  }
+  let spends = false;
+  for (let year = stopYear; year < input.endYear; year++) {
+    const spending = input.spendAt(year);
+    if (!Number.isFinite(spending)) return { status: "cannot-say", ...none };
+    spends ||= spending > 0;
+  }
+  if (!spends) return { status: "no-spending", ...none };
+
+  return {
+    status: "ok",
+    steadyRunsOutAge: runsOutAge(input, stopYear, false),
+    badStartRunsOutAge: runsOutAge(input, stopYear, true),
+  };
+}
