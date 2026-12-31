@@ -17,6 +17,7 @@ import { useLifecycleDigest } from "@/composables/useLifecycleDigest";
 const route = useRoute();
 const {
   show,
+  digest,
   fireLine,
   accentColor,
   accentIcon,
@@ -55,7 +56,7 @@ onMounted(() => {
         <v-icon :icon="accentIcon" :color="accentColor" size="28" />
         <div class="flex-grow-1">
           <div class="text-overline d-flex align-center" style="gap: 6px">
-            Since you were away
+            {{ digest.afterYourChanges ? "Since your last visit" : "Since you were away" }}
             <span v-if="sinceLabel" class="text-medium-emphasis text-caption">· {{ sinceLabel }}</span>
           </div>
           <div class="text-subtitle-1 font-weight-bold mt-1" data-testid="lifecycle-digest-fire-line">

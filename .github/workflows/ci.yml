@@ -14,7 +14,8 @@ concurrency:
 jobs:
   frontend:
     name: Frontend (type-check · unit · build)
-    runs-on: ubuntu-latest
+    # Pinned: the installed Playwright cannot download Chromium for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -24,6 +25,11 @@ jobs:
       - run: npm ci
       - run: npm run type-check
       - run: npm run test:unit
+      # The one browser check that runs on every change: text on the FIRE card must be readable.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/fire-hero-contrast.spec.ts --trace off --reporter=list
+        env:
+          CI: "1"
       # Build with the production adapter wired (same-origin API via nginx proxy).
       - run: npm run build
         env:

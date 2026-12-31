@@ -7,6 +7,7 @@
  * (acknowledge captures the live snapshot); the first-ever load captures silently.
  */
 import { computed } from "vue";
+import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -16,6 +17,7 @@ import { derivedFamilyLayer } from "@/lib/derived-records";
 import { analyzeLifestyleInflation, detectGoalPostShift } from "@/lib/expense-history";
 import {
   captureSnapshot,
+  inputsFingerprint,
   computeLifecycleDigest,
   isSnapshotFrameCurrent,
   type SnapshotInputs,
@@ -25,6 +27,7 @@ import { formatINRCompact } from "@/lib/formatters";
 
 export function useLifecycleDigest() {
   const household = useHouseholdStore();
+  const assumptions = useAssumptionsStore();
   const ui = useUiStore();
   const fire = useFireDerive();
 
@@ -54,6 +57,7 @@ export function useLifecycleDigest() {
     monthlyContribution: fire.monthlyContribution.value,
     latePlan: fire.latePlan.value,
     waitsForAge: fire.waitsForAge.value,
+    inputsKey: inputsFingerprint([household.data, assumptions.values]),
   }));
 
   // Full firing-nudge id set (NOT route/dismiss-filtered) — the digest's "new nudges"
@@ -141,7 +145,8 @@ export function useLifecycleDigest() {
     const d = digest.value;
     if (!show.value || d.fireDirection === "same") return null;
     const dir = d.fireDirection === "earlier" ? "earlier" : "later";
-    return `moved ${formatDelta(d.fireAgeDeltaYears)} ${dir} since you were away`;
+    const since = d.afterYourChanges ? "after your changes" : "since you were away";
+    return `moved ${formatDelta(d.fireAgeDeltaYears)} ${dir} ${since}`;
   });
 
   // Direction-aware accent (rules/vuetify-conventions.md trend rule): a LOWER FIRE

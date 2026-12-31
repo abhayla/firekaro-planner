@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { APP_BUILD } from "@/lib/app-build";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
@@ -198,6 +199,8 @@ const heroTone = computed(() => {
 // member lens (the verdict tones depend on the household plan-variance, hidden while lensed).
 const toneClass = computed(() => {
   if (hh.value.isMember) return "fire-hero--no-baseline";
+  // A plan locked under an earlier release gets no ahead or behind colour either.
+  if (baseline.value && baseline.value.build !== APP_BUILD) return "fire-hero--no-baseline";
   return finiteYears.value ? `fire-hero--${heroTone.value}` : "fire-hero--no-baseline";
 });
 
@@ -221,6 +224,10 @@ const planSlot = computed(() => {
   // Guarded for display: heroTone already falls back to "no-baseline" (the "—" branch below)
   // whenever d is non-finite, so m is only ever rendered for a real, finite claim.
   const m = d != null && Number.isFinite(d) ? Math.abs(Math.round(d)) : 0;
+  // Locked under an earlier release: some of the gap may be our calculation, so claim no progress.
+  if (baseline.value.build !== APP_BUILD && d != null && Number.isFinite(d)) {
+    return { cls: "", value: m ? `${m} mo ${d > 0 ? "earlier" : "later"}` : "Same date", sub: `than your plan of ${lockedOn.value}, including updates to our calculation`, relock: true };
+  }
   switch (heroTone.value) {
     case "ahead":
       return { cls: "text-success", value: `▲ ${m} mo ahead`, sub: `vs the plan you locked ${lockedOn.value}`, relock: false };
@@ -1180,11 +1187,18 @@ function yearsLabel(years: number): string {
 }
 /* On the blue: white text, and the amount you need is the biggest thing on the card. */
 .fire-hero__top .fire-hero__when,
-.fire-hero__top .fire-hero__frame-note,
 .fire-hero__top .fire-hero__when b,
-.fire-hero__top .fire-hero__frame-note b,
 .fire-hero__top .fire-hero__when a {
   color: #ffffff;
+}
+/* A note takes its colour from the surface it sits on. Every white box inside the blue must reset
+   this, or its notes come out white on white (e2e/fire-hero-contrast.spec.ts checks). */
+.fire-hero__top {
+  --hero-note: #ffffff;
+}
+.fire-hero__top .fire-hero__verdict,
+.fire-hero__top .gap-tiles {
+  --hero-note: var(--text-muted);
 }
 .fire-hero__headline-text .fire-hero__when b:first-of-type {
   display: block;
@@ -1194,7 +1208,7 @@ function yearsLabel(years: number): string {
 }
 .fire-hero__frame-note {
   font-size: var(--type-xs, 12px);
-  color: var(--text-muted);
+  color: var(--hero-note, var(--text-muted));
   margin: 2px 0 0;
 }
 /* ADR-0006 — the unreachable state. Warning-toned, never red: it is an honest limit of the

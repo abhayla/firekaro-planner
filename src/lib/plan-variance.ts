@@ -11,6 +11,7 @@
  * (net worth is assumption-invariant, so an assumption-only change leaves progress exactly zero).
  * Rupee deltas are CPI-rebased to today before differencing.
  */
+import { APP_BUILD } from "@/lib/app-build";
 import { derive } from "@/lib/derive";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -45,6 +46,8 @@ export interface PlanBaseline {
    * ADR-0006 — which is exactly how a pre-frame-change document is recognised.
    */
   frameVersion?: string;
+  /** `APP_BUILD` when the plan was locked. */
+  build?: string;
 }
 
 /**
@@ -130,6 +133,7 @@ export function captureBaselineFrom(
   return {
     capturedAt,
     frameVersion: FRAME_VERSION,
+    build: APP_BUILD,
     fireNumber: d.fireNumber,
     fireAge: d.householdFireAge ?? d.anchorAge + Math.ceil(d.yearsToRegular),
     yearsToFire: d.yearsToRegular,
