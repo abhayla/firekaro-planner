@@ -3,6 +3,7 @@
  * Pure; every rupee figure is in today's money (deflated at general inflation).
  */
 import type { Household } from "@/types/household";
+import { toMonthly } from "@/lib/cashflow";
 
 /**
  * Yearly premium by age: New India Floater, ₹10 lakh, zone 1, per member (the insurer's own
@@ -90,12 +91,30 @@ function covered(household: Household) {
   });
 }
 
-/** Health premiums for the covered family that already sit in yearly spending. */
+const HEALTH_LINE = /mediclaim|\b(health|medical)\b.*\b(insurance|premium|policy|cover)\b/i;
+/** A line paying for someone who is not on the family policy stays outside it. */
+const OTHERS_LINE = /\b(parents?|father|mother|mom|mum|dad|in-?laws?|brother|sister|sibling)\b/i;
+
+/**
+ * Health premiums for the covered family that already sit in yearly spending: recorded policies,
+ * plus premium lines the user typed as spending. A line with an end year stops, so it is left in.
+ */
 export function ownHealthPremiums(household: Household): number {
   const ids = new Set(covered(household).map((m) => m.id));
-  return household.insurance
+  const policies = household.insurance
     .filter((p) => p.type === "Health" && ids.has(p.insuredPersonId))
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
+  const typed = household.expenses.recurring
+    .filter(
+      (r) =>
+        (r.source ?? "manual") === "manual" &&
+        r.endYear === undefined &&
+        r.kind !== "parents" &&
+        HEALTH_LINE.test(r.label) &&
+        !OTHERS_LINE.test(r.label),
+    )
+    .reduce((sum, r) => sum + Math.max(0, toMonthly({ amount: r.amount, period: r.frequency }) * 12), 0);
+  return policies + typed;
 }
 
 /** A child leaves the family policy at this age and buys their own (our assumption). */
