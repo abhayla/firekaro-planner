@@ -558,7 +558,10 @@ function yearsLabel(years: number): string {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--long"
         >
-          There is no honest monthly amount that closes this — so we're not going to invent one.
+          <template v-if="!requiredFinite">
+            There is no honest monthly amount that closes this — so we're not going to invent one.
+          </template>
+          <template v-else>Today's pace does not get you there.</template>
           Two things can change it: the <b>plan</b> (drag the age slider, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
           your savings step-up.
@@ -571,8 +574,11 @@ function yearsLabel(years: number): string {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
         >
-          No honest monthly amount closes this. Change the <b>plan</b> (age slider, moves further down) or your
-          <RouterLink to="/preferences#pref-section-inflation">assumptions</RouterLink>.
+          <template v-if="!requiredFinite">No honest monthly amount closes this.</template>
+          <template v-else>Today's pace does not get you there.</template>
+          Change the <b>plan</b> (slider, moves below) or spending and return
+          <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions-phone">
+            assumptions</RouterLink>.
         </p>
         <p v-else class="fire-hero__unreachable-body fire-hero__unreachable-body--alt">
           Or change the <b>plan</b> (the moves further down) or your
