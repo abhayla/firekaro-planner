@@ -86,8 +86,8 @@ const retirementCard = computed<GoalCard>(() => {
       color: "fire-orange",
       unreachable: !reachable,
       note: reachable
-        ? `${percent}% of what they'll need to stop at ${age}${onCondition()} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
-        : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
+        ? `${percent}% of what they'll need to stop at ${age}${onCondition()} · usable for retirement ${formatINRCompact(hh.corpusForProgress)}`
+        : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · usable for retirement ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
   // gh-issue #33: the age, the year and the amounts all belong to one stop age, the one the FIRE
@@ -110,7 +110,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${age}${pace}${onCondition()} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${age}${pace}${onCondition()} · usable for retirement ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 

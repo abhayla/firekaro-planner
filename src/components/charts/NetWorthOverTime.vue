@@ -2,8 +2,8 @@
 /**
  * Net-worth-over-time chart. REAL data only (Rule 20 / honesty) — reads the
  * monthly net-worth snapshot series captured on the Dashboard, NOT a synthesised
- * back-projection from current corpus. With ≤1 captured point it renders an
- * honest empty-state rather than a fabricated history; the series accrues one
+ * back-projection from current corpus. With ≤1 captured point it renders nothing
+ * (a fabricated history is never drawn); the series accrues one
  * real point per month. Mirrors FireTrajectoryChart (A30.3).
  */
 import { computed } from "vue";
@@ -15,13 +15,16 @@ import { formatINRCompact } from "@/lib/formatters";
 
 registerChartJSOnce();
 
+const SAME_BASIS_FROM = "2027-01";
+
 const household = useHouseholdStore();
 
 // Depend on snapshotVersion so we re-read (non-reactive) localStorage whenever a
 // snapshot is captured/enriched.
 const points = computed(() => {
   void household.snapshotVersion;
-  return loadAllSnapshots().filter((s) => typeof s.netWorth === "number");
+  // Months before this one saved net worth without the home, so they are not comparable.
+  return loadAllSnapshots().filter((s) => typeof s.netWorth === "number" && s.period >= SAME_BASIS_FROM);
 });
 
 const isEmpty = computed(() => points.value.length <= 1);
@@ -74,23 +77,15 @@ const chartOptions = computed(() => ({
 </script>
 
 <template>
-  <v-card variant="outlined" class="pa-4 networth-card">
+  <v-card v-if="!isEmpty" variant="outlined" class="pa-4 networth-card">
     <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
       <div>
         <h3 class="networth-card__title">Net Worth over time</h3>
-        <div class="networth-card__sub">Your net worth (corpus − liabilities), captured monthly</div>
+        <div class="networth-card__sub">All you own minus loans, captured monthly</div>
       </div>
       <v-chip size="x-small" variant="tonal" color="primary">{{ points.length }} pts</v-chip>
     </div>
-    <div v-if="isEmpty" class="networth-card__empty">
-      <v-icon icon="mdi-chart-line-variant" size="48" color="grey" />
-      <div class="networth-card__empty-title">Your net-worth trend builds over time</div>
-      <div class="networth-card__empty-copy">
-        We capture your net worth once a month. Check back next month to see it move as your
-        corpus grows and liabilities shrink.
-      </div>
-    </div>
-    <div v-else class="networth-card__chart-wrap" aria-label="Net worth over time line chart">
+    <div class="networth-card__chart-wrap" aria-label="Net worth over time line chart">
       <Line :data="chartData" :options="chartOptions" />
     </div>
   </v-card>
@@ -115,30 +110,5 @@ const chartOptions = computed(() => ({
 .networth-card__chart-wrap {
   height: 280px;
   position: relative;
-}
-
-.networth-card__empty {
-  height: 240px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  background: var(--surface-muted);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--border-subtle);
-}
-
-.networth-card__empty-title {
-  font-size: var(--type-md);
-  font-weight: var(--weight-semibold);
-  color: var(--text-primary);
-}
-
-.networth-card__empty-copy {
-  font-size: var(--type-sm);
-  color: var(--text-secondary);
-  max-width: 320px;
-  text-align: center;
 }
 </style>

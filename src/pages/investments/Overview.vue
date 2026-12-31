@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
+import { ALL_YOU_OWN, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
 import { formatINRCompact } from "@/lib/formatters";
 import { allocationByAge } from "@/lib/adequacy";
 import { assetClass } from "@/lib/investment-traits";
@@ -16,6 +17,7 @@ import ProportionBar, { type ProportionSegment } from "@/components/shared/Propo
 
 const household = useHouseholdStore();
 const fire = useFireDerive();
+const money = useMoneyTotals();
 
 interface ClassRollup {
   label: string;
@@ -31,12 +33,9 @@ const rollup = computed<ClassRollup[]>(() => {
     gold: 0,
     cashOther: 0,
   };
-  // gh #66/#27: the rollup AND the corpus hero below BOTH read the lensed investment set, so under a
-  // member lens the portfolio hero, the allocation bars, and the home-exclusion footnote all describe
-  // the SAME (member-scoped) holdings. On the default "Whole household" lens lensedInvestments === the
-  // full set, so this is byte-identical to the household corpus. (Previously the hero used the
-  // household-invariant fire.totalCorpus while the bars lensed — a hero-vs-bars scope mismatch.)
-  for (const inv of fire.lensedInvestments.value) {
+  // gh #66/#27: bars, hero and footnotes all describe the same member-scoped holdings, a Joint one
+  // at that person's share (as on Net worth). Whole household: every holding in full.
+  for (const inv of fire.memberFinancials.value.scopedInvestments) {
     switch (assetClass(inv)) {
       case "equity":
         buckets.equity += inv.value;
@@ -66,22 +65,24 @@ const rollup = computed<ClassRollup[]>(() => {
   ];
 });
 
-// gh #66 coherence: the investments-Overview "FIRE corpus" hero is the LENSED portfolio (primary
-// residence excluded — it can't fund early retirement), so it matches the lensed allocation bars
-// under a member lens. On the default lens this equals fire.totalCorpus (householdScope, also
-// primary-residence-excluded), so the whole-household display is byte-identical.
-const totalCorpus = computed(() =>
-  fire.lensedInvestments.value
+// Everything but the home: what the equity share is judged on.
+const outsideHome = computed(() =>
+  fire.memberFinancials.value.scopedInvestments
     .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
     .reduce((s, i) => s + i.value, 0),
 );
-// All-holdings total (incl. the primary residence that the FIRE corpus excludes). The per-class
-// footnote % MUST divide by THIS (what the rollup shows), not totalCorpus — else the numerator
-// (incl. home) and denominator (excl. home) disagree and the percentages exceed 100%. gh-issue #27.
+// The per-class footnote % MUST divide by what the rollup shows, home included. gh-issue #27.
 const rollupTotal = computed(() => rollup.value.reduce((s, r) => s + r.value, 0));
-const homeExcludedFromCorpus = computed(() => Math.max(0, rollupTotal.value - totalCorpus.value));
+const notUsable = computed(() =>
+  [
+    money.value.home > 0 ? `your home ${formatINRCompact(money.value.home)}` : "",
+    money.value.npsLocked > 0 ? `locked NPS and its tax ${formatINRCompact(money.value.npsLocked)}` : "",
+  ]
+    .filter(Boolean)
+    .join(", "),
+);
 const equityValue = computed(() => rollup.value.find((r) => r.label === "Equity")?.value ?? 0);
-const allocStatus = computed(() => allocationByAge(fire.anchorAge.value, equityValue.value, totalCorpus.value));
+const allocStatus = computed(() => allocationByAge(fire.anchorAge.value, equityValue.value, outsideHome.value));
 
 const noHoldings = computed(() => household.data.investments.length === 0);
 
@@ -114,11 +115,12 @@ const allocationSegments = computed<ProportionSegment[]>(() =>
         <v-card variant="outlined" class="pa-4 mb-3 hero-corpus interactive-card">
           <div class="d-flex align-start justify-space-between">
             <div>
-              <div class="hero-corpus__label">FIRE corpus</div>
-              <div class="hero-corpus__value text-currency">{{ formatINRCompact(totalCorpus) }}</div>
-              <div v-if="homeExcludedFromCorpus > 0" class="hero-corpus__sublabel">
-                Excludes your home ({{ formatINRCompact(homeExcludedFromCorpus) }}) — it can't fund
-                early retirement. All holdings below total {{ formatINRCompact(rollupTotal) }}.
+              <div class="hero-corpus__label">{{ USABLE }}</div>
+              <div class="hero-corpus__value text-currency">{{ formatINRCompact(money.usable) }}</div>
+              <div class="hero-corpus__sublabel">
+                {{ ALL_YOU_OWN }}: {{ formatINRCompact(money.allYouOwn) }}.
+                <span v-if="notUsable">Not usable: {{ notUsable }}.</span>
+                <span v-if="money.isMemberView && money.holdsNps"> NPS lock not taken off.</span>
               </div>
               <v-chip
                 :color="allocStatus.status === 'adequate' ? 'success' : 'warning'"

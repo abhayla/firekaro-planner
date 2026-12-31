@@ -65,7 +65,7 @@ export const TERM_GLOSSARY = {
   "net-worth": {
     label: "Net Worth",
     explanation:
-      "Total assets (corpus + real estate + gold + cash) minus total liabilities (loans, credit-card balances).",
+      "All you own (investments, gold, property) minus loans and card balances. Savings-account balances and cash cannot be added yet.",
   },
   ctc: {
     label: "CTC (Cost to Company)",

@@ -12,6 +12,9 @@ import PanelCard from "@/components/shared/PanelCard.vue";
 import EntityRow from "@/components/shared/EntityRow.vue";
 import { useInlineAddForm } from "@/composables/useInlineAddForm";
 
+const props = defineProps<{ editId?: string }>();
+const emit = defineEmits<{ editClosed: [] }>();
+
 const household = useHouseholdStore();
 const fire = useFireDerive();
 // #69 — clears stale Vuetify validation errors on the touched add fields after a successful
@@ -223,6 +226,9 @@ const isEditValid = computed(() => {
     return Number(editing.value.totalGrantValue ?? 0) > 0 &&
       Number(editing.value.vestedPercent ?? 0) >= 0 && Number(editing.value.vestedPercent ?? 0) <= 100;
   }
+  if (editing.value.type === "EPF_VPF") {
+    return String(editing.value.value) !== "" && Number(editing.value.value) >= 0;
+  }
   return Number(editing.value.value) > 0;
 });
 
@@ -407,8 +413,8 @@ const derivedMonthlyForEPF = computed(() => {
   return monthlyEpfContributionFor({ ...m.salary, vpfTopUpPercent: draft.value.vpfTopUp });
 });
 
-// Q4 (v3) — pencil-edit dialog pattern. EPF_VPF intentionally excluded — those are
-// derived from salary and should be edited via the Salary screen.
+// Q4 (v3) — pencil-edit dialog pattern. An EPF_VPF row offers its balance only: the monthly figure
+// is derived from salary.
 const editing = ref<Investment | null>(null);
 const showEdit = computed({
   get: () => !!editing.value,
@@ -423,7 +429,6 @@ const scheduleStartAge = ref<number | null>(null);
 const scheduleStopAge = ref<number | null>(null);
 
 function startEdit(row: Investment) {
-  if (row.type === "EPF_VPF") return; // not directly editable; managed by autoflow
   editing.value = { ...row };
   const seg = row.contributionSchedule?.[0];
   planFutureChange.value = !!seg;
@@ -435,9 +440,23 @@ const editingEsopVested = computed(() => {
   if (!editing.value || editing.value.type !== "ESOP") return 0;
   return Math.round(((editing.value.totalGrantValue ?? 0) * (editing.value.vestedPercent ?? 0)) / 100);
 });
+// A row tapped elsewhere (Net worth) arrives as `editId`.
+watch(
+  () => props.editId,
+  (id) => {
+    const row = household.data.investments.find((i) => i.id === id);
+    if (row) startEdit(row);
+  },
+  { immediate: true },
+);
+watch(editing, (now, before) => {
+  if (!now && before && before.id === props.editId) emit("editClosed");
+});
 function saveEdit() {
   if (!editing.value) return;
-  if (editing.value.type === "ESOP") {
+  if (editing.value.type === "EPF_VPF") {
+    household.updateInvestment(editing.value.id, { value: Number(editing.value.value) });
+  } else if (editing.value.type === "ESOP") {
     household.updateInvestment(editing.value.id, {
       label: editing.value.label || undefined,
       value: editingEsopVested.value,
@@ -848,7 +867,7 @@ function saveEdit() {
             </span>
           </template>
           <template #trailing>
-            <v-btn v-if="i.type !== 'EPF_VPF'" icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(i)">
+            <v-btn icon size="x-small" variant="text" aria-label="Edit" @click="startEdit(i)">
               <v-icon icon="mdi-pencil" />
             </v-btn>
             <v-btn icon size="x-small" variant="text" aria-label="Delete" @click="confirmDelete('this holding', () => household.removeInvestment(i.id))">
@@ -864,7 +883,17 @@ function saveEdit() {
         <v-card-title>Edit investment</v-card-title>
         <v-divider />
         <v-card-text style="max-height: 70vh; overflow-y: auto">
-          <v-row dense>
+          <v-row v-if="editing.type === 'EPF_VPF'" dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model.number="editing.value" type="number" label="EPF balance *" prefix="₹" density="comfortable" data-testid="edit-epf-balance" />
+            </v-col>
+            <v-col cols="12">
+              <div class="text-caption text-medium-emphasis">
+                {{ ownerNameFor(editing.ownerId) }}'s EPF. The monthly amount comes from salary, under Income.
+              </div>
+            </v-col>
+          </v-row>
+          <v-row v-else dense>
             <v-col cols="12" md="6">
               <v-text-field v-model="editing.label" label="Label" density="comfortable" />
             </v-col>

@@ -218,10 +218,10 @@ const changedAssumptionLabels = computed(() =>
 
     <div class="text-caption text-medium-emphasis" data-testid="plan-variance-realdelta">
       <template v-if="Math.abs(variance.netWorthDeltaReal) < 100000">
-        In today's ₹, your net worth is essentially unchanged since {{ measuredFromCopy ? "" : "you locked on " }}{{ lockedOn }}.
+        In today's ₹, your investments (home not counted) minus loans are essentially unchanged since {{ measuredFromCopy ? "" : "you locked on " }}{{ lockedOn }}.
       </template>
       <template v-else>
-        In today's ₹, your net worth has changed
+        In today's ₹, your investments (home not counted) minus loans have changed
         <strong :class="variance.netWorthDeltaReal >= 0 ? 'text-success' : 'text-error'">
           {{ variance.netWorthDeltaReal >= 0 ? "+" : "−" }}{{ formatINRCompact(Math.abs(variance.netWorthDeltaReal)) }}
         </strong>
