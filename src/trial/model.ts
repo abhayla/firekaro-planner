@@ -25,12 +25,15 @@ export function useTrial() {
   // Kept apart from the household, which is rebuilt when switching between own and made-up figures.
   const keep = new LocalStorageAdapter("trial-answers");
   const state = reactive({
+    // `draft` is what is being typed; `saved` is what every screen shows.
     draft: keep.get<Draft>("draft") ?? emptyDraft(),
+    saved: keep.get<Draft>("saved") ?? emptyDraft(),
     done: keep.get<boolean>("done") ?? false,
     mode: keep.get<Mode>("mode") ?? null,
   });
   watch(state, () => {
     keep.set("draft", state.draft);
+    keep.set("saved", state.saved);
     keep.set("done", state.done);
     keep.set("mode", state.mode);
   }, { deep: true });
@@ -40,7 +43,7 @@ export function useTrial() {
   function useOwn() {
     h.resetAll();
     a.reset();
-    h.replaceAll(build(state.draft));
+    h.replaceAll(build(state.saved));
     h.autoFlowEMIToRecurring();
     h.autoFlowSalaryToEPF();
     h.markProfileComplete();
@@ -48,13 +51,20 @@ export function useTrial() {
     state.done = true;
     state.mode = "own";
   }
+  function commit() {
+    state.saved = JSON.parse(JSON.stringify(state.draft)) as Draft;
+    useOwn();
+  }
+  function discard() {
+    if (state.done) state.draft = JSON.parse(JSON.stringify(state.saved)) as Draft;
+  }
   function useFamily() {
     loadSeed("sharmas");
     state.mode = "family";
   }
   function startOver() {
     h.resetAll();
-    Object.assign(state, { draft: emptyDraft(), done: false, mode: null });
+    Object.assign(state, { draft: emptyDraft(), saved: emptyDraft(), done: false, mode: null });
   }
 
   const kernel = (household: typeof h.data, stopAge?: number) =>
@@ -69,22 +79,17 @@ export function useTrial() {
     void JSON.stringify([h.data, a.values]);
     return new Map<number, ReturnType<typeof atUncached>>();
   });
+  // Need and "would have" are the app's own figures (useFireDerive.needAtAge); nothing is recomputed here.
   function atUncached(stopAge: number) {
     const d = kernel(h.data, stopAge);
-    const years = stopAge - d.anchorAge;
-    const row = d.projection.find((p) => p.ageYears === stopAge);
-    const parts = d.regularTargetComponentsRealAt(years);
-    const deflate = (v: number) => v / Math.pow(1 + d.householdInflation, years);
-    const need = row ? deflate(row.targetForRegular) : parts.total;
-    const have = row ? deflate(row.corpus) : null;
-    const k = need / parts.total;
+    const n = fire.needAtAge(stopAge, null);
     return {
       age: stopAge,
-      need,
-      have,
+      need: n.needReal,
+      have: n.haveAtTargetReal,
       ok: d.householdFireAge != null && d.householdFireAge <= stopAge && Number.isFinite(d.yearsToRegular),
-      parts: { living: parts.base * k, family: parts.plannedGoals * k, health: parts.healthcareReservation * k },
-      swr: d.effectiveSWR,
+      parts: { living: n.needBaseReal, family: n.needPlannedGoalsReal, health: n.needHealthcareReservationReal },
+      swr: n.swrUsed,
       planToAge: d.planToAge,
     };
   }
@@ -132,24 +137,24 @@ export function useTrial() {
     return { age: Number.isFinite(age) && age <= d.planToAge ? age : null };
   });
 
-  /** When no age works: single changes, each re-run through the same calculation. */
+  /** When no age works: changes re-run through the same calculation. Slow, so only on request. */
   function waysForward(): string[] {
-    const base = toQuick(state.draft);
-    const reach = (patch: Partial<typeof base>) => {
+    const base = toQuick(state.saved);
+    const reach = (patch: Partial<typeof base>, latest = 65) => {
       const k = kernel(applyQuickAnswers(emptyHousehold(), { ...base, ...patch }, { assumptions: a.values }).household);
-      return k.householdFireAge != null && k.householdFireAge <= 65 ? k.householdFireAge : null;
+      return k.householdFireAge != null && k.householdFireAge <= latest && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
     };
-    const least = (max: number, patch: (c: number) => Partial<typeof base>) => {
+    const least = (max: number, patch: (c: number) => Partial<typeof base>, latest = 65) => {
       const top = Math.floor(max / 1000);
-      if (top < 1 || reach(patch(top * 1000)) == null) return null;
+      if (top < 1 || reach(patch(top * 1000), latest) == null) return null;
       let lo = 0;
       let hi = top;
       while (hi - lo > 1) {
         const mid = (lo + hi) >> 1;
-        if (reach(patch(mid * 1000)) != null) hi = mid;
+        if (reach(patch(mid * 1000), latest) != null) hi = mid;
         else lo = mid;
       }
-      return { amount: hi * 1000, age: reach(patch(hi * 1000)) };
+      return { amount: hi * 1000, age: reach(patch(hi * 1000), latest) };
     };
     const money = (n: number) => "₹" + n.toLocaleString("en-IN");
     const sip = base.sip ?? 0;
@@ -162,11 +167,25 @@ export function useTrial() {
     if (less) out.push(`Spend ${money(less.amount)} less a month and invest it. You could stop at ${less.age}.`);
     const more = least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }));
     if (more) out.push(`Take home ${money(more.amount)} more a month and invest it. You could stop at ${more.age}.`);
-    return out;
+    if (out.length) return out;
+    // Neither alone reaches 65: try both together, allowing up to 75.
+    const cut = (f: number) => Math.round((base.spend * 0.4 * f) / 1000) * 1000;
+    const add = (f: number) => Math.round((income * 0.5 * f) / 1000) * 1000;
+    const both = least(100_000, (p) => {
+      const f = p / 100_000;
+      return { spend: base.spend - cut(f), income: income + add(f), sip: sip + cut(f) + add(f) };
+    }, 75);
+    if (both) {
+      const f = both.amount / 100_000;
+      return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest both. You could stop at ${both.age}.`];
+    }
+    return ["Even spending 40% less and taking home half as much again, together, is not enough by 75."];
   }
 
-  if (state.mode === "own" && !h.data.members.length) useOwn();
+  // Rebuilt on every load, so a reload shows exactly what the first visit showed.
+  if (state.mode === "own") useOwn();
+  else if (state.mode === "family") useFamily();
 
-  return { state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, useFamily, startOver };
+  return { state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;

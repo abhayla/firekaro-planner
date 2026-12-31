@@ -9,7 +9,7 @@
   </div>
   <nav v-if="tabs" aria-label="Main">
     <button v-for="t in TABS" :key="t.id" :aria-current="screen === t.id ? 'page' : undefined" @click="go(t.id)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.name }}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.id === "retire" ? (trial.state.mode === "family" ? "Can they stop?" : "Can you stop?") : t.id === "plan" && trial.state.mode === "family" ? "Their plan" : t.id === "own" && trial.state.mode === "family" ? "What they own" : t.name }}
     </button>
   </nav>
 </template>
@@ -28,7 +28,7 @@ const TABS = [
   { id: "plan", name: "Your plan", icon: "M4 11l8-7 8 7v9H4z" },
   { id: "own", name: "What you own", icon: "M4 7h16v12H4zM15 13h5" },
   { id: "goals", name: "Goals", icon: "M6 21V4h11l-2 4 2 4H6" },
-  { id: "retire", name: "Can I stop?", icon: "M12 3a9 9 0 100 18 9 9 0 100-18zM8 12l3 3 5-6" },
+  { id: "retire", name: "Can you stop?", icon: "M12 3a9 9 0 100 18 9 9 0 100-18zM8 12l3 3 5-6" },
 ];
 
 // The address bar holds only the screen name, so the phone's Back button works. Figures never go in it.
@@ -43,6 +43,8 @@ const screen = computed(() => {
 const step = computed(() => (/^q\d$/.test(screen.value) ? Number(screen.value.slice(1)) - 1 : -1));
 const tabs = computed(() => TABS.some((t) => t.id === screen.value));
 function go(to: string) {
+  // Editing starts from the saved answers, never from an abandoned edit.
+  if (/^q\d$/.test(to) && step.value < 0) trial.discard();
   location.hash = to;
   hash.value = to;
   window.scrollTo({ top: 0 });

@@ -48,7 +48,7 @@ export const STEPS: Step[] = [
     note: "Leave out the home you live in.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
-      { key: "safe", label: "PF, PPF, NPS and deposits", unit: "₹" },
+      { key: "safe", label: "Provident funds, pension and deposits", unit: "₹" },
       { key: "spouseCorpus", label: "Partner's savings", unit: "₹", optional: true, onlyWithPartner: true },
     ],
   },
@@ -80,27 +80,32 @@ const num = (s: string | undefined) => Number(String(s ?? "").replace(/[₹,\s]/
 
 export function fieldError(f: Field, d: Draft): string {
   const raw = String(d.typed[f.key] ?? "").trim();
-  if (f.onlyWithPartner && !d.partner) return "";
-  if (!raw) return f.optional ? "" : f.unit ? "Type an amount." : "Type a number.";
-  if (!/^₹?[\d,\s]+$/.test(raw)) return "Use digits only, like 50000.";
   const n = num(raw);
+  if (f.onlyWithPartner && !d.partner) return "";
+  if (!raw) {
+    if (f.key === "loanYearsLeft" && num(d.typed.emi)) return "Type the years left, so the loan is counted correctly.";
+    const cost = num(d.typed.education) || num(d.typed.wedding);
+    if (cost && (f.key === "kids" || f.key === "kidsAge")) return "Needed to count the children's costs.";
+    return f.optional ? "" : f.unit ? "Type an amount." : "Type a number.";
+  }
+  if (!/^₹?[\d,\s]+$/.test(raw)) return "Use digits only, like 50000.";
   const age = num(d.typed.age);
   if (f.key === "age" && (n < 18 || n > 65)) return "Type an age from 18 to 65.";
   if (f.key === "targetAge") {
     const low = Math.max(40, age + 1);
     if (n < low || n > 70) return `Choose an age from ${low} to 70.`;
   }
-  if (f.key === "loanYearsLeft" && n > 30) return "30 years at most.";
-  if (f.key === "kids" && n > 6) return "6 at most.";
+  if (f.key === "loanYearsLeft" && (n > 30 || (num(d.typed.emi) && n < 1))) return "Type 1 to 30 years.";
+  if (f.key === "kids" && (n > 6 || (n < 1 && (num(d.typed.education) || num(d.typed.wedding))))) return "Type 1 to 6 children.";
   if (f.key === "kidsAge" && n > 30) return "30 at most.";
   if (!f.unit) return "";
   if (f.key === "spend" && n === 0) return "Spending cannot be 0.";
-  if (n > 0 && n < 1000) {
-    const lakh = !f.per;
-    return `That is only ₹${n}. Did you mean ${words(n * (lakh ? 1e5 : 1000))}?`;
-  }
-  const most = f.per ? 1e7 : 1e10;
-  if (n > most) return "That looks too large. Please check.";
+  if (f.key === "income" && n === 0) return "With no pay coming in, we cannot work out an age.";
+  if (n > 0 && n < 1000) return `That is only ₹${n}. Did you mean ${words(n * (f.per ? 1000 : 1e5))}?`;
+  if (n > (f.per ? 1e7 : 1e10)) return "That looks too large. Please check.";
+  const income = num(d.typed.income);
+  if (f.key === "spend" && income && n > income * 3) return "That is over three times what comes home. Please check.";
+  if (f.key === "sip" && income && n > income) return "That is more than what comes home. Please check.";
   return "";
 }
 
@@ -125,7 +130,7 @@ export function toQuick(d: Draft): QuickAnswersDraft {
     spend: num(t.spend),
     hasLoan: emi > 0,
     emi,
-    loanYearsLeft: num(t.loanYearsLeft) || 10,
+    loanYearsLeft: num(t.loanYearsLeft),
     corpus,
     debtSharePercent: corpus ? (safe / corpus) * 100 : 0,
     spouseCorpus: d.partner ? num(t.spouseCorpus) : 0,

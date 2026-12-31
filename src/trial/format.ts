@@ -6,9 +6,15 @@ export const inr = (v: number) => "₹" + Math.round(v).toLocaleString("en-IN");
 /** One money style everywhere: ₹x.xx Cr, ₹x.x L, or the full figure under a lakh. */
 export function money(v: number): string {
   if (!Number.isFinite(v)) return "—";
-  if (Math.abs(v) >= CR - 5000) return `₹${(v / CR).toFixed(2)} Cr`;
+  if (Math.abs(v) >= CR - 5000) return `₹${(v / CR).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Cr`;
   if (Math.abs(v) >= L) return `₹${(v / L).toFixed(1)} L`;
   return inr(v);
+}
+
+/** The value as it is printed, so a difference can be taken from the two figures on screen. */
+export function printed(v: number): number {
+  const step = Math.abs(v) >= CR - 5000 ? L : Math.abs(v) >= L ? 10_000 : 1;
+  return Math.round(v / step) * step;
 }
 
 export function words(v: number): string {

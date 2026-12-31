@@ -20,11 +20,17 @@ const label = computed(() => `Today ${props.now}, goal ${props.goal}, could stop
 // Positions are to scale from today; labels close together swap sides instead of overlapping.
 const points = computed(() => {
   const last = Math.max(props.goal, props.stop, props.now + 1);
-  const list = [
+  // Marks at the same age become one dot with both names.
+  const list: { age: number; text: string; kind: string }[] = [];
+  for (const m of [
     { age: props.now, text: "Today", kind: "today" },
-    ...(props.goal === props.stop ? [] : [{ age: props.goal, text: "Goal", kind: "goal" }]),
+    { age: props.goal, text: "Goal", kind: "goal" },
     { age: props.stop, text: "Stop", kind: "stop" },
-  ].sort((x, y) => x.age - y.age);
+  ].sort((x, y) => x.age - y.age)) {
+    const same = list.find((p) => p.age === m.age);
+    if (same) Object.assign(same, { text: `${same.text} and ${m.text.toLowerCase()}`, kind: m.kind });
+    else list.push(m);
+  }
   let previous = -99;
   let up = false;
   return list.map((p) => {

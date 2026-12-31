@@ -7,7 +7,7 @@
         <p class="big">{{ money(total) }}</p>
         <p>of big costs ahead, at today's prices. All counted in what {{ own ? "you" : "they" }} need.</p>
         <ul class="stops narrow-only">
-          <li v-for="g in first" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+          <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
         </ul>
         <button v-if="goals.length > first.length" class="link" @click="sheet = true">{{ goals.length - first.length }} more {{ goals.length - first.length > 1 ? "goals" : "goal" }}</button>
       </template>
@@ -21,8 +21,8 @@
       </div>
     </div>
     <div class="col only-wide">
-      <ul v-if="goals.length" class="stops">
-        <li v-for="g in first" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+      <ul v-if="goals.length" class="stops full">
+        <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
       </ul>
       <Scene v-else class="pic" />
     </div>
@@ -52,9 +52,16 @@ const goals = computed(() =>
     key: g.id,
     year: g.targetYear,
     kind: g.kind ?? "general",
-    label: g.label.replace(" — all kids", "").replace(" (every 3 yrs)", " (one trip)").replace("overseas Masters", "study abroad"),
+    label: g.label.replace(" — all kids", "").replace(" (every 3 yrs)", ", every 3 years: only the first counted").replace("overseas Masters", "study abroad"),
     amount: money(g.todayAmount),
   })),
 );
-const first = computed(() => goals.value.slice(0, 4));
+const stopRow = computed(() => {
+  const h = props.trial.head.value;
+  return h.age == null ? null : { key: "stop", year: h.year, kind: "me", label: own.value ? "You could stop" : "They could stop", amount: "" };
+});
+// Today, the big costs and the stop year on one line of time.
+const withMarks = (list: typeof goals.value) =>
+  [{ key: "today", year: new Date().getFullYear(), kind: "me", label: "Today", amount: "" }, ...list, ...(stopRow.value ? [stopRow.value] : [])].sort((x, y) => x.year - y.year);
+const first = computed(() => goals.value.slice(0, 3));
 </script>

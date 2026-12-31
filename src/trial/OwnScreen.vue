@@ -19,7 +19,7 @@
     </div>
     <Sheet v-if="sheet" title="Not counted" @close="sheet = false">
       <p>The home {{ own ? "you" : "they" }} live in is not money that can be spent.</p>
-      <p>Some savings, such as PF or gold, may be locked or held back, so less than the total pays for life after work.</p>
+      <p>Some savings, such as provident funds or gold, may be locked or held back, so less than the total pays for life after work.</p>
       <p v-if="own">Loans other than the home loan EMI you typed, and insurance, are not asked here.</p>
     </Sheet>
   </main>
@@ -44,7 +44,7 @@ const usable = computed(() => props.trial.fire.fireWithdrawableCorpus.value);
 const parts = computed(() => {
   const list = [
     { name: own.value ? "Funds and shares" : "Mutual funds", value: sum("MutualFunds"), colour: "#1B49D1" },
-    { name: "PF, PPF and NPS", value: sum("EPF_VPF", "PPF", "NPS"), colour: "#7A5AF0" },
+    { name: "Provident funds, pension", value: sum("EPF_VPF", "PPF", "NPS"), colour: "#7A5AF0" },
     { name: "Shares", value: sum("Stocks", "ESOP"), colour: "#0F7F6C" },
     { name: "Property", value: sum("RealEstate"), colour: "#C2410C" },
   ];

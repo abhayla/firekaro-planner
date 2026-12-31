@@ -2,10 +2,10 @@
   <main class="one">
     <form class="card" novalidate @submit.prevent="next">
       <div class="qtop">
-        <button type="button" class="link" @click="emit('go', step ? `q${step}` : trial.state.mode ? 'plan' : 'first')">‹ Back</button>
-        <span class="mute">{{ step + 1 }} of {{ STEPS.length }}</span>
+        <button type="button" class="link" @click="back">‹ {{ editing ? "Cancel" : "Back" }}</button>
+        <span class="mute">{{ editing ? "Change one answer" : `${step + 1} of ${STEPS.length}` }}</span>
       </div>
-      <div class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
+      <div v-if="!editing" class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
       <h1 tabindex="-1">{{ q.title }}</h1>
       <p v-if="q.note" class="mute">{{ q.note }}</p>
       <label v-if="step === 1" class="check"><input v-model="draft.hasEpf" type="checkbox" />PF is cut from pay</label>
@@ -16,7 +16,7 @@
         <small v-if="echo(f, draft.typed[f.key])">{{ echo(f, draft.typed[f.key]) }}</small>
         <small v-if="errors[f.key]" class="err" role="alert">{{ errors[f.key] }}</small>
       </label>
-      <div class="btnrow"><button class="btn">{{ last ? "Show my age" : "Next" }}</button></div>
+      <div class="btnrow"><button class="btn">{{ editing ? "Save" : last ? "Show my age" : "Next" }}</button></div>
       <button v-if="step === 0 && Object.keys(draft.typed).length" type="button" class="link" @click="restart">Start over</button>
     </form>
   </main>
@@ -33,6 +33,13 @@ const q = computed(() => STEPS[props.step] ?? STEPS[0]);
 const fields = computed(() => q.value.fields.filter((f) => !f.onlyWithPartner || draft.value.partner));
 const last = computed(() => props.step === STEPS.length - 1);
 const errors = reactive<Record<string, string>>({});
+// Someone who already has an answer changes one screen and saves; nothing changes until then.
+const editing = computed(() => props.trial.state.done);
+function back() {
+  if (!editing.value) return emit("go", props.step ? `q${props.step}` : props.trial.state.mode ? "plan" : "first");
+  props.trial.discard();
+  emit("go", "plan");
+}
 
 function check(index: number) {
   return STEPS[index].fields.filter((f) => fieldError(f, draft.value));
@@ -41,10 +48,10 @@ function next() {
   for (const k of Object.keys(errors)) delete errors[k];
   for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
   if (Object.keys(errors).length) return;
-  if (!last.value) return emit("go", `q${props.step + 2}`);
+  if (!editing.value && !last.value) return emit("go", `q${props.step + 2}`);
   const bad = STEPS.findIndex((_, i) => check(i).length);
   if (bad >= 0) return emit("go", `q${bad + 1}`);
-  props.trial.useOwn();
+  props.trial.commit();
   emit("go", "plan");
 }
 function restart() {
