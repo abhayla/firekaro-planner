@@ -128,6 +128,8 @@ const stressRun = computed(() =>
     taxProfile: fire.datePlan.value.taxProfile,
     fireNumberToday: fire.datePlan.value.fireNumber,
     targetGrowthNominal: fire.datePlan.value.effectiveTargetGrowthNominal,
+    sharesShare: fire.datePlan.value.sharesShare,
+    inflation: fire.datePlan.value.householdInflation,
     contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
     expectedReturnSchedule: fire.datePlan.value.expectedReturnSchedule,
     headlineYears: fire.yearsToRegular.value,

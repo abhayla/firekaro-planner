@@ -66,6 +66,9 @@ export const SMALL_GAP_A_YEAR = 6_000;
 
 const share = (v: number): number => Math.min(1, clean(v));
 
+/** Holdings a fall in the share market hits. */
+export const SHARE_TYPES: ReadonlySet<string> = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
+
 interface Balance extends MoneyPot {
   /** What may be spent. */
   balance: number;
