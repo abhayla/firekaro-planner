@@ -110,7 +110,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${age}${onCondition()}${pace} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${age}${pace}${onCondition()} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 

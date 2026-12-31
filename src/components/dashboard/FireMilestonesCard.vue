@@ -82,7 +82,7 @@ const realReturn = computed(() => {
 
 const coast = computed(() =>
   calculateCoastFire({
-    fireNumber: fire.fireNumber.value,
+    fireNumber: fire.planRun.value.fireNumber,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
     // ADR-0006 Phase 1b — the FIRE number this card discounts is NOT constant in today's rupees:
@@ -94,7 +94,7 @@ const coast = computed(() =>
     // it misses the medical reservation running at 9% (and the goal caps running the other way),
     // so it under-states the target this card discounts, i.e. it errs optimistic. Coast-FIRE
     // takes one rate, so it gets the one rate that reproduces the kernel's own target curve.
-    targetDriftRate: fire.effectiveTargetDriftRate.value,
+    targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
   }),
 );
 
@@ -104,7 +104,7 @@ const coast = computed(() =>
  * than a flat line the corpus can meet years early.
  */
 const targetRealAt = computed(() => {
-  const componentsAt = fire.regularTargetComponentsRealAt.value;
+  const componentsAt = fire.planRun.value.regularTargetComponentsRealAt;
   return (t: number) => componentsAt(t).total;
 });
 
@@ -118,22 +118,22 @@ const baristaIncome = computed(() => {
 
 const barista = computed(() => {
   // F10: health premiums start when the full-time job ends, part-time work or not.
-  const reserve = fire.healthPremiumReserve.value;
+  const reserve = fire.planRun.value.healthPremiumReserve;
   const need = baristaNeed({
     annualExpenses: fire.annualExpensesToday.value,
     baristaIncome: baristaIncome.value,
-    swr: fire.effectiveSWR.value,
+    swr: fire.planRun.value.effectiveSWR,
     // The NPS pension is not paid while still working part-time, so it covers no draw.
-    taxProfile: { ...fire.taxProfile.value, pensionAnnual: 0 },
+    taxProfile: { ...fire.planRun.value.taxProfile, pensionAnnual: 0 },
     coastCorpus: calculateCoastFire({
-      fireNumber: Math.max(0, fire.fireNumber.value - reserve),
+      fireNumber: Math.max(0, fire.planRun.value.fireNumber - reserve),
       yearsToRetirement: yearsToRetirement.value,
       realReturn: realReturn.value,
-      targetDriftRate: fire.effectiveTargetDriftRate.value,
+      targetDriftRate: fire.planRun.value.effectiveTargetDriftRate,
     }).coastCorpus,
     yearsToRetirement: yearsToRetirement.value,
     realReturn: realReturn.value,
-    expenseDrift: fire.realTargetDriftRate.value,
+    expenseDrift: fire.planRun.value.realTargetDriftRate,
   });
   const baristaCorpus = need.corpus + reserve;
   // The shortfall comes from money that can be reached now, after loans, planned goals and an
@@ -263,7 +263,7 @@ const baristaProgress = computed(() => {
         <CoastTrajectoryChart
           v-if="hasFireTarget"
           :current-corpus="currentCorpus"
-          :fire-number="fire.fireNumber.value"
+          :fire-number="fire.planRun.value.fireNumber"
           :years-to-retirement="yearsToRetirement"
           :real-return="realReturn"
           :start-year="startYear"

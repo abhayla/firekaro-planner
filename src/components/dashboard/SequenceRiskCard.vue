@@ -14,7 +14,7 @@
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { previewReturn, sequenceRiskWarning } from "@/lib/decumulation";
+import { previewReturn, returnShortfall, sequenceRiskWarning } from "@/lib/decumulation";
 
 const fire = useFireDerive();
 
@@ -32,17 +32,18 @@ const shown = computed(() => (atFire.value ? fire.datePlan.value : fire.planRun.
 const fireNumber = computed(() => parts.value.total);
 const swr = computed(() => shown.value.effectiveSWR ?? 0);
 // The test assumes the return the date needs; a lower one today is said beside the verdict.
-const realReturn = computed(() => {
-  const plan = shown.value;
-  return previewReturn({
-    swr: plan.effectiveSWR,
-    stopAge: fire.stopAge.value,
-    planToAge: fire.planToAge.value,
-    retirementReturn: plan.retirementReturn,
-    realLivingReturn: plan.realLivingReturn,
-    householdInflation: plan.householdInflation,
-  });
-});
+const returnInputs = computed(() => ({
+  swr: shown.value.effectiveSWR,
+  stopAge: fire.stopAge.value,
+  planToAge: fire.planToAge.value,
+  retirementReturn: shown.value.retirementReturn,
+  realLivingReturn: shown.value.realLivingReturn,
+  householdInflation: shown.value.householdInflation,
+}));
+const realReturn = computed(() => previewReturn(returnInputs.value));
+/** Set when the test assumes more than today's mix earns, so the card says so. */
+const assumed = computed(() => returnShortfall(returnInputs.value));
+const pct = (x: number) => Math.round(x * 1000) / 10;
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
@@ -159,6 +160,10 @@ const presentation = computed(() => {
       >
         <div class="seq-card__headline">{{ presentation.headline }}</div>
         <div class="text-body-2 mt-1">{{ warning.note }}</div>
+        <div v-if="assumed" class="text-body-2 mt-1" data-testid="sequence-risk-assumed">
+          For stopping at {{ fire.stopAge.value }}, this assumes your money earns about {{ pct(assumed.needs) }}% a
+          year after you stop. Today's mix earns about {{ pct(assumed.earns) }}%.
+        </div>
         <DateCondition v-if="!unplannable" />
       </v-alert>
 

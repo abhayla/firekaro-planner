@@ -113,7 +113,8 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
           Preview for stopping at {{ fire.stopAge.value }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
-          in today's rupees.<template v-if="laterDate"> At today's pace you get there at {{ laterDate }}.</template>
+          in today's rupees.<template v-if="laterDate"> At today's pace you get there at {{ laterDate }}.</template><template
+            v-else-if="!planReaches"> At today's pace you do not reach it.</template>
         </div>
         <div class="bands-card__headline">
           Withdraw
