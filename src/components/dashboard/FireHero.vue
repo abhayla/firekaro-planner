@@ -547,7 +547,7 @@ function showStopToday() {
               v-if="req.hasTarget && !hh.isMember"
               class="fire-hero__ring"
               role="img"
-              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need`"
+              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need${goalsInProgressTarget ? ' plus the goals paid on the way' : ''}`"
               data-testid="hero-ring"
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -586,14 +586,20 @@ function showStopToday() {
         {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. The date assumes you borrow that and
         repay it from later savings.
       </p>
-      <div v-if="goalsInProgressTarget" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
-        Goals due before you stop are paid from your savings on the way, so they are not in this amount.
-        <details>
-          <summary>How much are they?</summary>
-          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees.
-          <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
-        </details>
-      </div>
+      <p v-if="goalsInProgressTarget" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
+        <template v-if="unpaidGoal">
+          Goals due before you stop are not in the amount above. Your savings do not fully cover them, as
+          explained above. Your progress counts them: {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
+        </template>
+        <template v-else>
+          The amount above is what you need left on the day you stop. Goals due before then (about
+          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees) are paid from your savings first, so you
+          have to save for both, and your progress is measured against both:
+          {{ formatINRCompact(hh.fireTargetForProgress) }}. Stopping later puts more goals behind you, so the
+          amount needed on that day can be smaller even though the age is later.
+        </template>
+        <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
+      </p>
       <slot name="under-need" />
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
@@ -942,11 +948,11 @@ function showStopToday() {
         <div class="kpi__value text-currency" data-testid="hero-kpi-corpus">
           {{ formatINRCompact(hh.corpusForProgress) }}
           <span class="kpi__target">/ {{ formatINRCompact(hh.fireTargetForProgress) }}
-            <InfoTip term="fire-number"><span class="d-sr-only">target</span></InfoTip>
+            <InfoTip v-if="!goalsInProgressTarget" term="fire-number"><span class="d-sr-only">target</span></InfoTip>
           </span>
         </div>
         <div v-if="goalsInProgressTarget" class="kpi__sub" data-testid="hero-kpi-goals-in-target">
-          includes the goals you pay on the way
+          your FIRE number plus {{ formatINRCompact(goalsOnWayAmount) }} of goals paid on the way
         </div>
         <div class="progress-wrap my-1">
           <v-progress-linear
@@ -955,7 +961,7 @@ function showStopToday() {
             rounded
             color="fire-orange"
             bg-color="surface-variant"
-            :aria-label="`FIRE progress: ${hh.progressPercent}% of the target corpus you'll need at age ${targetAge}`"
+            :aria-label="`FIRE progress: ${hh.progressPercent}% of the target corpus you'll need at age ${targetAge}${goalsInProgressTarget ? ' plus the goals paid on the way' : ''}`"
           />
         </div>
         <!-- ADR-0006 Phase 1d: the denominator is the SAME need the headline above quotes (the

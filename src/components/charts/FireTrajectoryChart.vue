@@ -79,7 +79,7 @@ const chartOptions = computed(() => ({
     <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
       <div>
         <h3 class="trajectory-card__title">FIRE target over time</h3>
-        <div class="trajectory-card__sub">Your target at today's prices, captured monthly</div>
+        <div class="trajectory-card__sub">If you stopped today, goals included, captured monthly</div>
       </div>
       <v-chip size="x-small" variant="tonal" color="fire-orange">{{ points.length }} pts</v-chip>
     </div>

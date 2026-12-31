@@ -212,8 +212,15 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = {{ goalsOnTheWay > 0 ? "your FIRE number plus goals paid on the way" : "your FIRE number" }} · Fat = {{ fatPctLabel }}. All three are the amounts for stopping at {{ fire.stopAge.value }}, in
-          today's rupees.<template v-if="goalsOnTheWay > 0"> Each includes {{ formatINRCompact(goalsOnTheWay) }} of goals due before then, which the FIRE number at the top leaves out.</template>
+          <template v-if="goalsOnTheWay > 0">
+            Regular = your FIRE number plus {{ formatINRCompact(goalsOnTheWay) }} of goals due before
+            {{ fire.stopAge.value }}. Lean = {{ leanPctLabel }} and Fat = {{ fatPctLabel }} include the same
+            goals. All three are for stopping at {{ fire.stopAge.value }}, in today's rupees.
+          </template>
+          <template v-else>
+            Lean = {{ leanPctLabel }} · Regular = your FIRE number · Fat = {{ fatPctLabel }}. All three are the
+            amounts for stopping at {{ fire.stopAge.value }}, in today's rupees.
+          </template>
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->
