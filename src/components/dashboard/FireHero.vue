@@ -72,6 +72,7 @@ const otherProperty = computed(() =>
 // the household-only sub-parts below are hidden and the member caveat renders instead).
 const hh = computed(() => fire.heroHeadline.value);
 // ADR-0010: say when goals come out of the savings before the age shown, and when they cannot.
+const goalsOnWayAmount = computed(() => req.value.progressNeedReal - req.value.needReal);
 const goalsInProgressTarget = computed(
   () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
 );
@@ -589,7 +590,7 @@ function showStopToday() {
         Goals due before you stop are paid from your savings on the way, so they are not in this amount.
         <details>
           <summary>How much are they?</summary>
-          {{ formatINRCompact(req.progressNeedReal - req.needReal) }} in today's rupees.
+          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees.
           <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
         </details>
       </div>
