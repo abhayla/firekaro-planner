@@ -149,7 +149,12 @@ const winBars = computed<WinBar[]>(() =>
       class="mb-2"
       data-testid="accel-empty"
     >
-      No realistic accelerators apply right now — your allocation and spending are already working hard.
+      <template v-if="accel.dateHeld.value">
+        Stopping sooner needs a bigger sum, so years saved are not estimated here.
+      </template>
+      <template v-else>
+        No realistic accelerators apply right now — your allocation and spending are already working hard.
+      </template>
       Pick a move below — step up, retire later, trim, direct plans, roll the EMI — and see what it
       changes.
     </v-alert>

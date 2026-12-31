@@ -342,6 +342,7 @@ function heldToStopAge(
       fat: marker(plan.crossovers.fat, yearsToFat),
     },
     bridgeCoverage: bridge,
+    dateHeld: yearsToRegular > planned.yearsToRegular,
     targetRetirementAge: planned.targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
@@ -2288,6 +2289,8 @@ function deriveWithNpsExit(
     expectedFireAge,
     expectedFireAgeBasis,
     expectedYearsToRegular,
+    /** The date was moved later because stopping that early takes more than the planned age does. */
+    dateHeld: false as boolean,
   };
 }
 

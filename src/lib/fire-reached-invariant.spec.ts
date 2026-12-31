@@ -14,6 +14,7 @@ import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { plannedProgress } from "@/lib/planned-progress";
+import { runMonteCarloFire, headlineBandInputs } from "@/lib/monte-carlo";
 
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 const YEAR = 2026;
@@ -128,4 +129,25 @@ describe("every date-bearing figure agrees with the date shown", () => {
       });
     }
   }
+});
+
+describe("the range never starts before a date held for an early stop", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("every percentile is at or after the date", () => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadIyersSeed(h, a);
+    let held = 0;
+    for (let scale = 1; scale <= 30; scale *= 1.2) {
+      const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+      for (const m of snapshot.members) if (m.targetRetirementAge) m.targetRetirementAge = 62;
+      for (const inv of snapshot.investments) inv.value *= scale;
+      const k = derive(snapshot, a.values, LENS, { currentYear: YEAR });
+      if (!k.dateHeld || !Number.isFinite(k.yearsToRegular)) continue;
+      held++;
+      expect(runMonteCarloFire(headlineBandInputs(k)).p10Years).toBeGreaterThanOrEqual(k.yearsToRegular);
+    }
+    expect(held).toBeGreaterThan(0);
+  });
 });

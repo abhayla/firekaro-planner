@@ -173,6 +173,16 @@ export function useAcceleration() {
       fire.planToAge.value,
     );
     const factor = fire.effectiveSWR.value / rate;
+    const age = fire.anchorAge.value + Math.ceil(impact.perturbedYears);
+    // A bill still running at the lever's date is not in this figure, so claim nothing for it.
+    const year = new Date().getFullYear();
+    const billStillRunning = h.data.expenses.recurring.some(
+      (r) =>
+        typeof r.endYear === "number" &&
+        r.endYear >= year + Math.max(0, age - fire.anchorAge.value) &&
+        r.endYear < year + Math.max(0, fire.targetRetirementAge.value - fire.anchorAge.value),
+    );
+    if (billStillRunning) return { ...impact, deltaYears: 0 };
     if (!(factor > 1)) return impact;
     const harder = computeLeverImpact({ ...baseline.value, targetCorpus: baseline.value.targetCorpus * factor }, lever);
     return {
@@ -184,6 +194,8 @@ export function useAcceleration() {
   }
 
   const rankedLevers = computed<RankedLever[]>(() => {
+    // The simple model cannot size a lever when the date is set by the bigger early-stop need.
+    if (fire.dateHeld.value) return [];
     const levers = buildAccelerationLevers(ctx.value);
     const ranked = rankLeverImpacts(baseline.value, levers)
       .map((impact) => {
@@ -191,9 +203,15 @@ export function useAcceleration() {
         return lever ? heldToStopAge(impact, lever) : impact;
       })
       .sort((x, y) => (y.reachable ? y.deltaYears : -1) - (x.reachable ? x.deltaYears : -1));
+    const rawYears = (key: string) => {
+      const lever = levers.find((l) => l.key === key);
+      return lever ? computeLeverImpact(baseline.value, lever).perturbedYears : Infinity;
+    };
     return ranked.map((impact): RankedLever => {
       // Only the variance-bearing risk-notch gets a band (the cashflow levers are near-deterministic).
-      if (impact.key === "risk-notch" && impact.reachable) {
+      // No range beside a figure that was cut back for an earlier stop: it would claim more.
+      const cutBack = impact.perturbedYears > rawYears(impact.key);
+      if (impact.key === "risk-notch" && impact.reachable && !cutBack) {
         const lever = levers.find((l) => l.key === "risk-notch");
         const perturbedVol = riskNotchPerturbedVolatility.value;
         if (lever && perturbedVol != null) {
@@ -209,7 +227,7 @@ export function useAcceleration() {
    * amount (the genuine save-more path only counts money not already invested — the double-count guard).
    */
   function saveMoreImpact(extraMonthly: number): LeverImpact | null {
-    if (!(extraMonthly > 0)) return null;
+    if (!(extraMonthly > 0) || fire.dateHeld.value) return null;
     const lever = makeSaveMoreLever(extraMonthly);
     return heldToStopAge(computeLeverImpact(baseline.value, lever), lever);
   }
@@ -223,6 +241,7 @@ export function useAcceleration() {
   const BRIDGE_BINDING_TOLERANCE_YEARS = 0.25;
   const bridgeBinding = computed(
     () =>
+      !fire.dateHeld.value &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,
@@ -240,6 +259,8 @@ export function useAcceleration() {
      * per-lever "N years sooner" deltas (they overstate the liquidity-gated date) and shows a bridge caveat.
      */
     bridgeBinding,
+    /** True when the date is set by the bigger need of stopping early: no lever figures then. */
+    dateHeld: fire.dateHeld,
     /** Ranked accelerators, biggest years-saved first; the risk-notch carries a confidence band. */
     rankedLevers,
     /** Current monthly contribution — a sane ceiling for the save-more stepper. */

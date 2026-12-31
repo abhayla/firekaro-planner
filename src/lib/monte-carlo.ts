@@ -260,6 +260,7 @@ export interface HeadlineBandKernelInputs {
   realReturnSchedule: ReturnSchedule;
   portfolioVolatility: number;
   yearsToRegular?: number;
+  dateHeld?: boolean;
 }
 
 /**
@@ -290,12 +291,9 @@ export function headlineBandInputs(k: HeadlineBandKernelInputs): MonteCarloFireI
     meanReturnSchedule: k.realReturnSchedule,
     volatility: k.portfolioVolatility,
     historicalReturns: INDIA_EQUITY_ANNUAL_RETURNS,
-    // Money that already covers this need, with a later date, means stopping sooner takes more:
-    // the range must not start before that date.
+    // A date held later because stopping sooner takes more: the range must not start before it.
     minimumYears:
-      k.yearsToRegular != null && Number.isFinite(k.yearsToRegular) && k.fireWithdrawableCorpus >= k.fireNumber
-        ? k.yearsToRegular
-        : 0,
+      k.dateHeld && k.yearsToRegular != null && Number.isFinite(k.yearsToRegular) ? k.yearsToRegular : 0,
   };
 }
 
