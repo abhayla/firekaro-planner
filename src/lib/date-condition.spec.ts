@@ -17,7 +17,8 @@ describe("the condition a FIRE date rests on", () => {
     const c = fire.dateCondition.value!;
     expect(c.age).toBe(fire.householdFireAge.value);
     expect(c.needs).toBeGreaterThan(c.earns);
-    expect(c.todaysMixAge!).toBeGreaterThan(c.age);
+    // A later age, or the same age after more months of saving.
+    expect(c.todaysMixAge! > c.age || (c.todaysMixAge === c.age && c.extraMonths > 0)).toBe(true);
     expect(dateConditionText(c).headline).toContain(`Age ${c.age} if`);
   });
 

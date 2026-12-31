@@ -20,6 +20,8 @@ describe("plan horizon with an age gap between spouses", () => {
     spouse!.dateOfBirth = `${Number(main!.dateOfBirth.slice(0, 4)) + gap}${main!.dateOfBirth.slice(4)}`;
     main!.planToAge = 90;
     spouse!.planToAge = 90;
+    // The same number of salary years whatever the gap, so only the horizon differs.
+    spouse!.targetRetirementAge = 53 - gap;
     return derive(h.data, a.values, LENS);
   }
 

@@ -649,6 +649,7 @@ export function useFireDerive() {
     salaryStops: computed(() => d.value.salaryStops),
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),
+    drawsDownBeforeDate: computed(() => d.value.drawsDownBeforeDate),
     dateHeld: computed(() => d.value.dateHeld),
     waitsForAge: computed(() => d.value.waitsForAge),
     /** The plan behind the date: what stress tests and levers must measure against. */
