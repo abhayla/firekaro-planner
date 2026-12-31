@@ -18,10 +18,8 @@ const adults = computed(() => fire.individualFireByMember.value);
 // (dependents/unsplit costs the household funds beyond that adult). A solo adult with no gap sees
 // individual ≈ household, so the card self-hides (avoids a redundant restatement).
 const show = computed(() => adults.value.length >= 2 || fire.individualFireExpenseGapAnnual.value > 0);
-// The need at the age shown beside it, as the FIRE screen and Goals quote it.
-const householdFireNumber = computed(() =>
-  fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value),
-);
+// The headline's number, for stopping at the headline's age. The date is named beside it.
+const householdFireNumber = computed(() => fire.householdNeed.value);
 // Canonical household FIRE age from the kernel — identical to the FireHero headline (no
 // round-vs-ceil drift). null when FIRE is unreachable within the horizon.
 const householdFireAge = computed(() => fire.householdFireAge.value);
@@ -52,18 +50,18 @@ function ageLabel(age: number | null): string {
     >
       <strong>{{ selected.name }}'s personal FIRE</strong> funds only their own lifestyle — it
       excludes the children's costs and the family-level goals and contingencies. The <strong>household FIRE</strong>
-      ({{ formatINRCompact(householdFireNumber) }}<template v-if="householdFireAge != null">,
-      {{ ageLabel(householdFireAge) }}</template>) decides when the family can actually stop.
+      ({{ formatINRCompact(householdFireNumber) }} to stop at {{ fire.householdPlanAge.value }}<template v-if="householdFireAge != null">;
+      at today's pace, {{ ageLabel(householdFireAge) }}</template>) decides when the family can actually stop.
     </v-alert>
 
     <!-- Household — the primary, decision-driving number. -->
     <div class="d-flex justify-space-between align-center py-2">
       <div>
-        <div class="text-caption text-medium-emphasis">Whole household · the decision-driving number{{ householdFireAge == null ? ", at today's prices" : "" }}</div>
+        <div class="text-caption text-medium-emphasis">Whole household · the number to stop at {{ fire.householdPlanAge.value }}</div>
         <div class="text-h6 font-weight-bold">{{ formatINRCompact(householdFireNumber) }}</div>
       </div>
       <div class="text-right">
-        <div class="text-caption text-medium-emphasis">FIRE</div>
+        <div class="text-caption text-medium-emphasis">At today's pace</div>
         <div class="text-subtitle-1 font-weight-medium">{{ ageLabel(householdFireAge) }}</div>
       </div>
     </div>
