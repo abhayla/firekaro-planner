@@ -12,6 +12,9 @@ import {
   extraPremiumAt,
   impliedRealRate,
   ownHealthPremiums,
+  unclearPremiumLines,
+  memberDiscount,
+  estimateCoverLakh,
   premiumAgeFactor,
   premiumPriceFactor,
   premiumReserve,
@@ -34,7 +37,7 @@ describe("health premium after the job ends (F10)", () => {
 
   it("follows the insurer's age chart and stops at its ends", () => {
     expect(premiumAgeFactor(35)).toBe(8729);
-    expect(premiumAgeFactor(10)).toBe(6380);
+    expect(premiumAgeFactor(10)).toBe(4079);
     expect(premiumAgeFactor(120)).toBe(72127);
   });
 
@@ -83,7 +86,7 @@ describe("health premium after the job ends (F10)", () => {
       ],
     };
     expect(ownHealthPremiums(h)).toBe(10_000);
-    expect(insuredPeople(h, 2026)).toEqual([{ name: "A", age: 35 }]);
+    expect(insuredPeople(h, 2026)).toMatchObject([{ name: "A", age: 35 }]);
   });
 
   it("never drops the user or their partner as a child, however they are labelled", () => {
@@ -95,7 +98,7 @@ describe("health premium after the job ends (F10)", () => {
         { id: "c", name: "C", dateOfBirth: "2016-01-01", role: "CHILD", relation: "Daughter" },
       ] as Household["members"],
     };
-    expect(insuredPeople(h, 2026)).toEqual([
+    expect(insuredPeople(h, 2026)).toMatchObject([
       { name: "A", age: 35 },
       { name: "B", age: 34 },
       { name: "C", age: 10, until: 25 },
@@ -157,11 +160,11 @@ describe("health premium after the job ends (F10)", () => {
       ],
       expenses: { ...emptyHousehold().expenses, avgMonthly: 50_000 },
     } as unknown as Household;
-    // Hand-worked from the chart: 7,636 + 7,615 + 6,380 + 6,380.
-    expect(estimatedFamilyPremium(h, 2026)).toBe(28_011);
-    const family: PremiumInput = { ...input, premiumToday: 28_011, insured: insuredPeople(h, 2026), premiumRise: 0.06 };
-    // In 35 years the children are gone: (39,109 + 37,964) over 28,011.
-    expect(extraPremiumAt(family, 35)).toBeCloseTo(77_073, -1);
+    // By hand from the chart: (7,636 + 7,615 + 3,742 + 3,699), less 15% for four members.
+    expect(estimatedFamilyPremium(h, 2026)).toBe(19_288);
+    const family: PremiumInput = { ...input, premiumToday: 19_288, insured: insuredPeople(h, 2026), premiumRise: 0.06 };
+    // In 35 years the children are gone: (39,109 + 37,964), less 5% for two members.
+    expect(extraPremiumAt(family, 35)).toBeCloseTo(73_220, -1);
     expect(estimatedFamilyPremium(emptyHousehold(), 2026)).toBe(0);
   });
 });
@@ -180,14 +183,20 @@ describe("premiums typed as spending", () => {
     return { ...h, expenses: { ...h.expenses, recurring: lines } };
   };
 
-  it("takes off the family's own premium lines", () => {
-    expect(ownHealthPremiums(home([line("Health insurance premium"), line("Mediclaim", { frequency: "M" })]))).toBe(
-      156_000,
-    );
+  it("takes off premium lines that say they are the family's", () => {
+    const h = home([line("Family health insurance premium"), line("Self mediclaim", { frequency: "M" })]);
+    expect(ownHealthPremiums(h)).toBe(156_000);
+    expect(unclearPremiumLines(h)).toEqual([]);
+  });
+
+  it("leaves a line that does not say who it covers, and names it", () => {
+    const h = home([line("Health insurance")]);
+    expect(ownHealthPremiums(h)).toBe(0);
+    expect(unclearPremiumLines(h)).toEqual(["Health insurance"]);
   });
 
   it("takes no typed line off when someone at home is not on the policy", () => {
-    const h = home([line("Health insurance")]);
+    const h = home([line("Family health insurance")]);
     h.members = [
       { id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT", relation: "Self" },
       { id: "m", name: "M", dateOfBirth: "1961-01-01", role: "DEPENDENT", relation: "Mother" },
@@ -214,5 +223,20 @@ describe("premiums typed as spending", () => {
       line("Kamla health insurance"),
     ];
     expect(ownHealthPremiums(home(lines))).toBe(0);
+  });
+});
+
+describe("the insurer's chart", () => {
+  it("prices children at their own rates and gives the floater discount", () => {
+    expect(premiumAgeFactor(4)).toBe(3742);
+    expect(premiumAgeFactor(4, 5)).toBe(3096);
+    expect([1, 2, 3, 4, 6].map(memberDiscount)).toEqual([0, 0.05, 0.1, 0.15, 0.15]);
+  });
+
+  it("prices ₹5 lakh for a household spending under ₹5 lakh a year", () => {
+    const h = emptyHousehold();
+    expect(estimateCoverLakh(h)).toBe(10); // nothing typed: keep the dearer cover
+    expect(estimateCoverLakh({ ...h, expenses: { ...h.expenses, avgMonthly: 20_000 } })).toBe(5);
+    expect(estimateCoverLakh({ ...h, expenses: { ...h.expenses, avgMonthly: 50_000 } })).toBe(10);
   });
 });

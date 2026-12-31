@@ -537,6 +537,7 @@ function yearsLabel(years: number): string {
       </div>
       <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
       <DateCondition />
+      <slot name="under-age" />
       <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
         we can't put a number on this yet —
         <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.

@@ -1043,9 +1043,12 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // RE-ANCHORED 2026-12-31 (F10, health cover counted by default): 20.0833y -> 20.3333y, three
     // months later. The estimate for the family adds Rs 39,99,274 to fireNumber; the rest is
     // Rs 9,49,05,265 (was 9,49,38,385: the tax mix is that of the later date).
-    expect(k.yearsToRegular).toBeCloseTo(20.3333, 2);
-    expect(Math.round(k.fireNumber)).toBe(98_904_540);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_999_274);
+    //
+    // RE-ANCHORED 2026-12-31 (the insurer's chart read directly: children at their own rates and
+    // the floater discount): 20.3333y -> 20.25y, one month sooner, as the estimate is lower.
+    expect(k.yearsToRegular).toBeCloseTo(20.25, 2);
+    expect(Math.round(k.fireNumber)).toBe(98_477_946);
+    expect(Math.round(k.healthPremiumReserve)).toBe(3_572_680);
   });
 });
 

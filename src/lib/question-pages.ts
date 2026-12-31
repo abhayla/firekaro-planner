@@ -235,6 +235,20 @@ export function monthlyWithdrawal(
     spend = low / 12;
     k = plan(spend);
   }
+  // The health estimate steps up with spending (bigger cover from ₹5 lakh a year), so the figure
+  // found must still be covered when the premium is priced at that spending.
+  if (usable && low > 0) {
+    const again = spendSupportedBy(total - k.healthPremiumReserve, {
+      rate: k.effectiveSWR,
+      profile: k.taxProfile,
+      contingency: contingencyOf(k, spend),
+      healthcarePercent: k.healthcareReservationPercent,
+    });
+    low = Math.max(0, Math.min(low, again));
+    // Tax limits are cliffs and the family buffer is rounded to whole rupees, so the figure can
+    // sit a few rupees on the wrong side of one. Step down until page 1 would agree.
+    for (let i = 0; i < 20 && low > 0 && plan(low / 12).fireNumber > total; i++) low *= 0.999;
+  }
   const safeRate = k.effectiveSWR;
   const corpusAt = (yearly: number) => corpusFor(yearly, safeRate, k.taxProfile);
   const corpus = usable ? corpusAt(low) : 0;

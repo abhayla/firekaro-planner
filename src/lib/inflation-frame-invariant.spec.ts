@@ -148,7 +148,10 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   // ADR-0009: 1,44,460 -> 2,04,343. About half the money is in deposits, whose interest is taxed.
   // F10 (2026-12-31): 2,04,343 -> not reachable. Health cover is now counted by default; the extra
   // need takes the monthly amount past what the household can save by the stored age of 55.
-  iyers: Number.POSITIVE_INFINITY,
+  // 2026-12-31 (insurer's chart read directly: children's own rates and the floater discount):
+  // not reachable -> 2,20,144. The health estimate is lower, so the amount fits again. It stays
+  // above the 2,04,343 of before health cover was counted.
+  iyers: 220_144,
   vermas: Number.POSITIVE_INFINITY,
 } as const;
 /**
