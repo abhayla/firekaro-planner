@@ -119,6 +119,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
           ? stopYear
           : fromYear,
       taxAs: h.bucket,
+      property: h.asset.type === "RealEstate",
       untaxedWhileLocked: h.untaxedWhileLocked,
       sharesShare: SHARE_TYPES.has(h.asset.type) ? 1 : 0,
     };
@@ -179,7 +180,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     let lostGrowth = 1;
     for (let year = due; year < fromYear; year++) lostGrowth *= 1 + realReturn(year);
     const price = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
-    return { year: due, amount: price * lostGrowth };
+    return { year: due, amount: price * lostGrowth, label: g.label, todayAmount: g.todayAmount };
   });
 
   const atStop = k.regularTargetComponentsRealAt(stopYear);
