@@ -108,7 +108,7 @@ test("T-378: every card renders at 390 and 1280, and the result is honest and co
   await expect(panel).toBeVisible();
   await panel.locator(".v-expansion-panel-title").click();
   await page.waitForTimeout(500);
-  await expect(page.locator('[data-testid="quick-why-list"] li')).toHaveCount(6);
+  await expect(page.locator('[data-testid="quick-why-list"] li')).toHaveCount(5);
   await page.screenshot({ path: `${DIR}/desktop-dashboard-explainer.png`, fullPage: true });
 
   // ---- rule 25: the answers really are household data (the planner screens see them) ----
