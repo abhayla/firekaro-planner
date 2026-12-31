@@ -118,9 +118,11 @@ export function sanityLine(
   sipMonthly: number,
   incomeMonthly: number,
   emiMonthly = 0,
+  pfMonthly = 0,
 ): string {
   if (!incomeMonthly || incomeMonthly <= 0) return "";
-  const out = spendMonthly + sipMonthly + emiMonthly;
+  // PF is cut before the take-home, so it is not counted against it.
+  const out = spendMonthly + Math.max(0, sipMonthly - pfMonthly) + emiMonthly;
   const share = Math.round((out / incomeMonthly) * 100);
   if (share > 105) {
     return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus investing = ${formatINRCompact(
@@ -153,9 +155,11 @@ export function overCommitmentWarning(
   sipMonthly: number,
   incomeMonthly: number,
   emiMonthly: number,
+  /** PF cut from pay: inside the investing figure, but never part of the take-home. */
+  pfMonthly = 0,
 ): string {
   if (!incomeMonthly || incomeMonthly <= 0) return "";
-  const unaccounted = incomeMonthly - spendMonthly - sipMonthly - emiMonthly;
+  const unaccounted = incomeMonthly - spendMonthly - Math.max(0, sipMonthly - pfMonthly) - emiMonthly;
   if (unaccounted >= 0) return "";
   return (
     `Your spending (${formatINRCompact(spendMonthly)}), investing (${formatINRCompact(

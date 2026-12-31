@@ -24,7 +24,7 @@ import {
   overCommitmentWarning,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -96,12 +96,18 @@ const DIRECT_CHIPS: readonly [boolean | null, string][] = [
   [null, "Not sure"],
 ];
 
+/** PF cut from pay, which the investing figure holds and the take-home does not. */
+const pfMonthly = computed(() =>
+  quickPfInSip(answers.value, assumptions.values, household.data),
+);
+
 const sanity = computed(() =>
   sanityLine(
     answers.value.spend ?? 0,
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
+    pfMonthly.value,
   ),
 );
 
@@ -115,6 +121,7 @@ const overCommitted = computed(() =>
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
+    pfMonthly.value,
   ),
 );
 
