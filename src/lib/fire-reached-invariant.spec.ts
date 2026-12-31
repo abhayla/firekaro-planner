@@ -108,6 +108,7 @@ describe("every date-bearing figure agrees with the date shown", () => {
           for (const inv of snapshot.investments) inv.value *= scale;
           const k = derive(snapshot, assumptions, LENS, { currentYear: YEAR });
           const at = `savings x${scale.toFixed(2)}`;
+          expect(k.yearsToFat, at).toBeGreaterThanOrEqual(k.yearsToRegular);
           if (k.householdFireAge == null) continue;
           if (k.bridgeCoverage) {
             // The bridge rounds to whole ages, so it may sit one below the shown (rounded up) age.
