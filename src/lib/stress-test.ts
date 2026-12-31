@@ -221,7 +221,7 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall 
     const target = standaloneTarget(args, shifted);
     // This path is in today's rupees, so "no growth above prices" is a return of nothing.
     const returns = earlyFall ? fallingReturns(args, shifted.expectedReturn, 0) : shifted.expectedReturn;
-    return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, monthlyReal, returns);
+    return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, earlyFall ? () => monthlyReal : monthlyReal, returns);
   }
 
   // Proportional expense/SWR shock on the headline target, then grown at the rate the headline
@@ -253,7 +253,13 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall 
 
   const inflation = Number.isFinite(args.inflation) ? (args.inflation as number) : growth;
   const returns = earlyFall ? fallingReturns(args, shiftedReturns, inflation) : shiftedReturns;
-  return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, inflow, returns);
+  return calculateYearsToTarget(
+    earlyFall ? afterFall(args) : args.totalCorpus,
+    target,
+    // As a plain number, no saving reads as "never"; money that fell can still grow back.
+    earlyFall && typeof inflow === "number" ? () => inflow : inflow,
+    returns,
+  );
 }
 
 const partHit = (args: StressRunArgs): number => Math.min(1, Math.max(0, args.sharesShare ?? 1));

@@ -253,4 +253,20 @@ describe("the 30% fall is a real fall, once", () => {
     expect(baselineYearsToFire(rich)).toBe(0);
     expect(row(rich).yearsToFire).toBeGreaterThan(0);
   });
+
+  it("lets money grow back after the fall with nothing being saved", () => {
+    const target = 1_200_000 / 0.0325;
+    const retired = {
+      ...base,
+      totalCorpus: target * 1.05,
+      sharesShare: 0.4,
+      fireNumberToday: target,
+      targetGrowthNominal: 0.06,
+      inflation: 0.06,
+      contributionSchedule: 0,
+      expectedReturnSchedule: 0.1,
+    };
+    expect(row(retired).yearsToFire).toBeGreaterThan(0);
+    expect(row(retired).yearsToFire).toBeLessThan(15);
+  });
 });
