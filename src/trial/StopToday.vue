@@ -1,19 +1,20 @@
 <template>
   <Sheet title="If work stopped today" @close="emit('close')">
     <p v-if="r.status === 'past-plan'">You are past the age the plan runs to.</p>
-    <p v-else-if="r.status === 'no-money'">No savings entered can be drawn today.</p>
+    <p v-else-if="r.status === 'no-money'">None of the savings entered can be used today. Provident funds and pension are locked until about 60, and deposits typed with them are left out too.</p>
     <template v-else-if="hasFigure">
       <p v-if="goalsDropped"><b>Keeping the goals, nothing is left.</b></p>
       <p>{{ goalsDropped ? "Using goal money too: about" : "About" }} <b>{{ money(monthly) }}</b> a month after tax, until {{ whose }} {{ r.lastsToAge }}{{ fallShort ? ", if markets do not fall early" : "" }}.</p>
       <p v-if="spend > 0">Spending {{ money(spend) }} a month lasts {{ lasting }}.</p>
     </template>
     <template v-else-if="afterLoans >= 1">
-      <p><b>Not enough for an income for life.</b></p>
+      <p><b>Not enough to cover your spending for life.</b></p>
       <p v-if="spend > 0">{{ r.setAside.loans >= 1 ? "After paying the loans (balance estimated), " : "" }}{{ money(afterLoans) }} covers {{ money(spend) }} of spending a month {{ lasting.startsWith("until") ? lasting : `for ${lasting}` }}.</p>
       <p>Goals and later health cover are not paid for.</p>
+      <p>{{ next }}</p>
     </template>
     <p v-else>Loans take all the money that can be drawn today.</p>
-    <p v-if="own && showSpend && !text" class="mute">The spending used includes money left over that you did not say you invest, and any loan EMI.</p>
+    <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
     <p><b>Held back:</b> the home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
@@ -45,6 +46,10 @@ const showSpend = computed(() => hasFigure.value || (r.value.status === "all-set
 const monthly = computed(() => (goalsDropped.value ? r.value.monthlyWithoutGoals : r.value.monthlyAfterTax));
 const text = ref("");
 const spend = computed(() => amount(text.value) ?? Math.round(r.value.monthlySpendToday));
+const next = computed(() => {
+  const age = props.trial.head.value.age;
+  return age == null ? "No age works yet. See \"What would change this\" on the plan." : `On the plan, you could stop at ${age}.`;
+});
 const whose = computed(() => (r.value.ageOwner ? `${r.value.ageOwner} is` : "you are"));
 const fallShort = computed(() => howLongItLasts(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis, monthly.value).badStartUntil != null);
 const lasting = computed(() => {

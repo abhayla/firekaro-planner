@@ -220,9 +220,14 @@ export function useTrial() {
     h.replaceAll(applyExtras(JSON.parse(JSON.stringify(h.data)) as typeof h.data, { abroad: list, health }));
   }
   const addAbroad = (line: Omit<PlannedFutureLine, "id">, replaces?: string) => setAbroad([...abroad.value, { line: JSON.parse(JSON.stringify(line)) as Omit<PlannedFutureLine, "id">, replaces }]);
+  const updateAbroad = (i: number, line: Omit<PlannedFutureLine, "id">) =>
+    setAbroad(abroad.value.map((a, n) => (n === i ? { ...a, line: JSON.parse(JSON.stringify(line)) as Omit<PlannedFutureLine, "id"> } : a)));
   const removeAbroad = (i: number) => setAbroad(abroad.value.filter((_, n) => n !== i));
   /** The age with another yearly premium, everything else unchanged. */
-  const ageWithPremium = (premium: number) => kernel({ ...h.data, healthPremiumAfterJob: premium }).householdFireAge;
+  const ageWithPremium = (premium: number) => {
+    const k = kernel({ ...h.data, healthPremiumAfterJob: premium });
+    return k.householdFireAge != null && k.householdFireAge <= k.planToAge && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
+  };
 
   /** Switch from the made-up family to the saved answers; false when there are none yet. */
   function useMine() {
@@ -235,6 +240,6 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  return { updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;

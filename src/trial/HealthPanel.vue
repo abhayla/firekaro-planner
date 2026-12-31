@@ -1,8 +1,10 @@
 <template>
   <p>Your job's health cover ends when work ends.</p>
-  <p v-if="premium > 0"><b>Counted:</b> {{ money(premium) }} a year at today's prices{{ typed == null ? " (an estimate)" : " (your figure)" }}{{ people ? ` for ${people}` : "" }}.</p>
+  <p v-if="premium > 0"><b>Counted:</b> {{ money(premium) }} a year at today's prices{{ typed == null ? " (an estimate)" : " (your figure)" }}{{ people ? ` for ${people}` : "" }}. Children are counted until 25 (assumed). This is separate from the 20% health cushion.</p>
   <p v-else><b>Not counted:</b> the age may be too early.</p>
-  <p v-if="typed !== 0">Age you could stop with it: {{ withIt }}. Without it: {{ without }}.</p>
+  <p v-if="without == null">No age works yet, with or without it.</p>
+  <p v-else-if="typed === 0">Age you could stop without it: {{ without }}.</p>
+  <p v-else>Age you could stop with it: {{ withIt ?? "none yet" }}. Without it: {{ without }}.</p>
   <p>Parents and siblings need their own cover.</p>
   <form class="stack" @submit.prevent="save">
     <Amount v-model="text" label="Yearly family premium, if bought today" name="premium" money />
@@ -11,7 +13,7 @@
   </form>
   <button v-if="typed !== 0" class="link" @click="set(0)">Don't count it</button>
   <button v-if="typed != null" class="link" @click="set(undefined)">{{ typed === 0 ? "Count it again" : "Go back to the estimate" }}</button>
-  <p class="mute">The estimate is from one insurer's price list (New India, Maharashtra and Gujarat, without GST). Yours may differ. Premiums are assumed to rise faster than prices.</p>
+  <p class="mute">The estimate is from one insurer's price list (New India, Maharashtra and Gujarat, without GST). Yours may differ. Prices were read in December 2026. Premiums are assumed to rise about 10% a year at first, then more slowly.</p>
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
@@ -27,7 +29,7 @@ const { typed, premium } = useHealthEffect();
 const text = ref("");
 const error = ref("");
 const people = computed(() => insuredPeople(props.trial.household.data, new Date().getFullYear()).map((p) => p.name).join(", "));
-const age = (p: number) => props.trial.ageWithPremium(p) ?? "none yet";
+const age = (p: number) => props.trial.ageWithPremium(p);
 const withIt = computed(() => age(premium.value));
 const without = computed(() => age(0));
 const set = (v: number | undefined) => props.trial.setHealth(v);

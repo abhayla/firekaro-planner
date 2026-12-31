@@ -1,8 +1,9 @@
 <template>
   <Sheet title="Child studying abroad" @close="emit('close')">
-    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ a.line.label }}, from {{ a.line.targetYear }}</span><button class="link" @click="trial.removeAbroad(i)">Remove</button></p>
+    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ a.line.label }}: {{ money(a.line.todayAmount) }} at today's prices, from {{ a.line.targetYear }}</span><button class="link" @click="edit(i)">Change</button><button class="link" @click="trial.removeAbroad(i)">Remove</button></p>
     <form class="stack" novalidate @submit.prevent="add">
-      <label class="field"><span>Which child</span><span class="box"><input v-model="form.who" name="who" maxlength="40" autocomplete="off" /></span></label>
+      <label class="field"><span>Which child</span><span class="box"><input v-model="form.who" name="who" maxlength="40" autocomplete="off" list="kids" /></span></label>
+      <datalist id="kids"><option v-for="n in names" :key="n" :value="n" /></datalist>
       <label class="field"><span>Currency</span><span class="box"><select v-model="form.currency" name="currency"><option value="" disabled>Choose</option><option v-for="c in Object.keys(CURRENCIES)" :key="c">{{ c }}</option></select></span></label>
       <Amount v-model="form.cost" :label="`Fees and living, a year${form.currency ? ` (${form.currency})` : ''}`" name="cost" />
       <Amount v-model="form.years" label="Years of study" name="years" />
@@ -12,13 +13,15 @@
         <label class="check"><input v-model="form.replace" type="radio" name="replace" :value="true" />Yes</label>
         <label class="check"><input v-model="form.replace" type="radio" name="replace" :value="false" />No</label>
       </fieldset>
+      <p v-if="blanket">This is added on top of the college money for all your children, so part may be counted twice.</p>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
       <template v-if="preview">
         <p>Whole course: {{ money(preview.today) }} at today's prices, about {{ money(preview.later) }} when it starts in {{ preview.line.targetYear }}.</p>
         <p><b>{{ preview.effect }}</b></p>
+        <p v-if="preview.stuck">See "What would change this" on the plan.</p>
         <p class="mute">Assumed: ₹{{ preview.rate }} per {{ form.currency }} (12 Dec 2026), fees rise {{ pct(DEFAULT_FEE_RISE) }} a year, the rupee falls {{ pct(preview.fall) }} a year, the bank adds {{ pct(DEFAULT_MARKUP) }}. Tax on sending money abroad is not included.</p>
       </template>
-      <button class="btn">{{ preview ? "Add this course" : "Show the effect" }}</button>
+      <button class="btn">{{ preview ? (editing == null ? "Add this course" : "Save this course") : "Show the effect" }}</button>
     </form>
   </Sheet>
 </template>
@@ -45,7 +48,18 @@ const shown = ref(false);
 watch(form, () => (shown.value = false));
 const saved = computed(() => props.trial.abroad.value);
 const goals = computed(() => props.trial.household.data.expenses.plannedFuture.filter((g) => g.kind === "education" && !g.foreign));
+const names = computed(() => props.trial.household.data.members.filter((m) => m.role === "DEPENDENT").map((m) => m.name));
+/** One college figure for several children cannot be swapped for one child's course. */
+const blanket = computed(() => names.value.length > 1 && goals.value.some((g) => g.label.includes("all kids")));
+const editing = ref<number | null>(null);
+function edit(i: number) {
+  const { line, replaces } = saved.value[i];
+  const f = line.foreign!;
+  Object.assign(form, { who: line.label.replace(/ abroad$/, ""), currency: f.currency, cost: String(f.yearlyCost), years: String(f.years), start: String(line.targetYear), replace: replaces ? true : null });
+  editing.value = i;
+}
 const clash = computed(() => {
+  if (editing.value != null || blanket.value) return null;
   const names = props.trial.household.data.members.filter((m) => m.role === "DEPENDENT").map((m) => m.name);
   const child = childNamedIn(form.who, names);
   const same = child ? goals.value.find((g) => childNamedIn(g.label, names) === child) : undefined;
@@ -60,6 +74,7 @@ function problem() {
   const start = amount(form.start);
   const cost = amount(form.cost);
   if (!form.who.trim()) return "Type which child.";
+  if (saved.value.some((a, i) => i !== editing.value && a.line.label === `${form.who.trim()} abroad`)) return "That child already has a course. Use Change above.";
   if (!form.currency) return "Choose a currency.";
   if (!cost || cost > 1e8) return "Type the yearly cost in digits.";
   if (!years || years > 10) return "Type 1 to 10 years of study.";
@@ -73,10 +88,11 @@ const preview = computed(() => {
   const { rate, rupeeFall } = CURRENCIES[currency];
   const foreign = { currency, yearlyCost: amount(form.cost)!, oneOff: 0, years: amount(form.years)!, exchangeRate: rate, markup: DEFAULT_MARKUP, feeRise: DEFAULT_FEE_RISE, rupeeFall, asOfYear: year };
   const line: Omit<PlannedFutureLine, "id"> = { label: `${form.who.trim()} abroad`, todayAmount: foreignTodayAmount(foreign, year), targetYear: amount(form.start)!, isMultiYear: foreign.years > 1, durationYears: foreign.years, kind: "education", inflationBucket: "education", foreign };
-  const replaces = form.replace ? clash.value?.label : undefined;
-  const e = studyGoalEffect(props.trial.household.data, props.trial.assumptions.values, line, { today: todayIsoLocal(), year, fy: getCurrentFinancialYear() }, form.replace ? (clash.value?.id ?? null) : null);
+  const old = editing.value == null ? undefined : saved.value[editing.value];
+  const replaces = old ? old.replaces : form.replace ? clash.value?.label : undefined;
+  const e = studyGoalEffect(props.trial.household.data, props.trial.assumptions.values, line, { today: todayIsoLocal(), year, fy: getCurrentFinancialYear() }, old ? `trial-abroad-${editing.value}` : form.replace ? (clash.value?.id ?? null) : null);
   const effect = e.after == null ? (e.before == null ? "No age works yet, with or without it." : `With it, no age works yet (${e.before} without).`) : e.before == null ? `Age you could stop: ${e.after}.` : e.before === e.after ? `Age you could stop stays ${e.after}.` : `Age you could stop: ${e.before} → ${e.after}.`;
-  return { line, replaces, effect, today: line.todayAmount, later: line.todayAmount * Math.pow(1 + foreignRise(foreign), line.targetYear - year), rate, fall: rupeeFall };
+  return { line, replaces, effect, stuck: e.after == null, today: line.todayAmount, later: line.todayAmount * Math.pow(1 + foreignRise(foreign), line.targetYear - year), rate, fall: rupeeFall };
 });
 function add() {
   if (!preview.value) {
@@ -84,7 +100,8 @@ function add() {
     shown.value = !error.value;
     return;
   }
-  props.trial.addAbroad(preview.value.line, preview.value.replaces);
+  if (editing.value == null) props.trial.addAbroad(preview.value.line, preview.value.replaces);
+  else props.trial.updateAbroad(editing.value, preview.value.line);
   Object.assign(form, blank());
   emit("close");
 }

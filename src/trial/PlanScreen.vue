@@ -13,6 +13,7 @@
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
         <p class="big no">Not yet</p>
+        <button class="link who" @click="sheet = 'who'">Who is counted</button>
         <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
