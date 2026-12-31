@@ -58,7 +58,9 @@ const expensesSub = computed(
     `${fire.lensedRecurringExpenses.value.length} recurring line${fire.lensedRecurringExpenses.value.length === 1 ? "" : "s"}`,
 );
 
-const investmentsHeadline = computed(() => formatINRCompact(fire.lensedTotalCorpus.value));
+const investmentsHeadline = computed(
+  () => `${formatINRCompact(fire.heroHeadline.value.corpusForProgress)} usable`,
+);
 const investmentsSub = computed(
   () => `${fire.lensedInvestments.value.length} instrument${fire.lensedInvestments.value.length === 1 ? "" : "s"}`,
 );
@@ -202,7 +204,7 @@ onMounted(() => {
     ? new Date().getFullYear() + Math.ceil(years)
     : undefined;
   // Net worth = FIRE corpus − liabilities (A29.x real net-worth trend series).
-  const netWorth = fire.totalCorpus.value - fire.totalLiabilitiesValue.value;
+  const netWorth = household.totalCorpus - household.totalLiabilities;
   // Read before this month's point is replaced by one worked out the current way.
   if (hasSnapshotWithoutTax()) ui.raiseTaxNote();
   // Only when the estimate is what moved their number: they typed nothing and it is counted.
@@ -293,13 +295,16 @@ onMounted(() => {
            (LifecycleDigestCard's diff, folded into the hero subline — the card is no longer
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot
            KPI strip (vs-plan / corpus progress / biggest win). -->
-      <FireHero />
-      <p v-if="healthMoves" class="text-body-2 mt-2" data-testid="health-moves-date">
-        {{ healthMoves }}
-        <v-btn variant="text" color="primary" size="small" class="px-1" @click="showCard('.health-after-job')">
-          See or change
-        </v-btn>
-      </p>
+      <FireHero>
+        <template #under-age>
+          <p v-if="healthMoves" class="text-body-2 mb-1" data-testid="health-moves-date">
+            {{ healthMoves }}
+            <v-btn variant="text" size="small" class="px-1 text-decoration-underline" @click="showCard('.health-after-job')">
+              See or change
+            </v-btn>
+          </p>
+        </template>
+      </FireHero>
       <!-- Phones: the horizon note sits under the card so the card starts higher. -->
       <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">

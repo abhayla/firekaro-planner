@@ -285,12 +285,13 @@ export function requiredMonthlyContributionFor(
   const paceOwnExit = paceOf(
     derive(snapshot, assumptions, lens, { ...extraOverride, targetRetirementAge: targetAge }),
   );
+  // A plan whose date falls after its planned age already has one date, the headline's. Reading it
+  // from the looked-at age instead let the slider move it: the rate and health money follow that age.
+  const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
   const paceFireAgeRaw =
     paceAtTarget != null && paceAtTarget <= targetAge
-      ? Math.min(paceOwnExit ?? paceAtTarget, targetAge)
-      : paceOwnExit != null && paceOwnExit > targetAge
-        ? paceOwnExit
-        : paceAtTarget;
+      ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
+      : latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : paceAtTarget);
 
   const needRealToday = atTargetAdult ? atTargetAdult.individualFireNumber : atTarget.fireNumber;
   const swrUsed = safe(atTarget.effectiveSWR, 0.035);
