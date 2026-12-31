@@ -167,4 +167,20 @@ describe("howLongMoneyLasts", () => {
       { numRuns: 500 },
     );
   });
+
+  it("starts the pension and the fall when work stops, not when the run starts", () => {
+    const shares = [open(100 * LAKH, 0, 1)];
+    const later = input({ endYear: 30, pots: shares, workStopsYear: 10, spendAt: (y) => (y < 10 ? 0 : 4 * LAKH) });
+    const fallNow = input({ endYear: 30, pots: shares, spendAt: (y) => (y < 10 ? 0 : 4 * LAKH) });
+    expect(howLongMoneyLasts(later).badStartRunsOutAge).toBeLessThanOrEqual(howLongMoneyLasts(fallNow).badStartRunsOutAge ?? 999);
+    const pension = { ...taxProfile, pensionAnnual: 3 * LAKH };
+    const bills = input({ workStopsYear: 10, pots: [open(12 * LAKH)], taxProfile: pension });
+    expect(howLongMoneyLasts(bills).steadyRunsOutAge).toBe(54);
+  });
+
+  it("adds what is saved before work stops to the money that can be spent", () => {
+    const base = input({ endYear: 15, workStopsYear: 5 });
+    expect(howLongMoneyLasts(base).steadyRunsOutAge).toBe(60);
+    expect(howLongMoneyLasts({ ...base, savedAt: () => 3 * LAKH }).steadyRunsOutAge).toBeNull();
+  });
 });

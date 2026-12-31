@@ -1193,9 +1193,8 @@ function deriveWithNpsExit(
      */
     // gh #232: the formula lives in `income-path.ts` (`realAnnualSurplusAt`) — the member lens
     // (`individual-fire.ts`) projects each adult with the SAME function, never a second method.
-    const realMonthlySurplusAt = (yearIndex: number, paths: EarnerIncomePath[]): number => {
-      if (!Number.isFinite(yearIndex)) return 0;
-      const surplus = realAnnualSurplusAt(
+    const signedAnnualSurplusAt = (yearIndex: number, paths: EarnerIncomePath[]): number =>
+      realAnnualSurplusAt(
         {
           paths,
           nonSalaryIncome0,
@@ -1206,6 +1205,9 @@ function deriveWithNpsExit(
         },
         yearIndex,
       );
+    const realMonthlySurplusAt = (yearIndex: number, paths: EarnerIncomePath[]): number => {
+      if (!Number.isFinite(yearIndex)) return 0;
+      const surplus = signedAnnualSurplusAt(yearIndex, paths);
       const monthly = surplus / 12;
       if (!Number.isFinite(monthly)) return 0;
       return monthly > 0 || anySalaryStopped(paths, yearIndex) ? monthly : 0;
@@ -1250,6 +1252,7 @@ function deriveWithNpsExit(
       monthlyTakeHome,
       savingsRate,
       realMonthlySurplusAt,
+      signedAnnualSurplusAt,
       incomeScaleAt,
       conservativePaths,
       expectedPaths,
@@ -2458,6 +2461,10 @@ function deriveWithNpsExit(
     /** Each holding with its value (future rupees) and tax treatment when work stops. */
     /** Part of the shares the glide path has moved into deposits by then, 0 to 1. */
     equityShiftedAtStop: glideShift,
+    /** Income less tax and spending, ₹ a year in today's money, `year` years from now; can be negative. */
+    annualSurplusAt: (year: number) => householdScope.signedAnnualSurplusAt(year, householdScope.conservativePaths),
+    /** Years each earner's salary still runs; the first earner's is open-ended. */
+    earnerYearsLeft: householdEarners.map((m) => salaryYearsLeft(m.id)),
     holdingsAtStop: taxedHoldings.map((asset, i) => ({ asset, ...retirementHoldings[i]! })),
     blendedReturn,
     // ADR-0006: the glide-tapered NOMINAL per-year return the headline solver + the projection

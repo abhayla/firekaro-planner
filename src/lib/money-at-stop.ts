@@ -10,6 +10,7 @@ import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
 import type { MoneyLastsInput, MoneyPot } from "@/lib/money-lasts";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
+import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
 
@@ -24,7 +25,22 @@ export interface MoneyAtStopInput {
   currentYear: number;
 }
 
-export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
+/**
+ * Usually the money as it stands at the stop (`stopYear` is the year work stops). Where income
+ * will not cover spending in some year before then, it is the money held now (`stopYear` 0), and
+ * the years until work stops are lived through: a shortfall is drawn from it, a surplus added.
+ */
+export interface MoneyAtStop extends MoneyLastsInput {
+  workStopsYear: number;
+  /** ₹ a year that spending and tax exceed take-home pay today; 0 when something is left over. */
+  gapNow: number;
+  /** The part of `spendAt` that is health premiums, which cutting back does not reduce. */
+  premiumAt: (year: number) => number;
+  /** True when a salary counted today ends before the stop year. */
+  salaryEndsBeforeStop: boolean;
+}
+
+export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const { snapshot, assumptions, currentYear } = input;
   const lens: DeriveLens = { ...input.lens, isFamilyView: false, viewingMemberId: null };
   const asOf = lens.asOfDate ? new Date(lens.asOfDate) : new Date();
@@ -45,7 +61,26 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
     npsExitYears: stopYear,
   });
 
-  const deflator = Math.pow(1 + assumptions.inflation, stopYear);
+  // The kernel counts PF and the employer's NPS share as income left over, but neither can pay a
+  // bill. Professional tax leaves the pay too.
+  const pfAnnual = pfFromInvestmentRows(snapshot, null);
+  const salaried = snapshot.members.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
+  const neverInHand =
+    pfAnnual +
+    salaried.reduce((s, m) => s + (m.salary?.employerNpsAnnual ?? 0) + PROFESSIONAL_TAX_ANNUAL_PER_EARNER, 0);
+  const cashAt = (year: number) =>
+    k.annualSurplusAt(year) - (k.earnerYearsLeft.some((y) => year < y) ? neverInHand : 0);
+  // The kernel's one total lets locked money pay an earlier bill, so a gap in any year means the
+  // years before the stop have to be lived through here, starting from what is held today.
+  let drawsBeforeStop = false;
+  for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -1;
+  const rows = drawsBeforeStop
+    ? derive(snapshot, assumptions, lens, { currentYear, targetRetirementAge: anchorAge }).holdingsAtStop
+    : k.holdingsAtStop;
+  const fromYear = drawsBeforeStop ? 0 : stopYear;
+  const gapAt = (year: number) => Math.max(0, -cashAt(year));
+
+  const deflator = Math.pow(1 + assumptions.inflation, fromYear);
   const youngestAdult = snapshot.members
     .filter((m) => isAdultRole(m.role))
     .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
@@ -55,7 +90,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
       : (snapshot.members.find((m) => m.id === asset.ownerId) ?? youngestAdult)
     )?.dateOfBirth;
 
-  const held = k.holdingsAtStop.map((h) => {
+  const held = rows.map((h) => {
     const pf = h.asset.type === "PPF" || h.asset.type === "EPF_VPF";
     // EPF waits for its owner to be 60, like a PPF of unknown age; a dated PPF for its maturity.
     const access =
@@ -77,35 +112,53 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
       value: Math.max(0, h.value) / deflator,
       /** Part of that value left after selling: less than all only for a property. */
       reachable,
-      opensYear: access ? Math.max(stopYear, access.unlockAge - anchorAge) : stopYear,
+      // NPS cannot be taken to live on while still working.
+      opensYear: access
+        ? Math.max(stopYear, access.unlockAge - anchorAge)
+        : h.asset.type === "NPS"
+          ? stopYear
+          : fromYear,
       taxAs: h.bucket,
       untaxedWhileLocked: h.untaxedWhileLocked,
       sharesShare: SHARE_TYPES.has(h.asset.type) ? 1 : 0,
     };
   });
 
-  // Money locked or tied up keeps its own value; saving over and above the holdings is open.
-  const total = solved.haveAtTargetReal;
-  const tiedValue = held.filter((h) => h.opensYear > stopYear).reduce((s, h) => s + h.value, 0);
-  const tiedScale = tiedValue > total ? total / tiedValue : 1;
-  const tied: MoneyPot[] = held
-    .filter((h) => h.opensYear > stopYear)
-    .map(({ value, reachable, ...h }) => ({ ...h, valueAtStop: value * reachable * tiedScale }));
-  const free = Math.max(0, total - tiedValue * tiedScale);
-  const openRows = held.filter((h) => h.opensYear <= stopYear && h.value > 0);
-  const openValue = openRows.reduce((s, h) => s + h.value, 0);
-  const open: MoneyPot[] =
-    openValue > 0
-      ? openRows.map(({ value, reachable, ...h }) => {
-          const portion = (free * value) / openValue;
-          // The cost of selling comes off the property only, not off savings added since.
-          return { ...h, valueAtStop: portion - Math.min(value, portion) * (1 - reachable) };
-        })
-      : [{ opensYear: stopYear, valueAtStop: free, taxAs: "deposits", sharesShare: 0 }];
+  const realReturn = (year: number) => {
+    const schedule = k.realReturnSchedule;
+    return typeof schedule === "function" ? schedule(year) : schedule;
+  };
+
+  let split: MoneyPot[];
+  if (drawsBeforeStop) {
+    split = held.map(({ value, reachable, ...h }) => ({ ...h, valueAtStop: value * reachable }));
+  } else {
+    // Money locked or tied up keeps its own value; saving over and above the holdings is open.
+    const total = solved.haveAtTargetReal;
+    const tiedRows = held.filter((h) => h.opensYear > stopYear);
+    const tiedValue = tiedRows.reduce((s, h) => s + h.value, 0);
+    const tiedScale = tiedValue > total ? total / tiedValue : 1;
+    const tied: MoneyPot[] = tiedRows.map(({ value, reachable, ...h }) => ({
+      ...h,
+      valueAtStop: value * reachable * tiedScale,
+    }));
+    const free = Math.max(0, total - tiedValue * tiedScale);
+    const openRows = held.filter((h) => h.opensYear <= stopYear && h.value > 0);
+    const openValue = openRows.reduce((s, h) => s + h.value, 0);
+    const open: MoneyPot[] =
+      openValue > 0
+        ? openRows.map(({ value, reachable, ...h }) => {
+            const portion = (free * value) / openValue;
+            // The cost of selling comes off the property only, not off savings added since.
+            return { ...h, valueAtStop: portion - Math.min(value, portion) * (1 - reachable) };
+          })
+        : [{ opensYear: stopYear, valueAtStop: free, taxAs: "deposits", sharesShare: 0 }];
+    split = [...open, ...tied];
+  }
 
   // The glide path has moved this part of the shares into deposits by the stop.
   const shifted = k.equityShiftedAtStop;
-  const pots = [...open, ...tied].flatMap((p): MoneyPot[] =>
+  const pots = split.flatMap((p): MoneyPot[] =>
     p.taxAs === "equity" && shifted > 0
       ? [
           { ...p, valueAtStop: p.valueAtStop * (1 - shifted) },
@@ -117,10 +170,6 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
   const spendingNow =
     k.retirementAnnualExpensesToday + (k.familyLayer.extendedContingency?.amount ?? 0) * 12;
   const basketAt = (year: number) => Math.pow(1 + k.realTargetDriftRate, year);
-  const realReturn = (year: number) => {
-    const schedule = k.realReturnSchedule;
-    return typeof schedule === "function" ? schedule(year) : schedule;
-  };
 
   const goalGrossUp = saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);
   const goals = k.familyLayer.allPlannedGoals.map((g) => {
@@ -128,7 +177,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
     const rise = (1 + plannedGoalRise(g, assumptions)) / (1 + assumptions.inflation);
     // One paid before work stops has also lost what that money would have earned until then.
     let lostGrowth = 1;
-    for (let year = due; year < stopYear; year++) lostGrowth *= 1 + realReturn(year);
+    for (let year = due; year < fromYear; year++) lostGrowth *= 1 + realReturn(year);
     const price = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
     return { year: due, amount: price * lostGrowth };
   });
@@ -139,10 +188,16 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyLastsInput {
 
   return {
     anchorAge,
-    stopYear,
+    stopYear: fromYear,
+    workStopsYear: stopYear,
     endYear: k.planToAge - anchorAge,
     pots,
-    spendAt: (year) => spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
+    spendAt: (year) =>
+      year < stopYear ? gapAt(year) : spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
+    premiumAt: (year) => (year < stopYear ? 0 : k.extraHealthPremiumAt(year, stopYear)),
+    savedAt: drawsBeforeStop ? (year) => Math.max(0, cashAt(year)) : undefined,
+    gapNow: gapAt(0),
+    salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,
     heldBack: Math.max(0, atStop.healthcareReservation - atStop.healthPremium),
     heldBackMaxShare: percent / (1 + percent),
