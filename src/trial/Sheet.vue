@@ -1,5 +1,5 @@
 <template>
-  <div class="scrim" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div class="scrim" @click.self="emit('close')">
     <section ref="box" class="sheet" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
       <div class="row"><h2>{{ title }}</h2><button class="link" @click="emit('close')">Close</button></div>
       <slot />
@@ -13,9 +13,22 @@ defineProps<{ title: string }>();
 const emit = defineEmits<{ close: [] }>();
 const box = ref<HTMLElement | null>(null);
 let opener: Element | null = null;
+function key(e: KeyboardEvent) {
+  if (e.key === "Escape") return emit("close");
+  if (e.key !== "Tab" || !box.value) return;
+  const items = [...box.value.querySelectorAll<HTMLElement>("button, input, [href]")];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at === items.length - 1 ? 0 : at + 1;
+  e.preventDefault();
+  items[next]?.focus();
+}
 onMounted(() => {
+  window.addEventListener("keydown", key);
   opener = document.activeElement;
   box.value?.focus();
 });
-onUnmounted(() => (opener as HTMLElement | null)?.focus?.());
+onUnmounted(() => {
+  window.removeEventListener("keydown", key);
+  (opener as HTMLElement | null)?.focus?.();
+});
 </script>

@@ -9,5 +9,5 @@ import { money } from "./format";
 
 const props = defineProps<{ have: number; need: number; who: string; plain?: boolean }>();
 // Both bars start at zero; 70% of the box is the larger one.
-const h = (v: number) => `${(v / Math.max(props.have, props.need, 1)) * 64}%`;
+const h = (v: number) => `${(v / Math.max(props.have, props.need, 1)) * 55}%`;
 </script>

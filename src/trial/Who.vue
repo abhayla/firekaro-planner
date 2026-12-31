@@ -1,18 +1,12 @@
 <template>
-  <button class="pill" @click="open = true">
+  <button class="pill" @click="own ? (open = true) : mine()">
     <template v-if="own">Your numbers · <u>Edit</u></template>
     <template v-else>Made-up family · <u>use mine</u></template>
   </button>
-  <Sheet v-if="open" :title="own ? 'Your answers' : 'Use your own numbers'" @close="open = false">
-    <template v-if="own">
+  <Sheet v-if="open" title="Your answers" @close="open = false">
       <button v-for="(s, i) in STEPS" :key="s.title" class="row" @click="emit('go', `q${i + 1}`)"><span>{{ s.title }}</span><span class="link">Change</span></button>
       <button class="link" @click="restart">Start over</button>
       <button class="link" @click="family">See the made-up family</button>
-    </template>
-    <template v-else>
-      <p>The Sharma family is made up, to show how this works.</p>
-      <div class="btnrow"><button class="btn" @click="mine">Use my own numbers</button></div>
-    </template>
   </Sheet>
 </template>
 <script setup lang="ts">

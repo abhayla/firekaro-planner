@@ -16,7 +16,7 @@
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
-      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>{{ who }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b> then, in today's money</span><span class="link">Why</span></button>
+      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>{{ who }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-else class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
@@ -77,9 +77,9 @@ function openWays() {
 }
 // Who the age belongs to and who is counted in it.
 const condition = computed(() => {
-  if (!own.value) return `The age is ${name.value}'s; the whole family is counted, if it keeps earning, spending and investing like this.`;
-  if (couple.value) return "The age is yours; your partner is counted as the same age. This holds if you both keep earning, spending and investing like this.";
-  return "Only you are counted. This holds if you keep earning, spending and investing like this.";
+  if (!own.value) return `${name.value}'s age, whole family, if nothing changes.`;
+  if (couple.value) return "Your age, partner counted too, if nothing changes.";
+  return "Only you are counted, if nothing changes.";
 });
 const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
@@ -139,7 +139,7 @@ const warning = computed(() => {
       "You invest nothing of your own.",
       `${left > 999 ? `${inr(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${inr(pf.value)} a month.` : ""}`,
     );
-  if (w) add(lower, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
+  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}, not ${head.value.age}.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
   if (own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${inr(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;

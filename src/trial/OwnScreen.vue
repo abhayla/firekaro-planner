@@ -4,7 +4,9 @@
       <Who :trial="trial" @go="(s) => emit('go', s)" />
       <h1>What {{ own ? "you" : "they" }} own</h1>
       <p class="big">{{ money(total) }}</p>
-      <p>saved today. <b>{{ money(usable) }}</b> of it can pay for life after work.</p>
+      <p v-if="!total">Nothing saved yet.</p>
+      <p v-else-if="money(usable) === money(total)">saved today. All of it can pay for life after work.</p>
+      <p v-else>saved today. <b>{{ money(usable) }}</b> of it can pay for life after work.</p>
       <Donut v-if="total" class="full narrow-only" :parts="parts" />
       <Scene v-else class="narrow-only" />
       <button class="row" @click="sheet = true"><span>What is not counted here</span><span class="link">See</span></button>

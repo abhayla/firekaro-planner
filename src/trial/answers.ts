@@ -31,7 +31,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "What comes home each month?",
-    note: "After tax and PF, everyone's pay together.",
+    note: "After tax and provident fund (PF), everyone's pay together.",
     fields: [{ key: "income", label: "Take-home a month", unit: "₹", per: " a month" }],
   },
   {
@@ -54,7 +54,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "How much do you invest a month?",
-    note: "Include the PF taken from pay.",
+    note: "Include the provident fund (PF) taken from pay.",
     fields: [{ key: "sip", label: "Invested a month", unit: "₹", per: " a month" }],
   },
   {

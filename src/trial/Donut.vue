@@ -5,7 +5,7 @@
         pathLength="100" :stroke-dasharray="`${r.share} ${100 - r.share}`" :stroke-dashoffset="-r.from" transform="rotate(-90 50 50)" />
     </svg>
     <div class="legend">
-      <p v-for="p in shown" :key="p.name"><i :style="{ background: p.colour }"></i>{{ p.name }}<b>{{ money(p.value) }}</b></p>
+      <p v-for="p in shown" :key="p.name"><i :style="{ background: p.colour }"></i>{{ p.name }}<b v-if="shown.length > 1">{{ money(p.value) }}</b></p>
     </div>
   </div>
 </template>

@@ -162,13 +162,19 @@ export function useTrial() {
     const sip = base.sip ?? 0;
     const income = base.income ?? 0;
     const left = income - base.spend - (base.emi ?? 0) - sip;
+    // The app counts provident fund cut from pay when it is more than what was typed, so amounts are then totals.
+    const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
+    const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
     const spare = least(left, (c) => ({ sip: sip + c }));
-    if (spare) return [`Invest ${money(spare.amount)} more a month from what is left. You could stop at ${spare.age}.`];
+    if (spare) {
+      const what = pf > sip ? `Invest ${total(spare.amount)} (about ${money(Math.round(sip + spare.amount - pf))} more than now).` : `Invest ${money(spare.amount)} more a month from what is left.`;
+      return [`${what} You could stop at ${spare.age}.`];
+    }
     const out: string[] = [];
     const less = least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }));
-    if (less) out.push(`Spend ${money(less.amount)} less a month and invest it. You could stop at ${less.age}.`);
+    if (less) out.push(`Spend ${money(less.amount)} less a month and invest ${pf > sip ? total(less.amount) : "it"}. You could stop at ${less.age}.`);
     const more = least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }));
-    if (more) out.push(`Take home ${money(more.amount)} more a month and invest it. You could stop at ${more.age}.`);
+    if (more) out.push(`Take home ${money(more.amount)} more a month and invest ${pf > sip ? total(more.amount) : "it"}. You could stop at ${more.age}.`);
     if (out.length) return out;
     // Neither alone reaches 65: try both together, allowing up to 75.
     const cut = (f: number) => Math.round((base.spend * 0.4 * f) / 1000) * 1000;
@@ -179,7 +185,7 @@ export function useTrial() {
     }, 75);
     if (both) {
       const f = both.amount / 100_000;
-      return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest both. You could stop at ${both.age}.`];
+      return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest ${pf > sip ? total(cut(f) + add(f)) : "both"}. You could stop at ${both.age}.`];
     }
     return ["Even spending 40% less and taking home half as much again, together, is not enough by 75."];
   }

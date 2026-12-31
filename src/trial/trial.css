@@ -55,6 +55,7 @@ h1.tab{font-size:24px}
 .bars{display:flex;align-items:flex-end;justify-content:center;gap:32px;height:216px;padding:16px;background:var(--card);border-radius:16px}
 .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;width:120px;text-align:center}
 .bar i{width:64px;border-radius:8px 8px 0 0;background:var(--teal);min-height:2px}
+.bar i{flex-shrink:0}.bar span{min-height:3em}
 .bar.need i{background:var(--violet)}
 .verdict{font-size:48px}
 .yes{color:var(--green-ink)}.no{color:var(--coral)}.iff{color:var(--amber-ink)}
@@ -80,9 +81,10 @@ nav button[aria-current]{color:var(--blue);font-weight:700}
 nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .scrim{position:fixed;inset:0;background:rgba(219,228,252,.8);z-index:3;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px;box-shadow:0 -8px 32px rgba(27,73,209,.16)}
-.sheet .row{border-bottom:1px solid #e3e9f8}
+.sheet .row{border-bottom:1px solid #e3e9f8;max-width:none}
+.sheet .row b{white-space:nowrap}
 .only-wide{display:none}
-@media (max-width:699px){.donut{gap:8px;padding:8px 16px}.donut svg{width:144px;height:144px}.col{gap:20px}}
+@media (max-width:699px){.donut{gap:8px;padding:8px 16px}.donut svg{width:144px;height:144px}.col{gap:24px}}
 @media (min-width:700px){
  .wrap{display:flex;flex-direction:column;justify-content:center;padding:32px 32px 96px}
  main{width:100%;max-width:560px}
@@ -95,12 +97,12 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
  .bars{height:320px}.bar i{width:96px}
 }
 @media (min-width:1100px){
- .wrap{padding:32px 32px 32px 232px}
+ .wrap{padding:32px 32px 32px 256px}
  main{max-width:1040px}
  .stops{min-height:400px}
  main.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
  main.one{max-width:560px}
- nav{top:0;right:auto;width:200px;flex-direction:column;justify-content:flex-start;padding:32px 16px;box-shadow:1px 0 0 #dbe2f5;gap:8px}
+ nav{top:0;right:auto;width:224px;flex-direction:column;justify-content:flex-start;padding:32px 16px;box-shadow:1px 0 0 #dbe2f5;gap:8px}
  nav button{flex:none;max-width:none;display:flex;align-items:center;gap:16px;justify-content:flex-start;font-size:16px;min-height:48px;padding:0 16px;border-radius:999px}
  nav button[aria-current]{background:var(--blue-soft)}
  .scrim{justify-content:flex-end;align-items:stretch}
