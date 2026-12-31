@@ -6,6 +6,8 @@ import {
   formatPercent,
   parseINR,
   formatYearsMonths,
+  groupIndian,
+  rupeeDigits,
 } from "./formatters";
 
 // These functions render money/percent on EVERY screen — a bug here is
@@ -153,5 +155,17 @@ describe("formatYearsMonths", () => {
     expect(formatYearsMonths(undefined)).toBe("—");
     expect(formatYearsMonths(Infinity)).toBe("—");
     expect(formatYearsMonths(NaN)).toBe("—");
+  });
+});
+
+describe("the spending box", () => {
+  it("groups in the Indian way", () => {
+    expect(groupIndian(rupeeDigits("173083"))).toBe("1,73,083");
+    expect(groupIndian(rupeeDigits("1,23,45,678"))).toBe("1,23,45,678");
+  });
+  it("keeps whole rupees only", () => {
+    expect(rupeeDigits("-5,000.75")).toBe("5000");
+    expect(rupeeDigits("007")).toBe("7");
+    expect(groupIndian(rupeeDigits(""))).toBe("");
   });
 });
