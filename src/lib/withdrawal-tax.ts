@@ -196,7 +196,7 @@ function solve(need: number, rate: number, mix: WithdrawalMix, profile: Withdraw
   for (let step = 0; step < MAX_STEPS; step++) {
     const tax = taxOnDraw(draw, draw / rate, mix, profile);
     const next = Math.max(0, need + tax);
-    if (next - draw < 1) return { draw: next, tax };
+    if (next - draw < 0.01) return { draw: next, tax };
     draw = next;
   }
   return searchAbove(draw, need, rate, mix, profile);

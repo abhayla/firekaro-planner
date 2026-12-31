@@ -86,7 +86,7 @@ import {
   EPS_NORMAL_START_AGE,
 } from "@/lib/eps-pension";
 import { deriveGratuityForMember } from "@/lib/gratuity";
-import { CESS_RATE } from "@/lib/liquidation-tax";
+import { afterInterestTax, fundedShare, moneyPots } from "@/lib/money-pots";
 import type { ReturnSchedule, ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver, scalarToSegments } from "@/lib/contribution-schedule";
 import {
@@ -1363,26 +1363,16 @@ function deriveWithNpsExit(
     epfRate: assumptions.epfReturn,
   });
 
-  // Release 22: deposit interest is taxed at the slab rate every year, so it compounds after tax.
-  const saving: Assumptions = {
-    ...assumptions,
-    debtReturn: assumptions.debtReturn * (1 - Math.min(1, householdMarginalRate * (1 + CESS_RATE))),
-  };
+  const saving = afterInterestTax(assumptions, householdMarginalRate);
   const newReturn = (saving.equityReturn + saving.debtReturn) / 2;
   const priceGrowth = 1 + assumptions.inflation;
-
-  // Release 22, where money goes: what is held stays where it is, a monthly amount typed against a
-  // holding goes into it (never more than the household saves), and saving beyond those amounts
-  // goes half to share funds, half to deposits.
-  const fundedShare = (rows: Investment[]): number => {
-    const typed = rows.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
-    return typed > 0 ? Math.min(1, Math.max(0, monthlyContribution) / typed) : 0;
-  };
-  const rowsFunded = fundedShare(fireCorpusInvestments);
+  const rowsFundedShare = (rows: Investment[]): number =>
+    fundedShare(rows.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0), monthlyContribution);
   const unassigned = Math.max(
     0,
     monthlyContribution -
-      fireCorpusInvestments.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0) * rowsFunded,
+      fireCorpusInvestments.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0) *
+        rowsFundedShare(fireCorpusInvestments),
   );
   const fallbackOwnerId = householdEarners[0]?.id ?? members.find((m) => isAdultRole(m.role))?.id ?? "self";
   const earnerPay = householdEarners.map((m) => ({ id: m.id, pay: Math.max(0, m.salary?.annualCTC ?? 0) }));
@@ -1391,56 +1381,23 @@ function deriveWithNpsExit(
     payTotal > 0
       ? earnerPay.map((e) => ({ id: e.id, share: e.pay / payTotal }))
       : [{ id: fallbackOwnerId, share: 1 }];
-
-  const emptyWeights = () => ({
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
+  const pots = moneyPots({
+    saving,
+    epfReturn: epfAfterTaxReturn,
+    holdings: fireCorpusInvestments.map((investment) => ({
+      investment,
+      share: 1,
+      yearsLeft: householdScope.salaryYearsLeft(investment.ownerId),
+    })),
+    savedMonthly: monthlyContribution,
+    owners: newOwners.map((o) => ({ share: o.share, yearsLeft: householdScope.salaryYearsLeft(o.id) })),
   });
-  type Bucket = keyof ReturnType<typeof emptyWeights>;
-  const buckets = Object.keys(emptyWeights()) as Bucket[];
-  const bucketReturn = emptyWeights();
-  for (const k of buckets) {
-    bucketReturn[k] = blendPortfolioReturn(saving, { ...emptyWeights(), [k]: 1 }, epfAfterTaxReturn);
-  }
-  /** What goes into each bucket in year `y`, in that year's rupees. */
-  const savedIn = (y: number) => {
-    const into = emptyWeights();
-    const price = 12 * priceGrowth ** y;
-    for (const inv of fireCorpusInvestments) {
-      if (y >= householdScope.salaryYearsLeft(inv.ownerId)) continue;
-      into[returnBucketKey(inv)] += (inv.monthlyContribution ?? 0) * rowsFunded * price;
-    }
-    for (const o of newOwners) {
-      if (y >= householdScope.salaryYearsLeft(o.id)) continue;
-      into.equity += (unassigned * o.share * price) / 2;
-      into.debt += (unassigned * o.share * price) / 2;
-    }
-    return into;
-  };
-  // The pots year by year, each growing at its own rate.
-  const pots = [emptyWeights()];
-  for (const inv of fireCorpusInvestments) pots[0]![returnBucketKey(inv)] += inv.value;
-  const potsAt = (year: number) => {
-    while (pots.length <= year) {
-      const y = pots.length - 1;
-      const into = savedIn(y);
-      const next = emptyWeights();
-      for (const k of buckets) next[k] = pots[y]![k] * (1 + bucketReturn[k]) + into[k];
-      pots.push(next);
-    }
-    return pots[year]!;
-  };
-  const weightsAt = (year: number) => {
-    const y = Math.min(100, Math.max(0, Math.floor(year) || 0));
-    const held = potsAt(y);
-    return buckets.some((k) => held[k] > 0) ? held : savedIn(y);
-  };
   const pinnedReturn = usableOverride(overrides?.blendedReturnPinned, 0);
-  const returnBeforeGlide = (year: number): number =>
-    pinnedReturn ?? blendPortfolioReturn(saving, weightsAt(year), epfAfterTaxReturn);
-  // Scalar consumers read the blend as it stands when work stops.
-  const stopWeights = weightsAt(targetRetirementAge - anchorAge);
-  const blendedReturn = returnBeforeGlide(targetRetirementAge - anchorAge);
+  // One return for the whole plan: it reaches what the separate pots reach by the age the household
+  // entered. Trying another stop age must not change it, or a date would move with the question.
+  const enteredStopAge = earners[0]?.targetRetirementAge ?? 50;
+  const stopWeights = pots.mixAt(targetRetirementAge - anchorAge);
+  const blendedReturn = pinnedReturn ?? pots.returnOver(enteredStopAge - anchorAge);
 
   // M1 (#9): when the glide path is enabled, the corpus must compound each year
   // at a DE-RISKED return reflecting that year's equity allocation, not one static
@@ -1463,19 +1420,19 @@ function deriveWithNpsExit(
   const equityRiskPremium = Math.max(0, saving.equityReturn - saving.debtReturn);
   // Remembered by year: the solvers ask for the same few years hundreds of thousands of times.
   const returnSeen = new Map<number, number>();
-  const expectedReturnSchedule: ReturnSchedule = (yearIndex: number) => {
-    let value = returnSeen.get(yearIndex);
-    if (value === undefined) {
-      value = returnBeforeGlide(yearIndex);
-      if (glide?.enabled) {
-        const startEquity = glide.startEquityPercent / 100;
-        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-        value -= Math.max(0, startEquity - equityNow) * equityRiskPremium;
+  const expectedReturnSchedule: ReturnSchedule = glide?.enabled
+    ? (yearIndex: number) => {
+        let value = returnSeen.get(yearIndex);
+        if (value === undefined) {
+          const startEquity = glide.startEquityPercent / 100;
+          const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+          const equityShed = Math.max(0, startEquity - equityNow);
+          value = blendedReturn - equityShed * equityRiskPremium;
+          returnSeen.set(yearIndex, value);
+        }
+        return value;
       }
-      returnSeen.set(yearIndex, value);
-    }
-    return value;
-  };
+    : blendedReturn;
   // What the holdings, left as they are, earn in retirement.
   const retirementReturn =
     typeof expectedReturnSchedule === "function"
@@ -1580,7 +1537,7 @@ function deriveWithNpsExit(
         (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
       )
     : fireCorpusInvestments;
-  const taxedFunded = fundedShare(taxedHoldings);
+  const taxedFunded = rowsFundedShare(taxedHoldings);
   const atStop = (start: number, annualReturn: number, monthly: number, years: number): number => {
     let value = start;
     for (let y = 0; y < yearsToStop; y++) {

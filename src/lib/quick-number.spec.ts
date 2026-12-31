@@ -197,13 +197,14 @@ describe("applyQuickAnswers — gh #169: the stated PF/PPF/NPS/FD share books as
       const k100 = deriveFor(allEquity.household);
       const k70 = deriveFor(withDebtShare.household);
 
-      // 100% equity ⇒ exactly the equity return; 70/30 ⇒ a blend strictly below it and above the
-      // debt (PPF) return — this is the mechanism the issue names, proven on the real kernel.
-      expect(k100.blendedReturn).toBeCloseTo(DEFAULT_ASSUMPTIONS.equityReturn, 4);
+      // All-equity holdings stay just under the equity return (saving not typed against a holding
+      // goes half to deposits, release 22); 70/30 ⇒ a blend strictly below it and above PPF.
+      expect(k100.blendedReturn).toBeLessThanOrEqual(DEFAULT_ASSUMPTIONS.equityReturn);
+      expect(k100.blendedReturn).toBeGreaterThan(0.11);
       expect(k70.blendedReturn).toBeLessThan(k100.blendedReturn);
       expect(k70.blendedReturn).toBeGreaterThan(DEFAULT_ASSUMPTIONS.ppfReturn);
       // Within the issue's own ballpark (~10.8% for a 70/30 split at 12.0%/7.1%).
-      expect(k70.blendedReturn).toBeGreaterThan(0.1);
+      expect(k70.blendedReturn).toBeGreaterThan(0.095);
       expect(k70.blendedReturn).toBeLessThan(0.115);
 
       // Year-15 corpus delta, same FV-of-(lump + monthly SIP) methodology the issue uses.

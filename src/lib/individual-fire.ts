@@ -54,7 +54,7 @@ import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
 import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
-import { returnBucketKey } from "@/lib/investment-traits";
+import { afterInterestTax, moneyPots } from "@/lib/money-pots";
 import {
   resolveEffectiveSWRByHorizon,
   blendPortfolioReturn,
@@ -332,30 +332,12 @@ export function computeIndividualFire(
     (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
   );
   let attributableCorpus = 0;
-  const returnWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
-  // gh #194 — the member-lens CONTRIBUTION-weighted fallback mix, mirroring derive.ts's household
-  // `contributionWeights` (l.686-693 there). Without this, `blendPortfolioReturn` below fell back to
-  // its OWN truly-empty debt default whenever this member's attributed VALUE weights totalled zero —
-  // which is every member whose only holding is an auto-flowed EPF line at `value: 0` (Ravi) — instead
-  // of using what this member is actually FUNDING, same as the household path does. Attributed by the
-  // SAME ownership share as the corpus value weights below (own full / joint complementary).
-  const contributionWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
   let attributableEpfAnnualContribution = 0;
   for (const inv of fireInvestments) {
     const contribWeight = ownedShare(inv.ownerId);
-    if (contribWeight > 0) {
-      contributionWeights[returnBucketKey(inv)] += (inv.monthlyContribution ?? 0) * contribWeight;
-    }
     const w = contribWeight * inv.value;
     if (w <= 0) continue;
     attributableCorpus += w;
-    returnWeights[returnBucketKey(inv)] += w;
     if (inv.type === "EPF_VPF") {
       // EPF contribution is attributed the same way as its corpus weight (own full / joint split).
       attributableEpfAnnualContribution += (inv.monthlyContribution ?? 0) * 12 * contribWeight;
@@ -443,12 +425,27 @@ export function computeIndividualFire(
     marginalSlabRate: marginalRate,
     epfRate: assumptions.epfReturn,
   });
-  const blendedReturn = blendPortfolioReturn(
-    assumptions,
-    returnWeights,
-    epfAfterTaxReturn,
-    contributionWeights,
-  );
+  // The same rule for where money goes as the household path (release 22).
+  const saving = afterInterestTax(assumptions, marginalRate);
+  const salaryYears = (ownerId: string): number => {
+    const stopAge = conservation?.salaryStopAges?.get(ownerId);
+    const owner = household.members.find((m) => m.id === ownerId);
+    return stopAge === undefined || !owner ? Infinity : stopAge - ageFromDOB(owner.dateOfBirth, asOf);
+  };
+  const pots = moneyPots({
+    saving,
+    epfReturn: epfAfterTaxReturn,
+    holdings: fireInvestments
+      .map((investment) => ({
+        investment,
+        share: ownedShare(investment.ownerId),
+        yearsLeft: salaryYears(investment.ownerId),
+      }))
+      .filter((h) => h.share > 0),
+    savedMonthly: monthlyContribution,
+    owners: [{ share: 1, yearsLeft: salaryYears(memberId) }],
+  });
+  const blendedReturn = pots.returnOver((member.targetRetirementAge ?? 50) - ageFromDOB(member.dateOfBirth, asOf));
   const generalInflation = assumptions.inflation;
   // ADR-0006: `realReturn` is still the CPI-deflated return every DISPLAY surface (and the
   // solver's have-by-target projection) reads, but the individual FIRE age itself is now solved

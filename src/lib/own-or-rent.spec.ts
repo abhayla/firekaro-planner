@@ -76,6 +76,7 @@ describe("own or rent (F8)", () => {
       i.value *= 0.2;
       i.monthlyContribution = (i.monthlyContribution ?? 0) * 0.2;
     });
+    h.expenses.avgMonthly *= 1.3;
     const r = ownOrRent(h, useAssumptionsStore().values, { ...input, monthlyRent: 0, rentInSpending: false, price: 2_000_000, downPayment: 200_000 }, CLOCK);
     expect(r.rent.fireAge).toBeNull();
     expect(r.buy).not.toBeNull();
