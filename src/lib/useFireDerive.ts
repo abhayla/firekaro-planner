@@ -304,7 +304,8 @@ export function useFireDerive() {
         fireAge: k.householdFireAge != null && withinPlanToAge(k.householdFireAge) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
-        corpusForProgress: k.totalCorpus,
+        // The same money the percentage beside it counts (NPS pension share left out).
+        corpusForProgress: k.fireWithdrawableCorpus,
         // ADR-0006 Phase 1d — the progress denominator is the SAME need the headline six inches
         // above quotes: the solver's `needReal` at the hero's own target age. It used to be
         // `k.fireNumber`, the ANCHOR-year target, so the card read "₹1.10 Cr / ₹10.60 Cr" directly
