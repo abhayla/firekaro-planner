@@ -1,6 +1,11 @@
+<script lang="ts">
+/** What was typed stays for the session, one household at a time. */
+const kept = new Map<string, { open: boolean; form: Record<string, unknown> }>();
+</script>
+
 <script setup lang="ts">
 /** F8: what renting or buying does to the FIRE number and date. Shows both, recommends neither. */
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import {
@@ -20,7 +25,9 @@ import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
-const open = ref(false);
+const familyKey = household.data.members.map((m) => `${m.id}:${m.name}:${m.dateOfBirth}`).join();
+const saved = kept.get(familyKey);
+const open = ref(saved?.open ?? false);
 const more = ref(false);
 const ownsHome = computed(() =>
   household.data.liabilities.some((l) => l.type === "HomeLoan") ||
@@ -52,6 +59,13 @@ const form = reactive({
   sellingCost: pct(OWN_OR_RENT_DEFAULTS.sellingCost),
   priceRise: pct(assumptions.values.realEstateReturn),
 });
+
+if (saved) Object.assign(form, saved.form);
+watch(
+  [open, form],
+  () => kept.set(familyKey, { open: open.value, form: { ...form } }),
+  { deep: true },
+);
 
 type Key = Exclude<keyof typeof form, "rentInSpending">;
 const main: Array<[Key, string]> = [
