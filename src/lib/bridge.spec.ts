@@ -804,7 +804,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(2_725_872.04, 0); // ADR-0009: was 32,13,378.04
+    expect(margin).toBeCloseTo(2_929_790.04, 0); // ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04
   });
 });
 

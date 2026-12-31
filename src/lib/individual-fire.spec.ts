@@ -258,7 +258,7 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
       // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, meera/lakshmi unreachable) did not move.
       ["sharmas", loadSeedPersona as never, [["rohit", 44], ["priya", 54]]],
       ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 62]]],
-      ["iyers", loadIyersSeed as never, [["ashwin", 45], ["lakshmi", null]]],
+      ["iyers", loadIyersSeed as never, [["ashwin", 46], ["lakshmi", null]]],
       ["vermas", loadVermasSeed as never, [["arjun", 57], ["meera", null]]],
       ["ravi", loadRaviSeed as never, [["ravi", 65]]],
     ];
