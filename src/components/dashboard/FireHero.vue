@@ -23,7 +23,7 @@ import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
-import { quickPlanMayCountPfTwice } from "@/lib/quick-number";
+import { quickPlanMayCountPfTwice, quickPlanMayHoldDepositsAsPpf } from "@/lib/quick-number";
 import { isAdultRole } from "@/types/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
@@ -75,6 +75,7 @@ const hh = computed(() => fire.heroHeadline.value);
 // ADR-0010: say when goals come out of the savings before the age shown, and when they cannot.
 const goalsOnWayAmount = computed(() => req.value.progressNeedReal - req.value.needReal);
 const quickPfRecheck = computed(() => quickPlanMayCountPfTwice(h.data));
+const quickDepositRecheck = computed(() => !quickPfRecheck.value && quickPlanMayHoldDepositsAsPpf(h.data));
 const goalsInProgressTarget = computed(
   () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
 );
@@ -583,6 +584,10 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p v-if="quickDepositRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-fd">
+        This plan came from the quick calculator, which then counted any bank FDs as PPF, so the date may be
+        too early. If you have FDs, <RouterLink to="/quick">open your answers</RouterLink> and say how much.
+      </p>
       <p v-if="quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-pf">
         This plan came from the quick calculator before a fix and may count your PF twice, which shows the
         date too early. <RouterLink to="/quick">Open your answers</RouterLink>, check your take-home (enter

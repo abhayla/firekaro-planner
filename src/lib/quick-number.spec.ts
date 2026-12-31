@@ -9,6 +9,8 @@ import {
   quickPlanMayCountPfTwice,
   QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
   quickPfInSip,
+  quickPlanMayHoldDepositsAsPpf,
+  QUICK_DEBT_LABEL_WITH_DEPOSITS,
 } from "./quick-number";
 import { emptyQuickAnswers, type QuickAnswers } from "@/types/quick-number";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -692,5 +694,36 @@ describe("the stated investing includes employer PF, so the EPS part is not corp
     expect(eps).toBeGreaterThan(0);
     expect(Math.abs(k.annualSavings / 12 - (AMIT.sip ?? 0))).toBeLessThan(1_000);
     expect(k.monthlyContribution).toBe(Math.round((k.annualSavings - eps) / 12));
+  });
+});
+
+describe("applyQuickAnswers — a bank deposit is booked as a deposit", () => {
+  const answers = { ...AMIT, includeSpouse: false, debtSharePercent: 20, depositSharePercent: 30 };
+
+  it("books FDs as FD, PF money as PPF, and the rest as equity, adding up to the total", () => {
+    const { household } = apply(answers);
+    const value = (id: string) => household.investments.find((i) => i.id === id)?.value ?? 0;
+    const fd = household.investments.find((i) => i.id === "quick-fd-quick-self");
+    expect(fd?.type).toBe("FD");
+    expect(fd?.value).toBe(Math.round(AMIT.corpus! * 0.3));
+    expect(value("quick-debt-quick-self")).toBe(Math.round(AMIT.corpus! * 0.2));
+    expect(
+      value("quick-inv-quick-self") + value("quick-debt-quick-self") + value("quick-fd-quick-self"),
+    ).toBe(AMIT.corpus);
+    const back = quickAnswersFromHousehold(household)!;
+    expect([back.corpus, back.debtSharePercent, back.depositSharePercent]).toEqual([AMIT.corpus, 20, 30]);
+    expect(quickPlanMayHoldDepositsAsPpf(household)).toBe(false);
+  });
+
+  it("never books more than the total", () => {
+    const { household } = apply({ ...answers, debtSharePercent: 80, depositSharePercent: 80 });
+    const own = household.investments.filter((i) => i.id.endsWith("quick-self") && i.type !== "EPF_VPF");
+    expect(own.reduce((s, i) => s + i.value, 0)).toBe(AMIT.corpus);
+  });
+
+  it("flags a plan saved while FDs went in with PPF", () => {
+    const { household } = apply(answers);
+    household.investments.find((i) => i.id === "quick-debt-quick-self")!.label = QUICK_DEBT_LABEL_WITH_DEPOSITS;
+    expect(quickPlanMayHoldDepositsAsPpf(household)).toBe(true);
   });
 });
