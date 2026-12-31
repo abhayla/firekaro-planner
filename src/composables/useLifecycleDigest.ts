@@ -51,6 +51,8 @@ export function useLifecycleDigest() {
     bandContributionSchedule: fire.bandContributionSchedule.value,
     portfolioVolatility: fire.portfolioVolatility.value,
     monthlyContribution: fire.monthlyContribution.value,
+    latePlan: fire.latePlan.value,
+    waitsForAge: fire.waitsForAge.value,
   }));
 
   // Full firing-nudge id set (NOT route/dismiss-filtered) — the digest's "new nudges"

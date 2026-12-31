@@ -1032,7 +1032,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // RE-ANCHORED 2026-12-29 (ADR-0009, tax on withdrawals in the FIRE number): 19.3333y -> 20.5y,
     // FIRE fourteen months LATER. The corpus must now pay the tax on what is drawn and on selling for
     // goals, on top of the spending: fireNumber Rs 8,71,00,788 -> Rs 9,49,38,385 (+9%).
-    expect(k.yearsToRegular).toBeCloseTo(20.5, 2);
+    //
+    // RE-ANCHORED 2026-12-31 (late date held to its own stop age): 20.5y -> 20.0833y. The date falls
+    // after the planned age of 47, so it is solved with the need of stopping then, not at 47.
+    // fireNumber stays the planned age's.
+    expect(k.yearsToRegular).toBeCloseTo(20.0833, 2);
     expect(Math.round(k.fireNumber)).toBe(94_938_385);
   });
 });

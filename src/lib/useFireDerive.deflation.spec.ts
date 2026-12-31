@@ -148,7 +148,8 @@ describe("#139 useFireDerive.deflateProjection — Sharmas seed (end-to-end hone
     const d = useFireDerive();
     const real = d.deflateProjection(true);
     expect(real.length).toBeGreaterThan(3);
-    const targetRealAt = d.regularTargetComponentsRealAt.value;
+    // A date after the planned age is drawn against the need it was solved with.
+    const targetRealAt = d.datePlan.value.regularTargetComponentsRealAt;
     const base = real[0].targetForRegular;
     expect(base).toBeGreaterThan(0);
     expect(base, "point 0 must be the headline number itself").toBeCloseTo(targetRealAt(0).total, -1);

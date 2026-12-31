@@ -110,14 +110,14 @@ describe("runStressScenarios — the kernel triple (ADR-0006 Phase 1b)", () => {
 
     const args: StressRunArgs = {
       annualExpenses: k.annualExpensesToday,
-      swr: k.effectiveSWR,
-      expectedReturn: k.blendedReturn,
+      swr: (k.latePlan ?? k).effectiveSWR,
+      expectedReturn: (k.latePlan ?? k).blendedReturn,
       totalCorpus: k.totalCorpus,
       annualIncomeTotal: k.annualIncome.total,
-      fireNumberToday: k.fireNumber,
-      targetGrowthNominal: k.effectiveTargetGrowthNominal,
-      contributionSchedule: k.nominalContributionSchedule,
-      expectedReturnSchedule: k.expectedReturnSchedule,
+      fireNumberToday: (k.latePlan ?? k).fireNumber,
+      targetGrowthNominal: (k.latePlan ?? k).effectiveTargetGrowthNominal,
+      contributionSchedule: (k.latePlan ?? k).nominalContributionSchedule,
+      expectedReturnSchedule: (k.latePlan ?? k).expectedReturnSchedule,
     };
 
     // The stress page starts from `totalCorpus` while the kernel solves from the

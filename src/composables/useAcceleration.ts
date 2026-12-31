@@ -70,9 +70,9 @@ export function useAcceleration() {
   const ui = useUiStore();
 
   const baseline = computed<FireBaseline>(() => ({
-    currentCorpus: fire.fireWithdrawableCorpus.value, // bridge-adjusted liquid base — the headline's base
-    targetCorpus: fire.fireNumber.value,
-    monthlySavings: fire.monthlyContribution.value,
+    currentCorpus: fire.datePlan.value.fireWithdrawableCorpus, // bridge-adjusted liquid base — the headline's base
+    targetCorpus: fire.datePlan.value.fireNumber,
+    monthlySavings: fire.datePlan.value.monthlyContribution,
     // ADR-0006 NOMINAL triple — the exact frame `derive()`'s headline solver runs in, so the card's
     // baseline reproduces the headline instead of approximating it: nominal return, target growing
     // at the household expense basket, savings growing at general CPI on top of the real step-up
@@ -84,8 +84,8 @@ export function useAcceleration() {
     // it gets `effectiveTargetGrowthNominal`: the constant nominal rate that reproduces the
     // kernel's component curve over the horizon the headline was actually SOLVED at. Handing it
     // the raw household basket put the card's baseline a full year off the headline beside it.
-    expectedReturn: fire.blendedReturn.value,
-    targetGrowthRate: fire.effectiveTargetGrowthNominal.value,
+    expectedReturn: fire.datePlan.value.blendedReturn,
+    targetGrowthRate: fire.datePlan.value.effectiveTargetGrowthNominal,
     savingsInflationRate: a.values.inflation,
     // ADR-0007 / gh #185: the kernel's inflow is now the INCOME-PATH surplus residual, not a
     // stepped-up scalar, so the retired `householdSavingsStepUpPercent` no longer describes it.
@@ -99,7 +99,7 @@ export function useAcceleration() {
     // FINITE: `lever-impact.resolveBaselineSchedules` rejects a non-finite taper (`Number.isFinite`)
     // and silently drops the step-up altogether, which is exactly how an earlier pass at this line
     // left the card 4 years PESSIMISTIC against the headline beside it.
-    savingsStepUpPercent: fire.effectiveInflowRealGrowthPercent.value,
+    savingsStepUpPercent: fire.datePlan.value.effectiveInflowRealGrowthPercent,
     savingsStepUpTaperYears: Number.isFinite(fire.yearsToRegular.value)
       ? Math.max(0, fire.yearsToRegular.value)
       : Math.max(0, fire.heroTargetAge.value - fire.anchorAge.value),
@@ -145,7 +145,7 @@ export function useAcceleration() {
       // can trim a contractual EMI.
       monthlyExpenses: trimmableMonthlyExpenses(h.data.expenses),
       realisticExpenseTrimPct: PLAN_TRIM_FRACTION,
-      swr: fire.effectiveSWR.value,
+      swr: fire.datePlan.value.effectiveSWR,
       taxProfile: fire.taxProfile.value,
       currentEquityPct: currentEquityPct.value,
       maxEquityPct: DEFAULT_MAX_EQUITY_PCT,
@@ -166,13 +166,22 @@ export function useAcceleration() {
 
   // A lever that brings work to an earlier age must meet that age's bigger need.
   function heldToStopAge(impact: LeverImpact, lever: Lever): LeverImpact {
+    const held = heldForNeed(impact, lever);
+    if (!fire.waitsForAge.value) return held;
+    // The date waits for an age: only a lever that pays for stopping a year sooner moves it.
+    const date = fire.yearsToRegular.value;
+    const sooner = held.reachable && held.perturbedYears <= date - 1 / 12;
+    return { ...held, deltaYears: sooner ? date - held.perturbedYears : 0 };
+  }
+
+  function heldForNeed(impact: LeverImpact, lever: Lever): LeverImpact {
     if (!impact.reachable || !(impact.deltaYears > 0)) return impact;
     const rate = resolveEffectiveSWRByHorizon(
       a.values,
       fire.anchorAge.value + Math.ceil(impact.perturbedYears),
       fire.planToAge.value,
     );
-    const factor = fire.effectiveSWR.value / rate;
+    const factor = fire.datePlan.value.effectiveSWR / rate;
     const age = fire.anchorAge.value + Math.ceil(impact.perturbedYears);
     // A bill still running at the lever's date is not in this figure, so claim nothing for it.
     const year = new Date().getFullYear();
@@ -180,7 +189,7 @@ export function useAcceleration() {
       (r) =>
         typeof r.endYear === "number" &&
         r.endYear >= year + Math.max(0, age - fire.anchorAge.value) &&
-        r.endYear < year + Math.max(0, fire.targetRetirementAge.value - fire.anchorAge.value),
+        r.endYear < year + Math.max(0, fire.datePlan.value.targetRetirementAge - fire.anchorAge.value),
     );
     if (billStillRunning) return { ...impact, deltaYears: 0 };
     if (!(factor > 1)) return impact;
@@ -242,6 +251,7 @@ export function useAcceleration() {
   const bridgeBinding = computed(
     () =>
       !fire.dateHeld.value &&
+      !fire.waitsForAge.value &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,

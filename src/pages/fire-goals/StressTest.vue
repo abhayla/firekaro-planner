@@ -32,8 +32,8 @@ const fire = useFireDerive();
 const planYears = computed(() => fire.planToAge.value - fire.anchorAge.value);
 const runArgs = computed(() => ({
   annualExpenses: fire.annualExpensesToday.value,
-  swr: fire.effectiveSWR.value,
-  expectedReturn: fire.blendedReturn.value,
+  swr: fire.datePlan.value.effectiveSWR,
+  expectedReturn: fire.datePlan.value.blendedReturn,
   totalCorpus: fire.totalCorpus.value,
   annualIncomeTotal: fire.householdAnnualIncome.value,
   annualTaxTotal: fire.householdAnnualTax.value,
@@ -43,10 +43,10 @@ const runArgs = computed(() => ({
   // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
   // actually solved at, not at the raw spending basket (only the base leg's rate).
   taxProfile: fire.taxProfile.value,
-  fireNumberToday: fire.fireNumber.value,
-  targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
-  contributionSchedule: fire.nominalContributionSchedule.value,
-  expectedReturnSchedule: fire.expectedReturnSchedule.value,
+  fireNumberToday: fire.datePlan.value.fireNumber,
+  targetGrowthNominal: fire.datePlan.value.effectiveTargetGrowthNominal,
+  contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
+  expectedReturnSchedule: fire.datePlan.value.expectedReturnSchedule,
   headlineYears: fire.yearsToRegular.value,
   planYears: planYears.value,
 }));

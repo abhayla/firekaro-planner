@@ -325,7 +325,12 @@ describe("ADR-0006 — the FIRE target and the corpus must not share one inflati
 
       // The frame leg in isolation: today's kernel, yesterday's inputs.
       const frameOnly: Assumptions = { ...a.values, ...PRE_ADR_0006_INPUTS } as Assumptions;
-      const k = derive(h.data, frameOnly, DEFAULT_PRODUCT_LENS);
+      const planned = derive(h.data, frameOnly, DEFAULT_PRODUCT_LENS);
+      // Both sides measure against the planned age's need: the old baselines did, and holding a
+      // late date to its own smaller need is a separate rule from the frame.
+      const k = derive(h.data, frameOnly, DEFAULT_PRODUCT_LENS, {
+        npsExitYears: Math.max(0, planned.targetRetirementAge - planned.anchorAge),
+      });
       const rc = requiredMonthlyContributionFor({
         snapshot: h.data,
         assumptions: frameOnly,

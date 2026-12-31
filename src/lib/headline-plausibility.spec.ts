@@ -820,8 +820,10 @@ describe("headline plausibility — Ravi, the lower-band fixture (#185, Step 4 l
     // target), and SWR resolved by horizon to 3.25%. Measured 64.5. Supersedes the 45-55 band in
     // the #185 spec's §2 worked example (a different, unshipped model) AND the 54-62 band from PR
     // #191 (derived under the #194 all-equity fallback bug — see the note above this describe).
-    expect(fireAge, `${ctx} — below 61 means the income path is running optimistically hot`).toBeGreaterThanOrEqual(
-      61,
+    // 2026-12-31: a date after the planned age is solved with the need of stopping then, so the
+    // crossing moved to just after 60 (age shown is still 61).
+    expect(fireAge, `${ctx} — below 60 means the income path is running optimistically hot`).toBeGreaterThanOrEqual(
+      60,
     );
     expect(
       fireAge,

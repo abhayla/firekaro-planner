@@ -613,6 +613,10 @@ export function useFireDerive() {
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),
     dateHeld: computed(() => d.value.dateHeld),
+    waitsForAge: computed(() => d.value.waitsForAge),
+    /** The plan behind the date: what stress tests and levers must measure against. */
+    latePlan: computed(() => d.value.latePlan),
+    datePlan: computed(() => d.value.latePlan ?? d.value),
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
     projection: computed(() => d.value.projection),
