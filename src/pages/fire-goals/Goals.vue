@@ -101,6 +101,7 @@ const retirementCard = computed<GoalCard>(() => {
     need.hasTarget ? need.progressNeedReal : amount,
   );
   const dateAge = fire.householdFireAge.value;
+  const withGoals = need.hasTarget && need.progressNeedReal > need.needReal ? " and the goals you pay before then" : "";
   const pace =
     dateAge == null ? ", not reached at your pace" : dateAge === age ? "" : `. At today's pace you get there at ${dateAge}`;
   return {
@@ -113,7 +114,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${age}${pace}${onCondition()} · usable for retirement ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${age}${withGoals}${pace}${onCondition()} · usable for retirement ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 

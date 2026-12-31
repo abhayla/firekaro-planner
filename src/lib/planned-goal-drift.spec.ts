@@ -204,3 +204,30 @@ describe("ADR-0006 Phase 1d (F5) — an education goal with no bucket still infl
     expect(got, "the pre-1d fallback under-priced this goal").toBeGreaterThan(atGeneralCpi);
   });
 });
+
+describe("ADR-0010 — goals the savings cannot cover are named", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  const withGoals = (amounts: number[]) => {
+    const { h, a } = oneEducationGoal(2);
+    const goal = h.data.expenses.plannedFuture[0]!;
+    h.data.expenses.plannedFuture = amounts.map((todayAmount, i) => ({ ...goal, id: `g${i}`, todayAmount }));
+    return derive(h.data, a.values, LENS, PINNED);
+  };
+
+  it("tests goals due in one year together", () => {
+    // Each alone fits in what will be saved by then; together they do not.
+    let amount = 1_000_000;
+    while (withGoals([amount]).goalShortfalls.length === 0) amount *= 1.25;
+    const each = amount / 1.6;
+    expect(withGoals([each]).goalShortfalls).toEqual([]);
+    const both = withGoals([each, each]).goalShortfalls;
+    expect(both).toHaveLength(1);
+    expect(both[0]!.shortToday).toBeGreaterThan(0);
+    expect(both[0]!.label).toContain("and 1 more");
+  });
+
+  it("an unaffordable goal makes the date later the bigger it is, never forgiven", () => {
+    expect(withGoals([4e7]).yearsToRegular).toBeGreaterThan(withGoals([2e7]).yearsToRegular);
+  });
+});

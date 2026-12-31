@@ -167,7 +167,6 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     loadSeedPersona(h, a);
     // A goal paid between two ages rightly leaves less at the later one (ADR-0010).
     h.data.expenses.plannedFuture = [];
-    h.data.children = [];
     let prev = -1;
     for (const age of [45, 46, 47, 48]) {
       const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge: age });

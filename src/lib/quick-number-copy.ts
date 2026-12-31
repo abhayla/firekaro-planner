@@ -212,6 +212,8 @@ export interface ExplainerInput {
   needNominal: number;
   targetYear: number;
   guess?: number;
+  /** Goals due before the stop, today's rupees: paid from savings on the way, not in the number. */
+  goalsPaidBeforeReal?: number;
 }
 
 const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
@@ -268,6 +270,11 @@ export function howWeGotThis(input: ExplainerInput): string[] {
   // The corpus covers the spending AND the tax on drawing it (ADR-0009).
   const tax = input.withdrawalTaxAnnual ?? 0;
   const taxClause = tax >= 1000 ? `, plus about ${formatINRCompact(tax)} a year of tax on those withdrawals` : "";
+  const onTheWay = input.goalsPaidBeforeReal ?? 0;
+  const paidClause =
+    onTheWay >= 1000
+      ? ` About ${formatINRCompact(onTheWay)} of them fall due before age ${input.targetAge}: your savings pay them on the way, so they are not in this layer, and the date allows for them.`
+      : "";
   return [
     `${spendingSentence(input, tax)} To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
       input.swrUsed,
@@ -277,7 +284,7 @@ export function howWeGotThis(input: ExplainerInput): string[] {
       input.plannedGoalsLumpToday,
     )}. With the buffer we keep for extended family, that layer adds ${formatINRCompact(
       input.plannedGoalsCorpus,
-    )}. Every planned purchase counts, not just the ones we label.`,
+    )}. Every planned purchase counts, not just the ones we label.${paidClause}`,
     `Plus ${formatINRCompact(
       input.healthcareReservation - (input.healthPremium ?? 0),
     )} reserved purely for medical shocks — 20% of the base, because health is the one cost that reliably outruns everything else.` +
@@ -294,7 +301,8 @@ export function howWeGotThis(input: ExplainerInput): string[] {
         input.householdInflation,
         1,
       )} a year, your own spending basket. We then show everything in today's rupees (deflated at ` +
-      `${pct(input.inflation, 0)} general inflation) — ${formatINRCompact(input.haveAtTargetReal)}.`,
+      `${pct(input.inflation, 0)} general inflation) — ${formatINRCompact(input.haveAtTargetReal)}` +
+      `${onTheWay >= 1000 ? " left after paying the goals due on the way" : ""}.`,
     `The scary number others quote (${formatINRCompact(
       input.needNominal,
     )}) is that same target grown at your basket into ${input.targetYear} rupees. We show both; ` +

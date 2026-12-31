@@ -580,8 +580,8 @@ function showStopToday() {
       </div>
       <p v-if="unpaidGoal" class="fire-hero__frame-note" data-testid="fire-hero-goal-short">
         Your savings will not cover <b>{{ unpaidGoal.label }}</b> in {{ unpaidGoal.year }}: short by about
-        {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. These figures assume you borrow that
-        and repay it from later savings.
+        {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. The date assumes you borrow that and
+        repay it from later savings.
       </p>
       <p v-else-if="paysGoalsFirst" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
         Goals due before then come out of your savings when they are due.

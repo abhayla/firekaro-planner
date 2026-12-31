@@ -2379,17 +2379,36 @@ function deriveWithNpsExit(
   /**
    * Goals the savings cannot pay in full on their date, before the FIRE date. The headline treats
    * the rest as borrowed at the plan's return and repaid from later savings, so the screen says so.
+   * Goals due in one year are tested together: they are paid from the same savings. The savings are
+   * walked with saving only, never drawing down: these all fall before work stops.
    */
-  const goalShortfalls = familyLayer.allPlannedGoals.flatMap((goal, i) => {
-    const g = plannedGoalComponents[i]!;
-    const saved = grossProjection[g.dueYears];
-    if (!saved || !(g.dueYears < yearsToRegular)) return [];
-    const price = goalPriceAt(g, g.dueYears);
-    const short = Math.min(price, goalsPaidNominalAt(g.dueYears) + price - saved.corpus);
-    return short > 1
-      ? [{ label: goal.label, year: goal.targetYear, shortToday: Math.round(short / Math.pow(1 + generalInflation, g.dueYears)) }]
-      : [];
-  });
+  const goalShortfalls: Array<{ label: string; year: number; shortToday: number }> = [];
+  const goalYears = [...new Set(plannedGoalComponents.map((g) => g.dueYears))]
+    .filter((due) => due < yearsToRegular)
+    .sort((x, y) => x - y);
+  let saved = fireWithdrawableCorpus;
+  let walked = 0;
+  for (const due of goalYears) {
+    for (; walked < due * 12; walked++) {
+      const year = Math.floor(walked / 12);
+      const inflow =
+        typeof nominalContributionSchedule === "function"
+          ? nominalContributionSchedule(year)
+          : nominalContributionSchedule;
+      saved = Math.max(0, saved * Math.pow(1 + returnInYear(year), 1 / 12) + inflow);
+    }
+    const these = plannedGoalComponents.flatMap((g, i) => (g.dueYears === due ? [i] : []));
+    const price = these.reduce((sum, i) => sum + goalPriceAt(plannedGoalComponents[i]!, due), 0);
+    const short = Math.min(price, goalsPaidNominalAt(due) + price - saved);
+    if (short > 1) {
+      const first = familyLayer.allPlannedGoals[these[0]!]!;
+      goalShortfalls.push({
+        label: these.length > 1 ? `${first.label} and ${these.length - 1} more` : first.label,
+        year: first.targetYear,
+        shortToday: Math.round(short / Math.pow(1 + generalInflation, due)),
+      });
+    }
+  }
 
   // gh #39: with no FIRE target (zero expenses) the projection corpus 0 "crosses"
   // target 0 at year 0, so the Lean/Fat labels falsely show "achieved now". No target
