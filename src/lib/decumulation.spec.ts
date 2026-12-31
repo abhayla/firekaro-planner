@@ -1,3 +1,4 @@
+import { returnShortfall } from "./decumulation";
 import { describe, it, expect } from "vitest";
 import {
   safeWithdrawalBands,
@@ -229,5 +230,20 @@ describe("sequenceRiskWarning", () => {
   it("sources its shock magnitude from the existing stress-test convention (30% / 3yr)", () => {
     expect(DECUMULATION_EARLY_SHOCK).toBeCloseTo(0.3, 5);
     expect(DECUMULATION_SHOCK_YEARS).toBe(3);
+  });
+});
+
+describe("return shortfall behind a date", () => {
+  const plan = { swr: 0.035, stopAge: 51, planToAge: 90, retirementReturn: 0.0768, householdInflation: 0.0624 };
+
+  it("says what the plan needs and when today's mix runs short", () => {
+    const short = returnShortfall({ ...plan, realLivingReturn: 0.0135 });
+    expect(short?.needs).toBeGreaterThan(plan.retirementReturn);
+    expect(short?.runsShortAge).toBeLessThan(90);
+    expect(short?.runsShortAge).toBeGreaterThan(80);
+  });
+
+  it("is silent when today's mix already carries the money to the plan-to age", () => {
+    expect(returnShortfall({ ...plan, realLivingReturn: 0.03 })).toBeNull();
   });
 });

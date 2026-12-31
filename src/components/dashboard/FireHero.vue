@@ -355,6 +355,13 @@ const dateNote = computed(() => {
   if (hh.value.isMember || pace == null || pace === planned || !(pace > fire.anchorAge.value)) return "";
   return `Age ${pace} is worked out for stopping at ${pace}, not at your planned ${planned}: the age you stop changes the amount you need and how long your money stays in growth.`;
 });
+/** The date rests on the money earning enough after you stop; say so when today's mix does not. */
+const returnNote = computed(() => {
+  const short = fire.returnShortfall.value;
+  if (hh.value.isMember || !short || fire.yearsToRegular.value >= fire.planToAge.value - fire.anchorAge.value) return "";
+  const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
+  return `This date needs your money to earn about ${pct(short.needs)} a year after you stop. As invested today it earns about ${pct(short.earns)}, and would run short around age ${short.runsShortAge}.`;
+});
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(
   () =>
@@ -609,6 +616,7 @@ function yearsLabel(years: number): string {
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
       <!-- The date and the plan can name different ages; say why in one line. -->
       <p v-if="dateNote" class="fire-hero__frame-note" data-testid="fire-hero-date-note">{{ dateNote }}</p>
+      <p v-if="returnNote" class="fire-hero__frame-note" data-testid="fire-hero-return-note">{{ returnNote }}</p>
 
       <p
         v-if="req.hasTarget"

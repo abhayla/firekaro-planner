@@ -22,6 +22,7 @@
  * drawdown phase, so a probabilistic depletion engine is net-new and out of must-have scope;
  * the deterministic bad-sequence stress below is the shipped must-have.
  */
+import { impliedRealRate } from "./health-after-job";
 import {
   DEFAULT_FLOOR_CEILING,
   floorCeilingWithdrawal,
@@ -262,4 +263,29 @@ export function sequenceRiskWarning(input: SequenceRiskInput): SequenceRiskResul
   }
 
   return { depletes, depletionAge, survivalUnderBadSequence, note, unplannable: false };
+}
+
+/**
+ * A withdrawal rate assumes the money keeps earning. Given what today's mix earns, says what
+ * return the plan needs after stopping and when the money runs short without it.
+ */
+export function returnShortfall(plan: {
+  swr: number;
+  stopAge: number;
+  planToAge: number;
+  retirementReturn: number;
+  realLivingReturn: number;
+  householdInflation: number;
+}): { earns: number; needs: number; runsShortAge: number } | null {
+  const { swr, stopAge, planToAge, realLivingReturn } = plan;
+  const years = Math.round(planToAge - stopAge);
+  if (!(swr > 0) || years <= 0 || !Number.isFinite(realLivingReturn)) return null;
+  const sim = simulateDrawdown(1, swr, years, () => realLivingReturn);
+  if (sim.depletionYear === null) return null;
+  const realNeeded = impliedRealRate(swr, years);
+  return {
+    earns: plan.retirementReturn,
+    needs: (1 + realNeeded) * (1 + plan.householdInflation) - 1,
+    runsShortAge: Math.floor(stopAge) + sim.depletionYear,
+  };
 }

@@ -204,6 +204,10 @@ export interface DatePlanFields {
   expectedReturnSchedule: ReturnSchedule;
   realReturnSchedule: ReturnSchedule;
   realBlendedReturn: number;
+  /** Today's mix after stopping: nominal, and above the household's own price rise. */
+  retirementReturn: number;
+  realLivingReturn: number;
+  householdInflation: number;
   portfolioVolatility: number;
   fireWithdrawableCorpus: number;
   monthlyContribution: number;
@@ -1372,6 +1376,12 @@ function deriveWithNpsExit(
         return blendedReturn - equityShed * equityRiskPremium;
       }
     : blendedReturn;
+  // What the holdings, left as they are, earn in retirement.
+  const retirementReturn =
+    typeof expectedReturnSchedule === "function"
+      ? expectedReturnSchedule(glideYearsToRetirement)
+      : expectedReturnSchedule;
+  const realLivingReturn = (1 + retirementReturn) / (1 + resolveHouseholdBasket(assumptions)) - 1;
 
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
@@ -2372,6 +2382,8 @@ function deriveWithNpsExit(
     // the SAME schedule the FIRE age was solved with, in the same frame.
     expectedReturnSchedule,
     realBlendedReturn,
+    retirementReturn,
+    realLivingReturn,
     // The glide-tapered REAL per-year return the deterministic corpusOnlyYearsToRegular
     // uses — exposed so the #18 Monte Carlo band can taper its per-year MEAN identically
     // and the MC p50 converges to the headline for glide-ON households (#24 Part 1).

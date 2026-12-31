@@ -1,3 +1,4 @@
+import { returnShortfall } from "@/lib/decumulation";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -618,6 +619,17 @@ export function useFireDerive() {
     latePlan: computed(() => d.value.latePlan),
     soonerPlan: computed(() => d.value.soonerPlan),
     datePlan: computed(() => d.value.latePlan ?? d.value),
+    returnShortfall: computed(() => {
+      const plan = d.value.latePlan ?? d.value;
+      return returnShortfall({
+        swr: plan.effectiveSWR,
+        stopAge: d.value.householdFireAge ?? plan.targetRetirementAge,
+        planToAge: d.value.planToAge,
+        retirementReturn: plan.retirementReturn,
+        realLivingReturn: plan.realLivingReturn,
+        householdInflation: plan.householdInflation,
+      });
+    }),
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
     projection: computed(() => d.value.projection),
