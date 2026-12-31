@@ -32,9 +32,11 @@ const shown = computed(() => (atFire.value ? fire.datePlan.value : fire.planRun.
 const fireNumber = computed(() => parts.value.total);
 const swr = computed(() => shown.value.effectiveSWR ?? 0);
 // The test assumes the return the date needs; a lower one today is said beside the verdict.
+// Stopping today means more years to live on the money than stopping at the planned age.
+const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : fire.stopAge.value));
 const returnInputs = computed(() => ({
   swr: shown.value.effectiveSWR,
-  stopAge: fire.stopAge.value,
+  stopAge: fireAge.value,
   planToAge: fire.planToAge.value,
   retirementReturn: shown.value.retirementReturn,
   realLivingReturn: shown.value.realLivingReturn,
@@ -56,8 +58,6 @@ const keptAside = computed(() => Math.max(0, parts.value.total - parts.value.bas
 const evalCorpus = computed(() =>
   atFire.value ? Math.max(0, corpusNow.value - keptAside.value) : parts.value.base,
 );
-// Stopping today means more years to live on the money than stopping at the planned age.
-const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : fire.stopAge.value));
 const yearsInRetirement = computed(() => Math.max(0, Math.round(planToAge.value - fireAge.value)));
 
 const warning = computed(() =>
@@ -161,7 +161,7 @@ const presentation = computed(() => {
         <div class="seq-card__headline">{{ presentation.headline }}</div>
         <div class="text-body-2 mt-1">{{ warning.note }}</div>
         <div v-if="assumed" class="text-body-2 mt-1" data-testid="sequence-risk-assumed">
-          For stopping at {{ fire.stopAge.value }}, this assumes your money earns about {{ pct(assumed.needs) }}% a
+          For stopping at {{ fireAge }}, this assumes your money earns about {{ pct(assumed.needs) }}% a
           year after you stop. Today's mix earns about {{ pct(assumed.earns) }}%.
         </div>
         <DateCondition v-if="!unplannable" />
