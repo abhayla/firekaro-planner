@@ -92,6 +92,7 @@ export function useTrial() {
       parts: { living: n.needBaseReal, family: n.needPlannedGoalsReal, health: n.needHealthcareReservationReal },
       swr: n.swrUsed,
       growth: d.blendedReturn,
+      tax: n.withdrawalTaxAnnualReal,
       planToAge: d.planToAge,
     };
   }

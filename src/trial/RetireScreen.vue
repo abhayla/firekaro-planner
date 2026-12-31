@@ -11,18 +11,20 @@
       <p class="big verdict" :class="x.ok ? (conditional ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
-      <p class="mute">Today's money, at {{ age }}.</p>
-      <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
+      <p class="mute">In today's money.</p>
+      <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
         <button v-else-if="head.age != null" class="btn" @click="emit('go', 'plan')">Back to the plan</button>
         <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
       </div>
-      <p>{{ todo }}</p>
+      <p class="narrow-only">{{ todo }}</p>
       <p v-if="why" class="mute narrow-only">{{ why }}</p>
     </div>
     <div class="col only-wide">
       <Bars class="full" :have="x.have" :need="x.need" :who="name" />
+      <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
+      <p>{{ todo }}</p>
       <p v-if="why" class="mute">{{ why }}</p>
     </div>
     <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" />
@@ -61,13 +63,15 @@ const why = computed(() => {
     return `Your home loan is paid off by ${age.value}, so you need less than at ${age.value - 1}.`;
   if (now.swr !== before.swr)
     return `From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
+  if (Math.abs(now.tax - before.tax) > before.tax * 0.1 && now.tax < before.tax === now.need < before.need)
+    return `From ${age.value}, ${now.tax < before.tax ? "less" : "more"} tax is taken on the money you take out, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   // Name only the parts that moved the same way as the total.
   const up = now.need > before.need;
   const goals = props.trial.household.data.expenses.plannedFuture.length;
   const moved = (
     [
       ["everyday living", now.parts.living - before.parts.living],
-      [goals ? "big goals and helping relatives" : "helping relatives", now.parts.family - before.parts.family],
+      [goals ? "big goals (with help for relatives)" : "helping relatives", now.parts.family - before.parts.family],
       ["the health cushion", now.parts.health - before.parts.health],
     ] as const
   ).filter(([, d]) => (up ? d > 10_000 : d < -10_000)).map(([n]) => n);

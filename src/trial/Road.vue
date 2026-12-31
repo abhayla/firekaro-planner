@@ -7,7 +7,7 @@
     <i class="sun"></i>
     <div class="line">
       <span v-for="p in points" :key="p.kind" class="dot" :class="[p.kind, { up: p.up, first: p.pos < 12, final: p.pos > 88 }]" :style="{ left: p.pos + '%' }">
-        <span>{{ p.text }}<br /><b>{{ p.age }}</b></span>
+        <span>{{ p.text }}<br /><b v-if="p.kind !== 'stop'">{{ p.age }}</b></span>
       </span>
     </div>
   </div>

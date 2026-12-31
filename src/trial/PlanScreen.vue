@@ -82,7 +82,7 @@ const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
   const whose = own.value ? "your" : "the";
   if (!d) return `right on ${whose} goal`;
-  return `${Math.abs(d)} ${Math.abs(d) > 1 ? "years" : "year"} ${d > 0 ? "after" : "before"} ${whose} goal of ${head.value.goal}`;
+  return `${Math.abs(d)} ${Math.abs(d) > 1 ? "years" : "year"} ${d > 0 ? "after" : "before"} ${whose} goal`;
 });
 const { money_, pf, counted } = useFacts(props.trial);
 
@@ -114,7 +114,7 @@ const warning = computed(() => {
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
   const leftover = () => add(`${money(left)} a month left over counts as spending.`, `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
-  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}, not ${head.value.age}.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
+  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age} instead.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
   if (!big && own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;
