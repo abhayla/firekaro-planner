@@ -229,12 +229,12 @@ function classifyPpf(
       assumption: {
         id: `ppf-unknown-maturity:${assetId}`,
         assetId,
-        assumed: `PPF assumed locked until age ${ASSUMED_PENSION_UNLOCK_AGE}`,
+        assumed: `PPF assumed locked until its owner is ${ASSUMED_PENSION_UNLOCK_AGE}`,
         why: `${missing} is not set, so the 15-year maturity date cannot be dated`,
         impact:
-          retirementAge < ASSUMED_PENSION_UNLOCK_AGE
-            ? "this money is held out of your early-retirement bridge until 60 — supplying the missing field usually unlocks it sooner and improves your FIRE date"
-            : "no effect on your bridge (you retire at/after 60) — supplying the missing field confirms it",
+          unlockAge > retirementAge
+            ? "this money is held out of your early-retirement bridge until then — supplying the missing field usually unlocks it sooner and improves your FIRE date"
+            : "no effect on your bridge (it is open by the time you retire) — supplying the missing field confirms it",
         fixField: asset.openingYear == null ? "openingYear" : "dateOfBirth",
       },
     };
