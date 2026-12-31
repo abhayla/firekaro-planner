@@ -554,7 +554,10 @@ function yearsLabel(years: number): string {
           </v-btn>
           <RouterLink to="/preferences#pref-section-inflation" class="fire-hero__phone-link">Assumptions ›</RouterLink>
         </div>
-        <p v-if="!fire.reachableTargetAge.value" class="fire-hero__unreachable-body">
+        <p
+          v-if="!fire.reachableTargetAge.value"
+          class="fire-hero__unreachable-body fire-hero__unreachable-body--long"
+        >
           There is no honest monthly amount that closes this — so we're not going to invent one.
           Two things can change it: the <b>plan</b> (drag the age slider, or switch on a move further down),
           and the <b>assumptions</b> underneath it — your spending basket, your expected returns and
@@ -562,6 +565,14 @@ function yearsLabel(years: number): string {
           <RouterLink to="/preferences#pref-section-inflation" data-testid="fire-hero-unreachable-assumptions">
             Review your assumptions
           </RouterLink>.
+        </p>
+        <!-- The same two levers in fewer words, so a phone shows the whole card. -->
+        <p
+          v-if="!fire.reachableTargetAge.value"
+          class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
+        >
+          No honest monthly amount closes this. Change the <b>plan</b> (age slider, moves further down) or your
+          <RouterLink to="/preferences#pref-section-inflation">assumptions</RouterLink>.
         </p>
         <p v-else class="fire-hero__unreachable-body fire-hero__unreachable-body--alt">
           Or change the <b>plan</b> (the moves further down) or your
@@ -1162,6 +1173,9 @@ function yearsLabel(years: number): string {
   color: var(--text-secondary);
   margin: 4px 0 0;
 }
+.fire-hero__unreachable-body--short {
+  display: none;
+}
 .fire-hero__sep {
   margin: 0 4px;
   color: var(--text-muted);
@@ -1316,8 +1330,12 @@ function yearsLabel(years: number): string {
   .fire-hero__verdict > * + * {
     margin-top: 6px;
   }
-  .fire-hero__unreachable-body--alt {
+  .fire-hero__unreachable-body--alt,
+  .fire-hero__unreachable-body--long {
     display: none;
+  }
+  .fire-hero__unreachable-body--short {
+    display: block;
   }
   .fire-hero__phone-link {
     display: inline;
