@@ -83,6 +83,7 @@ export const uiBodySchema = z.object({
   anonId: z.string().max(64).optional(),
   taxNote: z.enum(["show", "dismissed"]).optional(),
   healthNote: z.enum(["show", "dismissed"]).optional(),
+  confirmedStopAges: z.array(z.string().max(80)).max(50).optional(),
 });
 
 export const expenseSnapshotSchema = z.object({
