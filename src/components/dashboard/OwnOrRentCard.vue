@@ -145,7 +145,7 @@ const columns = computed(() => {
         <v-col v-for="[name, side] in columns" :key="name" cols="6">
           <div class="text-subtitle-2">{{ name }}</div>
           <template v-if="side">
-            <div class="text-body-2">Needs {{ formatINRCompact(side.fireNumber) }}</div>
+            <div class="text-body-2">Needs {{ formatINRCompact(side.fireNumber) }} at today's prices</div>
             <div class="text-body-2">
               {{ side.fireAge == null ? "Not reached in your plan" : `FIRE at age ${side.fireAge}` }}
             </div>

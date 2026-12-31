@@ -809,10 +809,10 @@ function yearsLabel(years: number): string {
         locked-money bridge check the household plan includes.
         <template v-if="fire.householdFireAge.value != null">
           The <b>whole household</b> can stop at <b>age {{ fire.householdFireAge.value }}</b>
-          ({{ formatINRCompact(fire.fireNumber.value) }}).
+          ({{ formatINRCompact(fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value)) }}).
         </template>
         <template v-else>
-          The <b>whole household</b> target is {{ formatINRCompact(fire.fireNumber.value) }}.
+          The <b>whole household</b> target at today's prices is {{ formatINRCompact(fire.fireNumber.value) }}.
         </template>
         Switch to <b>Whole household</b> above for your full plan.
       </p>

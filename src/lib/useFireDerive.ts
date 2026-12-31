@@ -394,16 +394,35 @@ export function useFireDerive() {
    * The need at a given age, for screens that name their own age (Goals). Same solver as the hero,
    * without the bisection, so two screens quoting one age cannot quote two amounts.
    */
-  function needAtAge(age: number): RequiredContributionResult {
+  function needAtAge(age: number, memberId: string | null = ui.viewingMemberId): RequiredContributionResult {
     return requiredMonthlyContributionFor({
       snapshot: h.data,
       assumptions: a.values,
-      lens: solverLens.value,
+      lens: { ...solverLens.value, viewingMemberId: memberId },
       targetAge: age,
       currentYear: new Date().getFullYear(),
       solve: false,
     });
   }
+
+  /**
+   * The amount to show for someone (`null` = the whole household) who stops at `age`, in today's
+   * rupees. Without an age there is nothing to price it to, so the caller's today's-prices figure
+   * is returned.
+   */
+  function needAmount(age: number | null | undefined, memberId: string | null, atTodaysPrices: number): number {
+    if (age == null || !Number.isFinite(age)) return atTodaysPrices;
+    const need = needAtAge(age, memberId);
+    return need.hasTarget ? need.needReal : atTodaysPrices;
+  }
+  /**
+   * The household's FIRE number at the age it plans to stop (the slider's, else the saved one):
+   * the FIRE screen's figure. Its what-if levers are not applied, as on Goals and What-If.
+   */
+  const householdPlanAge = computed<number>(() =>
+    d.value.applyMemberLens ? (d.value.targetRetirementAge ?? sliderTargetAge.value) : sliderTargetAge.value,
+  );
+  const householdNeed = computed<number>(() => needAmount(householdPlanAge.value, null, d.value.fireNumber));
 
   /** The "+3 years → ₹X" slider hint (mockup: "Three more years … Drag to feel it."). */
   const requiredContributionAtTargetPlus3 = computed<RequiredContributionResult>(() =>
@@ -447,6 +466,9 @@ export function useFireDerive() {
     requiredContribution,
     requiredContributionAtTargetPlus3,
     needAtAge,
+    needAmount,
+    householdNeed,
+    householdPlanAge,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
     planLevers,
     planBase,

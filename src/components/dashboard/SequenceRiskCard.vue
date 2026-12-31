@@ -24,7 +24,12 @@ const realReturn = computed(() => fire.realBlendedReturn.value ?? 0);
 const fireAge = computed(() => fire.targetRetirementAge.value ?? 0);
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
-const atFire = computed(() => corpusNow.value > 0 && fireNumber.value > 0 && corpusNow.value >= fireNumber.value);
+const atFire = computed(
+  () =>
+    corpusNow.value > 0 &&
+    fireNumber.value > 0 &&
+    corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
+);
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 const evalCorpus = computed(() => (atFire.value ? corpusNow.value : fireNumber.value));
@@ -118,7 +123,7 @@ const presentation = computed(() => {
 
     <template v-else>
       <div v-if="isPreview" class="seq-card__preview-label text-caption text-medium-emphasis mb-2">
-        Preview — tested at your FIRE number (the corpus you're building toward).
+        Preview — tested at your target at today's prices.
       </div>
 
       <v-alert

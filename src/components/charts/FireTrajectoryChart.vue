@@ -80,7 +80,7 @@ const chartOptions = computed(() => ({
     <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
       <div>
         <h3 class="trajectory-card__title">FIRE target over time</h3>
-        <div class="trajectory-card__sub">Your headline FIRE number, captured monthly</div>
+        <div class="trajectory-card__sub">Your target at today's prices, captured monthly</div>
       </div>
       <v-chip size="x-small" variant="tonal" color="fire-orange">{{ points.length }} pts</v-chip>
     </div>
@@ -89,7 +89,7 @@ const chartOptions = computed(() => ({
       <v-icon icon="mdi-chart-timeline-variant" size="48" color="grey" />
       <div class="trajectory-card__empty-title">Your trajectory builds over time</div>
       <div class="trajectory-card__empty-copy">
-        We capture your FIRE number once a month. Check back next month to see your target move as
+        We capture your target at today's prices once a month. Check back next month to see your target move as
         your plan evolves.
       </div>
     </div>

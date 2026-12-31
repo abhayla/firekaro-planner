@@ -157,17 +157,17 @@ const currentCorpus = computed(() => fire.totalCorpus.value);
 // a brand-new zero-data user is falsely shown "Reached". Gate on a real target.
 const hasFireTarget = computed(() => fire.fireNumber.value > 0);
 
-// Option-D ladder (contract §3.6): Lean / Regular / Fat pins with amounts + ages on one rail.
-// Ages come from the projection crossovers (Lean/Fat — relocated here from the old hero chips)
-// and the CANONICAL kernel-owned householdFireAge (Regular — never a re-derived copy; the
-// #33/#65 cross-screen-coherence class). null age → the pin renders without one.
+// Option-D ladder (contract §3.6): Lean / Regular / Fat pins with amounts on one rail. Regular's age
+// is the kernel-owned householdFireAge (never a re-derived copy; the #33/#65 coherence class).
 const regularAge = computed(() => fire.householdFireAge.value ?? null);
+// Regular names an age, so its amount is the FIRE number for stopping then. Lean and Fat carry no
+// age: the kernel's Lean/Fat crossover ages are for smaller targets than the amounts here.
 const ladderMilestones = computed<LadderMilestone[]>(() => [
   // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
   // Fat = primary — the mockup's pin colors.
-  { label: "Lean", amount: variants.value.lean, age: fire.crossovers.value.lean.age ?? null, color: "#7cb342" },
-  { label: "Regular", amount: variants.value.regular, age: regularAge.value, color: "rgb(var(--v-theme-success))" },
-  { label: "Fat", amount: variants.value.fat, age: fire.crossovers.value.fat.age ?? null, color: "rgb(var(--v-theme-primary))" },
+  { label: "Lean", amount: variants.value.lean, age: null, color: "#7cb342" },
+  { label: "Regular", amount: fire.needAmount(regularAge.value, null, variants.value.regular), age: regularAge.value, color: "rgb(var(--v-theme-success))" },
+  { label: "Fat", amount: variants.value.fat, age: null, color: "rgb(var(--v-theme-primary))" },
 ]);
 
 const coastProgress = computed(() => {
@@ -199,8 +199,8 @@ const baristaProgress = computed(() => {
           data-testid="milestone-ladder"
         />
         <div class="text-caption text-medium-emphasis mb-4">
-          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. Amounts are
-          in today's money; each age is when you would reach that target, which rises with your costs.
+          Lean = {{ leanPctLabel }} · Regular = your full FIRE target · Fat = {{ fatPctLabel }}. <template v-if="regularAge != null">Regular is your FIRE number for stopping at the age shown.
+          Lean and Fat are at today's prices.</template><template v-else>All three are at today's prices.</template>
         </div>
       </template>
       <!-- Variant chips (zero-data fallback — the ladder carries these figures once a target exists) -->

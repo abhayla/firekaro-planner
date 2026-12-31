@@ -95,7 +95,8 @@ const retirementCard = computed<GoalCard>(() => {
       : fire.progressPercent.value;
   return {
     id: "retirement",
-    label: `Retirement at age ${age}`,
+    unreachable: !need,
+    label: need ? `Retirement at age ${age}` : "Retirement",
     targetYear: year,
     todayAmount: amount,
     inflatedAmount: need?.hasTarget ? need.needNominal : null,
@@ -105,7 +106,7 @@ const retirementCard = computed<GoalCard>(() => {
     color: "fire-orange",
     note: need?.hasTarget
       ? `${percent}% of what you'll need to stop at ${age} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`
-      : `${percent}% of today's target · current corpus ${formatINRCompact(fire.totalCorpus.value)}`,
+      : `${percent}% of your target at today's prices · current corpus ${formatINRCompact(fire.totalCorpus.value)}`,
   };
 });
 
@@ -116,7 +117,7 @@ const memberCaveat = computed(() => {
   if (!hh.isMember) return null;
   return {
     name: hh.memberName,
-    householdFireNumber: fire.fireNumber.value, // derive() does not lens fireNumber — stays household (#22 guardrail)
+    householdFireNumber: fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value),
     householdFireAge: fire.householdFireAge.value,
   };
 });
@@ -165,8 +166,8 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       (excludes the children's costs and the family-level goals and contingencies) and skips the
       locked-money bridge check the household plan includes.
       <template v-if="memberCaveat.householdFireAge != null">
-        The <b>whole household</b> reaches FIRE at {{ memberCaveat.householdFireAge }}; its target at today's
-        prices is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
+        The <b>whole household</b> reaches FIRE at {{ memberCaveat.householdFireAge }}; the amount needed then, in today's
+        rupees, is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
       </template>
       <template v-else>
         The <b>whole household's</b> FIRE goal at today's prices is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
@@ -181,7 +182,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
         <PanelCard :title="g.label" :icon="g.icon" :icon-color="g.color" class="h-100">
           <div class="text-caption text-medium-emphasis mb-3 font-mono">Target · {{ g.unreachable ? '—' : g.targetYear }}</div>
           <div class="d-flex justify-space-between mb-1">
-            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : "Today's ₹" }}</span>
+            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : g.category === "retirement" && g.inflatedAmount == null ? "At today's prices" : "Today's ₹" }}</span>
             <span class="font-weight-medium text-currency">{{ formatINRCompact(g.todayAmount) }}</span>
           </div>
           <div class="d-flex justify-space-between mb-3">

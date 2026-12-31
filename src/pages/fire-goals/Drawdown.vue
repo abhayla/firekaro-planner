@@ -28,10 +28,17 @@ const showEmpty = computed(() => household.members.length === 0);
 
 const corpus = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
 const fireNumber = computed(() => fire.fireNumber.value ?? 0);
-const progress = computed(() => Math.round(Math.min(100, Math.max(0, fire.progressPercent.value ?? 0))));
+// Shown figures are the FIRE number for the planned stop age; "at FIRE" asks about stopping today.
+const planNeed = computed(() => fire.householdNeed.value ?? 0);
+const progress = computed(() =>
+  planNeed.value > 0 ? Math.round(Math.min(100, Math.max(0, (corpus.value / planNeed.value) * 100))) : 0,
+);
 const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.value ?? 0)));
 const planToAge = computed(() => Math.round(fire.planToAge.value ?? 0));
-const atFire = computed(() => corpus.value > 0 && fireNumber.value > 0 && corpus.value >= fireNumber.value);
+// "At FIRE" must clear both figures, so it never contradicts the FIRE number shown beside it.
+const atFire = computed(
+  () => corpus.value > 0 && fireNumber.value > 0 && corpus.value >= Math.max(fireNumber.value, planNeed.value),
+);
 
 const checkInLine = computed(() => {
   if (atFire.value) {
@@ -88,8 +95,8 @@ const checkInLine = computed(() => {
           </v-col>
           <v-col cols="6" md="3">
             <div class="checkin-card__stat" data-testid="drawdown-checkin-firenumber">
-              <div class="checkin-card__value">{{ formatINRCompact(fireNumber) }}</div>
-              <div class="checkin-card__label">FIRE number</div>
+              <div class="checkin-card__value">{{ formatINRCompact(planNeed) }}</div>
+              <div class="checkin-card__label">FIRE number to stop at {{ fire.householdPlanAge.value }}</div>
             </div>
           </v-col>
           <v-col cols="6" md="3">
