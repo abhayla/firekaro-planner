@@ -88,7 +88,7 @@ export function fieldError(f: Field, d: Draft): string {
     if (cost && (f.key === "kids" || f.key === "kidsAge")) return "Needed to count the children's costs.";
     return f.optional ? "" : f.unit ? "Type an amount." : "Type a number.";
   }
-  if (!/^₹?[\d,\s]+$/.test(raw)) return "Use digits only, like 50000.";
+  if (!/^₹?[\d,\s]+$/.test(raw)) return f.unit ? "Use digits only, like 50000." : "Type a whole number, like 32.";
   const age = num(d.typed.age);
   if (f.key === "age" && (n < 18 || n > 65)) return "Type an age from 18 to 65.";
   if (f.key === "targetAge" && age >= 18 && age <= 65) {

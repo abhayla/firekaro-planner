@@ -11,7 +11,6 @@
       <p class="big verdict" :class="x.ok ? (conditional ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
-      <p class="mute">In today's money.</p>
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
@@ -36,7 +35,6 @@ import Who from "./Who.vue";
 import Bars from "./Bars.vue";
 import NeedSheet from "./NeedSheet.vue";
 import { money, pct, printed } from "./format";
-import { toQuick } from "./answers";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial }>();
@@ -57,12 +55,11 @@ const why = computed(() => {
   const before = props.trial.at(age.value - 1);
   const now = x.value;
   if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
-  const q = toQuick(props.trial.state.saved);
-  const loanEnds = q.age + (q.loanYearsLeft ?? 0);
-  if (own.value && q.hasLoan && age.value - 1 < loanEnds && loanEnds <= age.value && now.need < before.need)
+  // The calculation drops the EMI after the loan line's last year.
+  const end = props.trial.household.data.expenses.recurring.find((r) => r.source === "auto-loan")?.endYear;
+  const loanEnds = end == null ? null : end - new Date().getFullYear() + props.trial.head.value.now;
+  if (loanEnds != null && age.value - 1 <= loanEnds && loanEnds < age.value && now.need < before.need)
     return `Your home loan is paid off by ${age.value}, so you need less than at ${age.value - 1}.`;
-  if (now.swr !== before.swr)
-    return `From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   if (Math.abs(now.tax - before.tax) > before.tax * 0.1 && now.tax < before.tax === now.need < before.need)
     return `From ${age.value}, ${now.tax < before.tax ? "less" : "more"} tax is taken on the money you take out, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   // Name only the parts that moved the same way as the total.
@@ -79,15 +76,15 @@ const why = computed(() => {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
   return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
-const todo = computed(() => (x.value.ok ? "Try an earlier age with − and +." : own.value ? "Stop later, spend less or invest more." : "A later age or more investing would help."));
+const todo = computed(() => (x.value.ok ? "Try an earlier age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? "Stop later, spend less or invest more." : "A later age or more investing would help."));
 const conditional = computed(() => !!head.value.condition);
 const line = computed(() => {
   const { ok } = x.value;
   const c = head.value.condition;
   const diff = printed(x.value.have) - printed(x.value.need);
-  const size = diff === 0 ? "Just about enough. " : `${money(Math.abs(diff))} ${diff > 0 ? "to spare" : "short"}. `;
+  const size = `At ${age.value}: ${diff === 0 ? "just about enough" : `${money(Math.abs(diff))} ${diff > 0 ? "to spare" : "short"}`}, in today's money. `;
   if (ok && c) return `${size}Only if money earns ${pct(c.needs)} a year after stopping.`;
   if (ok) return size;
-  return head.value.age == null ? `${size}Change something to get there.` : size;
+  return size;
 });
 </script>

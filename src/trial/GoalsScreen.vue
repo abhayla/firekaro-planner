@@ -7,7 +7,7 @@
         <p class="big">{{ money(total) }}</p>
         <p>of big costs ahead, at today's prices. All counted in what {{ own ? "you" : "they" }} need.</p>
         <ul class="stops narrow-only">
-          <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+          <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b v-if="goals.length > 1">{{ g.amount }}</b></li>
         </ul>
         <button v-if="goals.length > first.length" class="link" @click="sheet = true">{{ goals.length - first.length }} more {{ goals.length - first.length > 1 ? "goals" : "goal" }}</button>
       </template>
@@ -22,7 +22,7 @@
     </div>
     <div class="col only-wide">
       <ul v-if="goals.length" class="stops full">
-        <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
+        <li v-for="g in withMarks(first)" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b v-if="goals.length > 1">{{ g.amount }}</b></li>
       </ul>
       <Scene v-else class="pic" />
     </div>

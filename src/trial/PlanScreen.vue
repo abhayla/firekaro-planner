@@ -17,7 +17,7 @@
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
-      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>{{ who }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
+      <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>To stop at {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
       <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
@@ -112,7 +112,7 @@ const warning = computed(() => {
       `${left > 999 ? `${money(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
     );
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
-  const leftover = () => add(`${money(left)} a month left over counts as spending.`, `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  const leftover = () => add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
   if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age} instead.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
   if (!big && own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);

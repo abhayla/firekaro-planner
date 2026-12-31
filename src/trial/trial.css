@@ -91,7 +91,7 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
  .wrap{display:flex;flex-direction:column;justify-content:center;padding:32px 32px 96px}
  main{width:100%;max-width:560px}
  .warn,.row,.field .box,.stepper{max-width:400px}
- .sheet .row{max-width:400px;align-self:center}
+ .sheet{max-width:432px}
  .stops{min-height:320px}
  .big.age{font-size:128px}
  .scene{height:400px}
