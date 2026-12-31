@@ -25,10 +25,17 @@ import { MAX_PROJECTION_YEARS, type MonteCarloFireResult } from "@/lib/monte-car
 const DISCLOSURE =
   "History-informed model — built on the real pattern of Indian-equity returns since 1991 (deep crashes and the rebounds that have historically followed), not an idealized bell curve; a projection, not a guarantee — a downturn unlike the past could play out worse.";
 
+/** An age range that never runs past the age the plan is made to. */
+export function ageRangeText(from: number, to: number, planToAge = Infinity): string {
+  if (from > planToAge) return `past ${planToAge}`;
+  return to > planToAge ? `${from}–past ${planToAge}` : `${from}–${to}`;
+}
+
 export function describeFireConfidenceBand(
   mc: MonteCarloFireResult | null | undefined,
   yearsToRegular: number,
   anchorAge: number,
+  planToAge?: number,
 ): string | null {
   // No band when there is no finite, future FIRE date to put a spread around
   // (already-FIRE, or an unreachable Infinity headline).
@@ -55,7 +62,7 @@ export function describeFireConfidenceBand(
     );
   }
 
-  const ageRange = hasAge ? ` (≈ age ${anchorAge + p10}–${anchorAge + p90})` : "";
+  const ageRange = hasAge ? ` (≈ age ${ageRangeText(anchorAge + p10, anchorAge + p90, planToAge)})` : "";
   return (
     `Markets swing — the age above is the midpoint. Allowing for that, FIRE most likely lands ` +
     `${p10}–${p90} years out${ageRange}.${neverNote} ${DISCLOSURE}`

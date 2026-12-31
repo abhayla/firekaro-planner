@@ -115,7 +115,7 @@ const bigGoals = computed(() =>
       cost: g.todayAmount ?? 0,
       // One due while still working is counted against this money at the stop.
       when: g.paid
-        ? `due ${thisYear + g.year}, before you stop, and paid out of your savings then`
+        ? `due ${thisYear + g.year}, before you stop, and taken from your savings then`
         : g.year < money.value.workStopsYear
           ? `due ${thisYear + g.year}, before you stop, and counted against this money`
           : `due ${thisYear + g.year}, at ${ageIn(g.year)}`,

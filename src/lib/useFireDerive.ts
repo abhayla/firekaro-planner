@@ -469,6 +469,16 @@ export function useFireDerive() {
     return need.hasTarget ? need.needReal : d.value.fireNumber;
   });
 
+  /** Progress for the screens that show it for the planned stop age, goals paid on the way counted. */
+  const householdPlanProgress = computed<{ percent: number; countsGoals: boolean }>(() => {
+    const need = needAtAge(householdPlanAge.value, null);
+    const target = need.hasTarget ? need.progressNeedReal : d.value.fireNumber;
+    return {
+      percent: progressTowards(d.value.fireWithdrawableCorpus, target),
+      countsGoals: need.hasTarget && need.progressNeedReal > need.needReal,
+    };
+  });
+
   /**
    * The plan for stopping at the age the headline prices. Every card that shows a FIRE number
    * reads this run, so one household and one stop age get one amount. The date is separate.
@@ -532,6 +542,7 @@ export function useFireDerive() {
     savedPlan,
     withinPlanToAge,
     householdNeed,
+    householdPlanProgress,
     householdPlanAge,
     stopAge,
     planRun,

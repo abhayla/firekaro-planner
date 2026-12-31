@@ -31,7 +31,7 @@ import { computePlanVariance } from "@/lib/plan-variance";
 import { useAcceleration } from "@/composables/useAcceleration";
 import { useLifecycleDigest } from "@/composables/useLifecycleDigest";
 import { resolveHeroTone, resolveGapTone } from "@/lib/dashboard-verdict";
-import { describeFireConfidenceBand } from "@/lib/fire-confidence-band";
+import { ageRangeText, describeFireConfidenceBand } from "@/lib/fire-confidence-band";
 import { MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 import { formatINRCompact } from "@/lib/formatters";
 import { jointShareFor } from "@/lib/tax-deductions";
@@ -71,10 +71,7 @@ const otherProperty = computed(() =>
 // under "Viewing as <member>" it carries that adult's honest individual FIRE (option B —
 // the household-only sub-parts below are hidden and the member caveat renders instead).
 const hh = computed(() => fire.heroHeadline.value);
-// ADR-0010: say when a goal comes out of the savings before the age shown, and when it cannot.
-const paysGoalsFirst = computed(
-  () => !hh.value.isMember && fire.goalsPaidNominalAt.value(Math.max(0, targetAge.value - fire.anchorAge.value)) > 0,
-);
+// ADR-0010: say when goals come out of the savings before the age shown, and when they cannot.
 const goalsInProgressTarget = computed(
   () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
 );
@@ -149,11 +146,16 @@ const band = computed<{ offChart: boolean; text: string } | null>(() => {
   }
   return {
     offChart: false,
-    text: hasAge ? `${anchor + p10}–${anchor + p90}` : `${p10}–${p90} yrs out`,
+    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, fire.planToAge.value) : `${p10}–${p90} yrs out`,
   };
 });
 const fullBandCopy = computed(() =>
-  describeFireConfidenceBand(fire.monteCarlo.value, fire.yearsToRegular.value, fire.anchorAge.value),
+  describeFireConfidenceBand(
+    fire.monteCarlo.value,
+    fire.yearsToRegular.value,
+    fire.anchorAge.value,
+    fire.planToAge.value,
+  ),
 );
 
 // #15 bridge: when the liquid-runway bridge pushes the headline FIRE age later than the
@@ -583,9 +585,14 @@ function showStopToday() {
         {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. The date assumes you borrow that and
         repay it from later savings.
       </p>
-      <p v-else-if="paysGoalsFirst" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
-        Goals due before then come out of your savings when they are due.
-      </p>
+      <div v-if="goalsInProgressTarget" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
+        Goals due before you stop are paid from your savings on the way, so they are not in this amount.
+        <details>
+          <summary>How much are they?</summary>
+          {{ formatINRCompact(req.progressNeedReal - req.needReal) }} in today's rupees.
+          <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
+        </details>
+      </div>
       <slot name="under-need" />
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
@@ -967,7 +974,7 @@ function showStopToday() {
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
             would have to sell to spend.<br />
           </span>
-          {{ hh.progressPercent }}% of {{ hh.isMember ? "their target" : `what you'll need at ${targetAge}` }} ·
+          {{ hh.progressPercent }}% of {{ hh.isMember ? "their target" : `what you'll need at ${targetAge}` }}{{ goalsInProgressTarget ? " plus those goals" : "" }} ·
           <InfoTip term="savings-rate">saving</InfoTip>&nbsp;{{ savingsRateDisplay }}%<template v-if="!hh.isMember"> ·
           <InfoTip term="swr">SWR</InfoTip>&nbsp;{{ (fire.effectiveSWR.value * 100).toFixed(2) }}%</template>
         </div>
