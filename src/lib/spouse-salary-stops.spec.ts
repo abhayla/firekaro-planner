@@ -140,3 +140,30 @@ describe("what the FIRE screen is told about stopped salaries", () => {
     expect(withPartner("1993-04-01", 90)).toEqual([]);
   });
 });
+
+describe("spending more than is left after the partner stops", () => {
+  const run = (extraMonthly: number, partnerStops: number) =>
+    derive(
+      {
+        ...seeded,
+        members: seeded.members.map((m) => (m.id === "priya" ? { ...m, targetRetirementAge: partnerStops } : m)),
+        expenses: {
+          ...seeded.expenses,
+          recurring: [{ id: "x", label: "x", amount: extraMonthly, frequency: "M" as const, source: "manual" as const }],
+        },
+      },
+      DEFAULT_ASSUMPTIONS,
+      lens,
+      { currentYear: 2026 },
+    );
+
+  it("draws the shortfall from the corpus instead of forgetting it", () => {
+    const schedule = run(210_000, 31).nominalContributionSchedule as (year: number) => number;
+    expect(schedule(0)).toBeGreaterThan(0);
+    expect(schedule(5)).toBeLessThan(0);
+  });
+
+  it("is never earlier for spending more", () => {
+    expect(run(210_000, 31).yearsToRegular).toBeGreaterThanOrEqual(run(150_000, 31).yearsToRegular);
+  });
+});

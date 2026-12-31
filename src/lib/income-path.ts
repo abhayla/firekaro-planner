@@ -23,6 +23,7 @@
 
 /** One earner's income path input. All ages are whole years; `annualAmount` is REAL today's ₹/yr. */
 export interface EarnerIncomePath {
+  ownerId?: string;
   /** REAL annual income at year 0 (today's rupees). */
   annualAmount: number;
   /** The earner's age at year 0 — the taper is measured against THIS age, not the anchor's. */

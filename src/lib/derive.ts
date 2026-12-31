@@ -1139,6 +1139,7 @@ function deriveWithNpsExit(
     };
     const buildEarnerPaths = (growthFor: (m: (typeof scopeEarners)[number]) => number): EarnerIncomePath[] =>
       salaried.map((m) => ({
+        ownerId: m.id,
         annualAmount: m.salary?.annualCTC ?? 0,
         ageAtYear0: ageFromDOB(m.dateOfBirth, pinnedAsOf),
         realGrowthPercent: growthFor(m),
@@ -1184,8 +1185,9 @@ function deriveWithNpsExit(
     /**
      * REAL ₹/month flowing to the corpus at `yearIndex` — the surplus RESIDUAL, now time-varying
      * because INCOME grows and expenses creep, rather than because the residual was stepped up.
-     * Floored at 0: a household whose expenses outrun its income does not contribute a negative
-     * amount, it contributes nothing (and the FIRE date goes to Infinity via the solver).
+     * Floored at 0 while every salary runs: a household whose expenses outrun its income
+     * contributes nothing (and the FIRE date goes to Infinity via the solver). Once a salary has
+     * stopped the shortfall is real and comes out of the corpus, so it stays negative.
      */
     // gh #232: the formula lives in `income-path.ts` (`realAnnualSurplusAt`) — the member lens
     // (`individual-fire.ts`) projects each adult with the SAME function, never a second method.
@@ -1203,7 +1205,8 @@ function deriveWithNpsExit(
         yearIndex,
       );
       const monthly = surplus / 12;
-      return Number.isFinite(monthly) && monthly > 0 ? monthly : 0;
+      if (!Number.isFinite(monthly)) return 0;
+      return monthly > 0 || anySalaryStopped(paths, yearIndex) ? monthly : 0;
     };
     /**
      * #207 — the REAL income-path SCALE the T-377 solver override rides, so the prescription's
@@ -1755,6 +1758,11 @@ function deriveWithNpsExit(
   // multiplier ON TOP OF the income-path residual, tapering at the same age real wage growth does.
   const deliberateStepUpPct = assumptions.householdSavingsStepUpPercent ?? 0;
   const stepUpTaperAge = assumptions.salaryGrowthTaperAge ?? 50;
+  /** The leftover after the what-if shift: a shortfall counts only once a salary has stopped. */
+  const leftOverAt = (yearIndex: number, paths: EarnerIncomePath[]): number => {
+    const left = conservativeSurplusAt(yearIndex, paths) + savingShift;
+    return left > 0 || anySalaryStopped(paths, yearIndex) ? left : 0;
+  };
   const stepUpFactor = (yearIndex: number): number => {
     if (deliberateStepUpPct <= 0) return 1;
     const years = Math.max(0, Math.min(Math.max(0, yearIndex), stepUpTaperAge - anchorAge));
@@ -1782,9 +1790,9 @@ function deriveWithNpsExit(
             // Once a salary has stopped, scaling the tried amount with income can promise more than
             // is left over: move the leftover by as much as the tried amount moves it today.
             if (anySalaryStopped(householdScope.conservativePaths, yearIndex)) {
-              const leftAt = (t: number) =>
-                Math.max(0, conservativeSurplusAt(t, householdScope.conservativePaths) + savingShift);
-              return Math.max(0, leftAt(yearIndex) + monthlyContribution - leftAt(0)) * stepUpFactor(yearIndex);
+              const paths = householdScope.conservativePaths;
+              const amount = leftOverAt(yearIndex, paths) + monthlyContribution - leftOverAt(0, paths);
+              return amount > 0 ? amount * stepUpFactor(yearIndex) : amount;
             }
             const scale = conservativeIncomeScaleAt(yearIndex, householdScope.conservativePaths);
             // With the only salary stopped, rent and business profit can still be invested.
@@ -1797,9 +1805,10 @@ function deriveWithNpsExit(
                   );
             return amount * stepUpFactor(yearIndex);
           }
-        : (yearIndex: number) =>
-            Math.max(0, conservativeSurplusAt(yearIndex, householdScope.conservativePaths) + savingShift) *
-            stepUpFactor(yearIndex);
+        : (yearIndex: number) => {
+            const left = leftOverAt(yearIndex, householdScope.conservativePaths);
+            return left > 0 ? left * stepUpFactor(yearIndex) : left;
+          };
   /**
    * The EXPECTED-band inflow — identical except each earner grows at their own typed
    * `salary.hikePercent` (de-inflated to real, floored at ZERO — see `expectedRealGrowthPercent`;
@@ -1809,15 +1818,19 @@ function deriveWithNpsExit(
   const expectedContributionSchedule: ContributionSchedule =
     contributionOverride != null || monthlyContribution <= 0
       ? baseContributionSchedule
-      : (yearIndex: number) =>
-          Math.max(0, conservativeSurplusAt(yearIndex, householdScope.expectedPaths) + savingShift) *
-          stepUpFactor(yearIndex);
+      : (yearIndex: number) => {
+          const left = leftOverAt(yearIndex, householdScope.expectedPaths);
+          return left > 0 ? left * stepUpFactor(yearIndex) : left;
+        };
 
   // The part of NPS saving that ends up as annuity or tax is not corpus.
   const spendable = (schedule: ContributionSchedule): ContributionSchedule =>
     npsLockedMonthly <= 0 || typeof schedule === "number"
       ? schedule
-      : (yearIndex: number) => Math.max(0, schedule(yearIndex) - npsLockedMonthlyAt(yearIndex));
+      : (yearIndex: number) => {
+          const amount = schedule(yearIndex);
+          return amount > 0 ? Math.max(0, amount - npsLockedMonthlyAt(yearIndex)) : amount;
+        };
 
   // QN-5 (T-379): optional EXTRA segments from the override seam (the "roll the EMI into
   // investing when the loan ends" lever) are SUMMED onto the base inflow — each segment gets
@@ -2337,8 +2350,17 @@ function deriveWithNpsExit(
   const memberFire = (memberId: string, profile: WithdrawalTaxProfile) =>
     computeIndividualFire(household, assumptions, memberId, lens.currentFY, overrides, pinnedAsOf, {
       // #232: the members' surpluses are conserved to THIS household surplus, year by year.
+      // The person looked at works until the date being solved; the others stop as in the household.
       householdRealMonthlySurplusAt: (t) =>
-        householdScope.realMonthlySurplusAt(t, householdScope.conservativePaths),
+        householdScope.realMonthlySurplusAt(
+          t,
+          householdScope.conservativePaths.map((p) => (p.ownerId === memberId ? { ...p, stopAge: undefined } : p)),
+        ),
+      salaryStopAges: new Map(
+        householdScope.conservativePaths
+          .filter((p) => p.ownerId !== memberId && p.stopAge !== undefined)
+          .map((p) => [p.ownerId!, p.stopAge!]),
+      ),
       householdAnnualSavings: householdScope.annualSavings,
       householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
       taxProfile: profile,
