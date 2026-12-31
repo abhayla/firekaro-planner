@@ -172,8 +172,13 @@ const healthMoves = computed(() => {
     : "";
 });
 function showCard(selector: string) {
-  window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
-  setTimeout(() => document.querySelector(selector)?.scrollIntoView({ behavior: "smooth" }), 150);
+  const reveal = () => window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
+  reveal();
+  setTimeout(() => {
+    // Again: a card inside a group that was closed only starts listening once the group opens.
+    reveal();
+    document.querySelector(selector)?.scrollIntoView({ behavior: "smooth" });
+  }, 150);
 }
 const route = useRoute();
 onMounted(() => {
@@ -291,6 +296,7 @@ onMounted(() => {
 
       <LeafPageHeader
         class="dash-header"
+        :class="{ 'dash-header--shared': hasMemberChoice && !memberLensActive }"
         eyebrow="FIRE · Dashboard"
         title="FIRE Dashboard"
         description="Your whole FIRE picture at a glance — income, corpus, projection and every section in one view."
@@ -336,6 +342,15 @@ onMounted(() => {
         </v-chip>
       </div>
 
+      <!-- One row to the three questions whose cards sit far down the page. -->
+      <nav class="dash-jump d-flex flex-wrap align-center mb-2" aria-label="More questions" data-testid="dash-jump">
+        <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.own-or-rent')">Own or rent</v-btn>
+        <span aria-hidden="true">·</span>
+        <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Study abroad</v-btn>
+        <span aria-hidden="true">·</span>
+        <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.health-after-job')">Health after job</v-btn>
+      </nav>
+
       <!-- Option-D verdict hero: big age + confidence range + since-you-were-away delta
            (LifecycleDigestCard's diff, folded into the hero subline — the card is no longer
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot
@@ -360,7 +375,7 @@ onMounted(() => {
       <HouseholdFigureTag />
       <IncomeTodayCard class="mb-4" />
 
-      <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
+      <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
       <v-row dense>
         <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
@@ -383,16 +398,12 @@ onMounted(() => {
         <BridgeBreakdownCard variant="compact" class="mb-4" />
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" :note="householdNote('Health cover after your job ends, and whether to buy a home.')" :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">
+      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" :note="memberLensActive ? 'Whole household' : undefined" :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">
       <HouseholdFigureTag />
       <HealthAfterJobCard class="mb-4" />
       <HouseholdFigureTag />
       <OwnOrRentCard class="mb-4" />
       </DashboardGroup>
-
-      <v-btn variant="text" color="primary" class="mb-2 px-0" data-testid="add-education" :to="{ path: '/fire-goals/goals' }">
-        Child studying abroad? Add it under Goals
-      </v-btn>
 
       <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).
@@ -427,7 +438,7 @@ onMounted(() => {
       <HouseholdFigureTag />
       <NudgeStack class="mb-4" />
 
-      <DashboardGroup icon="mdi-chart-line" tone="navy" title="Charts and all sections" note="Projection over the years, and every part of your plan.">
+      <DashboardGroup icon="mdi-chart-line" tone="navy" title="Charts and all sections">
       <v-row v-if="!memberLensActive" dense>
         <v-col cols="12">
           <FireProjectionChart />
@@ -562,19 +573,32 @@ onMounted(() => {
 }
 
 @media (max-width: 600px) {
+  /* The title stays for screen readers; its room goes to the jump row. */
+  .dash-header :deep(.page-title-xl) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .dash-header {
-    margin-bottom: 10px !important;
+    margin-bottom: 4px !important;
   }
   .dash-header :deep(.page-eyebrow),
   .dash-header :deep(p) {
     display: none;
   }
-  .dash-header :deep(.page-title-xl) {
-    font-size: 1.45rem;
-    margin-bottom: 0 !important;
-  }
   .dash-header :deep(.page-header__row) {
     align-items: center;
+  }
+}
+/* "Viewing: whole household" is short enough to share the Edit profile row, from 360px up. */
+@media (min-width: 360px) and (max-width: 600px) {
+  .dash-header--shared {
+    margin-bottom: -32px !important;
+  }
+  .dash-header--shared :deep(.page-header__row) {
+    justify-content: flex-end;
   }
 }
 </style>

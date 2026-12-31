@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { confirmDelete } from "@/lib/confirm-delete";
 /** F9: add a child's study abroad as a goal priced in its own currency. */
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { formatINRCompact } from "@/lib/formatters";
@@ -20,7 +21,12 @@ import type { ForeignCost, PlannedFutureLine } from "@/types/household";
 
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
-const open = ref(false);
+const route = useRoute();
+const card = ref<{ $el?: HTMLElement } | null>(null);
+const open = ref(route?.query.open === "abroad");
+onMounted(() => {
+  if (route?.query.open === "abroad") card.value?.$el?.scrollIntoView?.();
+});
 /** What the last save did, said once it is in the goals. */
 const added = ref("");
 const more = ref(false);
@@ -202,7 +208,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
 </script>
 
 <template>
-  <v-card variant="outlined" class="px-4 py-2 mb-4" data-testid="study-abroad">
+  <v-card ref="card" variant="outlined" class="px-4 py-2 mb-4" data-testid="study-abroad">
     <v-btn
       variant="text"
       color="primary"
