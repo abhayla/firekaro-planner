@@ -61,7 +61,7 @@ const CR = 1e7;
  */
 const shared = decodeQuickAnswers(route.query.r as string | undefined);
 const answers = ref<QuickAnswersDraft>(
-  shared ?? quickAnswersFromHousehold(household.data, ui.quick?.guess) ?? emptyQuickAnswers(),
+  shared ?? quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values) ?? emptyQuickAnswers(),
 );
 /**
  * A recipient of a shared link lands straight on the result, not on card 1 — but ONLY when they are

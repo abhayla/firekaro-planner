@@ -463,6 +463,20 @@ describe("applyQuickAnswers — the unaccounted rupee is spent, not deleted", ()
     expect(Math.abs(again.unaccountedMonthly - (45_000 + pf))).toBeLessThan(500);
   });
 
+  it.each([2 * L, 5_000])("re-saving many times with an expense of %d added changes nothing", (amount) => {
+    let plan = apply().household;
+    plan.expenses.recurring.push({ id: "mine", label: "School", amount, frequency: "M", source: "manual" });
+    const gaps: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const back = quickAnswersFromHousehold(plan)!;
+      expect(Math.abs(back.income! - AMIT.income!)).toBeLessThan(500);
+      const again = applyQuickAnswers(plan, back, { now: NOW });
+      gaps.push(again.unaccountedMonthly);
+      plan = again.household;
+    }
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(100);
+  });
+
   it("with no take-home and investing below the PF, the first save is already the settled one", () => {
     const first = apply({ ...AMIT, income: 0, sip: 5_000 });
     const again = apply(quickAnswersFromHousehold(first.household)!);

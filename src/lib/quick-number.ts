@@ -676,6 +676,7 @@ export function quickAnswersFromHousehold(
   household: Household,
   quickGuess?: number,
   now: Date = new Date(),
+  assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
 ): QuickAnswersDraft | null {
   const self = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}self`);
   if (!self) return null;
@@ -708,15 +709,29 @@ export function quickAnswersFromHousehold(
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
 
+  // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
+  // no take-home can be told, so it stays blank rather than being made up.
+  let income = 0;
+  if (leakLine) {
+    const beforePf = spend + emi + n(leakLine.amount);
+    income = beforePf + (beforePfFix ? sip : outsidePf);
+    // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses
+    // raised the salary), solve for the take-home again, so re-saving changes nothing.
+    if (!beforePfFix && epf && sip > 0) {
+      const pfAt = (take: number) => quickPfFromPay({ income: take, hasEpf: true }, assumptions, household);
+      if (Math.abs(pfAt(income) - pf) > pf * 0.02) {
+        for (let i = 0; i < 6; i += 1) income = beforePf + sip - Math.min(sip, pfAt(income));
+      }
+    }
+  }
+
   return {
     ...emptyQuickAnswers(ageOf(self)),
     guess: n(quickGuess),
     age: ageOf(self),
     targetAge: self.targetRetirementAge ?? 50,
     spend,
-    // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
-    // no take-home can be told, so it stays blank rather than being made up.
-    income: leakLine ? spend + emi + (beforePfFix ? sip : outsidePf) + n(leakLine.amount) : 0,
+    income: Math.round(income),
     // #223 round 2 — `salary.hasEpf` is now household state (round-1 fix only lived in `/quick`
     // answers, so a Profile/Salary save could silently rebuild the row and this read would then
     // wrongly say "yes"). Prefer the persisted flag; fall back to row presence for a household
