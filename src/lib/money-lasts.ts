@@ -62,7 +62,7 @@ const MAX_TAX_STEPS = 400;
 
 const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
 /** ₹500 a month. */
-const SMALL_GAP_A_YEAR = 6_000;
+export const SMALL_GAP_A_YEAR = 6_000;
 
 const share = (v: number): number => Math.min(1, clean(v));
 

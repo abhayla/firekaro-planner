@@ -8,7 +8,7 @@ import { isAdultRole, type Household, type Investment } from "@/types/household"
 import { accessibleAtAge } from "@/lib/accessibility";
 import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
-import type { MoneyLastsInput, MoneyPot } from "@/lib/money-lasts";
+import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
@@ -75,7 +75,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   // The kernel's one total lets locked money pay an earlier bill, so a gap in any year means the
   // years before the stop have to be lived through here, starting from what is held today.
   let drawsBeforeStop = false;
-  for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -1;
+  for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
     ? derive(snapshot, assumptions, lens, { currentYear, targetRetirementAge: anchorAge }).holdingsAtStop
     : k.holdingsAtStop;
