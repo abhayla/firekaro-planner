@@ -6,7 +6,7 @@ const kept = new Map<string, { open: boolean; edits: KeptEdits }>();
 
 <script setup lang="ts">
 /** F8: what renting or buying does to the FIRE number and date. Shows both, recommends neither. */
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -31,6 +31,12 @@ const familyKey = household.data.members.map((m) => `${m.id}:${m.name}:${m.dateO
 const saved = kept.get(familyKey);
 const open = ref(saved?.open ?? false);
 const more = ref(false);
+// A link that brings the user here opens the comparison.
+function onReveal(e: Event) {
+  if ((e as CustomEvent<string>).detail === ".own-or-rent") open.value = true;
+}
+onMounted(() => window.addEventListener("fire:reveal", onReveal));
+onBeforeUnmount(() => window.removeEventListener("fire:reveal", onReveal));
 const ownsHome = computed(() =>
   household.data.liabilities.some((l) => l.type === "HomeLoan") ||
   household.data.investments.some((i) => i.type === "RealEstate"),
@@ -251,7 +257,7 @@ const columns = computed(() => {
             </div>
             <template v-else-if="side">
               <div class="text-body-2">
-                To stop working: {{ formatINRCompact(side.fireNumber) }} at today's prices
+                Needed, priced today: {{ formatINRCompact(side.fireNumber) }}
               </div>
               <div class="text-body-2">
                 {{
@@ -268,6 +274,10 @@ const columns = computed(() => {
             </div>
           </v-col>
         </v-row>
+        <p class="text-caption text-medium-emphasis mt-2">
+          The main screen's figure can be larger: it is the need at the age you stop, after your costs have
+          risen faster than prices.
+        </p>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
           <template v-if="asNow && result.mainAge != null">
             "As you are now" is the age on your main screen; buying is counted from it.

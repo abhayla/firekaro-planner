@@ -60,7 +60,7 @@ const usableNote = computed(() => {
   const m = money.value;
   const out: string[] = [];
   if (m.home > 0) out.push(`home ${formatINRCompact(m.home)}`);
-  if (m.npsLocked > 0) out.push(`locked NPS and its tax ${formatINRCompact(m.npsLocked)}`);
+  if (m.npsLocked > 0) out.push(`NPS (locked until 60) and the tax on it, ${formatINRCompact(m.npsLocked)}`);
   const notes: string[] = [];
   if (out.length) notes.push(`Without ${out.join(", ")}.`);
   if (m.isMemberView && m.holdsNps) notes.push("NPS lock not taken off.");
