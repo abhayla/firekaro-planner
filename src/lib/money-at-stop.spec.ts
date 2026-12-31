@@ -1,7 +1,7 @@
 import { setActivePinia, createPinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
-import { moneyAtStop } from "@/lib/money-at-stop";
+import { moneyAtStop, yearlyLivingNeed } from "@/lib/money-at-stop";
 import { derive } from "@/lib/derive";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { loadSeedPersona } from "@/lib/seed-persona";
@@ -119,5 +119,12 @@ describe("the sample households' money at a stop age", () => {
     const flatAtStop = derive(snapshot, assumptions, LENS, { currentYear: YEAR, targetRetirementAge: 50 }).holdingsAtStop[0]!;
     const lost = (flatAtStop.value / Math.pow(1 + assumptions.inflation, money.stopYear)) * 0.1;
     expect(solved.haveAtTargetReal - total).toBeCloseTo(lost, -2);
+  });
+});
+
+describe("yearlyLivingNeed", () => {
+  it("leaves out the health premium, which has its own money", () => {
+    const money = { stopYear: 2, spendAt: () => 640_000, premiumAt: () => 40_000 };
+    expect(yearlyLivingNeed(money)).toBe(600_000);
   });
 });

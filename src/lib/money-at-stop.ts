@@ -208,3 +208,11 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     realReturn,
   };
 }
+
+/**
+ * A year's living costs from the stop. Health cover bought after the job is left out: it has its
+ * own money set aside, which the withdrawal range does not draw on.
+ */
+export function yearlyLivingNeed(money: Pick<MoneyAtStop, "spendAt" | "premiumAt" | "stopYear">): number {
+  return money.spendAt(money.stopYear) - money.premiumAt(money.stopYear);
+}

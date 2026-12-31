@@ -61,6 +61,9 @@ const TOLERANCE = 1;
 const MAX_TAX_STEPS = 400;
 
 const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
+/** ₹500 a month. */
+const SMALL_GAP_A_YEAR = 6_000;
+
 const share = (v: number): number => Math.min(1, clean(v));
 
 interface Balance extends MoneyPot {
@@ -145,7 +148,9 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
     // Every open pot pays its share, so the order the pots are listed in cannot matter.
     const open = pots.filter((p) => p.opensYear <= year);
     const sellable = open.reduce((s, p) => s + p.balance, 0);
-    if (due - sellable > TOLERANCE) return input.anchorAge + year;
+    // A few hundred rupees a month short while the pay still comes in is rounding, not running out.
+    const allowed = year < workStops ? Math.max(TOLERANCE, SMALL_GAP_A_YEAR - goals) : TOLERANCE;
+    if (due - sellable > allowed) return input.anchorAge + year;
     const kept = sellable > 0 ? Math.max(0, 1 - due / sellable) : 0;
     for (const pot of open) pot.balance *= kept;
 

@@ -26,7 +26,8 @@ const beforeStopReason = computed(() => {
   const spending = `you would be spending about ${formatINRCompact(gap)} a month more than comes in`;
   if (gap >= 500 && goal) return `That year a planned goal falls due, and ${spending}.`;
   if (gap >= 500) return `By then ${spending}. Closing that gap is the change to make first.`;
-  return "A planned goal falls due that year, and the money open to you does not cover it.";
+  if (goal) return "A planned goal falls due that year, and the money open to you does not cover it.";
+  return "The money open to you by then does not cover what is due that year.";
 });
 
 // Finding the change runs the plan many times over, so it waits until the card is on screen.
@@ -58,7 +59,8 @@ const haveAtStop = computed(() =>
 const headline = computed(() => {
   switch (state.value) {
     case "lasts":
-      return `Yes. If you stop at ${stopAge.value}, your money lasts to ${planToAge.value} in steady markets.`;
+      // A plan that a fall at the start would break is not a plain yes.
+      return `${badStartFails.value ? "Only if markets behave" : "Yes"}. If you stop at ${stopAge.value}, your money lasts to ${planToAge.value} in steady markets.`;
     case "short":
       return `No. If you stop at ${stopAge.value}, your money runs out at ${shortAt.value}.`;
     case "short-before-stop":
@@ -71,6 +73,7 @@ const headline = computed(() => {
       return "We cannot work this out from the figures entered.";
   }
 });
+const badStartFails = computed(() => lasts.value.badStartRunsOutAge !== null);
 const badStart = computed(() => {
   const age = lasts.value.badStartRunsOutAge;
   if (state.value !== "lasts" && state.value !== "short") return "";

@@ -190,4 +190,10 @@ describe("howLongMoneyLasts", () => {
     expect(howLongMoneyLasts(base).steadyRunsOutAge).toBe(60);
     expect(howLongMoneyLasts({ ...base, savedAt: () => 3 * LAKH }).steadyRunsOutAge).toBeNull();
   });
+
+  it("does not call a few hundred rupees short, while still working, running out", () => {
+    const working = input({ pots: [open(0)], workStopsYear: 5, spendAt: (y) => (y < 5 ? 1_000 : 0) });
+    expect(howLongMoneyLasts(working).steadyRunsOutAge).toBeNull();
+    expect(howLongMoneyLasts({ ...working, spendAt: (y) => (y < 5 ? 60_000 : 0) }).steadyRunsOutAge).toBe(50);
+  });
 });

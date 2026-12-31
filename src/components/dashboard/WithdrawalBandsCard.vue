@@ -12,6 +12,7 @@
  */
 import { computed } from "vue";
 import { safeWithdrawalBands } from "@/lib/decumulation";
+import { yearlyLivingNeed } from "@/lib/money-at-stop";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 import { formatINRCompact } from "@/lib/formatters";
 import { isReached } from "@/lib/stress-test";
@@ -65,6 +66,9 @@ const noRange = computed(() => {
   }
   return null;
 });
+
+const yearlyNeed = computed(() => yearlyLivingNeed(money.value));
+const fallsShort = computed(() => yearlyNeed.value - bands.value.suggested >= 10_000);
 
 const plannable = computed(() => !drawnBeforeStop.value && evalCorpus.value > 0 && swr.value > 0 && bands.value.suggested > 0);
 // data-state reflects the ACTUAL rendered state (unplannable when there's no FIRE number yet).
@@ -132,6 +136,9 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
           <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
             {{ formatINRCompact(setAside) }} kept for family goals, medical shocks and health insurance is not counted.
           </span>
+        </div>
+        <div v-if="fallsShort" class="text-body-2 font-weight-medium mt-1" data-testid="withdrawal-bands-short">
+          This is less than the ~{{ formatINRCompact(yearlyNeed) }} a year your living costs would be from then, before health insurance.
         </div>
       </v-alert>
 
