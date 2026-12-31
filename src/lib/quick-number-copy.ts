@@ -369,12 +369,17 @@ export const PLAN_HONESTY_LINE =
  * debt share is 0% (unanswered, or genuinely none) the wording still needs to be honest about that
  * — the corpus really is one equity line then, not a hidden simplification.
  */
-export function quickPortfolioCaveat(debtSharePercentValue: number): string {
-  if (debtSharePercentValue > 0) {
+export function quickPortfolioCaveat(debtSharePercentValue: number, depositSharePercentValue = 0): string {
+  const deposits = Math.min(100, depositSharePercentValue);
+  const debt = Math.min(debtSharePercentValue, 100 - deposits);
+  const parts = [
+    debt > 0 ? `${debt}% in EPF, PPF or NPS (locked, ~7%)` : "",
+    deposits > 0 ? `${deposits}% in bank FDs or RDs (~7%, taxed as income)` : "",
+  ].filter(Boolean);
+  if (parts.length > 0) {
     return (
-      `You told us ${debtSharePercentValue}% of your corpus sits in EPF, PPF, NPS or FDs, so we ` +
-      "booked that share separately at a locked, debt-like return (~7%) and the rest as equity at " +
-      "12%. The full planner lets you split it holding-by-holding for an exact blend."
+      `You told us your corpus holds ${parts.join(" and ")}, so we booked that separately and the ` +
+      "rest as equity at 12%. The full planner lets you split it holding-by-holding for an exact blend."
     );
   }
   return (
