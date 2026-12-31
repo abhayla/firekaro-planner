@@ -47,7 +47,7 @@ export const UNREACHABLE_FIRE_AGE = -1;
  * captured silently in the first place, so silently re-capturing it is the honest behaviour, not a
  * loss: the next visit then reports only genuine, post-change movement.
  */
-export const FRAME_VERSION = "adr-0009";
+export const FRAME_VERSION = "f10-health";
 
 /**
  * The exact `derive()` fields the snapshot is built from. Typed as a Pick so the

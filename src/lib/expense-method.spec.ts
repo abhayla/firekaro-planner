@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
-import { captureSnapshot, detectGoalPostShift, hasOlderMethodSnapshot } from "./expense-history";
+import { captureSnapshot, detectGoalPostShift, hasOlderMethodSnapshot, hasSnapshotWithoutTax } from "./expense-history";
 import { makeAdapter } from "./storage-adapter";
 import { getAuthProvider } from "./auth-provider";
 import { emptyHousehold } from "@/stores/household";
@@ -29,6 +29,14 @@ describe("expense history across calculation methods", () => {
     expect(hasOlderMethodSnapshot()).toBe(true);
     captureSnapshot(emptyHousehold(), { period: "2026-11", fy: "2026-27", fireTargetYear: 2043, fireNumber: 2 });
     expect(detectGoalPostShift()).toEqual({ shiftCount: 0, totalYearsAdded: 0 });
+  });
+
+  it("shows the tax note only to history made before tax was counted", () => {
+    expect(hasSnapshotWithoutTax()).toBe(true);
+    // Made after tax, before health cover: older than today's method, but already taxed.
+    makeAdapter(getAuthProvider()).set("expense-history", [{ ...old, method: "adr-0009" }]);
+    expect(hasOlderMethodSnapshot()).toBe(true);
+    expect(hasSnapshotWithoutTax()).toBe(false);
   });
 
   it("still reports a shift between two points made the current way", () => {

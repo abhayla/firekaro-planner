@@ -224,8 +224,8 @@ const changedAssumptionLabels = computed(() =>
     <v-icon icon="mdi-lock-reset" size="40" color="grey-lighten-1" />
     <div class="text-subtitle-2 mt-2">Your plan was locked under the old model — re-lock to compare</div>
     <p class="text-caption text-medium-emphasis mb-2">
-      We changed how your plan is worked out: your FIRE number now includes tax on withdrawals, so it
-      is usually higher. Comparing today's plan with a baseline taken under the old model would report
+      We changed how your plan is worked out: your FIRE number now includes tax on withdrawals and health
+      cover after your job ends, so it is usually higher. Comparing today's plan with a baseline taken under the old model would report
       that change as you falling behind, which would not be true — so we're showing no verdict until you
       re-lock. Nothing about your money has changed.
     </p>

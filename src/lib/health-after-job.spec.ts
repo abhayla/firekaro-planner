@@ -21,7 +21,7 @@ import {
 const input: PremiumInput = {
   premiumToday: 30_000,
   ownPremiums: 0,
-  insured: [{ age: 35 }],
+  insured: [{ name: "A", age: 35 }],
   premiumRise: 0.09,
   generalInflation: 0.06,
   householdInflation: 0.0624,
@@ -83,7 +83,7 @@ describe("health premium after the job ends (F10)", () => {
       ],
     };
     expect(ownHealthPremiums(h)).toBe(10_000);
-    expect(insuredPeople(h, 2026)).toEqual([{ age: 35 }]);
+    expect(insuredPeople(h, 2026)).toEqual([{ name: "A", age: 35 }]);
   });
 
   it("counts an estimate when blank, nothing at zero, and never brings the date earlier", () => {

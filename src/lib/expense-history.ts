@@ -19,7 +19,7 @@
 import type { Household, InflationBucket } from "@/types/household";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
-import { FRAME_VERSION } from "@/lib/plan-variance";
+import { FRAME_VERSION, TAX_FRAME_VERSION } from "@/lib/plan-variance";
 
 export interface ExpenseSnapshot {
   /**
@@ -170,6 +170,14 @@ export function captureSnapshot(
 /** True when saved history holds a FIRE number worked out by an earlier method. */
 export function hasOlderMethodSnapshot(): boolean {
   return loadAllSnapshots().some((s) => s.fireNumber !== undefined && s.method !== FRAME_VERSION);
+}
+
+/** A point older than the method that first put tax on withdrawals into the FIRE number. */
+export function hasSnapshotWithoutTax(): boolean {
+  const withTax = [TAX_FRAME_VERSION, FRAME_VERSION];
+  return loadAllSnapshots().some(
+    (s) => s.fireNumber !== undefined && !withTax.includes(s.method ?? ""),
+  );
 }
 
 export function loadAllSnapshots(): ExpenseSnapshot[] {

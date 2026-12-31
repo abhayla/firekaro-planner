@@ -25,7 +25,9 @@ import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
  * fallen behind. The honest answer is to say so and offer a re-lock — never to fabricate a number,
  * and never to silently re-lock (that would erase the user's chosen starting point without asking).
  */
-export const FRAME_VERSION = "adr-0009";
+export const FRAME_VERSION = "f10-health";
+/** The first method with tax on withdrawals in the FIRE number. */
+export const TAX_FRAME_VERSION = "adr-0009";
 
 /** The locked plan snapshot — a dedicated entity (NOT an extension of ExpenseSnapshot; SRP). */
 export interface PlanBaseline {

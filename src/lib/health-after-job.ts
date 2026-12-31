@@ -103,6 +103,7 @@ export const CHILD_COVER_ENDS_AT = 25;
 const CHILD = /\b(child|children|son|daughter)\b/i;
 
 export interface Insured {
+  name: string;
   age: number;
   /** Age from which this person is no longer on the family policy. */
   until?: number;
@@ -115,7 +116,7 @@ export function insuredPeople(household: Household, year: number): Insured[] {
       const age = year - Number(m.dateOfBirth.slice(0, 4));
       const relation = m.relation ?? "";
       const child = CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT);
-      return child ? { age, until: CHILD_COVER_ENDS_AT } : { age };
+      return child ? { name: m.name, age, until: CHILD_COVER_ENDS_AT } : { name: m.name, age };
     })
     .filter((p) => Number.isFinite(p.age) && p.age >= 0 && p.age < (p.until ?? Infinity));
 }
