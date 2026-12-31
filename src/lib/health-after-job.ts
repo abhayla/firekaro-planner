@@ -3,6 +3,7 @@
  * Pure; every rupee figure is in today's money (deflated at general inflation).
  */
 import type { Household } from "@/types/household";
+import { toMonthly } from "@/lib/cashflow";
 
 /**
  * Yearly premium by age: New India Floater, ₹10 lakh, zone 1, per member (the insurer's own
@@ -90,12 +91,50 @@ function covered(household: Household) {
   });
 }
 
-/** Health premiums for the covered family that already sit in yearly spending. */
+/**
+ * A typed line is taken off only when every word in it is one a family premium line would use.
+ * Anything else (parents, bills, another kind of insurance, an unknown name) stays in: counting a
+ * premium twice makes the date late, taking off the wrong money would make it early.
+ */
+const PREMIUM_WORDS = new Set(
+  ("health medical insurance premium premiums policy cover plan mediclaim family floater my our self " +
+    "spouse wife husband children kids yearly annual monthly super top up topup star niva bupa hdfc " +
+    "ergo icici lombard care new india tata aig bajaj allianz sbi aditya birla the and for of").split(" "),
+);
+
+function isFamilyPremiumLine(label: string, names: Set<string>): boolean {
+  const words = label.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const has = (...any: string[]) => any.some((w) => words.includes(w));
+  return (
+    (has("mediclaim") || (has("health", "medical") && has("insurance", "premium", "premiums", "policy", "cover"))) &&
+    words.every((w) => PREMIUM_WORDS.has(w) || names.has(w))
+  );
+}
+
+/**
+ * Health premiums for the covered family that already sit in yearly spending: recorded policies,
+ * plus premium lines the user typed as spending. A line with an end year stops, so it is left in.
+ */
 export function ownHealthPremiums(household: Household): number {
-  const ids = new Set(covered(household).map((m) => m.id));
-  return household.insurance
+  const family = covered(household);
+  const ids = new Set(family.map((m) => m.id));
+  const names = new Set(family.flatMap((m) => m.name.toLowerCase().split(/[^a-z]+/).filter(Boolean)));
+  const policies = household.insurance
     .filter((p) => p.type === "Health" && ids.has(p.insuredPersonId))
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
+  // With someone in the home who is not on this policy, a plain "Health insurance" line may be
+  // theirs, so no typed line is taken off.
+  const othersPresent = family.length < household.members.length;
+  const typed = (othersPresent ? [] : household.expenses.recurring)
+    .filter(
+      (r) =>
+        (r.source ?? "manual") === "manual" &&
+        r.endYear === undefined &&
+        r.kind !== "parents" &&
+        isFamilyPremiumLine(r.label, names),
+    )
+    .reduce((sum, r) => sum + Math.max(0, toMonthly({ amount: r.amount, period: r.frequency }) * 12), 0);
+  return policies + typed;
 }
 
 /** A child leaves the family policy at this age and buys their own (our assumption). */

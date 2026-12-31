@@ -2,6 +2,7 @@
 import { useUiStore } from "@/stores/ui";
 import { hasSnapshotWithoutHealthCover, hasSnapshotWithoutTax } from "@/lib/expense-history";
 import { computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -14,6 +15,7 @@ import FireHero from "@/components/dashboard/FireHero.vue";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
 import { computeRunway } from "@/lib/runway";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
+import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
@@ -142,6 +144,27 @@ const stopWarning = computed(() => {
   if (runway.volatilePortion <= 0) return "";
   return `${Math.round(runway.volatilePortion * 100)}% of the money you can reach moves with markets.`;
 });
+// An estimate that moves the date a lot is said next to the date, not only further down.
+const health = useHealthEffect();
+const healthMoves = computed(() => {
+  // A member view shows that adult's own age, which this household figure does not describe.
+  const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
+  if (!e) return "";
+  if (e.unreachable && !e.alreadyUnreachable)
+    return "With a health premium we estimated, the plan does not reach FIRE yet.";
+  return e.months != null && e.months >= 24
+    ? `The FIRE age includes a health premium we estimated: ${aboutHowLong(e.months)} later than without it.`
+    : "";
+});
+function showCard(selector: string) {
+  window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
+  setTimeout(() => document.querySelector(selector)?.scrollIntoView({ behavior: "smooth" }), 150);
+}
+const route = useRoute();
+onMounted(() => {
+  if (route.query.open === "own-or-rent") showCard(".own-or-rent");
+});
+
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
     ? "Your FIRE number counts health cover after the job (an estimate unless you typed one)."
@@ -265,7 +288,7 @@ onMounted(() => {
              LENSES to the selected member, so a "does not change when you view X" badge would be
              actively false on this screen. The hero's member caveat carries the household anchor. -->
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          Planning horizon: {{ planningHorizonYears }} yrs
+          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
           (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
@@ -275,10 +298,16 @@ onMounted(() => {
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero />
+      <p v-if="healthMoves" class="text-body-2 mt-2" data-testid="health-moves-date">
+        {{ healthMoves }}
+        <v-btn variant="text" color="primary" size="small" class="px-1" @click="showCard('.health-after-job')">
+          See or change
+        </v-btn>
+      </p>
       <!-- Phones: the horizon note sits under the card so the card starts higher. -->
       <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          Planning horizon: {{ planningHorizonYears }} yrs
+          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
           (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
@@ -317,14 +346,14 @@ onMounted(() => {
 
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Health cover after your job ends, and whether to buy a home." :warning="healthNote">
+      <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Health cover after your job ends, and whether to buy a home." :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">
       <HealthAfterJobCard class="mb-4" />
       <OwnOrRentCard class="mb-4" />
+      </DashboardGroup>
 
-      <v-btn variant="text" color="primary" class="mb-2" :to="{ path: '/fire-goals/goals' }">
+      <v-btn variant="text" color="primary" class="mb-2 px-0" data-testid="add-education" :to="{ path: '/fire-goals/goals' }">
         Child studying abroad? Add it under Goals
       </v-btn>
-      </DashboardGroup>
 
       <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).

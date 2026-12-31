@@ -165,3 +165,54 @@ describe("health premium after the job ends (F10)", () => {
     expect(estimatedFamilyPremium(emptyHousehold(), 2026)).toBe(0);
   });
 });
+
+describe("premiums typed as spending", () => {
+  const line = (label: string, extra: Partial<Household["expenses"]["recurring"][number]> = {}) => ({
+    id: label,
+    label,
+    amount: 12_000,
+    frequency: "A" as const,
+    source: "manual" as const,
+    ...extra,
+  });
+  const home = (lines: Household["expenses"]["recurring"]): Household => {
+    const h = emptyHousehold();
+    return { ...h, expenses: { ...h.expenses, recurring: lines } };
+  };
+
+  it("takes off the family's own premium lines", () => {
+    expect(ownHealthPremiums(home([line("Health insurance premium"), line("Mediclaim", { frequency: "M" })]))).toBe(
+      156_000,
+    );
+  });
+
+  it("takes no typed line off when someone at home is not on the policy", () => {
+    const h = home([line("Health insurance")]);
+    h.members = [
+      { id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT", relation: "Self" },
+      { id: "m", name: "M", dateOfBirth: "1961-01-01", role: "DEPENDENT", relation: "Mother" },
+    ] as Household["members"];
+    expect(ownHealthPremiums(h)).toBe(0);
+  });
+
+  it("leaves lines that are not the family's lasting health premium", () => {
+    const lines = [
+      line("Parents health insurance"),
+      line("Health insurance", { kind: "parents" }),
+      line("Health insurance for dad"),
+      line("Life insurance premium"),
+      line("Health club membership"),
+      line("Health insurance", { endYear: 2030 }),
+      line("Health premium", { source: "auto-insurance" }),
+      line("Mummy Papa mediclaim"),
+      line("In laws health insurance"),
+      line("Medical bills not covered by insurance"),
+      line("Mediclaim copay and medicines"),
+      line("Health and term insurance premium"),
+      line("Health & car insurance"),
+      line("Pet health insurance"),
+      line("Kamla health insurance"),
+    ];
+    expect(ownHealthPremiums(home(lines))).toBe(0);
+  });
+});

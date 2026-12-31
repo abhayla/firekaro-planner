@@ -26,21 +26,21 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3407804,
-  "corpusOnlyYearsToRegular": 8.0833,
+  "corpusOnlyYearsToRegular": 7.5833,
   "effectiveSWR": 0.0325,
-  "fireAge": 53.08,
-  "fireNumber": 114727034,
+  "fireAge": 52.58,
+  "fireNumber": 113778332,
   "fireWithdrawableCorpus": 79160000,
   "lensedEarners": 2,
   "monthlyContribution": 279819,
   "monthlyTakeHome": 421817,
-  "progressPercent": 69,
+  "progressPercent": 70,
   "savingsRate": 57.3,
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
-  "yearsToFat": 14,
+  "yearsToFat": 13.5833,
   "yearsToLean": 0,
-  "yearsToRegular": 8.0833,
+  "yearsToRegular": 7.5833,
 }
 `;
 

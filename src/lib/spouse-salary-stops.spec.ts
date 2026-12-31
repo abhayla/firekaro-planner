@@ -169,9 +169,9 @@ describe("spending more than is left after the partner stops", () => {
     expect(run(0, 60).drawsDownBeforeDate).toBe(false);
   });
 
-  it("says so even when no date is ever reached and the target age comes first", () => {
-    const k = run(400_000, 60);
-    expect(Number.isFinite(k.yearsToRegular) && k.yearsToRegular < 55).toBe(false);
+  it("says so when the date falls beyond the plan", () => {
+    const k = run(200_000, 31);
+    expect(k.yearsToRegular).toBeGreaterThan(k.planToAge - k.anchorAge);
     expect(k.drawsDownBeforeDate).toBe(true);
   });
 
