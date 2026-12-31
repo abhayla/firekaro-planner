@@ -1,3 +1,4 @@
+import { money } from "./format";
 import { computed, reactive, watch } from "vue";
 import { useHouseholdStore, emptyHousehold } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -158,7 +159,6 @@ export function useTrial() {
       }
       return { amount: hi * 1000, age: reach(patch(hi * 1000), latest) };
     };
-    const money = (n: number) => "₹" + n.toLocaleString("en-IN");
     const sip = base.sip ?? 0;
     const income = base.income ?? 0;
     const left = income - base.spend - (base.emi ?? 0) - sip;

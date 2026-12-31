@@ -11,13 +11,14 @@
       </div>
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
-        <p class="big">Not yet</p>
+        <p class="big no">Not yet</p>
         <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>{{ who }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
-      <button v-else class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
+      <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>{{ who }} would need <b>{{ money(goalAt.need) }}</b></span><span class="link">Why</span></button>
+      <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
         <button v-if="head.age != null" class="btn" @click="emit('go', 'retire')">Try another age</button>
@@ -28,14 +29,7 @@
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
     </div>
-    <Sheet v-if="sheet === 'need' && need" :title="`What is in ${money(need.need)}`" @close="sheet = ''">
-      <p>In today's money, to stop at {{ need.age }} and last to age {{ need.planToAge }}.</p>
-      <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
-      <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. Pay rises {{ a.salaryGrowthRealPercent }}% above prices, and investing with it. Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. {{ own ? "You take" : "They take" }} out {{ pct(need.swr) }} of the money to live on.</p>
-      <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
-      <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ inr(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ inr(money_.spend) }} plus {{ inr(money_.left) }} of take-home you did not say you invest.</p>
-      <p><b>Left out:</b> the home {{ own ? "you" : "they" }} live in. This is an estimate, not financial advice.</p>
-    </Sheet>
+    <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
     <Sheet v-if="sheet === 'ways'" title="What would change this" @close="sheet = ''">
       <p v-if="ways == null" role="status">Working it out…</p>
       <template v-else><p v-for="w in ways" :key="w">{{ w }}</p></template>
@@ -52,8 +46,9 @@ import Who from "./Who.vue";
 import Road from "./Road.vue";
 import Bars from "./Bars.vue";
 import Sheet from "./Sheet.vue";
-import { money, inr, pct, partsThatAdd, printed } from "./format";
-import { toQuick } from "./answers";
+import { money, pct, printed } from "./format";
+import NeedSheet from "./NeedSheet.vue";
+import { useFacts } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
 import type { Trial } from "./model";
 
@@ -63,7 +58,6 @@ const sheet = ref("");
 const ways = ref<string[] | null>(null);
 const head = computed(() => props.trial.head.value);
 const own = computed(() => props.trial.state.mode === "own");
-const a = computed(() => props.trial.assumptions.values);
 const name = computed(() => (own.value ? "You" : props.trial.household.data.members[0]?.name ?? "They"));
 const couple = computed(() => own.value && props.trial.state.saved.partner);
 const who = computed(() => (!own.value ? "The family" : couple.value ? "You two" : "You"));
@@ -87,32 +81,7 @@ const gap = computed(() => {
   if (!d) return `right on ${whose} goal`;
   return `${Math.abs(d)} ${Math.abs(d) > 1 ? "years" : "year"} ${d > 0 ? "after" : "before"} ${whose} goal of ${head.value.goal}`;
 });
-const parts = computed(() => {
-  const n = need.value!;
-  const goals = props.trial.household.data.expenses.plannedFuture.length;
-  const reserve = pct(props.trial.household.data.extendedFamilyContingencyPercent ?? 0.075);
-  const list = [
-    { name: "Everyday living", value: n.parts.living },
-    { name: goals ? `Big goals, plus ${reserve} extra for helping relatives` : `Help for relatives: an assumed ${reserve} extra on spending`, value: n.parts.family },
-    { name: "Health cushion: assumed 20% of living money, rising with medical prices", value: n.parts.health },
-  ];
-  const rounded = partsThatAdd(n.need, list.map((p) => p.value));
-  return list.map((p, i) => ({ ...p, value: rounded[i] }));
-});
-const money_ = computed(() => {
-  const q = toQuick(props.trial.state.saved);
-  return { sip: q.sip ?? 0, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (q.sip ?? 0) };
-});
-const pf = computed(() => props.trial.household.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0));
-
-// The app counts provident fund cut from pay even when it is more than what was typed.
-const counted = computed(() => Math.max(money_.value.sip, pf.value));
-const investing = computed(() => {
-  const { sip } = money_.value;
-  if (pf.value <= 0) return `${inr(sip)} a month, as you typed.`;
-  if (pf.value <= sip) return `${inr(sip)} a month, as you typed, which includes about ${inr(pf.value)} of provident fund cut from pay.`;
-  return `you typed ${inr(sip)}. Provident fund cut from pay is about ${inr(pf.value)}, and the age counts that ${inr(counted.value)} a month.`;
-});
+const { money_, pf, counted } = useFacts(props.trial);
 
 // One warning on the screen (the most serious); its sheet lists everything that applies.
 const warning = computed(() => {
@@ -127,7 +96,7 @@ const warning = computed(() => {
   const you = own.value ? "you" : "they";
   const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;
   if (own.value && left < 0)
-    add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${inr(-left)} a month more than your take-home. We counted ${inr(counted.value)} a month as invested. Check the three figures before you trust the age.`);
+    add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${money(-left)} a month more than your take-home. We counted ${money(counted.value)} a month as invested. Check the three figures before you trust the age.`);
   const c = head.value.condition;
   if (c && head.value.age != null) {
     const t = dateConditionText(c);
@@ -137,10 +106,10 @@ const warning = computed(() => {
   if (own.value && sip === 0)
     add(
       "You invest nothing of your own.",
-      `${left > 999 ? `${inr(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${inr(pf.value)} a month.` : ""}`,
+      `${left > 999 ? `${money(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
     );
   if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}, not ${head.value.age}.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
-  if (own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${inr(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  if (own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;
 });

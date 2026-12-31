@@ -9,7 +9,7 @@
   </div>
   <nav v-if="tabs" aria-label="Main">
     <button v-for="t in TABS" :key="t.id" :aria-current="screen === t.id ? 'page' : undefined" @click="go(t.id)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.id === "retire" ? (trial.state.mode === "family" ? "Can they stop?" : "Can you stop?") : t.id === "plan" && trial.state.mode === "family" ? "Their plan" : t.id === "own" && trial.state.mode === "family" ? "What they own" : t.name }}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.id === "retire" ? (trial.state.mode === "family" ? `Can ${trial.household.data.members[0]?.name ?? "they"} stop?` : "Can you stop?") : t.id === "plan" && trial.state.mode === "family" ? "Their plan" : t.id === "own" && trial.state.mode === "family" ? "What they own" : t.name }}
     </button>
   </nav>
 </template>

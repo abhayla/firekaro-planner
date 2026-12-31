@@ -81,6 +81,7 @@ nav button[aria-current]{color:var(--blue);font-weight:700}
 nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .scrim{position:fixed;inset:0;background:rgba(219,228,252,.8);z-index:3;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px;box-shadow:0 -8px 32px rgba(27,73,209,.16)}
+.sheet>*{flex-shrink:0}
 .sheet .row{border-bottom:1px solid #e3e9f8;max-width:none}
 .sheet .row b{white-space:nowrap}
 .only-wide{display:none}

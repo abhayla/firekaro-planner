@@ -2,7 +2,7 @@
   <div class="pic">
     <svg class="scene" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A family walking up a road to a flag">
       <rect width="320" height="240" fill="#dbe7ff" />
-      <circle cx="248" cy="56" r="28" fill="#FFC845" />
+      <circle cx="186" cy="56" r="28" fill="#FFC845" />
       <path d="M0 150Q90 96 180 142T320 116V240H0Z" fill="#BFE5DE" />
       <path d="M0 190Q120 138 320 172V240H0Z" fill="#8FD3C6" />
       <path d="M36 252C120 196 224 204 224 124" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" />

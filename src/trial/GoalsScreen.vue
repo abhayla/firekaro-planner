@@ -58,7 +58,7 @@ const goals = computed(() =>
 );
 const stopRow = computed(() => {
   const h = props.trial.head.value;
-  return h.age == null ? null : { key: "stop", year: h.year, kind: "me", label: own.value ? "You could stop" : "They could stop", amount: "" };
+  return h.age == null ? null : { key: "stop", year: h.year, kind: "me", label: own.value ? "You could stop" : `${props.trial.household.data.members[0]?.name ?? "They"} could stop`, amount: "" };
 });
 // Today, the big costs and the stop year on one line of time.
 const withMarks = (list: typeof goals.value) =>
