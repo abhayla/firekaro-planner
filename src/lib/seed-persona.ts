@@ -285,7 +285,7 @@ export function loadSeedPersona(
     kind: "marriage",
   });
   household.addPlannedFuture({
-    label: "Foreign vacation (every 3 yrs)",
+    label: "Foreign vacation",
     todayAmount: 500000,
     targetYear: 2028,
     isMultiYear: false,

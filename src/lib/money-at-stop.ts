@@ -1,3 +1,4 @@
+import { SHARE_TYPES } from "./money-lasts";
 /**
  * The household's own figures, as they stand in the year work stops, for `howLongMoneyLasts`.
  * The total is what today's saving reaches by the stop age; the holdings only say how it is split.
@@ -13,9 +14,6 @@ import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
-
-/** Holdings a fall in the share market hits. */
-const SHARE_TYPES = new Set(["Stocks", "MutualFunds", "ESOP", "RSU", "International", "Crypto", "REIT"]);
 
 export interface MoneyAtStopInput {
   snapshot: Household;

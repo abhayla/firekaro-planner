@@ -185,7 +185,7 @@ function saveEdit() {
           />
         </v-col>
         <v-col cols="6" md="2">
-          <v-text-field v-model.number="plannedDraft.todayAmount" type="number" label="Today's ₹ *" prefix="₹" density="compact" :rules="positiveAmountRules" />
+          <v-text-field v-model.number="plannedDraft.todayAmount" type="number" :label="plannedDraft.isMultiYear ? 'Total, today\'s ₹ *' : 'Today\'s ₹ *'" prefix="₹" density="compact" :rules="positiveAmountRules" />
         </v-col>
         <v-col cols="6" md="2">
           <v-text-field v-model.number="plannedDraft.targetYear" type="number" label="Target year *" density="compact" :rules="yearRules" />
@@ -207,6 +207,9 @@ function saveEdit() {
           <ExpenseOwnerSelect v-model="plannedDraft.ownerId" />
         </v-col>
       </v-row>
+      <div v-if="plannedDraft.isMultiYear" class="text-caption text-medium-emphasis mt-1">
+        Enter the total for all the years. It is counted once. For something you pay every year, add it under Recurring.
+      </div>
       <div
         v-if="plannedDraft.todayAmount && plannedDraft.targetYear"
         class="text-caption text-medium-emphasis mt-1"
@@ -242,7 +245,7 @@ function saveEdit() {
             >
               {{ ownerLabelFor(p) }}
             </v-chip>
-            {{ p.isMultiYear ? `${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
+            {{ p.isMultiYear ? `Total for ${p.durationYears} yrs from ${p.targetYear}` : `One-time in ${p.targetYear}` }}
             · inflates to ~{{ formatINRCompact(inflatedAt(p.todayAmount, p.targetYear, plannedGoalRise(p, assumptions.values))) }}
           </template>
           <template #trailing>
@@ -276,7 +279,7 @@ function saveEdit() {
               <v-select v-model="editing.kind" :items="PLANNED_KIND_OPTIONS" item-title="label" item-value="value" label="Kind" density="comfortable" />
             </v-col>
             <v-col cols="6" md="3">
-              <v-text-field v-model.number="editing.todayAmount" type="number" label="Today's ₹ *" prefix="₹" density="comfortable" :rules="positiveAmountRules" />
+              <v-text-field v-model.number="editing.todayAmount" type="number" :label="editing.isMultiYear ? 'Total, today\'s ₹ *' : 'Today\'s ₹ *'" prefix="₹" density="comfortable" :rules="positiveAmountRules" />
             </v-col>
             <v-col cols="6" md="3">
               <v-text-field v-model.number="editing.targetYear" type="number" label="Target year *" density="comfortable" :rules="yearRules" />
