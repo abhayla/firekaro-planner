@@ -2103,7 +2103,7 @@ function deriveWithNpsExit(
     // plannable age. An unreachable target (Infinity) or one past the plan
     // horizon leaves the headline on the adequacy leg.
     if (!Number.isFinite(corpusOnlyYearsToRegular)) return null;
-    const adequacyAge = Math.round(anchorAge + corpusOnlyYearsToRegular);
+    const adequacyAge = anchorAge + Math.ceil(corpusOnlyYearsToRegular - 1e-9);
     if (adequacyAge > planToAge) return null;
 
     const dobForOwner = (ownerId: string): string | null => {

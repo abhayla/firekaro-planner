@@ -45,21 +45,21 @@ export function getAdjustedSWR(age?: number): number {
  * plan-to age of 90 faces a 43-year horizon and should draw ~3.25%, not the
  * v4 age-table's 3.0–3.5%.
  *
- * 5-step bracket (audit-ratified 2026-05-27, Entry #1 Point 2):
- *   ≥50yr → 3.00%   ·  40–49yr → 3.25%  ·  30–39yr → 3.50%
- *   20–29yr → 4.00% ·  <20yr → 4.50%
+ * The rate moves in a straight line between the points below, so one more year of work never
+ * drops the need in one jump (it did, by about 7%, when this was a table of brackets).
  *
- * Research authority: only the ≥50yr (3.0%) and 30–39yr (3.5%) brackets are
- * directly research-quoted (Ch 02 §2.3, Ch 01 §1.4). The 40–49, 20–29, and
- * <20 brackets are FireKaro conservative interpolation — disclosed in the SWR
- * glossary entry per A1.4.
+ * What the points rest on: FireKaro's own planning returns (equity 12%, deposits 7%, prices +6%),
+ * in a simulation of 100,000 runs where the rate lasted about 9 in 10 times (somewhat fewer at 50
+ * years), before tax and fees. On lower published returns (10% / 7.5%) plans of 40 years or more
+ * would need a lower rate. Only the 30 and 50 year figures are quoted by the research pack
+ * (Ch 02 §2.3, Ch 01 §1.4); the 10 and 20 year points and the straight lines are judgement.
  */
 export const SWR_HORIZON_TABLE: Array<{ minHorizon: number; swr: number }> = [
   { minHorizon: 50, swr: 0.03 },
   { minHorizon: 40, swr: 0.0325 },
   { minHorizon: 30, swr: 0.035 },
   { minHorizon: 20, swr: 0.04 },
-  { minHorizon: 0, swr: 0.045 },
+  { minHorizon: 10, swr: 0.045 },
 ];
 
 export function getHorizonSWR(args: { retirementAge?: number; planToAge?: number }): number {
@@ -74,10 +74,15 @@ export function getHorizonSWR(args: { retirementAge?: number; planToAge?: number
   }
   const horizon = planToAge - retirementAge;
   if (horizon <= 0) return INDIA_SWR;
-  for (const entry of SWR_HORIZON_TABLE) {
-    if (horizon >= entry.minHorizon) return entry.swr;
-  }
-  return INDIA_SWR;
+  const years = Math.ceil(horizon - 1e-9);
+  const above = SWR_HORIZON_TABLE.findIndex((p) => years >= p.minHorizon);
+  if (above === 0) return SWR_HORIZON_TABLE[0]!.swr;
+  if (above < 0) return SWR_HORIZON_TABLE[SWR_HORIZON_TABLE.length - 1]!.swr;
+  const low = SWR_HORIZON_TABLE[above]!;
+  const high = SWR_HORIZON_TABLE[above - 1]!;
+  const rate = low.swr + ((high.swr - low.swr) * (years - low.minHorizon)) / (high.minHorizon - low.minHorizon);
+  // Rounded down to a hundredth of a percent: never the kinder side.
+  return Math.floor(rate * 1e4 + 1e-6) / 1e4;
 }
 
 /**
