@@ -1250,6 +1250,11 @@ function showStopToday() {
   color: var(--hero-note, var(--text-muted));
   margin: 2px 0 0;
 }
+/* A link in a note reads in the note's own colour; the theme's blue vanishes on the blue card. */
+.fire-hero__frame-note a {
+  color: inherit;
+  text-decoration: underline;
+}
 /* ADR-0006 — the unreachable state. Warning-toned, never red: it is an honest limit of the
    current assumptions, not a failure (contract 2.3 — red is never a hero state). */
 .fire-hero__unreachable {
