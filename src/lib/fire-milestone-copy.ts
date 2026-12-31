@@ -112,7 +112,8 @@ export function feasibilityNoteCopy(input: {
   }
   // Inside the ceiling: what is left to LIVE on is a cash question, so it is quoted off cash. It
   // can be negative for an amount funded partly out of PF — a real, honest squeeze, not an error.
-  const left = monthlyTakeHome + (input.monthlyPfSaved ?? 0) - requiredMonthlyReal;
+  // PF cannot be spent, so what is left to live on is never more than the take-home.
+  const left = monthlyTakeHome - Math.max(0, requiredMonthlyReal - (input.monthlyPfSaved ?? 0));
   if (left < 0) {
     return `That is within reach, but it would take ${input.formatCurrency(-left)}/month more than your bank credit — some of it is already going to PF. Spending less also lowers the number above, which this figure does not yet credit you for.`;
   }

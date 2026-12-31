@@ -218,6 +218,18 @@ describe("gh #218 — feasibilityNoteCopy tests affordability on the SOLVER ceil
     expect(note).toMatch(/₹88028\/month to live on/);
   });
 
+  it("never says more is left to live on than is taken home", () => {
+    const note = feasibilityNoteCopy({
+      requiredMonthlyReal: 14_304,
+      feasibleMonthlyCeilingReal: 90_000,
+      monthlyTakeHome: 119_841,
+      monthlyPfSaved: 16_028,
+      mustInvestMore: true,
+      formatCurrency: fmt,
+    });
+    expect(note).toMatch(/₹119841\/month to live on/);
+  });
+
   it("makes NO claim when the user is already investing enough, or has no income", () => {
     expect(
       feasibilityNoteCopy({
