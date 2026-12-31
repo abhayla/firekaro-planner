@@ -17,7 +17,9 @@ import {
   yearsToFire,
   type FireBaseline,
   type LeverImpact,
+  type Lever,
 } from "@/lib/lever-impact";
+import { resolveEffectiveSWRByHorizon } from "@/lib/assumption-math";
 import { computeLeverBand, volatilityAfterEquityNotch, type LeverBand } from "@/lib/lever-bands";
 import { deriveDeductions } from "@/lib/tax-deductions";
 import { todayIsoLocal } from "@/lib/as-of-date";
@@ -162,9 +164,33 @@ export function useAcceleration() {
     return volatilityAfterEquityNotch(returnWeights.value, notch);
   });
 
+  // A lever that brings work to an earlier age must meet that age's bigger need.
+  function heldToStopAge(impact: LeverImpact, lever: Lever): LeverImpact {
+    if (!impact.reachable || !(impact.deltaYears > 0)) return impact;
+    const rate = resolveEffectiveSWRByHorizon(
+      a.values,
+      fire.anchorAge.value + Math.ceil(impact.perturbedYears),
+      fire.planToAge.value,
+    );
+    const factor = fire.effectiveSWR.value / rate;
+    if (!(factor > 1)) return impact;
+    const harder = computeLeverImpact({ ...baseline.value, targetCorpus: baseline.value.targetCorpus * factor }, lever);
+    return {
+      ...impact,
+      perturbedYears: harder.perturbedYears,
+      deltaYears: Math.max(0, impact.baselineYears - harder.perturbedYears),
+      reachable: harder.reachable,
+    };
+  }
+
   const rankedLevers = computed<RankedLever[]>(() => {
     const levers = buildAccelerationLevers(ctx.value);
-    const ranked = rankLeverImpacts(baseline.value, levers);
+    const ranked = rankLeverImpacts(baseline.value, levers)
+      .map((impact) => {
+        const lever = levers.find((l) => l.key === impact.key);
+        return lever ? heldToStopAge(impact, lever) : impact;
+      })
+      .sort((x, y) => (y.reachable ? y.deltaYears : -1) - (x.reachable ? x.deltaYears : -1));
     return ranked.map((impact): RankedLever => {
       // Only the variance-bearing risk-notch gets a band (the cashflow levers are near-deterministic).
       if (impact.key === "risk-notch" && impact.reachable) {
@@ -184,7 +210,8 @@ export function useAcceleration() {
    */
   function saveMoreImpact(extraMonthly: number): LeverImpact | null {
     if (!(extraMonthly > 0)) return null;
-    return computeLeverImpact(baseline.value, makeSaveMoreLever(extraMonthly));
+    const lever = makeSaveMoreLever(extraMonthly);
+    return heldToStopAge(computeLeverImpact(baseline.value, lever), lever);
   }
 
   // The scalar corpus-model years-to-FIRE (the engine's internal frame) vs the honest bridge-adjusted

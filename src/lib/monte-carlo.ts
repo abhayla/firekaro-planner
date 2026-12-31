@@ -187,6 +187,8 @@ export const BOOTSTRAP_BLOCK_YEARS = 5;
 const RETURN_FLOOR = -0.95;
 
 export interface MonteCarloFireInput {
+  /** No path counts as there before this many years. */
+  minimumYears?: number;
   currentCorpus: number;
   targetCorpus: number;
   /**
@@ -257,6 +259,7 @@ export interface HeadlineBandKernelInputs {
   realBlendedReturn: number;
   realReturnSchedule: ReturnSchedule;
   portfolioVolatility: number;
+  yearsToRegular?: number;
 }
 
 /**
@@ -287,6 +290,12 @@ export function headlineBandInputs(k: HeadlineBandKernelInputs): MonteCarloFireI
     meanReturnSchedule: k.realReturnSchedule,
     volatility: k.portfolioVolatility,
     historicalReturns: INDIA_EQUITY_ANNUAL_RETURNS,
+    // Money that already covers this need, with a later date, means stopping sooner takes more:
+    // the range must not start before that date.
+    minimumYears:
+      k.yearsToRegular != null && Number.isFinite(k.yearsToRegular) && k.fireWithdrawableCorpus >= k.fireNumber
+        ? k.yearsToRegular
+        : 0,
   };
 }
 
@@ -482,7 +491,7 @@ export function runMonteCarloFire(input: MonteCarloFireInput): MonteCarloFireRes
     // month-cap without reaching ⇒ never-reached, must sort to the worst end (M2).
     const reached = Number.isFinite(raw) && raw < MAX_PROJECTION_YEARS;
     if (reached) {
-      yearsPerPath[p] = raw;
+      yearsPerPath[p] = Math.max(raw, input.minimumYears ?? 0);
     } else {
       yearsPerPath[p] = NEVER_REACHED_YEARS;
       neverReached++;

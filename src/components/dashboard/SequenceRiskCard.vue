@@ -21,18 +21,20 @@ const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
 const fireNumber = computed(() => fire.fireNumber.value ?? 0);
 const swr = computed(() => fire.effectiveSWR.value ?? 0);
 const realReturn = computed(() => fire.realBlendedReturn.value ?? 0);
-const fireAge = computed(() => fire.targetRetirementAge.value ?? 0);
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
 const atFire = computed(
   () =>
     corpusNow.value > 0 &&
     fireNumber.value > 0 &&
+    fire.yearsToRegular.value <= 0 &&
     corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
 );
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 const evalCorpus = computed(() => (atFire.value ? corpusNow.value : fireNumber.value));
+// Stopping today means more years to live on the money than stopping at the planned age.
+const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : (fire.targetRetirementAge.value ?? 0)));
 const yearsInRetirement = computed(() => Math.max(0, Math.round(planToAge.value - fireAge.value)));
 
 const warning = computed(() =>

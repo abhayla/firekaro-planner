@@ -3,7 +3,6 @@
  * The planner is run without the current rent; each choice's housing costs are then laid on
  * top of its savings and its target, so both sides are treated the same way.
  */
-import { resolveEffectiveSWRByHorizon } from "@/lib/assumption-math";
 import type { Household, Investment } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
@@ -150,11 +149,10 @@ export function ownOrRent(
       : (year < input.loanYears ? emi : 0) +
         input.price * input.upkeep * Math.pow(1 + priceRise, year);
 
-  // Stopping before the planned age takes more than the planned-age need (lower withdrawal rate).
+  // Stopping before the planned age takes more than the planned-age need (lower withdrawal rate, bills still running).
   const needAtStop = new Map<number, ReturnType<typeof run>>();
   const earlyStopFactor = (stopAge: number, year: number): number => {
-    const rateAt = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, base.planToAge);
-    if (stopAge >= base.targetRetirementAge || rateAt(stopAge) >= rateAt(base.targetRetirementAge)) return 1;
+    if (stopAge >= base.targetRetirementAge) return 1;
     let at = needAtStop.get(stopAge);
     if (!at) {
       at = derive(withoutRent(household, input), assumptions, lens, {

@@ -208,16 +208,16 @@ function yearsHeldToStopAge(
   years: number,
   anchorAge: number,
   plannedAge: number,
-  sameRate: (stopAge: number) => boolean,
+  sameNeed: (stopAge: number) => boolean,
   solveAt: (stopAge: number) => number,
 ): number {
   if (!Number.isFinite(years)) return years;
   const first = anchorAge + Math.ceil(years);
-  if (first >= plannedAge || sameRate(first)) return years;
+  if (first >= plannedAge || sameNeed(first)) return years;
   for (let stopAge = first; stopAge < plannedAge; stopAge++) {
     const held = solveAt(stopAge);
     if (anchorAge + Math.ceil(held) <= stopAge) {
-      return stopAge === first ? held : Math.max(held, stopAge - anchorAge);
+      return Math.max(years, held, stopAge === first ? 0 : stopAge - anchorAge);
     }
   }
   return Math.max(years, plannedAge - anchorAge);
@@ -243,65 +243,105 @@ function heldToStopAge(
     return result;
   };
   const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+  // Stopping earlier also keeps paying any bill that ends between then and the planned age.
+  const currentYear = overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4));
+  const sameNeed = (age: number, plannedAge: number, anchorAge: number) =>
+    rate(age) >= rate(plannedAge) &&
+    !entered.expenses.recurring.some(
+      (r) =>
+        typeof r.endYear === "number" &&
+        r.endYear >= currentYear + Math.max(0, age - anchorAge) &&
+        r.endYear < currentYear + Math.max(0, plannedAge - anchorAge),
+    );
   const held = (field: DateField) =>
     yearsHeldToStopAge(
       planned[field],
       planned.anchorAge,
       planned.targetRetirementAge,
-      (age) => rate(age) >= rate(planned.targetRetirementAge),
+      (age) => sameNeed(age, planned.targetRetirementAge, planned.anchorAge),
       (age) => at(age)[field],
     );
 
   const individualFireByMember = planned.individualFireByMember.map((member) => {
     const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
     const ownPlannedAge =
-      usableOverride(overrides?.targetRetirementAge, 1) ?? (own || planned.targetRetirementAge);
+      usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
     const memberAt = (age: number) =>
       at(age).individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
     const years = yearsHeldToStopAge(
       member.yearsToIndividualFire,
       member.anchorAge,
       ownPlannedAge,
-      (age) => rate(age) >= rate(ownPlannedAge),
+      (age) => sameNeed(age, ownPlannedAge, member.anchorAge),
       (age) => memberAt(age).yearsToIndividualFire,
     );
     if (years === member.yearsToIndividualFire) return member;
     return {
       ...memberAt(member.anchorAge + Math.ceil(years)),
       yearsToIndividualFire: years,
-      individualFireAge: Math.round(member.anchorAge + years),
+      individualFireAge: member.anchorAge + Math.ceil(years),
     };
   });
 
   const yearsToRegular = held("yearsToRegular");
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
+  const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   const plan =
-    yearsToRegular === planned.yearsToRegular
+    stopAge == null ||
+    stopAge >= planned.targetRetirementAge ||
+    sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
       ? planned
-      : at(planned.anchorAge + Math.ceil(yearsToRegular));
+      : at(stopAge);
   const expectedYearsToRegular = held("expectedYearsToRegular");
-
   const yearsToLean = held("yearsToLean");
   const yearsToFat = held("yearsToFat");
-  // The chart's markers must not show a level as met before its held date.
+  const household = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
+  // The money meets this plan's need today, yet the date is later: stopping sooner takes more, and
+  // the chart's early years must show that bigger need instead of a line already crossed.
+  const clamped =
+    household != null && yearsToRegular > 0 && plan.fireWithdrawableCorpus >= plan.fireNumber;
+  const needAt = (ageYears: number) => Math.max(1, plan.effectiveSWR / rate(ageYears));
+  const projection = clamped
+    ? plan.projection.map((p) => ({
+        ...p,
+        targetForLean: p.targetForLean * needAt(p.ageYears),
+        targetForRegular: p.targetForRegular * needAt(p.ageYears),
+        targetForFat: p.targetForFat * needAt(p.ageYears),
+      }))
+    : plan.projection;
+  // The chart's markers must not show a level as met before its date.
   const marker = <C extends PlannedDerive["crossovers"]["lean"]>(crossover: C, years: number): C => {
     if (crossover.year == null || crossover.yearsFromNow == null) return crossover;
     const short = Math.floor(years) - crossover.yearsFromNow;
     if (!(short > 0)) return crossover;
     const year = crossover.year + short;
-    const point = Number.isFinite(year) ? plan.projection.find((p) => p.year === year) : undefined;
+    const point = Number.isFinite(year) ? projection.find((p) => p.year === year) : undefined;
     return point
       ? { ...crossover, year, age: point.ageYears, yearsFromNow: crossover.yearsFromNow + short }
       : { ...crossover, year: null, age: null, yearsFromNow: null };
   };
+  // The bridge must not name an earlier age than the date shown, or "now" when the date is later.
+  const bridge =
+    plan.bridgeCoverage &&
+    household != null &&
+    (yearsToRegular > planned.yearsToRegular ||
+      (yearsToRegular > 0 && plan.bridgeCoverage.effectiveFireAge <= planned.anchorAge))
+      ? {
+          ...plan.bridgeCoverage,
+          effectiveFireAge: Math.max(plan.bridgeCoverage.effectiveFireAge, household),
+          corpusOnlyFireAge: Math.max(plan.bridgeCoverage.corpusOnlyFireAge, household),
+        }
+      : plan.bridgeCoverage;
 
   return {
     ...plan,
+    projection,
     crossovers: {
       lean: marker(plan.crossovers.lean, yearsToLean),
       regular: marker(plan.crossovers.regular, yearsToRegular),
       fat: marker(plan.crossovers.fat, yearsToFat),
     },
+    bridgeCoverage: bridge,
     targetRetirementAge: planned.targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
@@ -310,9 +350,7 @@ function heldToStopAge(
       expectedYearsToRegular < yearsToRegular - 1e-9 ? planned.expectedFireAgeBasis : null,
     yearsToLean,
     yearsToFat,
-    householdFireAge: Number.isFinite(yearsToRegular)
-      ? planned.anchorAge + Math.ceil(yearsToRegular)
-      : null,
+    householdFireAge: household,
     expectedFireAge: Number.isFinite(expectedYearsToRegular)
       ? planned.anchorAge + Math.ceil(expectedYearsToRegular)
       : null,

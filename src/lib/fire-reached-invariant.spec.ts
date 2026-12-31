@@ -81,3 +81,51 @@ describe("FIRE is never called reached while the need is not met", () => {
     expect(k.yearsToRegular).toBeGreaterThan(0);
   });
 });
+
+describe("every date-bearing figure agrees with the date shown", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  const variants: Array<[string, (s: ReturnType<typeof useHouseholdStore>["data"], a: A["values"]) => void]> = [
+    ["plain", () => {}],
+    ["own withdrawal rate", (_s, a) => { a.swrOverride = 0.035; }],
+    ["a bill that ends before the planned age", (s) => {
+      s.expenses.recurring.push({ id: "fees", label: "School fees", amount: 40_000, frequency: "monthly", endYear: YEAR + 8 } as never);
+    }],
+  ];
+
+  for (const [name, load] of SEEDS) {
+    for (const [variant, change] of variants) {
+      it(`${name}, ${variant}`, () => {
+        const h = useHouseholdStore();
+        const a = useAssumptionsStore();
+        load(h, a);
+        for (let scale = 1; scale <= 30; scale *= 1.3) {
+          const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+          const assumptions = { ...a.values };
+          change(snapshot, assumptions);
+          for (const m of snapshot.members) if (m.targetRetirementAge) m.targetRetirementAge = 60;
+          for (const inv of snapshot.investments) inv.value *= scale;
+          const k = derive(snapshot, assumptions, LENS, { currentYear: YEAR });
+          const at = `savings x${scale.toFixed(2)}`;
+          if (k.householdFireAge == null) continue;
+          if (k.bridgeCoverage) {
+            // The bridge rounds to whole ages, so it may sit one below the shown (rounded up) age.
+            expect(k.bridgeCoverage.effectiveFireAge, at).toBeGreaterThanOrEqual(k.householdFireAge - 1);
+            if (k.yearsToRegular > 0) expect(k.bridgeCoverage.effectiveFireAge, at).toBeGreaterThan(k.anchorAge);
+          }
+          for (const m of k.individualFireByMember) {
+            if (Number.isFinite(m.yearsToIndividualFire)) {
+              expect(m.individualFireAge, at).toBe(m.anchorAge + Math.ceil(m.yearsToIndividualFire));
+            }
+          }
+          if (k.yearsToRegular <= 0) {
+            const now = requiredMonthlyContributionFor({
+              snapshot, assumptions, lens: LENS, targetAge: k.anchorAge, currentYear: YEAR, solve: false,
+            });
+            expect(k.fireWithdrawableCorpus, at).toBeGreaterThanOrEqual(now.needReal - 1);
+          }
+        }
+      });
+    }
+  }
+});
