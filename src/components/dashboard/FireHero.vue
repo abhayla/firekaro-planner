@@ -712,7 +712,7 @@ function yearsLabel(years: number): string {
           <div class="gap-tile__k">Do this</div>
           <div class="gap-tile__v text-currency" data-testid="hero-required-monthly">
             <template v-if="!requiredFinite">Move the age</template>
-            <template v-else-if="!mustInvestMore">You're already there</template>
+            <template v-else-if="!mustInvestMore">Keep saving as you do</template>
             <template v-else>{{ formatINRCompact(req.requiredMonthlyReal) }} / month to start</template>
           </div>
           <!-- On phones the short explanation above already says no amount works. -->

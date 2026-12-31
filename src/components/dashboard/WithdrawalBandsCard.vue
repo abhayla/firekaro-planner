@@ -14,12 +14,16 @@ import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { safeWithdrawalBands } from "@/lib/decumulation";
 import { formatINRCompact } from "@/lib/formatters";
+import { isReached } from "@/lib/stress-test";
 
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
 const fireNumber = computed(() => fire.fireNumber.value ?? 0);
 const swr = computed(() => fire.effectiveSWR.value ?? 0);
+const planReaches = computed(() =>
+  isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
+);
 const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.value ?? 0)));
 
 // At/past FIRE when the withdrawable corpus meets the FIRE number. Otherwise the user is still
@@ -29,6 +33,7 @@ const atFire = computed(
   () =>
     corpusNow.value > 0 &&
     fireNumber.value > 0 &&
+    fire.yearsToRegular.value <= 0 &&
     corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
 );
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
@@ -104,7 +109,7 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
           </template>
           <template v-else>
             Preview — once you reach your target at today's prices (~{{ formatINRCompact(fireNumber) }}<template
-              v-if="yearsToFire > 0 && Number.isFinite(yearsToFire)"
+              v-if="yearsToFire > 0 && planReaches"
             >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
             >):
           </template>
