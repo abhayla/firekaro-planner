@@ -6,7 +6,7 @@
     </svg>
     <i class="sun"></i>
     <div class="line">
-      <span v-for="p in points" :key="p.kind" class="dot" :class="[p.kind, { up: p.up }]" :style="{ left: p.pos + '%' }">
+      <span v-for="p in points" :key="p.kind" class="dot" :class="[p.kind, { up: p.up, first: p.pos < 12, final: p.pos > 88 }]" :style="{ left: p.pos + '%' }">
         <span>{{ p.text }}<br /><b>{{ p.age }}</b></span>
       </span>
     </div>
@@ -18,6 +18,7 @@ import { computed } from "vue";
 const props = defineProps<{ now: number; goal: number; stop: number }>();
 const label = computed(() => `Today ${props.now}, goal ${props.goal}, could stop at ${props.stop}`);
 // Positions are to scale from today; labels close together swap sides instead of overlapping.
+// Positions are measured from today even when the first dot carries a later age.
 const points = computed(() => {
   const last = Math.max(props.goal, props.stop, props.now + 1);
   // Marks at the same age become one dot with both names.
@@ -27,8 +28,10 @@ const points = computed(() => {
     { age: props.goal, text: "Goal", kind: "goal" },
     { age: props.stop, text: "Stop", kind: "stop" },
   ].sort((x, y) => x.age - y.age)) {
-    const same = list.find((p) => p.age === m.age);
-    if (same) Object.assign(same, { text: `${same.text} and ${m.text.toLowerCase()}`, kind: m.kind });
+    // Also marks too close to draw apart.
+    const span = Math.max(props.goal, props.stop, props.now + 1) - props.now;
+    const same = list.find((p) => (m.age - p.age) / span < 0.09);
+    if (same) Object.assign(same, { text: `${same.text}${same.age === m.age ? "" : ` ${same.age}`}, ${m.text.toLowerCase()}`, kind: m.kind, age: m.age });
     else list.push(m);
   }
   let previous = -99;

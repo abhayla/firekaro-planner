@@ -7,7 +7,7 @@
         <p>{{ name }} {{ head.canStopNow ? "can stop working" : "could stop working at" }}</p>
         <p class="big age">{{ head.canStopNow ? "Now" : head.age }}</p>
         <p><b>in {{ head.year }}</b>, {{ gap }}</p>
-        <p>If you keep earning, spending and investing like this.</p>
+        <p>{{ condition }}</p>
       </div>
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
@@ -32,7 +32,7 @@
       <p>In today's money, to stop at {{ need.age }} and last to age {{ need.planToAge }}.</p>
       <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
       <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. Pay rises {{ a.salaryGrowthRealPercent }}% above prices, and investing with it. Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. {{ own ? "You take" : "They take" }} out {{ pct(need.swr) }} of the money to live on.</p>
-      <p v-if="own"><b>Invested now:</b> {{ inr(money_.sip) }} a month, as you typed{{ pf > 0 ? `, which includes about ${inr(pf)} of provident fund cut from pay` : "" }}.</p>
+      <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
       <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ inr(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ inr(money_.spend) }} plus {{ inr(money_.left) }} of take-home you did not say you invest.</p>
       <p><b>Left out:</b> the home {{ own ? "you" : "they" }} live in. This is an estimate, not financial advice.</p>
     </Sheet>
@@ -75,6 +75,12 @@ function openWays() {
   // Let "Working it out" paint before the search, which can take seconds.
   if (ways.value == null) setTimeout(() => (ways.value = own.value ? props.trial.waysForward() : ["Stop later, spend less or invest more."]), 50);
 }
+// Who the age belongs to and who is counted in it.
+const condition = computed(() => {
+  if (!own.value) return `The age is ${name.value}'s; the whole family is counted, if it keeps earning, spending and investing like this.`;
+  if (couple.value) return "The age is yours; your partner is counted as the same age. This holds if you both keep earning, spending and investing like this.";
+  return "Only you are counted. This holds if you keep earning, spending and investing like this.";
+});
 const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
   const whose = own.value ? "your" : "the";
@@ -83,10 +89,12 @@ const gap = computed(() => {
 });
 const parts = computed(() => {
   const n = need.value!;
+  const goals = props.trial.household.data.expenses.plannedFuture.length;
+  const reserve = pct(props.trial.household.data.extendedFamilyContingencyPercent ?? 0.075);
   const list = [
     { name: "Everyday living", value: n.parts.living },
-    { name: "Big goals and help for relatives", value: n.parts.family },
-    { name: "Health cushion", value: n.parts.health },
+    { name: goals ? `Big goals, plus ${reserve} extra for helping relatives` : `Help for relatives: an assumed ${reserve} extra on spending`, value: n.parts.family },
+    { name: "Health cushion: assumed 20% of living money, rising with medical prices", value: n.parts.health },
   ];
   const rounded = partsThatAdd(n.need, list.map((p) => p.value));
   return list.map((p, i) => ({ ...p, value: rounded[i] }));
@@ -96,6 +104,15 @@ const money_ = computed(() => {
   return { sip: q.sip ?? 0, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (q.sip ?? 0) };
 });
 const pf = computed(() => props.trial.household.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0));
+
+// The app counts provident fund cut from pay even when it is more than what was typed.
+const counted = computed(() => Math.max(money_.value.sip, pf.value));
+const investing = computed(() => {
+  const { sip } = money_.value;
+  if (pf.value <= 0) return `${inr(sip)} a month, as you typed.`;
+  if (pf.value <= sip) return `${inr(sip)} a month, as you typed, which includes about ${inr(pf.value)} of provident fund cut from pay.`;
+  return `you typed ${inr(sip)}. Provident fund cut from pay is about ${inr(pf.value)}, and the age counts that ${inr(counted.value)} a month.`;
+});
 
 // One warning on the screen (the most serious); its sheet lists everything that applies.
 const warning = computed(() => {
@@ -107,24 +124,22 @@ const warning = computed(() => {
     notes.push(long);
   };
   const w = head.value.age == null ? null : props.trial.worstCase.value;
-  const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? "no age works" : `age ${w.age}`;
+  const you = own.value ? "you" : "they";
+  const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;
   if (own.value && left < 0)
-    add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${inr(-left)} a month more than your take-home. We counted the ${inr(sip)} a month you typed as invested. Check the three figures before you trust the age.`);
+    add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${inr(-left)} a month more than your take-home. We counted ${inr(counted.value)} a month as invested. Check the three figures before you trust the age.`);
   const c = head.value.condition;
   if (c && head.value.age != null) {
     const t = dateConditionText(c);
     add(`Only if money earns ${pct(c.needs)} a year after stopping.`, `${t.headline} ${t.detail} Today's mix means where the savings sit now.`);
   }
+  const lower = w ? `If shares fell 30% now and stayed flat for two years, ${risk}.` : "";
   if (own.value && sip === 0)
     add(
-      `You invest ₹0 of your own.${w ? ` With returns 4 points lower: ${risk}.` : ""}`,
+      "You invest nothing of your own.",
       `${left > 999 ? `${inr(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${inr(pf.value)} a month.` : ""}`,
     );
-  if (w)
-    add(
-      `If returns are 4 points lower: ${risk}.`,
-      `We tested every year earning 4 points less than assumed: ${w.age == null ? `${own.value ? "you" : name.value} would never get there` : w.age === head.value.age ? `the age stays ${w.age}` : `${own.value ? "you" : name.value} could stop only at ${w.age}`}. It is one test, not a forecast.`,
-    );
+  if (w) add(lower, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
   if (own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${inr(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;

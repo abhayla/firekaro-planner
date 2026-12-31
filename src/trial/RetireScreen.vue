@@ -11,7 +11,7 @@
       <p class="big verdict" :class="x.ok ? (conditional ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
-      <p class="mute">Today's money, at {{ age }}. The need also shifts with age: fewer years to pay for, later prices for health and goals.</p>
+      <p class="mute">Today's money, at {{ age }}.{{ why }}</p>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
         <button v-else-if="head.age != null" class="btn" @click="emit('go', 'plan')">Back to the plan</button>
@@ -38,6 +38,16 @@ const max = computed(() => Math.max(60, Math.min(75, head.value.goal + 5), Math.
 const pick = ref<number | null>(null);
 const age = computed(() => Math.min(max.value, Math.max(min.value, pick.value ?? head.value.goal)));
 const x = computed(() => props.trial.at(age.value));
+// When the need moves sharply from the age before, say what actually moved it.
+const why = computed(() => {
+  if (age.value <= min.value) return "";
+  const before = props.trial.at(age.value - 1);
+  const now = x.value;
+  if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
+  if (now.swr !== before.swr)
+    return ` From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
+  return ` Compared with ${age.value - 1}, the need changes because health costs and goals fall at different times.`;
+});
 const conditional = computed(() => !!head.value.condition);
 const line = computed(() => {
   const { ok } = x.value;

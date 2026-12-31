@@ -91,7 +91,7 @@ export function fieldError(f: Field, d: Draft): string {
   if (!/^₹?[\d,\s]+$/.test(raw)) return "Use digits only, like 50000.";
   const age = num(d.typed.age);
   if (f.key === "age" && (n < 18 || n > 65)) return "Type an age from 18 to 65.";
-  if (f.key === "targetAge") {
+  if (f.key === "targetAge" && age >= 18 && age <= 65) {
     const low = Math.max(40, age + 1);
     if (n < low || n > 70) return `Choose an age from ${low} to 70.`;
   }

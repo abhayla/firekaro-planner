@@ -37,6 +37,8 @@ h1.tab{font-size:24px}
 .dot.goal{background:var(--violet)}.dot.stop{background:var(--teal)}
 .dot span{position:absolute;left:50%;transform:translateX(-50%);top:28px;white-space:nowrap;font-size:14px;line-height:1.3;text-align:center}
 .dot.up span{top:auto;bottom:28px}
+.dot.first span{left:0;transform:none;text-align:left}
+.dot.final span{left:auto;right:0;transform:none;text-align:right}
 .row{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:44px;text-align:left}
 .donut{display:grid;gap:16px;justify-items:center;padding:16px;background:var(--card);border-radius:16px}
 .donut svg{width:176px;height:176px}
@@ -75,11 +77,12 @@ nav{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;justify-
 nav button{flex:1;max-width:160px;min-height:64px;display:grid;justify-items:center;align-content:center;font-size:13px;color:var(--mute);gap:4px}
 nav button{white-space:nowrap}
 nav button[aria-current]{color:var(--blue);font-weight:700}
-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .scrim{position:fixed;inset:0;background:rgba(219,228,252,.8);z-index:3;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px;box-shadow:0 -8px 32px rgba(27,73,209,.16)}
 .sheet .row{border-bottom:1px solid #e3e9f8}
 .only-wide{display:none}
+@media (max-width:699px){.donut{gap:8px;padding:8px 16px}.donut svg{width:144px;height:144px}.col{gap:20px}}
 @media (min-width:700px){
  .wrap{display:flex;flex-direction:column;justify-content:center;padding:32px 32px 96px}
  main{width:100%;max-width:560px}
@@ -102,6 +105,6 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
  nav button[aria-current]{background:var(--blue-soft)}
  .scrim{justify-content:flex-end;align-items:stretch}
  .sheet{max-width:440px;max-height:100dvh;border-radius:16px 0 0 16px;padding:32px 24px}
- .road{height:320px}.line{top:160px}
+ .road{height:420px}.line{top:240px}
  .donut svg{width:264px;height:264px}
 }

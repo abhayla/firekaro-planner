@@ -130,6 +130,8 @@ export function useTrial() {
       contributionSchedule: d.nominalContributionSchedule,
       expectedReturnSchedule: d.expectedReturnSchedule,
       headlineYears: d.yearsToRegular,
+      sharesShare: d.sharesShare,
+      inflation: d.householdInflation,
       planYears: d.planToAge - d.anchorAge,
     }).results.find((r) => r.scenario.id === "market-correction-3yr");
     if (!result) return null;
