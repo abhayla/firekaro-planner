@@ -57,7 +57,7 @@ export const lifecycleSnapshotSchema = z.object({
   frameVersion: z.string().optional(),
   // The release that captured it, and a fingerprint of the user's entries. Stripping either
   // would silence "since you were away" for every signed-in user.
-  build: z.string().optional(),
+  calcVersion: z.number().optional(),
   inputsKey: z.string().optional(),
 });
 
@@ -103,7 +103,7 @@ export const expenseHistoryBodySchema = z.array(expenseSnapshotSchema);
 //
 // See the STRIP-MODE WARNING on `lifecycleSnapshotSchema` above — `frameVersion` (ADR-0006) had
 // the identical bug here: declared on the frontend `PlanBaseline` type, never declared here.
-export const planBaselineSchema = z.object({
+const planFiguresSchema = z.object({
   capturedAt: z.string(),
   fireNumber: z.number(),
   fireAge: z.number(),
@@ -115,7 +115,12 @@ export const planBaselineSchema = z.object({
   // ADR-0006 — the modelling frame this baseline was captured under. See the
   // matching field + strip-mode warning above.
   frameVersion: z.string().optional(),
-  build: z.string().optional(),
+  calcVersion: z.number().optional(),
+});
+
+export const planBaselineSchema = planFiguresSchema.extend({
+  // Progress is measured from here after a calculation change; the locked figures stay as they are.
+  rebased: planFiguresSchema.optional(),
 });
 
 /**

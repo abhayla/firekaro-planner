@@ -50,33 +50,17 @@ describe("PlanVarianceCard binding locks (#155 + H1 guard)", () => {
 });
 
 /**
- * ADR-0006 — the frame gate. A baseline locked under the old modelling frame would produce a
- * verdict that is almost entirely the model's move, rendered as the user's slippage. The card
- * declines to claim anything, says why in plain words, and offers the re-lock.
+ * ADR-0006 — a plan worked out by an older calculation is never differenced against today's, and
+ * the user is never made to re-lock (that would lose the plan they chose).
  */
-describe("PlanVarianceCard — old-frame baseline (ADR-0006)", () => {
-  it("a stale-framed baseline is excluded from the usable path", () => {
-    expect(src).toMatch(/isBaselineFrameCurrent/);
-    expect(src).toMatch(/const baselineFrameStale = computed/);
-    expect(src).toMatch(/baselineUsable = computed\([\s\S]{0,220}!baselineFrameStale\.value/);
-  });
+describe("PlanVarianceCard — older calculation", () => {
+  const template = src.slice(src.indexOf("<template>"));
+  const block = template.slice(template.indexOf('data-testid="plan-variance-stale-frame"'));
+  const paused = block.slice(0, block.indexOf("</v-card>"));
 
-  it("renders a dedicated state that makes NO numeric claim", () => {
-    expect(template).toContain('data-testid="plan-variance-stale-frame"');
-    const block = template.slice(template.indexOf('data-testid="plan-variance-stale-frame"'));
-    const stale = block.slice(0, block.indexOf("</v-card>"));
-    expect(stale, "no money or month figure may be rendered here").not.toMatch(/formatINRCompact|variance\./);
-    expect(stale).toMatch(/locked under the old model/);
-    // It must reassure as well as decline — nothing about the user's money changed.
-    expect(stale).toMatch(/Nothing about your money has changed/);
-  });
-
-  it("offers the re-lock rather than performing it", () => {
-    expect(template).toMatch(
-      /data-testid="plan-variance-relock-frame"[\s\S]{0,120}@click="lockBaseline"/,
-    );
-    expect(src, "no silent re-lock on mount or in a watcher").not.toMatch(
-      /onMounted\([\s\S]{0,200}lockBaseline\(\)/,
-    );
+  it("the paused state renders no figure and no re-lock button", () => {
+    expect(paused, "no money or month figure may be rendered here").not.toMatch(/formatINRCompact|variance\./);
+    expect(paused).toMatch(/is kept/);
+    expect(paused).not.toMatch(/v-btn/);
   });
 });

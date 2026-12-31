@@ -11,7 +11,7 @@
  * (net worth is assumption-invariant, so an assumption-only change leaves progress exactly zero).
  * Rupee deltas are CPI-rebased to today before differencing.
  */
-import { APP_BUILD } from "@/lib/app-build";
+import { CALC_VERSION } from "@/lib/calc-version";
 import { derive } from "@/lib/derive";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -44,8 +44,13 @@ export interface PlanBaseline {
    * ADR-0006 — which is exactly how a pre-frame-change document is recognised.
    */
   frameVersion?: string;
-  /** `APP_BUILD` when the plan was locked. */
-  build?: string;
+  /** `CALC_VERSION` when these figures were worked out. */
+  calcVersion?: number;
+  /**
+   * The same plan's starting point worked out again after the calculation changed. Progress is
+   * measured from here; the figures the user locked stay above, untouched.
+   */
+  rebased?: Omit<PlanBaseline, "rebased">;
 }
 
 /**
@@ -55,6 +60,18 @@ export interface PlanBaseline {
  */
 export function isBaselineFrameCurrent(baseline: PlanBaseline | null | undefined): boolean {
   return !!baseline && baseline.frameVersion === FRAME_VERSION;
+}
+
+/** True when today's calculation worked out these figures, so a difference measures the user. */
+function isComparable(baseline: PlanBaseline | undefined): boolean {
+  return isBaselineFrameCurrent(baseline) && baseline!.calcVersion === CALC_VERSION;
+}
+
+/** What progress is measured against, or null while the comparison has to pause. */
+export function comparisonBaseline(locked: PlanBaseline | null): PlanBaseline | null {
+  if (!locked) return null;
+  if (isComparable(locked)) return locked;
+  return isComparable(locked.rebased) ? locked.rebased! : null;
 }
 
 export interface PlanVarianceAttribution {
@@ -131,7 +148,7 @@ export function captureBaselineFrom(
   return {
     capturedAt,
     frameVersion: FRAME_VERSION,
-    build: APP_BUILD,
+    calcVersion: CALC_VERSION,
     fireNumber: d.fireNumber,
     fireAge: d.householdFireAge ?? d.anchorAge + Math.ceil(d.yearsToRegular),
     yearsToFire: d.yearsToRegular,

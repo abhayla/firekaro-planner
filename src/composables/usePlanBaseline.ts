@@ -11,13 +11,13 @@
  * hero locks. Hydration from the adapter happens once per session (the adapter is the
  * single persistence source; every lock writes through it).
  */
-import { ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import { makeAdapter } from "@/lib/storage-adapter";
 import { getAuthProvider } from "@/lib/auth-provider";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
-import { captureBaselineFrom, type PlanBaseline } from "@/lib/plan-variance";
+import { captureBaselineFrom, comparisonBaseline, type PlanBaseline } from "@/lib/plan-variance";
 import { todayIsoLocal } from "@/lib/as-of-date";
 
 export const PLAN_BASELINE_KEY = "plan-baseline";
@@ -40,9 +40,8 @@ export function usePlanBaseline() {
   // reactive across components AND fresh across wipes (components remount on navigation).
   sharedBaseline.value = adapter.get<PlanBaseline>(PLAN_BASELINE_KEY) ?? null;
 
-  /** Lock the CURRENT FIRE picture (+ a copy of the assumptions in force) as the plan baseline. */
-  function lockBaseline(): void {
-    const snapshot = captureBaselineFrom(
+  function capture(): PlanBaseline {
+    return captureBaselineFrom(
       h.data,
       a.values,
       {
@@ -56,9 +55,32 @@ export function usePlanBaseline() {
       // ADR-0006 Phase 1d — the wall clock enters at the composable boundary; the kernel is pure.
       new Date().getFullYear(),
     );
-    sharedBaseline.value = snapshot;
-    adapter.set(PLAN_BASELINE_KEY, snapshot);
   }
 
-  return { baseline: sharedBaseline, lockBaseline };
+  function save(plan: PlanBaseline): void {
+    sharedBaseline.value = plan;
+    adapter.set(PLAN_BASELINE_KEY, plan);
+  }
+
+  /** Lock the CURRENT FIRE picture (+ a copy of the assumptions in force) as the plan baseline. */
+  function lockBaseline(): void {
+    save(capture());
+  }
+
+  // After a calculation change, carry tracking on from today's figures. The locked plan is kept.
+  watchEffect(() => {
+    const locked = sharedBaseline.value;
+    if (!locked || comparisonBaseline(locked)) return;
+    const now = capture();
+    // Nothing to measure from without a date and a target: an emptied or half-entered household.
+    if (Number.isFinite(now.yearsToFire) && now.fireNumber > 0) save({ ...locked, rebased: now });
+  });
+
+  return {
+    /** The figures progress is measured against: the locked plan, or its re-worked copy. */
+    baseline: computed(() => comparisonBaseline(sharedBaseline.value)),
+    /** What the user locked. Never overwritten except by their own Re-lock. */
+    lockedPlan: sharedBaseline,
+    lockBaseline,
+  };
 }
