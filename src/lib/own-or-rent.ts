@@ -95,6 +95,23 @@ export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string
   return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
 }
 
+/** The same line for an owner who pays no rent: buying set against today's plan. */
+export function buyVersusStaying(now: HousingOutcome, buy: HousingOutcome): string {
+  const extra = buy.fireNumber - now.fireNumber;
+  const need =
+    Math.abs(extra) < 1e5
+      ? "Buying another home needs about the same as staying as you are"
+      : `Buying another home needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"} than staying as you are`;
+  if (buy.fireAge == null) {
+    return now.fireAge == null ? `${need}. Neither reaches FIRE in your plan.` : `${need}, and FIRE is not reached if you buy.`;
+  }
+  if (now.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;
+  const years = buy.fireAge - now.fireAge;
+  if (years === 0) return `${need}; FIRE age is the same.`;
+  const gap = `${Math.abs(years)} ${Math.abs(years) === 1 ? "year" : "years"}`;
+  return `${need}; FIRE comes ${gap} ${years > 0 ? "later" : "earlier"}.`;
+}
+
 /** The most an Indian bank lends against a home (RBI loan-to-value caps), by price. */
 export function minDownPayment(price: number): number {
   if (!(price > 0)) return 0;

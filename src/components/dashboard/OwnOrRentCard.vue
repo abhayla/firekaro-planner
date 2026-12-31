@@ -5,6 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import {
   buyVersusRent,
+  buyVersusStaying,
   emiFor,
   minDownPayment,
   ownOrRent,
@@ -39,7 +40,8 @@ const rentNow = Math.round(
 const pct = (v: number) => Math.round(v * 1000) / 10;
 const form = reactive({
   monthlyRent: rentNow || null,
-  rentInSpending: true,
+  // Never assumed: taking a rent off spending that does not hold it shows FIRE years early.
+  rentInSpending: false,
   price: null as number | null,
   downPayment: null as number | null,
   stayYears: null as number | null,
@@ -71,6 +73,10 @@ const assumed: Array<[Key, string]> = [
 
 const num = (v: unknown) =>
   Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0;
+// An owner with no rent line may leave rent blank: buying is then compared with today's plan.
+const rentOptional = computed(() => ownsHome.value && !rentNow);
+const asNow = computed(() => rentOptional.value && !(num(form.monthlyRent) > 0));
+const downTooLow = computed(() => num(form.downPayment) < minDownPayment(num(form.price)));
 // A blank rate means the default, not zero.
 const rate = (v: unknown, fallback: number) =>
   v === "" || v == null ? fallback : num(v) / 100;
@@ -83,7 +89,7 @@ const priceRise = computed(() => {
 });
 const ready = computed(
   () =>
-    num(form.monthlyRent) > 0 &&
+    (num(form.monthlyRent) > 0 || rentOptional.value) &&
     num(form.price) > 0 &&
     String(form.downPayment ?? "") !== "" &&
     num(form.downPayment) <= num(form.price),
@@ -96,7 +102,8 @@ const result = computed(() => {
     assumptions.values,
     {
       monthlyRent: num(form.monthlyRent),
-      rentInSpending: form.rentInSpending,
+      // A rent line settles it: the line itself is taken out.
+      rentInSpending: !asNow.value && form.rentInSpending,
       price: num(form.price),
       downPayment: num(form.downPayment),
       stayYears: num(form.stayYears) || 999,
@@ -128,14 +135,15 @@ const monthlyIfBought = computed(
 );
 const summary = computed(() => {
   const r = result.value;
-  return r?.buy ? buyVersusRent(r.rent, r.buy) : "";
+  if (!r?.buy || downTooLow.value) return "";
+  return asNow.value ? buyVersusStaying(r.rent, r.buy) : buyVersusRent(r.rent, r.buy);
 });
 
 const columns = computed(() => {
   const r = result.value;
   if (!r) return [];
   return [
-    ["Rent", r.rent],
+    [asNow.value ? "As you are now" : "Rent", r.rent],
     ["Buy", r.buy],
   ] as Array<[string, HousingOutcome | null]>;
 });
@@ -161,7 +169,7 @@ const columns = computed(() => {
         <v-col v-for="[key, label] in main" :key="key" cols="12" sm="6">
           <v-text-field
             v-model="form[key]"
-            :label="label"
+            :label="key === 'monthlyRent' && rentOptional ? 'Monthly rent, if you pay any (₹)' : label"
             :data-testid="`own-${key}`"
             type="number"
             min="0"
@@ -172,13 +180,14 @@ const columns = computed(() => {
         </v-col>
       </v-row>
       <v-checkbox
+        v-if="!rentNow && !asNow"
         v-model="form.rentInSpending"
         label="My spending figures already include this rent"
         density="compact"
         hide-details
       />
       <p v-if="!result" class="text-body-2 mt-3">
-        Enter the rent, the house price and a down payment no larger than the
+        Enter {{ rentOptional ? "" : "the rent," }} the house price and a down payment no larger than the
         price.
       </p>
       <div v-else class="mt-3" data-testid="own-or-rent-result">
@@ -190,8 +199,8 @@ const columns = computed(() => {
           {{ summary }}
         </p>
         <p class="text-body-2 mb-2">
-          Today: rent {{ formatINRCompact(num(form.monthlyRent)) }} a month;
-          buying {{ formatINRCompact(monthlyIfBought) }} a month (loan and
+          <template v-if="!asNow">Today: rent {{ formatINRCompact(num(form.monthlyRent)) }} a month;</template>
+          {{ asNow ? "Buying another home costs" : "buying" }} {{ formatINRCompact(monthlyIfBought) }} a month (loan and
           upkeep). House prices assumed to change {{ pct(priceRise) }}% a year.
           <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
           <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
@@ -200,20 +209,24 @@ const columns = computed(() => {
           Cash needed to buy now: {{ formatINRCompact(result.upfront) }} (down payment and fees). You
           can spend {{ formatINRCompact(result.spendable) }} today.
         </p>
-        <p v-if="!(num(form.stayYears) > 0) && result.buy && result.buy.fireNumber < result.rent.fireNumber" class="text-body-2 mb-2">
+        <p v-if="!asNow && summary && !(num(form.stayYears) > 0) && result.buy && result.buy.fireNumber < result.rent.fireNumber" class="text-body-2 mb-2">
           Why the two differ: rent rises {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}% a
           year for as long as you rent, while the loan payment stays level and then ends.
         </p>
         <p v-if="ownsHome" class="text-body-2 mb-2">
           You already have property or a home loan; this counts a new purchase on top.
         </p>
-        <p v-if="num(form.downPayment) < minDownPayment(num(form.price))" class="text-body-2 mb-2 text-warning">
-          Banks usually need at least {{ formatINRCompact(minDownPayment(num(form.price))) }} down for this price.
+        <p v-if="downTooLow" class="text-body-2 mb-2 text-warning">
+          Banks usually need at least {{ formatINRCompact(minDownPayment(num(form.price))) }} down for this price,
+          so no date is shown for buying.
         </p>
         <v-row dense>
           <v-col v-for="[name, side] in columns" :key="name" cols="6">
             <div class="text-subtitle-2">{{ name }}</div>
-            <template v-if="side">
+            <div v-if="name === 'Buy' && downTooLow" class="text-body-2">
+              Raise the down payment to see it.
+            </div>
+            <template v-else-if="side">
               <div class="text-body-2">
                 To stop working: {{ formatINRCompact(side.fireNumber) }} at today's prices
               </div>
@@ -234,7 +247,7 @@ const columns = computed(() => {
         </v-row>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
           Compare the two with each other. They can differ from the top of your dashboard, because here
-          rent is counted only up to your plan-to age and money locked until 60 is not checked.
+          housing is counted only up to your plan-to age and money locked until 60 is not checked.
         </p>
       </div>
       <v-btn

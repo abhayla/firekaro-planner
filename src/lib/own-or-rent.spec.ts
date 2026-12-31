@@ -7,6 +7,7 @@ import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
   buyVersusRent,
+  buyVersusStaying,
   minDownPayment,
   emiFor,
   ownOrRent,
@@ -107,5 +108,13 @@ describe("house price rise and bank limits", () => {
     expect(minDownPayment(3e6)).toBeCloseTo(3e5);
     expect(minDownPayment(5e6)).toBeCloseTo(1e6);
     expect(minDownPayment(1e7)).toBeCloseTo(2.5e6);
+  });
+});
+
+describe("buying set against staying put", () => {
+  it("says what another home costs an owner who pays no rent", () => {
+    expect(buyVersusStaying({ fireNumber: 1e7, fireAge: 53 }, { fireNumber: 1.2e7, fireAge: 55 })).toBe(
+      "Buying another home needs ₹20.00 L more than staying as you are; FIRE comes 2 years later.",
+    );
   });
 });
