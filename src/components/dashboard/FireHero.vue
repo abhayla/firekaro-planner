@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateCondition from "@/components/shared/DateCondition.vue";
+import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
 import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
@@ -82,7 +84,9 @@ const planReaches = computed(() =>
 const finiteYears = computed(() => Number.isFinite(hh.value.yearsToFire));
 // "Achieved" is a household-plan verdict — under a member lens the headline renders the
 // member's age (their current age when already covered), not the household congratulation.
-const achieved = computed(() => !hh.value.isMember && finiteYears.value && hh.value.yearsToFire <= 0);
+const achieved = computed(
+  () => !hh.value.isMember && finiteYears.value && hh.value.yearsToFire <= 0 && !fire.dateCondition.value,
+);
 // Member year uses ROUND so it stays coherent with individualFireAge (= round(anchor + raw),
 // integer anchor) — pairing a ceil'd year with a rounded age drifts by 1 for fractional years
 // (the #33 round-vs-ceil class). Household keeps ceil (byte-identical with householdFireAge).
@@ -223,7 +227,7 @@ const planSlot = computed(() => {
     case "behind":
       return { cls: "text-warning", value: `▼ ${m} mo behind`, sub: `vs the plan you locked ${lockedOn.value}`, relock: false };
     case "on-track":
-      return { cls: "text-success", value: "✓ On track", sub: `right on the plan you locked ${lockedOn.value}`, relock: false };
+      return { cls: "text-success", value: fire.dateCondition.value ? "Same date" : "✓ On track", sub: `right on the plan you locked ${lockedOn.value}`, relock: false };
     default:
       // Baseline exists but the delta is indeterminate — make no claim (rule 20/31).
       return { cls: "", value: "—", sub: `plan locked ${lockedOn.value}`, relock: false };
@@ -345,6 +349,15 @@ const unreachableAtAssumptions = computed(
     req.value.solved &&
     (!requiredFinite.value || req.value.paceFireAge == null),
 );
+const pensionShareMonthly = computed(() =>
+  Math.round(h.data.members.reduce((sum, m) => sum + epsShareAnnualFor(m), 0) / 12),
+);
+const dateNote = computed(() => {
+  const pace = withinPlan(req.value.paceFireAge);
+  const planned = fire.targetRetirementAge.value;
+  if (hh.value.isMember || pace == null || pace === planned || !(pace > fire.anchorAge.value)) return "";
+  return `Age ${pace} is worked out for stopping at ${pace}, not at your planned ${planned}: the age you stop changes the amount you need and how long your money stays in growth.`;
+});
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(
   () =>
@@ -530,6 +543,7 @@ function yearsLabel(years: number): string {
         {{ hh.isMember ? `${hh.memberName}'s individual plan — to retire at` : "To retire at" }}
       </div>
       <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
+      <DateCondition />
       <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
         we can't put a number on this yet —
         <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.
@@ -597,6 +611,9 @@ function yearsLabel(years: number): string {
 
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
+      <!-- The date and the plan can name different ages; say why in one line. -->
+      <p v-if="dateNote" class="fire-hero__frame-note" data-testid="fire-hero-date-note">{{ dateNote }}</p>
+
       <p
         v-if="req.hasTarget"
         class="fire-hero__pace"
@@ -941,6 +958,11 @@ function yearsLabel(years: number): string {
         </template>
       </div>
     </div>
+
+    <!-- Annual savings / 12 is more than the monthly figure the plan invests; say where it goes. -->
+    <p v-if="!hh.isMember && pensionShareMonthly > 0" class="fire-hero__frame-note text-center" data-testid="fire-hero-eps-note">
+      The plan counts {{ formatINRCompact(req.currentMonthlyReal) }} a month as invested: {{ formatINRCompact(pensionShareMonthly) }} of your savings goes to the PF pension scheme (EPS), which pays a pension rather than adding to your corpus.
+    </p>
 
     <!-- Compact stats line (relocated from the old stat blocks — zero data loss; the
          demo tour targets .fire-hero .stat-block). -->

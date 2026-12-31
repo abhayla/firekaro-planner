@@ -149,7 +149,7 @@ const winBars = computed<WinBar[]>(() =>
       class="mb-2"
       data-testid="accel-empty"
     >
-      <template v-if="accel.dateHeld.value">
+      <template v-if="accel.dateHeld.value || accel.cannotSize.value">
         Stopping sooner needs a bigger sum, so years saved are not estimated here.
       </template>
       <template v-else>

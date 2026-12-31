@@ -158,16 +158,20 @@ export function buildShareUrl(a: QuickAnswers, origin: string): string {
 }
 
 /** The one-line share text. Plain ASCII + the age — no Hindi (#187 scope decision). */
-export function shareText(fireAge: number | null): string {
+export function shareText(fireAge: number | null, needsReturn?: number): string {
+  const condition = needsReturn
+    ? `, if my money earns about ${(needsReturn * 100).toFixed(1)}% a year after I stop`
+    : "";
   return fireAge && Number.isFinite(fireAge)
-    ? `I can reach FIRE at ${Math.round(fireAge)} — check yours.`
+    ? `I can reach FIRE at ${Math.round(fireAge)}${condition} — check yours.`
     : "I just found my FIRE number — check yours.";
 }
 
 /** The OG title the result screen stamps onto the live DOM. */
-export function shareOgTitle(fireAge: number | null): string {
+export function shareOgTitle(fireAge: number | null, needsReturn?: number): string {
+  const condition = needsReturn ? ` if my money earns ${(needsReturn * 100).toFixed(1)}%` : "";
   return fireAge && Number.isFinite(fireAge)
-    ? `I can reach FIRE at ${Math.round(fireAge)} — check yours`
+    ? `I can reach FIRE at ${Math.round(fireAge)}${condition} — check yours`
     : "Find out when you can reach FIRE";
 }
 

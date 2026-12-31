@@ -22,6 +22,7 @@
  * drawdown phase, so a probabilistic depletion engine is net-new and out of must-have scope;
  * the deterministic bad-sequence stress below is the shipped must-have.
  */
+import { impliedRealRate } from "./health-after-job";
 import {
   DEFAULT_FLOOR_CEILING,
   floorCeilingWithdrawal,
@@ -262,4 +263,40 @@ export function sequenceRiskWarning(input: SequenceRiskInput): SequenceRiskResul
   }
 
   return { depletes, depletionAge, survivalUnderBadSequence, note, unplannable: false };
+}
+
+/**
+ * A withdrawal rate assumes the money keeps earning. Given what today's mix earns, says what
+ * return the plan needs after stopping and when the money runs short without it.
+ */
+export function returnShortfall(plan: {
+  swr: number;
+  stopAge: number;
+  planToAge: number;
+  retirementReturn: number;
+  realLivingReturn: number;
+  householdInflation: number;
+}): { earns: number; needs: number; runsShortAge: number } | null {
+  const { swr, stopAge, planToAge, realLivingReturn } = plan;
+  const years = Math.round(planToAge - stopAge);
+  if (!(swr > 0) || years <= 0 || !Number.isFinite(realLivingReturn)) return null;
+  const sim = simulateDrawdown(1, swr, years, () => realLivingReturn);
+  if (sim.depletionYear === null) return null;
+  const realNeeded = impliedRealRate(swr, years);
+  return {
+    earns: plan.retirementReturn,
+    // Rounded up to a tenth of a percent: at the exact rate the last year ends at zero.
+    needs: Math.ceil(((1 + realNeeded) * (1 + plan.householdInflation) - 1) * 1000) / 1000,
+    runsShortAge: Math.floor(stopAge) + sim.depletionYear,
+  };
+}
+
+/**
+ * The return the fall warning previews the required amount with: the one that amount assumes.
+ * A lower one today is the date's condition to state, or is covered by what will really be held;
+ * either way the preview of the required amount must not contradict the date.
+ */
+export function previewReturn(plan: Parameters<typeof returnShortfall>[0]): number {
+  const short = returnShortfall(plan);
+  return short ? (1 + short.needs) / (1 + plan.householdInflation) - 1 : plan.realLivingReturn;
 }

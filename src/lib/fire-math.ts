@@ -525,3 +525,16 @@ export function findCrossovers(points: ProjectionPoint[]): {
     fat: find("targetForFat", "fat"),
   };
 }
+
+/**
+ * The highest share of a pot that can be drawn in year one, and raised with prices every year,
+ * with the pot still paying all `years` of it at `realReturn` above those prices.
+ */
+export function sustainableWithdrawalRate(realReturn: number, years: number): number {
+  const n = Math.round(years);
+  if (!Number.isFinite(realReturn) || !Number.isFinite(n) || n <= 0) return 1;
+  let factor = 0;
+  for (let k = 0; k < n; k++) factor += Math.pow(1 + Math.max(-0.5, realReturn), -k);
+  // A hair under, so rounding can never leave the last year short.
+  return 0.999 / factor;
+}

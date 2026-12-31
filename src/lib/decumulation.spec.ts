@@ -1,3 +1,4 @@
+import { previewReturn, returnShortfall } from "./decumulation";
 import { describe, it, expect } from "vitest";
 import {
   safeWithdrawalBands,
@@ -229,5 +230,34 @@ describe("sequenceRiskWarning", () => {
   it("sources its shock magnitude from the existing stress-test convention (30% / 3yr)", () => {
     expect(DECUMULATION_EARLY_SHOCK).toBeCloseTo(0.3, 5);
     expect(DECUMULATION_SHOCK_YEARS).toBe(3);
+  });
+});
+
+describe("return shortfall behind a date", () => {
+  const plan = { swr: 0.035, stopAge: 51, planToAge: 90, retirementReturn: 0.0768, householdInflation: 0.0624 };
+
+  it("says what the plan needs and when today's mix runs short", () => {
+    const short = returnShortfall({ ...plan, realLivingReturn: 0.0135 });
+    expect(short?.needs).toBeGreaterThan(plan.retirementReturn);
+    expect(short?.runsShortAge).toBeLessThan(90);
+    expect(short?.runsShortAge).toBeGreaterThan(80);
+  });
+
+  it("names a return at which the money does last", () => {
+    const short = returnShortfall({ ...plan, realLivingReturn: 0.0135 })!;
+    const real = (1 + short.needs) / (1 + plan.householdInflation) - 1;
+    expect(simulateDrawdown(1, plan.swr, 39, () => real).depletionYear).toBeNull();
+  });
+
+  it("never previews the required amount running short in normal markets", () => {
+    for (const realLivingReturn of [-0.01, 0, 0.0135, 0.018, 0.03]) {
+      const tested = previewReturn({ ...plan, realLivingReturn });
+      const w = sequenceRiskWarning({ corpus: 1, annualRealWithdrawal: plan.swr, expectedRealReturn: tested, yearsInRetirement: 39, fireAge: 51 });
+      expect(w.depletes).toBe(false);
+    }
+  });
+
+  it("is silent when today's mix already carries the money to the plan-to age", () => {
+    expect(returnShortfall({ ...plan, realLivingReturn: 0.03 })).toBeNull();
   });
 });

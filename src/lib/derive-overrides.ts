@@ -44,6 +44,8 @@ export interface DeriveOverrides {
    * contribution solver sets it to the slider age, so "need at X" uses the exit rule at X.
    */
   npsExitYears?: number;
+  /** Draw no more than today's holdings can carry to the plan-to age. */
+  atTodaysMix?: boolean;
   /**
    * QN-5 — ADDITIONAL real contribution segments layered ON TOP of the household savings
    * residual (ADR-0004 segments, age-relative, REAL ₹/month). The "roll the EMI into investing

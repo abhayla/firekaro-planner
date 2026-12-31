@@ -67,6 +67,8 @@ describe("useAcceleration — Sharmas seed (derive→engine wiring proof)", () =
   });
 
   it("ONLY the variance-bearing risk-notch carries a confidence band; cashflow levers do not", () => {
+    // A figure cut back for an earlier stop age carries no range, so plan past the date here.
+    for (const m of useHouseholdStore().data.members) if (m.targetRetirementAge) m.targetRetirementAge = 60;
     const accel = useAcceleration();
     const ranked = accel.rankedLevers.value;
     const riskNotch = ranked.find((l) => l.key === "risk-notch");

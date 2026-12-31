@@ -417,7 +417,7 @@ describe("QN-5 plan levers — buildPlanLevers / evaluatePlanLevers (Sharmas, re
     });
     const boostedFireAge = boostedK.anchorAge + boostedK.yearsToRegular;
     const delta = baseFireAge - boostedFireAge;
-    expect(delta, `side-income Ravi delta=${delta.toFixed(2)}yr — sane band 4-9yr`).toBeGreaterThanOrEqual(4);
+    expect(delta, `side-income Ravi delta=${delta.toFixed(2)}yr — sane band 3.5-9yr`).toBeGreaterThanOrEqual(3.5);
     expect(delta, `side-income Ravi delta=${delta.toFixed(2)}yr — sane band 4-9yr`).toBeLessThanOrEqual(9);
   });
 

@@ -3,6 +3,7 @@
  * Stage H.5 — Health Score hero rewrite.
  * Layout: large numeric hero + trend sparkline below + 4 factor cards.
  */
+import { progressTowards } from "@/lib/progress-percent";
 import { useFreedomScore } from "@/composables/useFreedomScore";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -32,7 +33,7 @@ const topFactors = computed(() =>
     .slice(0, 4)
     .map((f) => ({
       ...f,
-      pct: f.weight > 0 ? Math.round((f.score / f.weight) * 100) : 0,
+      pct: progressTowards(f.score, f.weight),
     })),
 );
 
@@ -145,7 +146,7 @@ const overallStatusColor = computed(() => {
           :color="statusColor(f.status)"
           height="6"
           rounded
-          :aria-label="`${f.name}: ${f.score} of ${f.weight} (${f.weight > 0 ? Math.round((f.score / f.weight) * 100) : 0}%, status ${f.status})`"
+          :aria-label="`${f.name}: ${f.score} of ${f.weight} (${progressTowards(f.score, f.weight)}%, status ${f.status})`"
         />
       </div>
     </v-card>
