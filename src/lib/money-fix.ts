@@ -107,10 +107,17 @@ function spendLess(money: MoneyAtStop): MoneyFix | null {
   };
 }
 
-/** Null when the money already lasts, when nothing can be worked out, or when no one change is enough. */
-export function moneyFix(input: MoneyAtStopInput): MoneyFix | null {
+/** Every single change that would be enough, the one to suggest first. Empty when the money lasts. */
+export function moneyFixes(input: MoneyAtStopInput): MoneyFix[] {
   const money = moneyAtStop(input);
   const now = howLongMoneyLasts(money);
-  if (now.status !== "ok" || now.steadyRunsOutAge === null) return null;
-  return saveMore(input, money) ?? stopLater(input, money) ?? spendLess(money);
+  if (now.status !== "ok" || now.steadyRunsOutAge === null) return [];
+  return [saveMore(input, money), stopLater(input, money), spendLess(money)].filter(
+    (f): f is MoneyFix => f !== null,
+  );
+}
+
+/** Null when the money already lasts, when nothing can be worked out, or when no one change is enough. */
+export function moneyFix(input: MoneyAtStopInput): MoneyFix | null {
+  return moneyFixes(input)[0] ?? null;
 }

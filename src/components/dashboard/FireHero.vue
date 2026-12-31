@@ -570,6 +570,7 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <slot name="under-need" />
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
       </button>

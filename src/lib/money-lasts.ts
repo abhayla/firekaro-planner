@@ -17,6 +17,8 @@ export interface MoneyPot {
   taxAs: keyof WithdrawalMix;
   /** No tax on its interest while it cannot be spent: NPS only. EPF interest is taxed here. */
   untaxedWhileLocked?: boolean;
+  /** A property, assumed sold in the year it opens. */
+  property?: boolean;
 }
 
 export interface MoneyLastsInput {
@@ -31,7 +33,7 @@ export interface MoneyLastsInput {
    * One-off goals paid after work stops, already including the tax of selling for them. One dated
    * before the stop year is paid in the stop year.
    */
-  goals: { year: number; amount: number }[];
+  goals: { year: number; amount: number; label?: string; todayAmount?: number }[];
   /** Money set aside for a medical shock, never spent on living. */
   heldBack: number;
   /** The most of the money that may be set aside, 0 to 1: the buffer is sized off a larger target. */
