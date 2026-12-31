@@ -1,10 +1,12 @@
 import { derive } from "@planner/lib/derive";
+import { plannedProgress } from "@planner/lib/planned-progress";
 import { readHousehold } from "./household-repo";
 import { readAssumptions } from "./planner-read";
 import { prisma } from "./prisma";
 import { logger } from "./logger";
 import {
   evaluateLifecycle,
+  higherMilestoneKeys,
   financialYearOf,
   type LifecycleNudgeKey,
   type LifecycleSignals,
@@ -57,20 +59,28 @@ async function defaultLoadSignals(userId: string): Promise<LifecycleSignals | nu
   if (!household || !household.members.length) return null;
   const assumptions = await readAssumptions(prisma, userId);
   const now = new Date();
+  const lens = {
+    isFamilyView: true, // whole-household aggregate (no member lens) for the scheduled run
+    viewingMemberId: null,
+    currentFY: financialYearOf(now),
+  };
   const d = derive(
     household,
     assumptions,
-    {
-      isFamilyView: true, // whole-household aggregate (no member lens) for the scheduled run
-      viewingMemberId: null,
-      currentFY: financialYearOf(now),
-    },
+    lens,
     // ADR-0006 Phase 1d — the scheduled run is this loop's composable boundary; the kernel it
     // shares with the frontend never reads the wall clock itself.
     { currentYear: now.getFullYear() },
   );
   return {
-    progressPercent: d.progressPercent,
+    progressPercent: plannedProgress({
+      snapshot: household,
+      assumptions,
+      lens,
+      currentYear: now.getFullYear(),
+      memberId: null,
+      kernel: d,
+    }).percent,
     fireWithdrawableCorpus: d.fireWithdrawableCorpus,
     anchorAge: d.anchorAge,
     targetRetirementAge: d.targetRetirementAge,
@@ -136,7 +146,10 @@ export async function runLifecycle(
 
     for (const n of nudges) {
       candidates++;
-      if (await deps.alreadySent(u.userId, n.dedupeKey)) {
+      const keys = n.key === "milestone" ? [n.dedupeKey, ...higherMilestoneKeys(n.dedupeKey)] : [n.dedupeKey];
+      let sentBefore = false;
+      for (const key of keys) sentBefore ||= await deps.alreadySent(u.userId, key);
+      if (sentBefore) {
         deduped++;
         continue;
       }

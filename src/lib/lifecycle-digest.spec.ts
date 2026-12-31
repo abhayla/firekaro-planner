@@ -46,6 +46,9 @@ const base: LifecycleSnapshot = {
   monteCarloP50Age: 57,
 };
 
+/** These cases are about snapshot mechanics, so today's-prices figure stands in for the need. */
+const withNeed = (k: ReturnType<typeof derive>) => ({ ...k, plannedNeed: k.fireNumber });
+
 function withChange(patch: Partial<LifecycleSnapshot>): LifecycleSnapshot {
   return { ...base, capturedAt: "2026-06-03T00:00:00.000Z", ...patch };
 }
@@ -141,7 +144,7 @@ describe("captureSnapshot — pure builder (Stage A)", () => {
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, LENS);
     const now = new Date("2026-06-03T10:00:00.000Z");
-    const snap = captureSnapshot(k, ["marginal-relief"], now);
+    const snap = captureSnapshot(withNeed(k), ["marginal-relief"], now);
 
     expect(snap.capturedAt).toBe(now.toISOString());
     expect(snap.currentCorpus).toBe(Math.round(k.fireWithdrawableCorpus));
@@ -178,7 +181,7 @@ describe("captureSnapshot — pure builder (Stage A)", () => {
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, LENS);
-    const snap = captureSnapshot(k, [], new Date("2026-06-03T10:00:00.000Z"), {
+    const snap = captureSnapshot(withNeed(k), [], new Date("2026-06-03T10:00:00.000Z"), {
       skipMonteCarlo: true,
     });
     expect(snap.monteCarloP50Age).toBeNull();
@@ -224,7 +227,7 @@ describe("lifecycle-digest substance — reconciliation vs derive() (Stage D, ru
 
       const now = new Date("2026-06-03T00:00:00.000Z");
       const before = derive(h.data, a.values, DEFAULT_LENS);
-      const baseline = captureSnapshot(before, activeNudgeIdsFor(h, before), now);
+      const baseline = captureSnapshot(withNeed(before), activeNudgeIdsFor(h, before), now);
       const baselineFireAge = before.anchorAge + before.yearsToRegular;
 
       // A realistic improvement the kernel actually respects: trim ₹25k/mo of
@@ -233,7 +236,7 @@ describe("lifecycle-digest substance — reconciliation vs derive() (Stage D, ru
       // even drag returns; cutting spend raises savings AND lowers the FIRE number.)
       h.data.expenses.avgMonthly = Math.max(0, h.data.expenses.avgMonthly - 25_000);
       const after = derive(h.data, a.values, DEFAULT_LENS);
-      const current = captureSnapshot(after, activeNudgeIdsFor(h, after), now);
+      const current = captureSnapshot(withNeed(after), activeNudgeIdsFor(h, after), now);
       const newFireAge = after.anchorAge + after.yearsToRegular;
 
       const digest = computeLifecycleDigest(current, baseline);
@@ -257,13 +260,13 @@ describe("lifecycle-digest substance — reconciliation vs derive() (Stage D, ru
       persona.load(h, a);
       const now = new Date("2026-06-03T00:00:00.000Z");
       const before = derive(h.data, a.values, DEFAULT_LENS);
-      const baseline = captureSnapshot(before, [], now);
+      const baseline = captureSnapshot(withNeed(before), [], now);
 
       // Realistic improvement: trim ₹25k/mo of expenses (raises savings + lowers
       // the FIRE number → unambiguously earlier; see the reconciliation test note).
       h.data.expenses.avgMonthly = Math.max(0, h.data.expenses.avgMonthly - 25_000);
       const after = derive(h.data, a.values, DEFAULT_LENS);
-      const current = captureSnapshot(after, [], now);
+      const current = captureSnapshot(withNeed(after), [], now);
       const digest = computeLifecycleDigest(current, baseline);
 
       // Plausibility: a ₹25k/mo expense cut must not swing the FIRE date by > ~5 years.
@@ -283,8 +286,8 @@ describe("lifecycle-digest substance — reconciliation vs derive() (Stage D, ru
 
       const def = derive(h.data, a.values, DEFAULT_LENS);
       const fam = derive(h.data, a.values, { ...DEFAULT_LENS, isFamilyView: true });
-      const defSnap = captureSnapshot(def, [], now);
-      const famSnap = captureSnapshot(fam, [], now);
+      const defSnap = captureSnapshot(withNeed(def), [], now);
+      const famSnap = captureSnapshot(withNeed(fam), [], now);
 
       expect(defSnap.fireAge).toBeCloseTo(famSnap.fireAge, 6);
       expect(defSnap.currentCorpus).toBe(famSnap.currentCorpus);
@@ -308,6 +311,7 @@ describe("lifecycle-digest — frame-change migration (ADR-0006)", () => {
         yearsToRegular: 20,
         fireWithdrawableCorpus: 10_000_000,
         fireNumber: 40_000_000,
+        plannedNeed: 40_000_000,
         savingsRate: 40,
         realBlendedReturn: 0.04,
         realReturnSchedule: 0.04,

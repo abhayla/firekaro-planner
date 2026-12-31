@@ -25,7 +25,7 @@ export interface LifecycleNudge {
 }
 
 export interface LifecycleSignals {
-  /** FIRE progress, 0–100 (derive().progressPercent). */
+  /** Progress towards the FIRE number for the planned stop age, 0–100 (planned-progress.ts). */
   progressPercent: number;
   /** Withdrawable corpus today (derive().fireWithdrawableCorpus). */
   fireWithdrawableCorpus: number;
@@ -67,14 +67,20 @@ export function formatINRCompact(n: number): string {
 // until they cross 75%.
 const MILESTONE_BANDS = [100, 75, 50, 25] as const;
 
+/** Keys of the bands above this milestone: once one was sent, a lower band is old news. */
+export function higherMilestoneKeys(dedupeKey: string): string[] {
+  const band = Number(dedupeKey.split(":")[1]);
+  return MILESTONE_BANDS.filter((b) => b > band).map((b) => `milestone:${b}`);
+}
+
 /**
  * ADR-0006 — the date ADR-0006's frame change reached production.
  *
  * The frame change moves EVERY user's projected FIRE age later, by construction and by an amount
  * that has nothing to do with what the user did. Two of the three nudges here are immune:
- *   - `milestone` keys on `progressPercent` = corpus ÷ fireNumber, and `fireNumber` is a today's-
- *     rupee figure that no inflation input can move — ADR-0006 left it byte-identical for every
- *     seed persona. No band is newly crossed, so no wave.
+ *   - `milestone` then keyed on corpus ÷ today's-prices `fireNumber`, which ADR-0006 did not
+ *     move. No band was newly crossed, so no wave. (It now uses the larger need at the planned
+ *     stop age, which can only lower a percentage.)
  *   - `annual_review` fires once per FY regardless of any signal.
  * `offtrack` is the one that would fire en masse: users cross
  * `projectedFireAge > targetRetirementAge + 0.5` together on the first daily run after deploy, and
@@ -99,7 +105,8 @@ export function evaluateLifecycle(input: LifecycleInput): LifecycleNudge[] {
     out.push({
       key: "milestone",
       dedupeKey: `milestone:${band}`,
-      values: [formatINRCompact(s.fireWithdrawableCorpus), `${Math.round(s.progressPercent)}%`],
+      // The approved template already prints the rupee sign before this value.
+      values: [formatINRCompact(s.fireWithdrawableCorpus).replace("₹", ""), `${Math.round(s.progressPercent)}%`],
     });
   }
 

@@ -49,7 +49,8 @@ describe("memberFinancials — same-scope FH resolver", () => {
     expect(fh.annualExpenses).toBe(k.annualExpensesToday);
     expect(fh.annualTax).toBe(k.householdAnnualTax);
     expect(fh.savingsRatePercent).toBe(k.savingsRate);
-    expect(fh.fireProgressPercent).toBe(k.progressPercent);
+    // Against the need at the planned stop age, never the smaller today's-prices figure.
+    expect(fh.fireProgressPercent).toBeLessThanOrEqual(k.progressPercent);
     expect(fh.netWorth).toBe(fh.totalAssets - fh.totalLiabilities);
   });
 

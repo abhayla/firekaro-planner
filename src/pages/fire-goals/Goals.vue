@@ -4,6 +4,7 @@ import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
+import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import { retirementGoalAgeYear, RETIREMENT_FALLBACK_YEARS } from "@/lib/retirement-goal";
@@ -14,6 +15,7 @@ import PanelCard from "@/components/shared/PanelCard.vue";
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const fire = useFireDerive();
+const ui = useUiStore();
 
 interface GoalCard {
   id: string;
@@ -51,13 +53,13 @@ const retirementCard = computed<GoalCard>(() => {
     // Member lens — that adult's honest individual FIRE (attributed corpus/expenses, per-member
     // SWR, reachability cap intact). Unreachable → honest "—" for year/age, never a sentinel.
     const reachable = hh.reachable && hh.fireAge != null;
-    const need = reachable ? fire.needAtAge(hh.fireAge!) : null;
+    // With no date to name, the card falls back to the age on their plan, like the FIRE screen.
+    const plan = fire.planned(ui.viewingMemberId);
+    const need = reachable ? fire.needAtAge(hh.fireAge!) : plan.solved;
+    const amount = need.hasTarget ? need.needReal : hh.fireNumber;
     const percent =
-      need?.hasTarget && need.needReal > 0
-        ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / need.needReal) * 100)))
-        : hh.fireNumber > 0
-          ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / hh.fireNumber) * 100)))
-          : 0;
+      amount > 0 ? Math.min(100, Math.max(0, Math.round((hh.corpusForProgress / amount) * 100))) : 0;
+    const age = reachable ? hh.fireAge! : plan.age;
     return {
       id: "retirement",
       label: reachable
@@ -67,16 +69,16 @@ const retirementCard = computed<GoalCard>(() => {
       // the same convention the hero uses (the #33 round-vs-ceil class). Fallback year only sorts
       // the unreachable card late; the template shows "—" for it (unreachable flag).
       targetYear: reachable ? currentYear + Math.round(hh.yearsToFire) : currentYear + RETIREMENT_FALLBACK_YEARS,
-      todayAmount: need?.hasTarget ? need.needReal : hh.fireNumber,
-      inflatedAmount: need?.hasTarget ? need.needNominal : null,
+      todayAmount: amount,
+      inflatedAmount: need.hasTarget ? need.needNominal : null,
       progressPercent: percent,
       category: "retirement",
       icon: "mdi-beach",
       color: "fire-orange",
       unreachable: !reachable,
       note: reachable
-        ? `${percent}% of what they'll need to stop at ${hh.fireAge} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
-        : `Not within ${hh.memberName}'s working life at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
+        ? `${percent}% of what they'll need to stop at ${age} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
+        : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
   // gh-issue #33: derive the displayed age AND year from the same source the
@@ -89,27 +91,27 @@ const retirementCard = computed<GoalCard>(() => {
   );
   // The amounts belong to the age in the title, not to the saved target age: the same figure the
   // FIRE screen shows when set to this age, in today's rupees and in that year's rupees.
-  const need =
-    Number.isFinite(fire.yearsToRegular.value) && fire.withinPlanToAge(age) ? fire.needAtAge(age) : null;
-  const amount = need?.hasTarget ? need.needReal : fire.fireNumber.value;
+  const reachable =
+    Number.isFinite(fire.yearsToRegular.value) && fire.withinPlanToAge(age);
+  const need = reachable ? fire.needAtAge(age) : fire.savedPlan.value.solved;
+  const shownAge = reachable ? age : fire.savedPlan.value.age;
+  const amount = need.hasTarget ? need.needReal : fire.fireNumber.value;
   const percent =
-    need?.hasTarget && need.needReal > 0
-      ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / need.needReal) * 100)))
-      : fire.progressPercent.value;
+    amount > 0
+      ? Math.min(100, Math.max(0, Math.round((fire.fireWithdrawableCorpus.value / amount) * 100)))
+      : 0;
   return {
     id: "retirement",
-    unreachable: !need,
-    label: need ? `Retirement at age ${age}` : "Retirement",
+    unreachable: !reachable,
+    label: reachable ? `Retirement at age ${age}` : "Retirement",
     targetYear: year,
     todayAmount: amount,
-    inflatedAmount: need?.hasTarget ? need.needNominal : null,
+    inflatedAmount: need.hasTarget ? need.needNominal : null,
     progressPercent: percent,
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: need?.hasTarget
-      ? `${percent}% of what you'll need to stop at ${age} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`
-      : `${percent}% of your target at today's prices · current corpus ${formatINRCompact(fire.totalCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${shownAge}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 

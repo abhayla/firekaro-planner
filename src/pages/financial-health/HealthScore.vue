@@ -91,6 +91,10 @@ const overallStatusColor = computed(() => {
       </v-row>
       <v-divider class="my-4" />
       <p class="text-body-2 text-medium-emphasis mb-0">{{ scoreResult.message }}</p>
+      <p class="text-caption text-medium-emphasis mt-2 mb-0" data-testid="score-fire-basis">
+        FIRE progress is measured against what you'll need at the age you plan to stop, as on the FIRE
+        screen. It was measured at today's prices before, so your score may read lower.
+      </p>
     </v-card>
 
     <!-- 4 factor cards -->
