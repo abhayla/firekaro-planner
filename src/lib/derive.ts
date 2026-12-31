@@ -169,6 +169,21 @@ function partInShares(holdings: ReadonlyArray<{ type: string; value: number }>):
 }
 
 /**
+ * Premium reserves already worked out, shared between runs: the monthly-amount solver runs the
+ * kernel many times with the same premium and only the saving changed. Keyed by every input.
+ */
+const reserveTables = new Map<string, Map<number, number>>();
+function sharedReserves(inputs: unknown[]): Map<number, number> {
+  const key = JSON.stringify(inputs);
+  let table = reserveTables.get(key);
+  if (!table) {
+    if (reserveTables.size >= 32) reserveTables.clear();
+    reserveTables.set(key, (table = new Map()));
+  }
+  return table;
+}
+
+/**
  * ADR-0006 Phase 1b/1d — the within-year CPI re-index factor.
  *
  * The nominal kernel steps the contribution ONCE a year, so the amount paid in month `j` of year
@@ -1385,12 +1400,19 @@ function deriveWithNpsExit(
   const glide = household.glidePath;
   const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
   const equityRiskPremium = Math.max(0, assumptions.equityReturn - assumptions.debtReturn);
+  // Remembered by year: the solvers ask for the same few years hundreds of thousands of times.
+  const returnSeen = new Map<number, number>();
   const expectedReturnSchedule: ReturnSchedule = glide?.enabled
     ? (yearIndex: number) => {
-        const startEquity = glide.startEquityPercent / 100;
-        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-        const equityShed = Math.max(0, startEquity - equityNow);
-        return blendedReturn - equityShed * equityRiskPremium;
+        let value = returnSeen.get(yearIndex);
+        if (value === undefined) {
+          const startEquity = glide.startEquityPercent / 100;
+          const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+          const equityShed = Math.max(0, startEquity - equityNow);
+          value = blendedReturn - equityShed * equityRiskPremium;
+          returnSeen.set(yearIndex, value);
+        }
+        return value;
       }
     : blendedReturn;
   // What the holdings, left as they are, earn in retirement.
@@ -1631,7 +1653,7 @@ function deriveWithNpsExit(
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
-  const reserveSeen = new Map<number, number>();
+  const reserveSeen = sharedReserves([premiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
   const healthPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = reserveSeen.get(stopIn);
@@ -1648,7 +1670,7 @@ function deriveWithNpsExit(
     ...premiumInput,
     ownPremiums: premiumInput.ownPremiums * Math.min(1, assumptions.leanMultiplier),
   };
-  const leanReserveSeen = new Map<number, number>();
+  const leanReserveSeen = sharedReserves([leanPremiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
   const leanPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = leanReserveSeen.get(stopIn);
@@ -1981,12 +2003,22 @@ function deriveWithNpsExit(
   const returnInYear = (y: number): number =>
     typeof expectedReturnSchedule === "function" ? expectedReturnSchedule(y) : expectedReturnSchedule;
   /** ₹1 left invested from year `from` to year `to`, at the plan's own returns. */
+  // The whole years after each `from` are multiplied once and remembered, in the same order.
+  const growthSeen = new Map<number, number[]>();
   const growth = (from: number, to: number): number => {
-    let factor = 1;
-    for (let y = from; y < to; y = Math.floor(y) + 1) {
-      factor *= Math.pow(1 + returnInYear(Math.floor(y)), Math.min(to, Math.floor(y) + 1) - y);
+    if (to <= from) return 1;
+    let whole = growthSeen.get(from);
+    if (whole === undefined) growthSeen.set(from, (whole = [1]));
+    const first = Math.floor(from);
+    const reached = Math.max(0, Math.floor(to) - first);
+    while (whole.length <= reached) {
+      const year = first + whole.length - 1;
+      const start = Math.max(from, year);
+      whole.push(whole[whole.length - 1] * Math.pow(1 + returnInYear(year), year + 1 - start));
     }
-    return factor;
+    const factor = whole[reached];
+    const last = Math.max(from, first + reached);
+    return to > last ? factor * Math.pow(1 + returnInYear(Math.floor(last)), to - last) : factor;
   };
   const goalPriceAt = (g: (typeof plannedGoalComponents)[number], t: number): number =>
     g.todayAmount * Math.pow(1 + g.rate, Math.min(Math.max(0, t), g.dueYears)) * goalGrossUp;
@@ -1997,11 +2029,18 @@ function deriveWithNpsExit(
    * ADR-0010: what the goals already paid by year `t` have taken out of the savings, with the growth
    * that money would have earned. A goal is in exactly one of this and `plannedGoalsNominalAt`.
    */
-  const goalsPaidNominalAt = (t: number): number =>
-    plannedGoalComponents.reduce(
-      (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) * growth(g.dueYears, t) : sum),
-      0,
-    );
+  const goalsPaidSeen = new Map<number, number>();
+  const goalsPaidNominalAt = (t: number): number => {
+    let paid = goalsPaidSeen.get(t);
+    if (paid === undefined) {
+      paid = plannedGoalComponents.reduce(
+        (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) * growth(g.dueYears, t) : sum),
+        0,
+      );
+      goalsPaidSeen.set(t, paid);
+    }
+    return paid;
+  };
   /** The goals paid before year `t`, each at its price when due, in today's rupees. */
   const goalsDueBeforeReal = (t: number): number =>
     plannedGoalComponents.reduce(
