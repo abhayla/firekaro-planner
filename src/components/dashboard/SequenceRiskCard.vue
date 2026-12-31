@@ -19,18 +19,24 @@ import { previewReturn, sequenceRiskWarning } from "@/lib/decumulation";
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-// The plan behind the date shown: its need, its withdrawal rate and its stop age.
-const fireNumber = computed(() => fire.datePlan.value.fireNumber ?? 0);
-const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
-const planStopAge = computed(
-  () => fire.householdFireAge.value ?? fire.targetRetirementAge.value ?? 0,
+const atFire = computed(
+  () =>
+    corpusNow.value > 0 &&
+    fire.datePlan.value.fireNumber > 0 &&
+    fire.yearsToRegular.value <= 0 &&
+    corpusNow.value >= Math.max(fire.datePlan.value.fireNumber, fire.householdNeed.value),
 );
+// The headline's plan: its need, its withdrawal rate and its stop age. Once the money is there
+// the test is about stopping today, on the plan behind the date.
+const shown = computed(() => (atFire.value ? fire.datePlan.value : fire.planRun.value));
+const fireNumber = computed(() => parts.value.total);
+const swr = computed(() => shown.value.effectiveSWR ?? 0);
 // The test assumes the return the date needs; a lower one today is said beside the verdict.
 const realReturn = computed(() => {
-  const plan = fire.datePlan.value;
+  const plan = shown.value;
   return previewReturn({
     swr: plan.effectiveSWR,
-    stopAge: planStopAge.value,
+    stopAge: fire.stopAge.value,
     planToAge: fire.planToAge.value,
     retirementReturn: plan.retirementReturn,
     realLivingReturn: plan.realLivingReturn,
@@ -39,27 +45,18 @@ const realReturn = computed(() => {
 });
 const planToAge = computed(() => fire.planToAge.value ?? 0);
 
-const atFire = computed(
-  () =>
-    corpusNow.value > 0 &&
-    fireNumber.value > 0 &&
-    fire.yearsToRegular.value <= 0 &&
-    corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
-);
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 // Money set aside for goals and health shocks is not there to live on, so it is left out.
 const parts = computed(() =>
-  fire.datePlan.value.regularTargetComponentsRealAt(
-    atFire.value ? 0 : Math.max(0, planStopAge.value - fire.anchorAge.value),
-  ),
+  atFire.value ? fire.datePlan.value.regularTargetComponentsRealAt(0) : fire.planParts.value,
 );
 const keptAside = computed(() => Math.max(0, parts.value.total - parts.value.base));
 const evalCorpus = computed(() =>
   atFire.value ? Math.max(0, corpusNow.value - keptAside.value) : parts.value.base,
 );
 // Stopping today means more years to live on the money than stopping at the planned age.
-const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : planStopAge.value));
+const fireAge = computed(() => (atFire.value ? fire.anchorAge.value : fire.stopAge.value));
 const yearsInRetirement = computed(() => Math.max(0, Math.round(planToAge.value - fireAge.value)));
 
 const warning = computed(() =>
@@ -150,7 +147,7 @@ const presentation = computed(() => {
 
     <template v-else>
       <div v-if="isPreview" class="seq-card__preview-label text-caption text-medium-emphasis mb-2">
-        Preview — tested at your target at today's prices.
+        Preview — tested at your target for stopping at {{ fire.stopAge.value }}.
       </div>
 
       <v-alert

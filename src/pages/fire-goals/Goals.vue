@@ -9,7 +9,6 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
-import { retirementGoalAgeYear, RETIREMENT_FALLBACK_YEARS } from "@/lib/retirement-goal";
 import EmptyState from "@/components/shared/EmptyState.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import PanelCard from "@/components/shared/PanelCard.vue";
@@ -41,6 +40,9 @@ interface GoalCard {
   /** Member lens only: the adult's individual FIRE is not reachable within their working life — show "—" for the year/age, never a sentinel. */
   unreachable?: boolean;
 }
+
+// Only sorts a member's card that has no date.
+const RETIREMENT_FALLBACK_YEARS = 30;
 
 function inflatedAt(amount: number, year: number, rise: number): number {
   const yrs = Math.max(0, year - new Date().getFullYear());
@@ -88,26 +90,19 @@ const retirementCard = computed<GoalCard>(() => {
         : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
-  // gh-issue #33: derive the displayed age AND year from the same source the
-  // dashboard uses (anchorAge + yearsToRegular) so they always correspond —
-  // never an aspirational target age next to a computed achievable year.
-  const { age, year } = retirementGoalAgeYear(
-    fire.anchorAge.value,
-    fire.yearsToRegular.value,
-    currentYear,
-  );
-  // The amounts belong to the age in the title, not to the saved target age: the same figure the
-  // FIRE screen shows when set to this age, in today's rupees and in that year's rupees.
-  const reachable =
-    Number.isFinite(fire.yearsToRegular.value) && fire.withinPlanToAge(age);
-  const need = reachable ? fire.needAtAge(age) : fire.savedPlan.value.solved;
-  const shownAge = reachable ? age : fire.savedPlan.value.age;
+  // gh-issue #33: the age, the year and the amounts all belong to one stop age, the one the FIRE
+  // screen prices. The age today's pace reaches is said in words beside it.
+  const age = fire.stopAge.value;
+  const year = currentYear + Math.max(0, age - Math.round(fire.anchorAge.value));
+  const need = fire.needAtAge(age);
   const amount = need.hasTarget ? need.needReal : fire.fireNumber.value;
   const percent = progressTowards(fire.fireWithdrawableCorpus.value, amount);
+  const dateAge = fire.householdFireAge.value;
+  const pace =
+    dateAge == null ? ", not reached at your pace" : dateAge === age ? "" : `. At today's pace you get there at ${dateAge}`;
   return {
     id: "retirement",
-    unreachable: !reachable,
-    label: reachable ? `Retirement at age ${age}` : "Retirement",
+    label: `Retirement at age ${age}`,
     targetYear: year,
     todayAmount: amount,
     inflatedAmount: need.hasTarget ? need.needNominal : null,
@@ -115,7 +110,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${shownAge}${onCondition()}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${age}${onCondition()}${pace} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 
@@ -126,7 +121,8 @@ const memberCaveat = computed(() => {
   if (!hh.isMember) return null;
   return {
     name: hh.memberName,
-    householdFireNumber: fire.needAmount(fire.householdFireAge.value, null, fire.fireNumber.value),
+    householdFireNumber: fire.householdNeed.value,
+    householdPlanAge: fire.householdPlanAge.value,
     householdFireAge: fire.householdFireAge.value,
   };
 });
@@ -175,13 +171,9 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       This is <b>{{ memberCaveat.name }}'s individual</b> FIRE goal — it funds only their own lifestyle
       (excludes the children's costs and the family-level goals and contingencies) and skips the
       locked-money bridge check the household plan includes.
-      <template v-if="memberCaveat.householdFireAge != null">
-        The <b>whole household</b> reaches FIRE at {{ memberCaveat.householdFireAge }}; the amount needed then, in today's
-        rupees, is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
-      </template>
-      <template v-else>
-        The <b>whole household's</b> FIRE goal at today's prices is {{ formatINRCompact(memberCaveat.householdFireNumber) }}.
-      </template>
+      The <b>whole household's</b> number to stop at {{ memberCaveat.householdPlanAge }}, in today's rupees, is
+      {{ formatINRCompact(memberCaveat.householdFireNumber) }}.<template v-if="memberCaveat.householdFireAge != null">
+        At today's pace it gets there at {{ memberCaveat.householdFireAge }}.</template>
       Switch to <b>Whole household</b> above for the family goal.
     </v-alert>
 

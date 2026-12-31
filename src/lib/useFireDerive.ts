@@ -463,6 +463,22 @@ export function useFireDerive() {
     return need.hasTarget ? need.needReal : d.value.fireNumber;
   });
 
+  /**
+   * The plan for stopping at the age the headline prices. Every card that shows a FIRE number
+   * reads this run, so one household and one stop age get one amount. The date is separate.
+   */
+  const stopAge = computed<number>(() => Math.max(householdPlanAge.value, Math.round(d.value.anchorAge)));
+  const planRun = computed(() =>
+    readNow(derive(h.data, a.values, solverLens.value, {
+      currentYear: new Date().getFullYear(),
+      targetRetirementAge: stopAge.value,
+      npsExitYears: Math.max(0, stopAge.value - d.value.anchorAge),
+    })),
+  );
+  const planParts = computed(() =>
+    planRun.value.regularTargetComponentsRealAt(Math.max(0, stopAge.value - d.value.anchorAge)),
+  );
+
   /** The "+3 years → ₹X" slider hint (mockup: "Three more years … Drag to feel it."). */
   const requiredContributionAtTargetPlus3 = computed<RequiredContributionResult>(() =>
     requiredMonthlyContributionFor({
@@ -511,6 +527,9 @@ export function useFireDerive() {
     withinPlanToAge,
     householdNeed,
     householdPlanAge,
+    stopAge,
+    planRun,
+    planParts,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
     planLevers,
     planBase,

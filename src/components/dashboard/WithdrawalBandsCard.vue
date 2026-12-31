@@ -19,31 +19,32 @@ import { isReached } from "@/lib/stress-test";
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-// The plan behind the date shown, priced at the age that date names, so the two cards on this
-// page and the FIRE screen quote one amount for one stop age.
-const stopAge = computed(() => fire.householdFireAge.value ?? fire.householdPlanAge.value);
-const parts = computed(() =>
-  fire.datePlan.value.regularTargetComponentsRealAt(
-    Math.max(0, stopAge.value - fire.anchorAge.value),
-  ),
-);
-const fireNumber = computed(() => parts.value.total ?? 0);
-const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
 const planReaches = computed(() =>
   isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
 );
-const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.value ?? 0)));
-
 // At/past FIRE when the withdrawable corpus meets the FIRE number. Otherwise the user is still
 // accumulating — show the forward preview at the FIRE number, clearly labelled, never a
 // misleadingly-low band on today's small corpus.
 const atFire = computed(
   () =>
     corpusNow.value > 0 &&
-    fireNumber.value > 0 &&
+    fire.datePlan.value.fireNumber > 0 &&
     fire.yearsToRegular.value <= 0 &&
-    corpusNow.value >= Math.max(fireNumber.value, fire.householdNeed.value),
+    corpusNow.value >= Math.max(fire.datePlan.value.fireNumber, fire.householdNeed.value),
 );
+// Drawing this year starts today; otherwise the amounts are those of the headline's stop age.
+const parts = computed(() =>
+  atFire.value ? fire.datePlan.value.regularTargetComponentsRealAt(0) : fire.planParts.value,
+);
+const fireNumber = computed(() => parts.value.total ?? 0);
+const swr = computed(
+  () => (atFire.value ? fire.datePlan.value : fire.planRun.value).effectiveSWR ?? 0,
+);
+/** Today's pace gets there later than the age these amounts are priced at. */
+const laterDate = computed(() => {
+  const age = fire.householdFireAge.value;
+  return age != null && planReaches.value && age > fire.stopAge.value ? age : null;
+});
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 // Only the part of the FIRE number that pays for living is drawn down yearly. Money set aside for
@@ -111,10 +112,8 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         data-testid="withdrawal-bands-range"
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
-          Preview for stopping at {{ stopAge }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
-          in today's rupees<template v-if="yearsToFire > 0 && planReaches"
-          >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
-          >.
+          Preview for stopping at {{ fire.stopAge.value }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
+          in today's rupees.<template v-if="laterDate"> At today's pace you get there at {{ laterDate }}.</template>
         </div>
         <div class="bands-card__headline">
           Withdraw
