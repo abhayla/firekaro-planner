@@ -52,6 +52,7 @@ const overCommitted = computed(() => {
     q.sip ?? 0,
     q.income ?? 0,
     q.hasLoan ? (q.emi ?? 0) : 0,
+    h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")?.monthlyContribution ?? 0,
   );
 });
 
