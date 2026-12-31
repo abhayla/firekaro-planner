@@ -55,6 +55,10 @@ export const lifecycleSnapshotSchema = z.object({
   // ADR-0006 — the modelling frame this snapshot was captured under. See the
   // matching field + strip-mode warning above.
   frameVersion: z.string().optional(),
+  // The release that captured it, and a fingerprint of the user's entries. Stripping either
+  // would silence "since you were away" for every signed-in user.
+  build: z.string().optional(),
+  inputsKey: z.string().optional(),
 });
 
 // T-377 (QN-2) — the Quick-Number metadata blob (frontend SSOT: src/stores/ui.ts QuickPrefs).
@@ -111,6 +115,7 @@ export const planBaselineSchema = z.object({
   // ADR-0006 — the modelling frame this baseline was captured under. See the
   // matching field + strip-mode warning above.
   frameVersion: z.string().optional(),
+  build: z.string().optional(),
 });
 
 /**

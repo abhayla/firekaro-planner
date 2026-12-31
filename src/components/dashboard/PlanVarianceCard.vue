@@ -10,6 +10,7 @@
  * Option-D split of controls: the HERO hosts the one canonical "Lock this as my plan" CTA (no
  * baseline); THIS card hosts Re-lock once locked (#155: with a transient ✓ acknowledgement).
  */
+import { APP_BUILD } from "@/lib/app-build";
 import { computed, ref, onBeforeUnmount } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -66,6 +67,8 @@ function monthsPhrase(m: number): { text: string; tone: "ahead" | "behind" | "fl
     ? { text: `${mag} ${unit} earlier`, tone: "ahead" }
     : { text: `${mag} ${unit} later`, tone: "behind" };
 }
+
+const lockedEarlierRelease = computed(() => !!baseline.value && baseline.value.build !== APP_BUILD);
 
 const headline = computed(() => (variance.value ? monthsPhrase(variance.value.fireDateDeltaMonths) : null));
 
@@ -158,7 +161,7 @@ const changedAssumptionLabels = computed(() =>
 
     <div
       class="text-h6 font-weight-bold mb-1"
-      :class="{ 'text-success': headline.tone === 'ahead', 'text-error': headline.tone === 'behind' }"
+      :class="{ 'text-success': headline.tone === 'ahead' && !lockedEarlierRelease, 'text-error': headline.tone === 'behind' && !lockedEarlierRelease }"
       data-testid="plan-variance-headline"
     >
       <template v-if="headline.tone === 'flat'">Your FIRE date is {{ headline.text }}</template>
@@ -167,6 +170,11 @@ const changedAssumptionLabels = computed(() =>
         Your FIRE date is {{ headline.text }}
         <span class="text-body-2 text-medium-emphasis font-weight-regular">than when you locked this plan</span>
       </template>
+    </div>
+
+    <div v-if="lockedEarlierRelease" class="text-body-2 text-medium-emphasis mb-2" data-testid="plan-variance-release-note">
+      This includes updates to FireKaro's calculation since you locked, so it is not all your own
+      progress. Re-lock to compare from today.
     </div>
 
     <!-- Option-D waterfall — the drivers as columns. Renders NOTHING when attribution is

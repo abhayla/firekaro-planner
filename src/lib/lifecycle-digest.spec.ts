@@ -11,6 +11,7 @@
  * default==family-view parity (#22 invariant). Those live at the bottom of this
  * file (see the "substance" describe block).
  */
+import { APP_BUILD } from "@/lib/app-build";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import {
@@ -18,7 +19,6 @@ import {
   computeLifecycleDigest,
   isSnapshotFrameCurrent,
   FRAME_VERSION,
-  APP_BUILD,
   MILESTONE_BANDS,
   type LifecycleSnapshot,
 } from "@/lib/lifecycle-digest";

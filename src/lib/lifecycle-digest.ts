@@ -18,6 +18,7 @@
  * `ui` storage blob unchanged.
  */
 import type { DerivedFinancials } from "@/lib/derive";
+import { APP_BUILD } from "@/lib/app-build";
 import { runMonteCarloFire, headlineBandInputs, MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 
 /**
@@ -49,16 +50,14 @@ export const UNREACHABLE_FIRE_AGE = -1;
  */
 export const FRAME_VERSION = "adr-0009";
 
-/**
- * Which release of the app is running. A release can change the calculation, and a date that moved
- * for that reason is not the user's progress, so a baseline from another release is never diffed.
- */
-declare const __APP_BUILD__: string;
-export const APP_BUILD: string = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "unbuilt";
-
 /** A short fingerprint of what the user entered, to tell their edits apart from time passing. */
 export function inputsFingerprint(inputs: unknown): string {
-  const text = JSON.stringify(inputs);
+  // Keys sorted, so the same entries read back from the server give the same fingerprint.
+  const text = JSON.stringify(inputs, (_key, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value,
+  );
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
   return `${text.length}:${hash >>> 0}`;

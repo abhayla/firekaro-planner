@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { APP_BUILD } from "@/lib/app-build";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
@@ -221,6 +222,10 @@ const planSlot = computed(() => {
   // Guarded for display: heroTone already falls back to "no-baseline" (the "—" branch below)
   // whenever d is non-finite, so m is only ever rendered for a real, finite claim.
   const m = d != null && Number.isFinite(d) ? Math.abs(Math.round(d)) : 0;
+  // Locked under an earlier release: some of the gap may be our calculation, so claim no progress.
+  if (baseline.value.build !== APP_BUILD && d != null && Number.isFinite(d)) {
+    return { cls: "", value: m ? `${m} mo ${d > 0 ? "earlier" : "later"}` : "Same date", sub: `than your plan of ${lockedOn.value}, including updates to our calculation`, relock: true };
+  }
   switch (heroTone.value) {
     case "ahead":
       return { cls: "text-success", value: `▲ ${m} mo ahead`, sub: `vs the plan you locked ${lockedOn.value}`, relock: false };
