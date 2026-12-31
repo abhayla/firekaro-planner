@@ -2,29 +2,20 @@
 /** F10: the family health premium that starts when the employer's cover ends. */
 import { computed, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
-import { useAssumptionsStore } from "@/stores/assumptions";
-import { useUiStore } from "@/stores/ui";
-import { derive } from "@/lib/derive";
+import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
 import {
   DEFAULT_PREMIUM_RISE,
   PREMIUM_RISE_EASED_BY,
   PREMIUM_RISE_HOLD_YEARS,
-  estimatedFamilyPremium,
   insuredPeople,
   ownHealthPremiums,
 } from "@/lib/health-after-job";
-import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
-const assumptions = useAssumptionsStore();
-const ui = useUiStore();
+const { typed, premium, effect } = useHealthEffect();
 
 const year = new Date().getFullYear();
-// Blank means the estimate, 0 means the user chose not to count it.
-const typed = computed(() => household.data.healthPremiumAfterJob);
-const estimate = computed(() => estimatedFamilyPremium(household.data, year));
-const premium = computed(() => typed.value ?? estimate.value);
 const covered = computed(() => {
   const names = insuredPeople(household.data, year).map((p) =>
     p.until ? `${p.name} (until ${p.until})` : p.name,
@@ -37,50 +28,21 @@ const risePercent = computed(
   () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
 );
 
-const kernel = (healthPremiumAfterJob: number) =>
-  derive(
-    { ...household.data, healthPremiumAfterJob },
-    assumptions.values,
-    {
-      isFamilyView: ui.isFamilyView,
-      viewingMemberId: ui.viewingMemberId,
-      currentFY: ui.currentFY,
-      asOfDate: todayIsoLocal(),
-    },
-    { currentYear: year },
-  );
-
-const effect = computed(() => {
-  if (!(premium.value > 0)) return null;
-  const withIt = kernel(premium.value);
-  const without = kernel(0);
-  const years = withIt.yearsToRegular - without.yearsToRegular;
-  // The sum needed on the day work stops, not if it stopped today.
-  const stopIn = Number.isFinite(withIt.yearsToRegular)
-    ? withIt.yearsToRegular
-    : Math.max(0, withIt.targetRetirementAge - withIt.anchorAge);
-  return {
-    extra: withIt.healthPremiumReserveAt(stopIn),
-    // Rounded up like the headline age.
-    stopAge: withIt.anchorAge + Math.ceil(stopIn),
-    months: Number.isFinite(years) ? Math.max(0, Math.round(years * 12)) : null,
-    unreachable: !Number.isFinite(withIt.yearsToRegular),
-    alreadyUnreachable: !Number.isFinite(without.yearsToRegular),
-  };
-});
-
 // A blank box goes back to the estimate; "0" is the user's choice not to count it.
 function save(value: string | null) {
   const n = Number(value);
   household.data.healthPremiumAfterJob = value && Number.isFinite(n) && n >= 0 ? n : undefined;
   editing.value = false;
 }
+// So that "Don't count" followed by "Count it" keeps the user's own figure.
+const lastTyped = ref<number>();
 function dontCount() {
+  lastTyped.value = typed.value;
   household.data.healthPremiumAfterJob = 0;
   editing.value = false;
 }
 function countAgain() {
-  household.data.healthPremiumAfterJob = undefined;
+  household.data.healthPremiumAfterJob = lastTyped.value;
 }
 function saveRise(input: HTMLInputElement) {
   const n = Number(input.value);
@@ -92,7 +54,7 @@ function saveRise(input: HTMLInputElement) {
 </script>
 
 <template>
-  <v-card variant="outlined" class="pa-4" data-testid="health-after-job">
+  <v-card variant="outlined" class="pa-4 health-after-job" data-testid="health-after-job">
     <div class="text-subtitle-1">Health cover after you stop working</div>
     <p class="text-body-2 mt-1 mb-2">An employer's health cover ends with the job.</p>
 
@@ -105,7 +67,12 @@ function saveRise(input: HTMLInputElement) {
         <template v-if="effect.alreadyUnreachable">The plan does not reach FIRE yet, with or without it.</template>
         <template v-else-if="effect.unreachable">With it, the plan does not reach FIRE yet.</template>
         <template v-else-if="effect.months === 0">Your date does not change.</template>
-        <template v-else>Your date is about {{ effect.months }} months later because of it.</template>
+        <template v-else>Your date is {{ aboutHowLong(effect.months ?? 0) }} later because of it.</template>
+      </p>
+      <p class="text-body-2 mt-1" data-testid="health-then">
+        By age {{ effect.stopAge }} the premium would be about
+        <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your spending holds now, in
+        today's rupees. Adults are counted to age {{ effect.planToAge }}. Price chart read December 2026.
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">
@@ -156,6 +123,12 @@ function saveRise(input: HTMLInputElement) {
       data-testid="health-premium"
       @change="save(($event.target as HTMLInputElement).value)"
     />
+
+    <p class="text-body-2 mt-2" data-testid="health-schemes">
+      Government schemes may pay some hospital bills: from age 70 everyone can get the Ayushman Vay
+      Vandana card (₹5 lakh a year, shared by the family members over 70), and some families qualify
+      earlier under PM-JAY or a state scheme. We have not assumed any of this.
+    </p>
 
     <p class="text-caption text-medium-emphasis mt-2">
       Parents, brothers and sisters need their own cover and are not counted. This is separate from

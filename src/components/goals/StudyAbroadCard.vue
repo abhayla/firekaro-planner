@@ -94,13 +94,38 @@ const sameChild = computed(() => {
     ) ?? null
   );
 });
+/** The saved course being changed, if any. */
+const editingId = ref<string | null>(null);
+function edit(g: PlannedFutureLine) {
+  const f = g.foreign!;
+  Object.assign(form, {
+    label: g.label,
+    currency: f.currency,
+    yearlyCost: f.yearlyCost,
+    oneOff: f.oneOff || null,
+    years: f.years,
+    startYear: g.targetYear,
+    exchangeRate: f.exchangeRate,
+    markup: pct(f.markup),
+    feeRise: pct(f.feeRise),
+    rupeeFall: pct(f.rupeeFall),
+  });
+  editingId.value = g.id;
+}
+/** Any other education goal could be this same course under another name. */
+const educationGoals = computed(() =>
+  household.data.expenses.plannedFuture.filter((g) => g.kind === "education" && g.id !== editingId.value),
+);
+const clash = computed(
+  () => sameChild.value ?? (educationGoals.value.length === 1 ? educationGoals.value[0]! : null),
+);
+const replaceId = computed(() => editingId.value ?? (replace.value ? (clash.value?.id ?? null) : null));
+
 // A tick belongs to the goal it was made for.
 watch(
-  () => sameChild.value?.id,
+  () => clash.value?.id,
   () => (replace.value = false),
 );
-const replaceId = computed(() => (replace.value ? (sameChild.value?.id ?? null) : null));
-
 const effect = computed(() =>
   open.value && ready.value
     ? studyGoalEffect(
@@ -124,10 +149,15 @@ const effectText = computed(() => {
 
 function add() {
   if (!ready.value) return;
-  if (replaceId.value) household.removePlannedFuture(replaceId.value);
-  household.addPlannedFuture(line.value);
+  if (editingId.value) {
+    household.updatePlannedFuture(editingId.value, line.value);
+  } else {
+    if (replaceId.value) household.removePlannedFuture(replaceId.value);
+    household.addPlannedFuture(line.value);
+  }
   Object.assign(form, blank());
   replace.value = false;
+  editingId.value = null;
 }
 
 type Key = "yearlyCost" | "oneOff" | "years" | "startYear" | "exchangeRate" | "markup" | "feeRise" | "rupeeFall";
@@ -189,10 +219,14 @@ const assumed = computed<Array<[Key, string]>>(() => [
         </v-col>
       </v-row>
 
+      <p v-if="!editingId && !clash && educationGoals.length" class="text-body-2 mt-2" data-testid="abroad-others">
+        Your goals already hold {{ educationGoals.map((g) => `“${g.label}”`).join(", ") }}. If one of
+        these is this course, delete it, or it is counted twice.
+      </p>
       <v-checkbox
-        v-if="sameChild"
+        v-if="!editingId && clash"
         v-model="replace"
-        :label="`Replace “${sameChild.label}” (otherwise both are counted)`"
+        :label="`Replace “${clash.label}” (otherwise both are counted)`"
         density="compact"
         hide-details
         data-testid="abroad-replace"
@@ -204,9 +238,13 @@ const assumed = computed<Array<[Key, string]>>(() => [
           {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} starting in {{ form.startYear }}.
           Tax collected on money sent abroad is not included.
         </p>
+        <p class="text-body-2" data-testid="abroad-rise">
+          The rupee cost rises about {{ pct(foreignRise(cost)) }}% a year: fees {{ pct(cost.feeRise) }}% and a
+          falling rupee {{ pct(cost.rupeeFall) }}%.
+        </p>
       </div>
       <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
-        Add to my goals
+        {{ editingId ? "Save changes" : "Add to my goals" }}
       </v-btn>
 
       <div>
@@ -249,6 +287,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
           {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} for the course
           starting {{ g.targetYear }} ({{ g.foreign!.currency }})
         </span>
+        <v-btn icon="mdi-pencil" variant="text" size="small" :aria-label="`Edit ${g.label}`" data-testid="abroad-edit" @click="edit(g)" />
         <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
       </div>
     </div>
