@@ -28,6 +28,10 @@ function draft(overrides: Partial<MemberDraft>): MemberDraft {
 }
 
 describe("finalizeMemberDraft — role + earning-gated fields", () => {
+  it("never invents a retirement age the user did not enter", () => {
+    expect(finalizeMemberDraft(draft({ targetRetirementAge: null })).targetRetirementAge).toBeUndefined();
+  });
+
   it("an EARNING adult keeps retire-age + employmentStatus + planToAge", () => {
     const p = finalizeMemberDraft(draft({ role: "ADULT", isEarning: true, planToAge: 90 }));
     expect(p.role).toBe("ADULT");

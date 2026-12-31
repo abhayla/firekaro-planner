@@ -237,11 +237,9 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline): number {
     extraMonthly === 0
       ? baseInflow
       : (yearIndex: number) =>
-          Math.max(
-            0,
-            (typeof baseInflow === "function" ? baseInflow(yearIndex) : baseInflow) -
-              extraMonthly * Math.pow(1 + growth, yearIndex),
-          );
+          // Not floored: a shortfall comes out of the corpus, which stops at nothing.
+          (typeof baseInflow === "function" ? baseInflow(yearIndex) : baseInflow) -
+          extraMonthly * Math.pow(1 + growth, yearIndex);
 
   return calculateYearsToTarget(args.totalCorpus, target, inflow, returns);
 }

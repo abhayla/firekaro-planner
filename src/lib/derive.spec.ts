@@ -1047,8 +1047,8 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // RE-ANCHORED 2026-12-31 (the insurer's chart read directly: children at their own rates and
     // the floater discount): 20.3333y -> 20.25y, one month sooner, as the estimate is lower.
     expect(k.yearsToRegular).toBeCloseTo(20.25, 2);
-    expect(Math.round(k.fireNumber)).toBe(98_477_946);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_572_680);
+    expect(Math.round(k.fireNumber)).toBe(98_474_409);
+    expect(Math.round(k.healthPremiumReserve)).toBe(3_569_144);
   });
 });
 

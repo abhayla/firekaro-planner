@@ -163,8 +163,8 @@ describe("health premium after the job ends (F10)", () => {
     // By hand from the chart: (7,636 + 7,615 + 3,742 + 3,699), less 15% for four members.
     expect(estimatedFamilyPremium(h, 2026)).toBe(19_288);
     const family: PremiumInput = { ...input, premiumToday: 19_288, insured: insuredPeople(h, 2026), premiumRise: 0.06 };
-    // In 35 years the children are gone: (39,109 + 37,964), less 5% for two members.
-    expect(extraPremiumAt(family, 35)).toBeCloseTo(73_220, -1);
+    // In 35 years the children are gone: (39,109 + 38,788), less 5% for two members.
+    expect(extraPremiumAt(family, 35)).toBeCloseTo(74_002, -1);
     expect(estimatedFamilyPremium(emptyHousehold(), 2026)).toBe(0);
   });
 });
@@ -228,8 +228,11 @@ describe("premiums typed as spending", () => {
 
 describe("the insurer's chart", () => {
   it("prices children at their own rates and gives the floater discount", () => {
-    expect(premiumAgeFactor(4)).toBe(3742);
-    expect(premiumAgeFactor(4, 5)).toBe(3096);
+    // Rows read off the chart; the code is within a rupee of each.
+    for (const [age, five, ten] of [[4, 3096, 3742], [30, 6094, 7636], [46, 12200, 15946], [53, 19191, 27159], [64, 29981, 38788]]) {
+      expect(Math.abs(premiumAgeFactor(age!, 5) - five!)).toBeLessThanOrEqual(1);
+      expect(Math.abs(premiumAgeFactor(age!) - ten!)).toBeLessThanOrEqual(1);
+    }
     expect([1, 2, 3, 4, 6].map(memberDiscount)).toEqual([0, 0.05, 0.1, 0.15, 0.15]);
   });
 

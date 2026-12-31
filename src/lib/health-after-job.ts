@@ -11,14 +11,9 @@ import { toMonthly } from "@/lib/cashflow";
  * 2026). Each row is [age, ₹5 lakh cover, ₹10 lakh cover]; straight lines between rows.
  */
 const AGE_CURVE: ReadonlyArray<readonly [number, number, number]> = [
-  [0, 3026, 3656], [1, 3043, 3678], [2, 3061, 3699], [3, 3079, 3721], [4, 3096, 3742],
-  [5, 3114, 3763], [6, 3132, 3785], [7, 3149, 3806], [8, 3167, 3827], [9, 3185, 3849],
-  [10, 3344, 4079], [11, 3504, 4309], [12, 3664, 4539], [13, 3823, 4769], [14, 3983, 4999],
-  [15, 4143, 5229], [16, 4302, 5460], [17, 4462, 5690], [18, 4621, 5920], [19, 4781, 6150],
-  [20, 4941, 6380], [25, 5739, 7530], [30, 6094, 7636], [35, 7141, 8729], [40, 9105, 11153],
-  [45, 11525, 14788], [50, 15807, 21821], [55, 20593, 28294], [60, 25510, 33385],
-  [65, 30228, 39109], [70, 33449, 43276], [75, 37166, 48084], [80, 40883, 52893],
-  [85, 44599, 57701], [90, 48316, 62510], [95, 52032, 67318], [100, 55749, 72127],
+  [0, 3026, 3656], [9, 3185, 3849], [25, 5739, 7530], [33, 6307, 7700], [38, 8393, 10273],
+  [43, 10174, 12471], [48, 13551, 18263], [53, 19191, 27159], [58, 22695, 29996],
+  [63, 29733, 38468], [66, 30476, 39429], [100, 55749, 72127],
 ];
 
 /** The chart's floater discount, by the number of members on the policy. */
@@ -95,7 +90,7 @@ export function premiumAgeFactor(age: number, lakh: CoverLakh = 10): number {
     const row = AGE_CURVE[i]!;
     if (age <= row[0]) {
       const prev = AGE_CURVE[i - 1]!;
-      return prev[col] + ((row[col] - prev[col]) * (age - prev[0])) / (row[0] - prev[0]);
+      return Math.round(prev[col] + ((row[col] - prev[col]) * (age - prev[0])) / (row[0] - prev[0]));
     }
   }
   return AGE_CURVE[AGE_CURVE.length - 1]![col];
@@ -167,8 +162,13 @@ export function unclearPremiumLines(household: Household): string[] {
  * Health premiums for the covered family that already sit in yearly spending: recorded policies,
  * plus premium lines the user typed as spending. A line with an end year stops, so it is left in.
  */
-export function ownHealthPremiums(household: Household): number {
-  const ids = new Set(covered(household).map((m) => m.id));
+export function ownHealthPremiums(household: Household, year = new Date().getFullYear()): number {
+  // Only people the estimate prices: a grown child's own policy does not reduce the family's.
+  const ids = new Set(
+    covered(household)
+      .filter((m) => !isChild(household, m, year) || year - Number(m.dateOfBirth.slice(0, 4)) < CHILD_COVER_ENDS_AT)
+      .map((m) => m.id),
+  );
   const policies = household.insurance
     .filter((p) => p.type === "Health" && ids.has(p.insuredPersonId))
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
@@ -193,19 +193,25 @@ export interface Insured {
   lakh?: CoverLakh;
 }
 
+function isChild(household: Household, m: Household["members"][number], year: number): boolean {
+  const first = household.members.find((x) => x.role === "ADULT");
+  const age = year - Number(m.dateOfBirth.slice(0, 4));
+  const relation = m.relation ?? "";
+  // "Son" or "Daughter-in-law" can describe the user or their partner, who stay on the policy.
+  return (
+    m !== first &&
+    !IN_LAW.test(relation) &&
+    (CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT))
+  );
+}
+
 /** The people on the family policy today, with their ages. */
 export function insuredPeople(household: Household, year: number): Insured[] {
-  const first = household.members.find((m) => m.role === "ADULT");
   const lakh = estimateCoverLakh(household);
   return covered(household)
     .map((m): Insured => {
       const age = year - Number(m.dateOfBirth.slice(0, 4));
-      const relation = m.relation ?? "";
-      // "Son" or "Daughter-in-law" can describe the user or their partner, who stay on the policy.
-      const child =
-        m !== first &&
-        !IN_LAW.test(relation) &&
-        (CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT));
+      const child = isChild(household, m, year);
       return child ? { name: m.name, age, lakh, until: CHILD_COVER_ENDS_AT } : { name: m.name, age, lakh };
     })
     .filter((p) => Number.isFinite(p.age) && p.age >= 0 && p.age < (p.until ?? Infinity));

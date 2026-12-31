@@ -145,7 +145,7 @@ export function resolveBaselineSchedules(b: FireBaseline): {
   const savingsInflation = Number.isFinite(b.savingsInflationRate)
     ? (b.savingsInflationRate as number)
     : 0;
-  const stepUpApplies = stepUp > 0 && taperYears > 0;
+  const stepUpApplies = stepUp !== 0 && taperYears > 0;
   const flatExtra = Number.isFinite(b.flatExtraMonthlySavings)
     ? Math.max(0, b.flatExtraMonthlySavings as number)
     : 0;

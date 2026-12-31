@@ -171,6 +171,8 @@ export function useAcceleration() {
   const yearSooner = () => Math.ceil(fire.yearsToRegular.value) - 1;
   // The simple model already gets there a year sooner with no change, so it cannot size a lever.
   const cannotSize = computed(() => {
+    // It holds one steady saving rate, so it cannot show years where the savings are drawn on.
+    if (fire.drawsDownBeforeDate.value) return true;
     const sooner = fire.soonerPlan.value;
     return sooner != null && yearsToFire(baselineFor(sooner)) <= yearSooner();
   });
@@ -268,6 +270,7 @@ export function useAcceleration() {
     () =>
       !fire.dateHeld.value &&
       !fire.waitsForAge.value &&
+      !fire.drawsDownBeforeDate.value &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,
@@ -288,6 +291,7 @@ export function useAcceleration() {
     /** True when the date is set by the bigger need of stopping early: no lever figures then. */
     dateHeld: fire.dateHeld,
     cannotSize,
+    drawsDown: fire.drawsDownBeforeDate,
     /** Ranked accelerators, biggest years-saved first; the risk-notch carries a confidence band. */
     rankedLevers,
     /** Current monthly contribution — a sane ceiling for the save-more stepper. */

@@ -9,6 +9,7 @@
  * PURE: the caller passes an empty household (the store's `emptyHousehold()`), so the planner's
  * own default buffers apply. Nothing the visitor types is stored.
  */
+import { SMALLER_COVER_BELOW } from "@/lib/health-after-job";
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/types/assumptions";
 import type { Household, Investment, InvestmentType } from "@/types/household";
 import { derive } from "@/lib/derive";
@@ -248,6 +249,25 @@ export function monthlyWithdrawal(
     // Tax limits are cliffs and the family buffer is rounded to whole rupees, so the figure can
     // sit a few rupees on the wrong side of one. Step down until page 1 would agree.
     for (let i = 0; i < 20 && low > 0 && plan(low / 12).fireNumber > total; i++) low *= 0.999;
+  }
+  // Just under the smaller-cover line the health money is less, so more can be affordable there
+  // than the dearer cover allowed. Without this, adding savings could lower the figure.
+  const under = SMALLER_COVER_BELOW - 12;
+  if (usable && low > under * 0.6 && low < under) {
+    let more = low;
+    let tooMuch = under;
+    if (plan(under / 12).fireNumber <= total) more = under;
+    else {
+      for (let i = 0; i < 16; i++) {
+        const mid = (more + tooMuch) / 2;
+        if (plan(mid / 12).fireNumber <= total) more = mid;
+        else tooMuch = mid;
+      }
+    }
+    if (more > low) {
+      low = more;
+      k = plan(low / 12);
+    }
   }
   const safeRate = k.effectiveSWR;
   const corpusAt = (yearly: number) => corpusFor(yearly, safeRate, k.taxProfile);

@@ -80,8 +80,9 @@ function saveRise(input: HTMLInputElement) {
         By age {{ effect.stopAge }} the premium would be about
         <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your spending holds now, in
         today's rupees. Adults are counted until
-        {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}. Estimate at ₹{{ coverLakh }} lakh
-        cover, from New India's chart read December 2026.
+        {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}.
+        {{ typed === undefined ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
+        New India's chart read December 2026.
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">
@@ -92,8 +93,10 @@ function saveRise(input: HTMLInputElement) {
     </p>
 
     <p v-if="unclear.length && typed !== 0" class="text-body-2 mt-2" data-testid="health-unclear">
-      {{ unclear.map((l) => `“${l}”`).join(", ") }} in your spending does not say who it covers, so it
-      is not taken off and may be counted twice. If it is for your own family, add "family" to its name.
+      {{ unclear.map((l) => `“${l}”`).join(", ") }} in your spending is not taken off, because it may
+      cover someone outside the family policy, so it may be counted twice. If it is only for your
+      family, add "family" to its name. If a parent or sibling lives with you, record it under
+      Insurance against the person it covers and remove this line.
     </p>
 
     <div class="d-flex flex-wrap ga-2 mt-2">
