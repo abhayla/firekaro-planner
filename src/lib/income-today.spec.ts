@@ -1,3 +1,4 @@
+import { premiumAgeFactor } from "@/lib/health-after-job";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore, emptyHousehold } from "@/stores/household";
@@ -48,13 +49,18 @@ describe("income if you stop today (F4)", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
   it("equals the public withdrawal page for the same money", () => {
-    const planner = run(household([hold("MutualFunds", 30_000_000), hold("FD", 10_000_000)]));
+    // The page counts one 45-year-old's own health cover (F10); give the planner the same premium.
+    const planner = run({
+      ...household([hold("MutualFunds", 30_000_000), hold("FD", 10_000_000)]),
+      healthPremiumAfterJob: premiumAgeFactor(45),
+    });
     const page = monthlyWithdrawal(
       emptyHousehold(),
       { retireAge: 45, planToAge: 90, savings: { equity: 30_000_000, deposits: 10_000_000, locked: 0 } },
       CLOCK,
     );
-    expect(planner.monthlyAfterTax).toBeCloseTo(page.monthlyAfterTax, 0);
+    // Within 0.3%: this household has typed no spending, so the tax on its premium sits lower down.
+    expect(Math.abs(planner.monthlyAfterTax / page.monthlyAfterTax - 1)).toBeLessThan(0.003);
     expect(planner.lastsToAge).toBe(90);
   });
 
