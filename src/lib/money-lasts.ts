@@ -36,7 +36,14 @@ export interface MoneyLastsInput {
   heldBack: number;
   /** The most of the money that may be set aside, 0 to 1: the buffer is sized off a larger target. */
   heldBackMaxShare: number;
-  /** A pension is counted from the stop year. Income that starts later is not counted at all. */
+  /**
+   * For a run that starts while still working: the year work stops. The pension and the fall of the
+   * bad start begin then. Left out, it is `stopYear`.
+   */
+  workStopsYear?: number;
+  /** Cash added at the end of a year from what is left of income before work stops. */
+  savedAt?: (year: number) => number;
+  /** A pension is counted from the year work stops. Income that starts later is not counted at all. */
   taxProfile: Omit<WithdrawalTaxProfile, "mixes">;
   realReturn: (year: number) => number;
 }
@@ -107,12 +114,24 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
     return { ...p, balance: value * (1 - heldFraction), held: value * heldFraction };
   });
   const profile: WithdrawalTaxProfile = { ...input.taxProfile, mixes: [] };
+  const working: WithdrawalTaxProfile = { ...profile, pensionAnnual: 0 };
+  const workStops = Math.max(stopYear, input.workStopsYear ?? stopYear);
+  // Cash put by before work stops is held in a deposit.
+  const saved: Balance = {
+    opensYear: stopYear,
+    valueAtStop: 0,
+    sharesShare: 0,
+    taxAs: "deposits",
+    balance: 0,
+    held: 0,
+  };
+  pots.push(saved);
 
   for (let year = stopYear; year < input.endYear; year++) {
     const corpus = pots.reduce((s, p) => s + p.balance + p.held, 0);
     const goals = input.goals.reduce((s, g) => (Math.max(stopYear, g.year) === year ? s + clean(g.amount) : s), 0);
     const due =
-      drawWithTax(clean(input.spendAt(year)), corpus, mixFor(pots, year, corpus), profile) + goals;
+      drawWithTax(clean(input.spendAt(year)), corpus, mixFor(pots, year, corpus), year < workStops ? working : profile) + goals;
 
     // Every open pot pays its share, so the order the pots are listed in cannot matter.
     const open = pots.filter((p) => p.opensYear <= year);
@@ -123,13 +142,14 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
 
     const planned = input.realReturn(year);
     const steady = Number.isFinite(planned) ? planned : 0;
-    const since = year - stopYear;
+    const since = year - workStops;
     for (const pot of pots) {
       let r = steady;
       if (badStart && since === 0) r = Math.min(steady, -DECUMULATION_EARLY_SHOCK * share(pot.sharesShare));
-      else if (badStart && since < DECUMULATION_SHOCK_YEARS) r = Math.min(steady, 0);
+      else if (badStart && since > 0 && since < DECUMULATION_SHOCK_YEARS) r = Math.min(steady, 0);
       pot.balance *= 1 + r;
     }
+    if (year < workStops) saved.balance += clean(input.savedAt?.(year) ?? 0);
   }
   return null;
 }
