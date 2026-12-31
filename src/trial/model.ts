@@ -91,6 +91,7 @@ export function useTrial() {
       ok: d.householdFireAge != null && d.householdFireAge <= stopAge && Number.isFinite(d.yearsToRegular),
       parts: { living: n.needBaseReal, family: n.needPlannedGoalsReal, health: n.needHealthcareReservationReal },
       swr: n.swrUsed,
+      growth: d.blendedReturn,
       planToAge: d.planToAge,
     };
   }

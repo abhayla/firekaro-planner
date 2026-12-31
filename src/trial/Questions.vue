@@ -8,7 +8,12 @@
       <div v-if="!editing" class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
       <h1 tabindex="-1">{{ q.title }}</h1>
       <p v-if="q.note" class="mute">{{ q.note }}</p>
-      <label v-if="step === 1" class="check"><input v-model="draft.hasEpf" type="checkbox" />PF is cut from pay</label>
+      <fieldset v-if="step === 1" class="yesno">
+        <legend>Is provident fund (PF) cut from your pay?</legend>
+        <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="true" />Yes</label>
+        <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="false" />No</label>
+        <small v-if="errors.pf" class="err" role="alert">{{ errors.pf }}</small>
+      </fieldset>
       <label v-if="step === 1" class="check"><input v-model="draft.partner" type="checkbox" />Count my partner too (taken as my age)</label>
       <label v-for="f in fields" :key="f.key" class="field">
         <span>{{ f.label }}</span>
@@ -47,9 +52,10 @@ function check(index: number) {
 function next() {
   for (const k of Object.keys(errors)) delete errors[k];
   for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
+  if (props.step === 1 && draft.value.hasEpf == null) errors.pf = "Choose Yes or No.";
   if (Object.keys(errors).length) return;
   if (!editing.value && !last.value) return emit("go", `q${props.step + 2}`);
-  const bad = STEPS.findIndex((_, i) => check(i).length);
+  const bad = STEPS.findIndex((_, i) => check(i).length || (i === 1 && draft.value.hasEpf == null));
   if (bad >= 0) return emit("go", `q${bad + 1}`);
   props.trial.commit();
   emit("go", "plan");

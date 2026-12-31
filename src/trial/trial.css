@@ -72,6 +72,7 @@ h1.tab{font-size:24px}
 .field input{border:0;outline:0;min-height:52px;width:100%;font-size:20px;background:transparent}
 .field small{font-size:14px;color:var(--mute)}
 .field .err{color:#a3320a;font-weight:500}
+.yesno{border:0;padding:0;display:flex;flex-wrap:wrap;gap:0 32px}.yesno legend{font-weight:500;float:left;width:100%}.yesno .err{width:100%;color:#a3320a;font-weight:500}
 .check{display:flex;gap:16px;align-items:center;min-height:44px}
 .check input{width:24px;height:24px;accent-color:var(--blue)}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;justify-content:center;box-shadow:0 -1px 0 #dbe2f5;z-index:2}

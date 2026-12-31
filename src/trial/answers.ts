@@ -72,9 +72,9 @@ export const STEPS: Step[] = [
 export interface Draft {
   typed: Partial<Typed>;
   partner: boolean;
-  hasEpf: boolean;
+  hasEpf: boolean | null;
 }
-export const emptyDraft = (): Draft => ({ typed: {}, partner: false, hasEpf: true });
+export const emptyDraft = (): Draft => ({ typed: {}, partner: false, hasEpf: null });
 
 const num = (s: string | undefined) => Number(String(s ?? "").replace(/[₹,\s]/g, "") || 0);
 
@@ -126,7 +126,7 @@ export function toQuick(d: Draft): QuickAnswersDraft {
     age: num(t.age),
     targetAge: num(t.targetAge),
     income: num(t.income),
-    hasEpf: d.hasEpf,
+    hasEpf: d.hasEpf === true,
     spend: num(t.spend),
     hasLoan: emi > 0,
     emi,

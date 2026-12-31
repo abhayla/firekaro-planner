@@ -18,9 +18,13 @@
         <button v-else-if="head.age != null" class="btn" @click="emit('go', 'plan')">Back to the plan</button>
         <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
       </div>
+      <p>{{ todo }}</p>
+      <p v-if="why" class="mute narrow-only">{{ why }}</p>
+    </div>
+    <div class="col only-wide">
+      <Bars class="full" :have="x.have" :need="x.need" :who="name" />
       <p v-if="why" class="mute">{{ why }}</p>
     </div>
-    <div class="col only-wide"><Bars class="full" :have="x.have" :need="x.need" :who="name" /></div>
     <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" />
   </main>
 </template>
@@ -30,6 +34,7 @@ import Who from "./Who.vue";
 import Bars from "./Bars.vue";
 import NeedSheet from "./NeedSheet.vue";
 import { money, pct, printed } from "./format";
+import { toQuick } from "./answers";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial }>();
@@ -50,6 +55,10 @@ const why = computed(() => {
   const before = props.trial.at(age.value - 1);
   const now = x.value;
   if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
+  const q = toQuick(props.trial.state.saved);
+  const loanEnds = q.age + (q.loanYearsLeft ?? 0);
+  if (own.value && q.hasLoan && age.value - 1 < loanEnds && loanEnds <= age.value && now.need < before.need)
+    return `Your home loan is paid off by ${age.value}, so you need less than at ${age.value - 1}.`;
   if (now.swr !== before.swr)
     return `From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   // Name only the parts that moved the same way as the total.
@@ -66,6 +75,7 @@ const why = computed(() => {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
   return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
+const todo = computed(() => (x.value.ok ? "Try an earlier age with − and +." : own.value ? "Stop later, spend less or invest more." : "A later age or more investing would help."));
 const conditional = computed(() => !!head.value.condition);
 const line = computed(() => {
   const { ok } = x.value;
