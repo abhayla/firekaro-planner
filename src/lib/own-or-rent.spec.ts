@@ -6,6 +6,7 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
+  buyVersusRent,
   emiFor,
   ownOrRent,
   saleProceeds,
@@ -81,5 +82,15 @@ describe("own or rent (F8)", () => {
     // No loan left after 25 years: price less 2% costs less tax on the gain.
     const sale = 8_000_000 * Math.pow(1.06, 25) * 0.98;
     expect(later).toBeCloseTo(sale - (sale - 8_560_000) * 0.125 * 1.04 * 1.15, 0);
+  });
+});
+
+describe("buyVersusRent", () => {
+  const at = (fireNumber: number, fireAge: number | null) => ({ fireNumber, fireAge });
+
+  it("states the difference without a verdict", () => {
+    expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more; FIRE comes 1 year later\.$/);
+    expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less; FIRE comes 2 years earlier\.$/);
+    expect(buyVersusRent(at(5e7, 50), at(5e7, null))).toMatch(/not reached if you buy/);
   });
 });
