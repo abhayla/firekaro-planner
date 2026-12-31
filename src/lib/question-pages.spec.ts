@@ -19,10 +19,10 @@ describe("is it enough", () => {
 
   it("uses the planner's safe rate and buffers, and the parts add up", () => {
     const r = isItEnough(base, input, clock);
-    expect(r.safeRate).toBe(0.0325); // 45-year horizon
+    expect(r.safeRate).toBe(0.0312); // 45-year horizon
     // ADR-0009: the spending part covers the tax on drawing it, so it is above spending ÷ rate.
-    expect(r.parts.spending).toBeGreaterThan((70_000 * 12) / 0.0325);
-    expect(r.parts.spending).toBeLessThan(((70_000 * 12) / 0.0325) * 1.3);
+    expect(r.parts.spending).toBeGreaterThan((70_000 * 12) / 0.0312);
+    expect(r.parts.spending).toBeLessThan(((70_000 * 12) / 0.0312) * 1.3);
     expect(
       r.parts.spending + r.parts.familyBuffer + r.parts.medicalBuffer + r.parts.healthCover,
     ).toBeCloseTo(r.need, 0);
@@ -45,7 +45,7 @@ describe("is it enough", () => {
   });
 
   it("flags money locked until 60 instead of saying yes", () => {
-    const r = isItEnough(base, { ...input, savings: { equity: 0, deposits: 2e6, locked: 5.8e7 } }, clock);
+    const r = isItEnough(base, { ...input, savings: { equity: 0, deposits: 2e6, locked: 6.5e7 } }, clock);
     expect(r.verdict).toBe("locked-money");
     expect(r.workableFromAge).toBeGreaterThan(45);
   });

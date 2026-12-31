@@ -266,11 +266,17 @@ export function useAcceleration() {
   const baselineYears = computed(() => yearsToFire(baseline.value));
   const headlineYears = computed(() => fire.yearsToRegular.value);
   const BRIDGE_BINDING_TOLERANCE_YEARS = 0.25;
+  const bridgeMovesDate = () => {
+    const bridge = fire.bridgeCoverage.value;
+    return bridge != null && bridge.effectiveFireAge > bridge.corpusOnlyFireAge;
+  };
   const bridgeBinding = computed(
     () =>
       !fire.dateHeld.value &&
       !fire.waitsForAge.value &&
       !fire.drawsDownBeforeDate.value &&
+      // The bridge itself must say it moves the date: the two models also differ around dated goals.
+      bridgeMovesDate() &&
       Number.isFinite(headlineYears.value) &&
       Number.isFinite(baselineYears.value) &&
       headlineYears.value - baselineYears.value > BRIDGE_BINDING_TOLERANCE_YEARS,

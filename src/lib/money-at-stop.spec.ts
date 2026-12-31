@@ -99,13 +99,32 @@ describe("the sample households' money at a stop age", () => {
     expect(howLongMoneyLasts(money).steadyRunsOutAge).toBe(money.anchorAge);
   });
 
-  it("charges a goal paid before the stop with what that money would have earned", () => {
+  it("takes a goal paid before the stop out of what there is at the stop, once (ADR-0010)", () => {
     const { snapshot, assumptions } = sharmas();
-    snapshot.expenses.plannedFuture = [{ id: "car", label: "Car", todayAmount: 2e6, targetYear: YEAR + 2, isMultiYear: false }];
-    const goal = moneyAtStop({ snapshot, assumptions, lens: LENS, currentYear: YEAR, stopAge: 47 }).goals[0]!;
-    expect(goal.year).toBe(2);
-    expect(goal.amount).toBeGreaterThan(3e6);
+    const car = (targetYear: number) => [{ id: "car", label: "Car", todayAmount: 2e6, targetYear, isMultiYear: false }];
+    const at = (goals: typeof snapshot.expenses.plannedFuture) => {
+      snapshot.expenses.plannedFuture = goals;
+      return moneyAtStop({ snapshot, assumptions, lens: LENS, currentYear: YEAR, stopAge: 47 });
+    };
+    const none = at([]);
+    const before = at(car(YEAR + 2));
+    // Already out of the money, so it is not paid a second time after the stop...
+    expect(before.goals).toEqual([]);
+    // It stays listed, so the screen can say it was counted.
+    expect(before.paidGoals).toEqual([{ year: 2, label: "Car", todayAmount: 2e6 }]);
+    // ...and the money is short by more than its price, which would have earned until the stop.
+    expect(none.haveAtStop - before.haveAtStop).toBeGreaterThan(2e6);
+
+    // A goal due in the stop year, or after it, is still to be paid: once, out of what there is.
+    for (const year of [before.stopYear, before.stopYear + 3]) {
+      const later = at(car(YEAR + year));
+      expect(later.haveAtStop).toBe(none.haveAtStop);
+      expect(later.goals).toHaveLength(1);
+      expect(later.paidGoals).toEqual([]);
+      expect(later.goals[0]!.year).toBe(year);
+    }
   });
+
 
   it("takes the cost of selling off the property, not off the savings added since", () => {
     const { snapshot, assumptions } = sharmas();

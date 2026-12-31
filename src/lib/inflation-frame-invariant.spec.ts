@@ -151,7 +151,9 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   // 2026-12-31 (insurer's chart read directly: children's own rates and the floater discount):
   // not reachable -> 2,20,144. The health estimate is lower, so the amount fits again. It stays
   // above the 2,04,343 of before health cover was counted.
-  iyers: 220_144,
+  // ADR-0010 (goals are paid out of the savings): reaching 55 now takes about 2,35,000 a month,
+  // above the 2,20,144 the household has, so no amount is quoted.
+  iyers: Number.POSITIVE_INFINITY,
   vermas: Number.POSITIVE_INFINITY,
 } as const;
 /**

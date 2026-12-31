@@ -169,6 +169,21 @@ function partInShares(holdings: ReadonlyArray<{ type: string; value: number }>):
 }
 
 /**
+ * Premium reserves already worked out, shared between runs: the monthly-amount solver runs the
+ * kernel many times with the same premium and only the saving changed. Keyed by every input.
+ */
+const reserveTables = new Map<string, Map<number, number>>();
+function sharedReserves(inputs: unknown[]): Map<number, number> {
+  const key = JSON.stringify(inputs);
+  let table = reserveTables.get(key);
+  if (!table) {
+    if (reserveTables.size >= 32) reserveTables.clear();
+    reserveTables.set(key, (table = new Map()));
+  }
+  return table;
+}
+
+/**
  * ADR-0006 Phase 1b/1d — the within-year CPI re-index factor.
  *
  * The nominal kernel steps the contribution ONCE a year, so the amount paid in month `j` of year
@@ -545,6 +560,7 @@ function heldToStopAge(
       return Number.isFinite(years) ? planned.anchorAge + Math.ceil(years) : null;
     },
     salaryStops: salaryStopsThatMatter(plan.salaryStops, yearsToRegular),
+    goalShortfalls: (late ?? plan).goalShortfalls,
     get individualFireByMember() {
       return members();
     },
@@ -1384,12 +1400,19 @@ function deriveWithNpsExit(
   const glide = household.glidePath;
   const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
   const equityRiskPremium = Math.max(0, assumptions.equityReturn - assumptions.debtReturn);
+  // Remembered by year: the solvers ask for the same few years hundreds of thousands of times.
+  const returnSeen = new Map<number, number>();
   const expectedReturnSchedule: ReturnSchedule = glide?.enabled
     ? (yearIndex: number) => {
-        const startEquity = glide.startEquityPercent / 100;
-        const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-        const equityShed = Math.max(0, startEquity - equityNow);
-        return blendedReturn - equityShed * equityRiskPremium;
+        let value = returnSeen.get(yearIndex);
+        if (value === undefined) {
+          const startEquity = glide.startEquityPercent / 100;
+          const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+          const equityShed = Math.max(0, startEquity - equityNow);
+          value = blendedReturn - equityShed * equityRiskPremium;
+          returnSeen.set(yearIndex, value);
+        }
+        return value;
       }
     : blendedReturn;
   // What the holdings, left as they are, earn in retirement.
@@ -1630,7 +1653,7 @@ function deriveWithNpsExit(
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
-  const reserveSeen = new Map<number, number>();
+  const reserveSeen = sharedReserves([premiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
   const healthPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = reserveSeen.get(stopIn);
@@ -1647,7 +1670,7 @@ function deriveWithNpsExit(
     ...premiumInput,
     ownPremiums: premiumInput.ownPremiums * Math.min(1, assumptions.leanMultiplier),
   };
-  const leanReserveSeen = new Map<number, number>();
+  const leanReserveSeen = sharedReserves([leanPremiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
   const leanPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = leanReserveSeen.get(stopIn);
@@ -1977,20 +2000,64 @@ function deriveWithNpsExit(
   const healthcareReservationNominalAt = (t: number): number =>
     shockBuffer * Math.pow(1 + assumptions.healthcareInflation, Math.max(0, t)) +
     premiumReserveNominalAt(t);
-  /** Nominal ₹ in the planned-goal leg at fractional year `t`. */
+  const returnInYear = (y: number): number =>
+    typeof expectedReturnSchedule === "function" ? expectedReturnSchedule(y) : expectedReturnSchedule;
+  /** ₹1 left invested from year `from` to year `to`, at the plan's own returns. */
+  // The whole years after each `from` are multiplied once and remembered, in the same order.
+  const growthSeen = new Map<number, number[]>();
+  const growth = (from: number, to: number): number => {
+    if (to <= from) return 1;
+    let whole = growthSeen.get(from);
+    if (whole === undefined) growthSeen.set(from, (whole = [1]));
+    const first = Math.floor(from);
+    const reached = Math.max(0, Math.floor(to) - first);
+    while (whole.length <= reached) {
+      const year = first + whole.length - 1;
+      const start = Math.max(from, year);
+      whole.push(whole[whole.length - 1] * Math.pow(1 + returnInYear(year), year + 1 - start));
+    }
+    const factor = whole[reached];
+    const last = Math.max(from, first + reached);
+    return to > last ? factor * Math.pow(1 + returnInYear(Math.floor(last)), to - last) : factor;
+  };
+  const goalPriceAt = (g: (typeof plannedGoalComponents)[number], t: number): number =>
+    g.todayAmount * Math.pow(1 + g.rate, Math.min(Math.max(0, t), g.dueYears)) * goalGrossUp;
+  /** Nominal ₹ of the goals still to be paid at fractional year `t` (ADR-0010). */
   const plannedGoalsNominalAt = (t: number): number =>
+    plannedGoalComponents.reduce((sum, g) => (g.dueYears < t ? sum : sum + goalPriceAt(g, t)), 0);
+  /**
+   * ADR-0010: what the goals already paid by year `t` have taken out of the savings, with the growth
+   * that money would have earned. A goal is in exactly one of this and `plannedGoalsNominalAt`.
+   */
+  const goalsPaidSeen = new Map<number, number>();
+  const goalsPaidNominalAt = (t: number): number => {
+    let paid = goalsPaidSeen.get(t);
+    if (paid === undefined) {
+      paid = plannedGoalComponents.reduce(
+        (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) * growth(g.dueYears, t) : sum),
+        0,
+      );
+      goalsPaidSeen.set(t, paid);
+    }
+    return paid;
+  };
+  /** The goals paid before year `t`, each at its price when due, in today's rupees. */
+  const goalsDueBeforeReal = (t: number): number =>
     plannedGoalComponents.reduce(
-      (sum, g) => sum + g.todayAmount * Math.pow(1 + g.rate, Math.min(Math.max(0, t), g.dueYears)),
+      (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) / Math.pow(1 + generalInflation, g.dueYears) : sum),
       0,
     );
+  /** The FIRE number at year `t`: what must be in hand then, with paid goals already gone. */
+  const regularNeedNominalAt = (t: number): number =>
+    perpetualTargetToday * basketFactor(t) + healthcareReservationNominalAt(t) + plannedGoalsNominalAt(t);
   /**
-   * The headline REGULAR target in NOMINAL rupees at fractional year `t`. This is the schedule the
-   * solver, the bridge, the projection and the Monte Carlo band all read — one target, one place.
+   * The headline REGULAR target in NOMINAL rupees at fractional year `t`, as the solver reads it:
+   * the FIRE number plus the goals paid on the way, so that savings which never pay them out
+   * (`calculateYearsToTarget`, the Monte Carlo band, the levers) still have to cover them. The same
+   * test as deducting each goal from the savings on its date and comparing with the FIRE number.
    */
   const regularTargetSchedule: TargetSchedule = (t: number) =>
-    perpetualTargetToday * basketFactor(t) +
-    healthcareReservationNominalAt(t) +
-    plannedGoalsNominalAt(t) * goalGrossUp;
+    regularNeedNominalAt(t) + goalsPaidNominalAt(t);
   /**
    * The same target split into the three components the QN-4 explainer narrates, in TODAY's rupees
    * at year `t` (nominal ÷ CPI^t). They sum to `total` exactly — "the steps add up" is an e2e
@@ -2002,7 +2069,7 @@ function deriveWithNpsExit(
     const base = baseFireNumber * basket;
     const healthcareReservationReal = healthcareReservationNominalAt(Math.max(0, t)) / deflator;
     const plannedGoals =
-      extendedContingencyCorpusToday * basket + (plannedGoalsNominalAt(t) * goalGrossUp) / deflator;
+      extendedContingencyCorpusToday * basket + plannedGoalsNominalAt(t) / deflator;
     return {
       base,
       plannedGoals,
@@ -2018,8 +2085,10 @@ function deriveWithNpsExit(
   // Lean and Fat carry the same premium on top of their own spending.
   const withPremium = (schedule: (t: number) => number, premiumAt = premiumReserveNominalAt) =>
     premiumInput.premiumToday > 0 ? (t: number) => schedule(t) + premiumAt(t) : schedule;
-  const leanTargetSchedule = withPremium(toNominalTarget(variants.leanFIRE), leanPremiumNominalAt);
-  const fatTargetSchedule = withPremium(toNominalTarget(variants.fatFIRE));
+  // Lean and Fat hold no goals in their number, but the goals are still paid out of the same savings.
+  const withGoalsPaid = (schedule: (t: number) => number) => (t: number) => schedule(t) + goalsPaidNominalAt(t);
+  const leanTargetSchedule = withGoalsPaid(withPremium(toNominalTarget(variants.leanFIRE), leanPremiumNominalAt));
+  const fatTargetSchedule = withGoalsPaid(withPremium(toNominalTarget(variants.fatFIRE)));
 
   const corpusOnlyYearsToRegular = hasFireTarget
     ? calculateYearsToTarget(
@@ -2081,7 +2150,7 @@ function deriveWithNpsExit(
     // plannable age. An unreachable target (Infinity) or one past the plan
     // horizon leaves the headline on the adequacy leg.
     if (!Number.isFinite(corpusOnlyYearsToRegular)) return null;
-    const adequacyAge = Math.round(anchorAge + corpusOnlyYearsToRegular);
+    const adequacyAge = anchorAge + Math.ceil(corpusOnlyYearsToRegular - 1e-9);
     if (adequacyAge > planToAge) return null;
 
     const dobForOwner = (ownerId: string): string | null => {
@@ -2235,7 +2304,10 @@ function deriveWithNpsExit(
   const effectiveTargetDriftRate =
     effectiveDriftHorizon > 0 && fireNumber > 0
       ? Math.pow(
-          regularTargetComponentsRealAt(effectiveDriftHorizon).total / fireNumber,
+          // The solver's bar, so that the scalar consumers cross where the headline does.
+          regularTargetSchedule(effectiveDriftHorizon) /
+            Math.pow(1 + generalInflation, effectiveDriftHorizon) /
+            fireNumber,
           1 / effectiveDriftHorizon,
         ) - 1
       : realTargetDriftRate;
@@ -2311,7 +2383,7 @@ function deriveWithNpsExit(
         }
       : undefined;
 
-  const projection = projectCorpus({
+  const grossProjection = projectCorpus({
     currentCorpus: fireWithdrawableCorpus,
     // ADR-0006: the chart runs the SAME nominal frame as the headline — nominal inflow (real ×
     // CPI), nominal returns, and the expense/target line grown at the household BASKET. Before
@@ -2337,6 +2409,53 @@ function deriveWithNpsExit(
     horizonYears: projectionHorizonYears,
     decumulation,
   });
+
+  // ADR-0010: the chart shows the savings after the goals already paid, against the FIRE number.
+  const projection = grossProjection.map((point, year) => {
+    const paid = goalsPaidNominalAt(year);
+    if (paid === 0) return point;
+    return {
+      ...point,
+      corpus: Math.max(0, Math.round(point.corpus - paid)),
+      targetForRegular: Math.round(point.targetForRegular - paid),
+      targetForLean: Math.round(point.targetForLean - paid),
+      targetForFat: Math.round(point.targetForFat - paid),
+    };
+  });
+
+  /**
+   * Goals the savings cannot pay in full on their date, before the FIRE date. The headline treats
+   * the rest as borrowed at the plan's return and repaid from later savings, so the screen says so.
+   * Goals due in one year are tested together: they are paid from the same savings. The savings are
+   * walked with saving only, never drawing down: these all fall before work stops.
+   */
+  const goalShortfalls: Array<{ label: string; year: number; shortToday: number }> = [];
+  const goalYears = [...new Set(plannedGoalComponents.map((g) => g.dueYears))]
+    .filter((due) => due < yearsToRegular)
+    .sort((x, y) => x - y);
+  let saved = fireWithdrawableCorpus;
+  let walked = 0;
+  for (const due of goalYears) {
+    for (; walked < due * 12; walked++) {
+      const year = Math.floor(walked / 12);
+      const inflow =
+        typeof nominalContributionSchedule === "function"
+          ? nominalContributionSchedule(year)
+          : nominalContributionSchedule;
+      saved = Math.max(0, saved * Math.pow(1 + returnInYear(year), 1 / 12) + inflow);
+    }
+    const these = plannedGoalComponents.flatMap((g, i) => (g.dueYears === due ? [i] : []));
+    const price = these.reduce((sum, i) => sum + goalPriceAt(plannedGoalComponents[i]!, due), 0);
+    const short = Math.min(price, goalsPaidNominalAt(due) + price - saved);
+    if (short > 1) {
+      const first = familyLayer.allPlannedGoals[these[0]!]!;
+      goalShortfalls.push({
+        label: these.length > 1 ? `${first.label} and ${these.length - 1} more` : first.label,
+        year: first.targetYear,
+        shortToday: Math.round(short / Math.pow(1 + generalInflation, due)),
+      });
+    }
+  }
 
   // gh #39: with no FIRE target (zero expenses) the projection corpus 0 "crosses"
   // target 0 at year 0, so the Lean/Fat labels falsely show "achieved now". No target
@@ -2504,6 +2623,9 @@ function deriveWithNpsExit(
     // never a re-derived single rate.
     regularTargetSchedule,
     regularTargetComponentsRealAt,
+    goalsPaidNominalAt,
+    goalsDueBeforeReal,
+    goalShortfalls,
     effectiveTargetDriftRate,
     effectiveTargetGrowthNominal,
     effectiveInflowRealGrowthPercent,

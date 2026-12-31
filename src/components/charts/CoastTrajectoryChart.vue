@@ -38,6 +38,8 @@ const props = defineProps<{
    * target line is flat and understates it, so every real call site passes this.
    */
   targetRealAt?: (t: number) => number;
+  /** Goals paid by year `t`, today's rupees: they leave the savings line. */
+  goalsPaidRealAt?: (t: number) => number;
 }>();
 
 const points = computed(() =>
@@ -48,6 +50,7 @@ const points = computed(() =>
     realReturn: props.realReturn,
     startYear: props.startYear,
     fireTargetRealAt: props.targetRealAt,
+    goalsPaidRealAt: props.goalsPaidRealAt,
   }),
 );
 

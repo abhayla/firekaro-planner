@@ -116,7 +116,10 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     for (const age of [45, 50, 55, 60]) {
       const atTarget = derive(h.data, a.values, LENS, { targetRetirementAge: age });
       const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge: age });
-      expect(r.paceFireAge).toBe(atTarget.householdFireAge);
+      // A date after the planned age is one date, the headline's, whatever age is looked at.
+      const headline = derive(h.data, a.values, LENS).householdFireAge!;
+      const late = headline > h.earners[0]!.targetRetirementAge!;
+      expect(r.paceFireAge).toBe(late ? headline : atTarget.householdFireAge);
       // The coherence property the old spec could not see: "current amount is already enough"
       // and "today's pace gets you there LATER than you want" can never both be true.
       const alreadyEnough = r.requiredMonthlyReal <= r.currentMonthlyReal;
@@ -162,6 +165,8 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
+    // A goal paid between two ages rightly leaves less at the later one (ADR-0010).
+    h.data.expenses.plannedFuture = [];
     let prev = -1;
     for (const age of [45, 46, 47, 48]) {
       const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge: age });
@@ -567,18 +572,19 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
     // ceiling (auto-loan stayed solvable at ₹1,48,949). Measured window where the asymmetry holds
     // at target 60: ₹2.25L–₹2.75L; ₹2.5L sits in the middle of it.
     // With the partner's salary stopping at their chosen 50 the window is ₹2L–₹2.25L.
+    // With goals paid out of the savings (ADR-0010) it is ₹1.5L–₹1.75L.
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
 
     h.data.expenses.recurring = [
-      { id: "r1", label: "Discretionary spend", amount: 212_500, frequency: "M", source: "manual" },
+      { id: "r1", label: "Discretionary spend", amount: 162_500, frequency: "M", source: "manual" },
     ];
     const withManual = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge: 60 });
     expect(Number.isFinite(withManual.requiredMonthlyReal), "manual line must still leave a solvable prescription").toBe(true);
 
     h.data.expenses.recurring = [
-      { id: "r2", label: "Home loan EMI", amount: 212_500, frequency: "M", source: "auto-loan" },
+      { id: "r2", label: "Home loan EMI", amount: 162_500, frequency: "M", source: "auto-loan" },
     ];
     const withAutoLoan = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge: 60 });
     expect(

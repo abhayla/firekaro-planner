@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ALL_YOU_OWN, USABLE } from "@/lib/useMoneyTotals";
 import DateCondition from "@/components/shared/DateCondition.vue";
-import { progressTowards } from "@/lib/progress-percent";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
@@ -20,9 +19,7 @@ const fire = useFireDerive();
 const planTax = computed(
   () => fire.needAtAge(fire.householdPlanAge.value, null).withdrawalTaxAnnualReal,
 );
-const planPercent = computed(() =>
-  progressTowards(fire.fireWithdrawableCorpus.value, fire.householdNeed.value),
-);
+const planPercent = computed(() => fire.householdPlanProgress.value.percent);
 
 // #81 Phase 3: Reports follows the FIRE pattern — the HOUSEHOLD report stays primary + the default
 // (byte-identical), and when an adult is selected a clearly-labelled member section is ADDED (their
@@ -86,7 +83,7 @@ function printReport() {
       <DateCondition />
       <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
       <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
-      <div class="report-row"><span>Progress to the amount needed when you plan to stop</span><span class="font-mono">{{ planPercent }}%</span></div>
+      <div class="report-row"><span>Progress to the amount needed when you plan to stop{{ fire.householdPlanProgress.value.countsGoals ? ", plus goals paid on the way" : "" }}</span><span class="font-mono">{{ planPercent }}%</span></div>
       <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : `Not by age ${fire.planToAge.value}` }}</span></div>
     </PanelCard>
 

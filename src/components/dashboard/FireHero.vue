@@ -23,6 +23,7 @@ import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
+import { quickPlanMayCountPfTwice, quickPlanMayHoldDepositsAsPpf } from "@/lib/quick-number";
 import { isAdultRole } from "@/types/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
@@ -31,7 +32,7 @@ import { computePlanVariance } from "@/lib/plan-variance";
 import { useAcceleration } from "@/composables/useAcceleration";
 import { useLifecycleDigest } from "@/composables/useLifecycleDigest";
 import { resolveHeroTone, resolveGapTone } from "@/lib/dashboard-verdict";
-import { describeFireConfidenceBand } from "@/lib/fire-confidence-band";
+import { ageRangeText, describeFireConfidenceBand } from "@/lib/fire-confidence-band";
 import { MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 import { formatINRCompact } from "@/lib/formatters";
 import { jointShareFor } from "@/lib/tax-deductions";
@@ -72,6 +73,14 @@ const otherProperty = computed(() =>
 // under "Viewing as <member>" it carries that adult's honest individual FIRE (option B —
 // the household-only sub-parts below are hidden and the member caveat renders instead).
 const hh = computed(() => fire.heroHeadline.value);
+// ADR-0010: say when goals come out of the savings before the age shown, and when they cannot.
+const goalsOnWayAmount = computed(() => req.value.progressNeedReal - req.value.needReal);
+const quickPfRecheck = computed(() => quickPlanMayCountPfTwice(h.data));
+const quickDepositRecheck = computed(() => quickPlanMayHoldDepositsAsPpf(h.data));
+const goalsInProgressTarget = computed(
+  () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
+);
+const unpaidGoal = computed(() => (hh.value.isMember ? undefined : fire.goalShortfalls.value[0]));
 
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
@@ -142,11 +151,16 @@ const band = computed<{ offChart: boolean; text: string } | null>(() => {
   }
   return {
     offChart: false,
-    text: hasAge ? `${anchor + p10}–${anchor + p90}` : `${p10}–${p90} yrs out`,
+    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, fire.planToAge.value) : `${p10}–${p90} yrs out`,
   };
 });
 const fullBandCopy = computed(() =>
-  describeFireConfidenceBand(fire.monteCarlo.value, fire.yearsToRegular.value, fire.anchorAge.value),
+  describeFireConfidenceBand(
+    fire.monteCarlo.value,
+    fire.yearsToRegular.value,
+    fire.anchorAge.value,
+    fire.planToAge.value,
+  ),
 );
 
 // #15 bridge: when the liquid-runway bridge pushes the headline FIRE age later than the
@@ -537,7 +551,7 @@ function showStopToday() {
               v-if="req.hasTarget && !hh.isMember"
               class="fire-hero__ring"
               role="img"
-              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need`"
+              :aria-label="`${formatINRCompact(ringSaved)} usable for retirement, ${hh.progressPercent}% of what you need${goalsInProgressTarget ? ' plus the goals paid on the way' : ''}`"
               data-testid="hero-ring"
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -571,6 +585,35 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p v-if="quickDepositRecheck && !quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-fd">
+        This plan came from the quick calculator, which then counted any bank FDs as PPF, so the date may be
+        too early. If you have FDs, <RouterLink to="/quick">open your answers</RouterLink> and say how much.
+      </p>
+      <p v-if="quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-pf">
+        This plan came from the quick calculator before a fix and may count your PF twice, which shows the
+        date too early. <RouterLink to="/quick">Open your answers</RouterLink>, check your take-home (enter
+        it if blank)<template v-if="quickDepositRecheck">, say how much is in bank FDs (they were counted as
+        PPF)</template> and save again.
+      </p>
+      <p v-if="unpaidGoal" class="fire-hero__frame-note" data-testid="fire-hero-goal-short">
+        Your savings will not cover <b>{{ unpaidGoal.label }}</b> in {{ unpaidGoal.year }}: short by about
+        {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. The date assumes you borrow that and
+        repay it from later savings.
+      </p>
+      <p v-if="goalsInProgressTarget" class="fire-hero__frame-note" data-testid="fire-hero-goals-paid">
+        <template v-if="unpaidGoal">
+          Goals due before you stop are not in the amount above. Your savings do not fully cover them, as
+          explained above. Your progress counts them: {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
+        </template>
+        <template v-else>
+          The amount above is what you need left on the day you stop. Goals due before then (about
+          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees) are paid from your savings first, so you
+          have to save for both, and your progress is measured against both:
+          {{ formatINRCompact(hh.fireTargetForProgress) }}. Stopping later puts more goals behind you, so the
+          amount needed on that day can be smaller even though the age is later.
+        </template>
+        <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
+      </p>
       <slot name="under-need" />
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
@@ -919,8 +962,11 @@ function showStopToday() {
         <div class="kpi__value text-currency" data-testid="hero-kpi-corpus">
           {{ formatINRCompact(hh.corpusForProgress) }}
           <span class="kpi__target">/ {{ formatINRCompact(hh.fireTargetForProgress) }}
-            <InfoTip term="fire-number"><span class="d-sr-only">target</span></InfoTip>
+            <InfoTip v-if="!goalsInProgressTarget" term="fire-number"><span class="d-sr-only">target</span></InfoTip>
           </span>
+        </div>
+        <div v-if="goalsInProgressTarget" class="kpi__sub" data-testid="hero-kpi-goals-in-target">
+          your FIRE number plus {{ formatINRCompact(goalsOnWayAmount) }} of goals paid on the way
         </div>
         <div class="progress-wrap my-1">
           <v-progress-linear
@@ -929,7 +975,7 @@ function showStopToday() {
             rounded
             color="fire-orange"
             bg-color="surface-variant"
-            :aria-label="`FIRE progress: ${hh.progressPercent}% of the target corpus you'll need at age ${targetAge}`"
+            :aria-label="`FIRE progress: ${hh.progressPercent}% of the target corpus you'll need at age ${targetAge}${goalsInProgressTarget ? ' plus the goals paid on the way' : ''}`"
           />
         </div>
         <!-- ADR-0006 Phase 1d: the denominator is the SAME need the headline above quotes (the
@@ -949,7 +995,7 @@ function showStopToday() {
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
             would have to sell to spend.<br />
           </span>
-          {{ hh.progressPercent }}% of {{ hh.isMember ? "their target" : `what you'll need at ${targetAge}` }} ·
+          {{ hh.progressPercent }}% of {{ hh.isMember ? "their target" : `what you'll need at ${targetAge}` }}{{ goalsInProgressTarget ? " plus those goals" : "" }} ·
           <InfoTip term="savings-rate">saving</InfoTip>&nbsp;{{ savingsRateDisplay }}%<template v-if="!hh.isMember"> ·
           <InfoTip term="swr">SWR</InfoTip>&nbsp;{{ (fire.effectiveSWR.value * 100).toFixed(2) }}%</template>
         </div>
@@ -1218,6 +1264,11 @@ function showStopToday() {
   font-size: var(--type-xs, 12px);
   color: var(--hero-note, var(--text-muted));
   margin: 2px 0 0;
+}
+/* A link in a note reads in the note's own colour; the theme's blue vanishes on the blue card. */
+.fire-hero__frame-note a {
+  color: inherit;
+  text-decoration: underline;
 }
 /* ADR-0006 — the unreachable state. Warning-toned, never red: it is an honest limit of the
    current assumptions, not a failure (contract 2.3 — red is never a hero state). */

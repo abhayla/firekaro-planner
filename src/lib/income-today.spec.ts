@@ -60,17 +60,21 @@ describe("income if you stop today (F4)", () => {
 
   it("equals the public withdrawal page for the same money", () => {
     // The page counts one 45-year-old's own health cover (F10); give the planner the same premium.
+    // Health cover is sized by what the household spends, so the planner is given spending close to
+    // the page's answer, plus the six months of it that the planner keeps back.
+    const spend = 72_000;
     const planner = run({
-      ...household([hold("MutualFunds", 30_000_000), hold("FD", 10_000_000)]),
+      ...household([hold("MutualFunds", 30_000_000), hold("FD", 10_000_000 + 6 * spend)]),
       healthPremiumAfterJob: premiumAgeFactor(45),
+      expenses: { avgMonthly: spend, recurring: [], plannedFuture: [] },
     });
     const page = monthlyWithdrawal(
       emptyHousehold(),
       { retireAge: 45, planToAge: 90, savings: { equity: 30_000_000, deposits: 10_000_000, locked: 0 } },
       CLOCK,
     );
-    // Within 0.3%: this household has typed no spending, so the tax on its premium sits lower down.
-    expect(Math.abs(planner.monthlyAfterTax / page.monthlyAfterTax - 1)).toBeLessThan(0.003);
+    // Within 0.5%: the extra six months sit in deposits, which are taxed differently.
+    expect(Math.abs(planner.monthlyAfterTax / page.monthlyAfterTax - 1)).toBeLessThan(0.005);
     expect(planner.lastsToAge).toBe(90);
   });
 
