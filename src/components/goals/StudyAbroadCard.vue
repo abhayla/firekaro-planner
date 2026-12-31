@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { confirmDelete } from "@/lib/confirm-delete";
 /** F9: add a child's study abroad as a goal priced in its own currency. */
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
+import { useAssumptionsStore } from "@/stores/assumptions";
 import { formatINRCompact } from "@/lib/formatters";
+import { studyGoalEffect } from "@/lib/study-abroad-effect";
+import { todayIsoLocal } from "@/lib/as-of-date";
+import { getCurrentFinancialYear } from "@/lib/expense-history";
 import {
   CURRENCIES,
   DEFAULT_FEE_RISE,
@@ -15,6 +19,10 @@ import {
 import type { ForeignCost, PlannedFutureLine } from "@/types/household";
 
 const household = useHouseholdStore();
+const assumptions = useAssumptionsStore();
+const open = ref(false);
+const more = ref(false);
+const replace = ref(false);
 const year = new Date().getFullYear();
 const pct = (v: number) => Math.round(v * 1000) / 10;
 
@@ -58,30 +66,73 @@ const inStartYear = (f: ForeignCost, start: number) =>
 
 const saved = computed(() => household.data.expenses.plannedFuture.filter((g) => g.foreign));
 
+const line = computed<Omit<PlannedFutureLine, "id">>(() => ({
+  label: form.label.trim() || "Study abroad",
+  todayAmount: foreignTodayAmount(cost.value, year),
+  targetYear: Math.round(num(form.startYear)),
+  isMultiYear: cost.value.years > 1,
+  durationYears: cost.value.years,
+  kind: "education",
+  inflationBucket: "education",
+  foreign: cost.value,
+}));
+
+const children = computed(() => household.data.members.filter((m) => m.role === "DEPENDENT"));
+function pickChild(name: string, dateOfBirth: string) {
+  form.label = `${name} abroad`;
+  const adultAt = Number(dateOfBirth.slice(0, 4)) + 18;
+  if (adultAt >= year) form.startYear = adultAt;
+}
+/** An education goal that already names the same child, so the course is not counted twice unnoticed. */
+const sameChild = computed(() => {
+  const label = form.label.toLowerCase();
+  const child = children.value.find((m) => label.includes(m.name.toLowerCase()));
+  if (!child) return null;
+  return (
+    household.data.expenses.plannedFuture.find(
+      (g) => g.kind === "education" && g.label.toLowerCase().includes(child.name.toLowerCase()),
+    ) ?? null
+  );
+});
+const replaceId = computed(() => (replace.value ? (sameChild.value?.id ?? null) : null));
+
+const effect = computed(() =>
+  open.value && ready.value
+    ? studyGoalEffect(
+        household.data,
+        assumptions.values,
+        line.value,
+        { today: todayIsoLocal(), year, fy: getCurrentFinancialYear() },
+        replaceId.value,
+      )
+    : null,
+);
+const effectText = computed(() => {
+  const e = effect.value;
+  if (!e) return "";
+  if (e.before == null) return "Your plan does not reach FIRE yet, with or without this.";
+  if (e.after == null) return `With this, FIRE is no longer reached (age ${e.before} without it).`;
+  return e.after === e.before
+    ? `Your FIRE age stays ${e.before}.`
+    : `Your FIRE age moves from ${e.before} to ${e.after}.`;
+});
+
 function add() {
   if (!ready.value) return;
-  const line: Omit<PlannedFutureLine, "id"> = {
-    label: form.label.trim() || "Study abroad",
-    todayAmount: foreignTodayAmount(cost.value, year),
-    targetYear: Math.round(num(form.startYear)),
-    isMultiYear: cost.value.years > 1,
-    durationYears: cost.value.years,
-    kind: "education",
-    inflationBucket: "education",
-    foreign: cost.value,
-  };
-  household.addPlannedFuture(line);
+  if (replaceId.value) household.removePlannedFuture(replaceId.value);
+  household.addPlannedFuture(line.value);
   Object.assign(form, blank());
+  replace.value = false;
 }
 
 type Key = "yearlyCost" | "oneOff" | "years" | "startYear" | "exchangeRate" | "markup" | "feeRise" | "rupeeFall";
 const main = computed<Array<[Key, string]>>(() => [
   ["yearlyCost", `Fees and living a year (${form.currency})`],
-  ["oneOff", `One-off: visa, flights, tests (${form.currency})`],
   ["years", "Years of study"],
   ["startYear", "Start year"],
 ]);
 const assumed = computed<Array<[Key, string]>>(() => [
+  ["oneOff", `One-off: visa, flights, tests (${form.currency})`],
   ["exchangeRate", `Rupees per ${form.currency} today`],
   ["markup", "Bank's margin on the rate (%)"],
   ["feeRise", "Fees rise (% a year)"],
@@ -90,70 +141,110 @@ const assumed = computed<Array<[Key, string]>>(() => [
 </script>
 
 <template>
-  <v-card variant="outlined" class="pa-4 mb-6" data-testid="study-abroad">
-    <div class="text-subtitle-1">Study abroad</div>
-    <v-row dense class="mt-1">
-      <v-col cols="12" sm="6">
-        <v-text-field v-model="form.label" label="Whose, or what for" maxlength="80" density="compact" hide-details />
-      </v-col>
-      <v-col cols="12" sm="6">
-        <v-select
-          :model-value="form.currency"
-          :items="Object.keys(CURRENCIES)"
-          label="Currency"
-          density="compact"
-          hide-details
-          @update:model-value="pickCurrency($event as CurrencyCode)"
-        />
-      </v-col>
-      <v-col v-for="[key, label] in main" :key="key" cols="12" sm="6">
-        <v-text-field
-          v-model="form[key]"
-          :label="label"
-          :data-testid="`abroad-${key}`"
-          type="number"
-          min="0"
-          density="compact"
-          hide-details
-        />
-      </v-col>
-    </v-row>
-    <div class="text-caption text-medium-emphasis mt-2 mb-1">Assumptions you can change</div>
-    <v-row dense>
-      <v-col v-for="[key, label] in assumed" :key="key" cols="12" sm="6">
-        <v-text-field
-          v-model="form[key]"
-          :label="label"
-          :data-testid="`abroad-${key}`"
-          type="number"
-          min="0"
-          density="compact"
-          hide-details
-        />
-      </v-col>
-    </v-row>
-    <p v-if="ready" class="text-body-2 mt-3" data-testid="abroad-result">
-      You will need about {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} in
-      {{ form.startYear }} for the whole course. Each year of study is counted at the fee and exchange rate
-      expected in that year, so this is future money, not today's. The same course starting today would be about
-      {{ formatINRCompact(foreignTodayAmount(cost, year)) }}.
-    </p>
-    <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
-      Add to my goals
+  <v-card variant="outlined" class="px-4 py-2 mb-4" data-testid="study-abroad">
+    <v-btn
+      variant="text"
+      color="primary"
+      class="px-0"
+      :append-icon="open ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+      :aria-expanded="open"
+      data-testid="abroad-open"
+      @click="open = !open"
+    >
+      Add study abroad
     </v-btn>
-    <div v-for="g in saved" :key="g.id" class="d-flex align-center justify-space-between mt-2" data-testid="abroad-saved">
-      <span class="text-body-2">
-        {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} in
-        {{ g.targetYear }} ({{ g.foreign!.currency }})
-      </span>
-      <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
+    <div v-if="open" class="pb-2">
+      <div v-if="children.length" class="d-flex flex-wrap ga-2 mt-1">
+        <v-chip v-for="c in children" :key="c.id" @click="pickChild(c.name, c.dateOfBirth)">{{ c.name }}</v-chip>
+      </div>
+      <v-row dense class="mt-1">
+        <v-col cols="12" sm="6">
+          <v-text-field v-model="form.label" label="Whose, or what for" maxlength="80" density="compact" hide-details />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-select
+            :model-value="form.currency"
+            :items="Object.keys(CURRENCIES)"
+            label="Currency"
+            density="compact"
+            hide-details
+            @update:model-value="pickCurrency($event as CurrencyCode)"
+          />
+        </v-col>
+        <v-col v-for="[key, label] in main" :key="key" cols="12" sm="6">
+          <v-text-field
+            v-model="form[key]"
+            :label="label"
+            :data-testid="`abroad-${key}`"
+            type="number"
+            min="0"
+            density="compact"
+            hide-details
+          />
+        </v-col>
+      </v-row>
+
+      <v-checkbox
+        v-if="sameChild"
+        v-model="replace"
+        :label="`Replace “${sameChild.label}” (otherwise both are counted)`"
+        density="compact"
+        hide-details
+        data-testid="abroad-replace"
+      />
+      <div v-if="ready" class="mt-3" data-testid="abroad-result">
+        <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
+        <p class="text-body-2">
+          Cost: about {{ formatINRCompact(foreignTodayAmount(cost, year)) }} if it started today,
+          {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} from {{ form.startYear }}.
+        </p>
+      </div>
+      <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
+        Add to my goals
+      </v-btn>
+
+      <div>
+        <v-btn
+          variant="text"
+          size="small"
+          class="px-0 mt-2"
+          :aria-expanded="more"
+          data-testid="abroad-more"
+          @click="more = !more"
+        >
+          {{ more ? "Hide" : "Change" }} assumptions
+        </v-btn>
+      </div>
+      <template v-if="more">
+        <v-row dense class="mt-1">
+          <v-col v-for="[key, label] in assumed" :key="key" cols="12" sm="6">
+            <v-text-field
+              v-model="form[key]"
+              :label="label"
+              :data-testid="`abroad-${key}`"
+              type="number"
+              min="0"
+              density="compact"
+              hide-details
+            />
+          </v-col>
+        </v-row>
+        <p class="text-caption text-medium-emphasis mt-2">
+          Exchange rates are those of 12 December 2026 and the rupee's fall is its 2015 to 2025 average
+          (finplann.com). The fee rise and bank margin are our assumptions. Tax collected on money sent
+          abroad is not included: from April 2026 it is 2% above ₹10 lakh a year if you pay from your
+          own money, can be set off against income tax, and is nil from a bank education loan. Check
+          with your bank.
+        </p>
+      </template>
+
+      <div v-for="g in saved" :key="g.id" class="d-flex align-center justify-space-between mt-2" data-testid="abroad-saved">
+        <span class="text-body-2">
+          {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} from
+          {{ g.targetYear }} ({{ g.foreign!.currency }})
+        </span>
+        <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
+      </div>
     </div>
-    <p class="text-caption text-medium-emphasis mt-2">
-      Exchange rates are those of 12 December 2026 and the rupee's fall is its 2015 to 2025 average
-      (finplann.com). The fee rise and bank margin are our assumptions. Tax collected on money sent
-      abroad is not included: from April 2026 it is 2% above ₹10 lakh a year if you pay from your
-      own money, can be set off against income tax, and is nil from a bank education loan. Check
-      with your bank.
-    </p>
   </v-card>
 </template>
