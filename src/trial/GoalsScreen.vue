@@ -15,6 +15,8 @@
         <p>No big goals yet. Children's college and weddings can change {{ own ? "your" : "the" }} age.</p>
         <Scene class="narrow-only" />
       </template>
+      <button class="row" @click="extra = 'abroad'"><span>Child studying abroad</span><span class="link">{{ trial.abroad.value.length ? "Change" : "Add" }}</span></button>
+      <button class="row" @click="extra = 'home'"><span>Rent or buy a home?</span><span class="link">Compare</span></button>
       <div class="btnrow">
         <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ goals.length ? "Change these costs" : "Add children's costs" }}</button>
         <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
@@ -26,6 +28,8 @@
       </ul>
       <Scene v-else class="pic" />
     </div>
+    <AbroadSheet v-if="extra === 'abroad'" :trial="trial" @close="extra = ''" />
+    <HomeSheet v-if="extra === 'home'" :trial="trial" @close="extra = ''" />
     <Sheet v-if="sheet" title="All goals" @close="sheet = false">
       <ul class="stops">
         <li v-for="g in goals" :key="g.key" :class="g.kind"><span>{{ g.year }}</span><i class="dotg"></i><span>{{ g.label }}</span><b>{{ g.amount }}</b></li>
@@ -38,12 +42,15 @@ import { computed, ref } from "vue";
 import Who from "./Who.vue";
 import Scene from "./Scene.vue";
 import Sheet from "./Sheet.vue";
+import AbroadSheet from "./AbroadSheet.vue";
+import HomeSheet from "./HomeSheet.vue";
 import { money } from "./format";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial }>();
 const emit = defineEmits<{ go: [string] }>();
 const sheet = ref(false);
+const extra = ref("");
 const own = computed(() => props.trial.state.mode === "own");
 const lines = computed(() => [...props.trial.household.data.expenses.plannedFuture].sort((x, y) => x.targetYear - y.targetYear));
 const total = computed(() => lines.value.reduce((s, g) => s + g.todayAmount, 0));

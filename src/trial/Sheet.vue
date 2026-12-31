@@ -16,7 +16,7 @@ let opener: Element | null = null;
 function key(e: KeyboardEvent) {
   if (e.key === "Escape") return emit("close");
   if (e.key !== "Tab" || !box.value) return;
-  const items = [...box.value.querySelectorAll<HTMLElement>("button, input, [href]")];
+  const items = [...box.value.querySelectorAll<HTMLElement>("button, input, select, [href]")];
   const at = items.indexOf(document.activeElement as HTMLElement);
   const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at === items.length - 1 ? 0 : at + 1;
   e.preventDefault();

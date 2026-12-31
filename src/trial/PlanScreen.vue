@@ -7,7 +7,7 @@
         <p>{{ name }} {{ head.canStopNow ? "can stop working" : "could stop working at" }}</p>
         <p class="big age">{{ head.canStopNow ? "Now" : head.age }}</p>
         <p><b>in {{ head.year }}</b>, {{ gap }}</p>
-        <p>{{ condition }}</p>
+        <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
         <p>{{ head.canStopNow ? "Check it holds before you stop." : "Save more to stop sooner." }}</p>
       </div>
       <div v-else class="group">
@@ -30,6 +30,7 @@
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
     </div>
+    <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
     <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
     <Sheet v-if="sheet === 'ways'" title="What would change this" @close="sheet = ''">
       <p v-if="ways == null" role="status">Working it out…</p>
@@ -49,6 +50,7 @@ import Bars from "./Bars.vue";
 import Sheet from "./Sheet.vue";
 import { money, pct, printed } from "./format";
 import NeedSheet from "./NeedSheet.vue";
+import FamilySheet from "./FamilySheet.vue";
 import { useFacts } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
 import type { Trial } from "./model";

@@ -1,3 +1,4 @@
+import type { Extras } from "./extras";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { words } from "./format";
 
@@ -73,6 +74,8 @@ export interface Draft {
   typed: Partial<Typed>;
   partner: boolean;
   hasEpf: boolean | null;
+  /** Added after the questions; see extras.ts. */
+  extras?: Extras;
 }
 export const emptyDraft = (): Draft => ({ typed: {}, partner: false, hasEpf: null });
 

@@ -17,15 +17,18 @@
         <button v-else-if="head.age != null" class="btn" @click="emit('go', 'plan')">Back to the plan</button>
         <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
       </div>
+      <button class="row narrow-only" @click="today = true"><span>If work stopped today</span><span class="link">See</span></button>
       <p class="narrow-only">{{ todo }}</p>
       <p v-if="why" class="mute narrow-only">{{ why }}</p>
     </div>
     <div class="col only-wide">
       <Bars class="full" :have="x.have" :need="x.need" :who="name" />
       <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
+      <button class="row" @click="today = true"><span>If work stopped today</span><span class="link">See</span></button>
       <p>{{ todo }}</p>
       <p v-if="why" class="mute">{{ why }}</p>
     </div>
+    <StopToday v-if="today" :trial="trial" @close="today = false" />
     <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" />
   </main>
 </template>
@@ -34,6 +37,7 @@ import { computed, ref } from "vue";
 import Who from "./Who.vue";
 import Bars from "./Bars.vue";
 import NeedSheet from "./NeedSheet.vue";
+import StopToday from "./StopToday.vue";
 import { money, pct, printed } from "./format";
 import type { Trial } from "./model";
 
@@ -44,6 +48,7 @@ const own = computed(() => props.trial.state.mode === "own");
 const first = computed(() => props.trial.household.data.members[0]?.name ?? "they");
 const name = computed(() => (own.value ? "You" : "The family"));
 const sheet = ref(false);
+const today = ref(false);
 const min = computed(() => Math.max(head.value.now, Math.min(45, head.value.goal, head.value.age ?? 99)));
 const max = computed(() => (head.value.age == null ? 75 : Math.max(60, Math.min(75, head.value.goal + 5), Math.min(75, (head.value.age ?? 0) + 5), head.value.age ?? 0)));
 const pick = ref<number | null>(null);

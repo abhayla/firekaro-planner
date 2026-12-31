@@ -11,6 +11,8 @@ import { loadSeed } from "@/seeds";
 import { LocalStorageAdapter } from "@/lib/storage-adapter";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { toQuick, emptyDraft, type Draft } from "./answers";
+import { applyExtras, type Extras } from "./extras";
+import type { PlannedFutureLine } from "@/types/household";
 
 export type Mode = "own" | "family" | null;
 
@@ -39,7 +41,7 @@ export function useTrial() {
     keep.set("mode", state.mode);
   }, { deep: true });
 
-  const build = (d: Draft) => applyQuickAnswers(emptyHousehold(), toQuick(d), { assumptions: a.values }).household;
+  const build = (d: Draft) => applyExtras(applyQuickAnswers(emptyHousehold(), toQuick(d), { assumptions: a.values }).household, d.extras);
 
   function useOwn() {
     h.resetAll();
@@ -61,6 +63,7 @@ export function useTrial() {
   }
   function useFamily() {
     loadSeed("sharmas");
+    delete tried.abroad;
     state.mode = "family";
   }
   function startOver() {
@@ -148,7 +151,7 @@ export function useTrial() {
     const reach = async (patch: Partial<typeof base>, latest = 65) => {
       // Each run takes a while; hand the page back in between so it never freezes.
       await new Promise((r) => setTimeout(r));
-      const k = kernel(applyQuickAnswers(emptyHousehold(), { ...base, ...patch }, { assumptions: a.values }).household);
+      const k = kernel(applyExtras(applyQuickAnswers(emptyHousehold(), { ...base, ...patch }, { assumptions: a.values }).household, state.saved.extras));
       return k.householdFireAge != null && k.householdFireAge <= latest && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
     };
     const least = async (max: number, patch: (c: number) => Partial<typeof base>, latest = 65) => {
@@ -194,9 +197,32 @@ export function useTrial() {
     return ["Even spending 40% less and taking home half as much again, together, is not enough by 75."];
   }
 
-  // Rebuilt on every load, so a reload shows exactly what the first visit showed.
-  if (state.mode === "own") useOwn();
-  else if (state.mode === "family") useFamily();
+
+  // Own additions are saved with the answers; the made-up family's last only until it is loaded again.
+  const tried = reactive<Extras>({});
+  function change(next: Extras) {
+    state.saved.extras = next;
+    state.draft.extras = JSON.parse(JSON.stringify(next)) as Extras;
+    useOwn();
+  }
+  const current = () => (state.mode === "own" ? (state.saved.extras ?? {}) : tried);
+  const abroad = computed(() => current().abroad ?? []);
+  function setHealth(v: number | undefined) {
+    if (state.mode === "own") return change({ ...current(), health: v ?? null });
+    if (v === undefined) delete h.data.healthPremiumAfterJob;
+    else h.data.healthPremiumAfterJob = v;
+  }
+  function setAbroad(list: NonNullable<Extras["abroad"]>) {
+    if (state.mode === "own") return change({ ...current(), abroad: list });
+    const health = h.data.healthPremiumAfterJob;
+    loadSeed("sharmas");
+    tried.abroad = list;
+    h.replaceAll(applyExtras(JSON.parse(JSON.stringify(h.data)) as typeof h.data, { abroad: list, health }));
+  }
+  const addAbroad = (line: Omit<PlannedFutureLine, "id">, replaces?: string) => setAbroad([...abroad.value, { line: JSON.parse(JSON.stringify(line)) as Omit<PlannedFutureLine, "id">, replaces }]);
+  const removeAbroad = (i: number) => setAbroad(abroad.value.filter((_, n) => n !== i));
+  /** The age with another yearly premium, everything else unchanged. */
+  const ageWithPremium = (premium: number) => kernel({ ...h.data, healthPremiumAfterJob: premium }).householdFireAge;
 
   /** Switch from the made-up family to the saved answers; false when there are none yet. */
   function useMine() {
@@ -205,6 +231,10 @@ export function useTrial() {
     return true;
   }
 
-  return { useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  // Rebuilt on every load, so a reload shows exactly what the first visit showed.
+  if (state.mode === "own") useOwn();
+  else if (state.mode === "family") useFamily();
+
+  return { abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;
