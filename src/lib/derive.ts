@@ -223,6 +223,20 @@ function yearsHeldToStopAge(
   return Math.max(years, plannedAge - anchorAge);
 }
 
+/** Works out a value on first use only: most callers never read most dates. */
+function once<T>(work: () => T): () => T {
+  let done: { value: T } | null = null;
+  return () => (done ??= { value: work() }).value;
+}
+
+/** `{ ...base, ...changes }` without reading either side's lazy values. */
+function withChanges<B extends object, C extends object>(base: B, changes: C) {
+  return Object.defineProperties(
+    {},
+    { ...Object.getOwnPropertyDescriptors(base), ...Object.getOwnPropertyDescriptors(changes) },
+  ) as Omit<B, keyof C> & C;
+}
+
 function heldToStopAge(
   planned: PlannedDerive,
   entered: Household,
@@ -262,26 +276,28 @@ function heldToStopAge(
       (age) => at(age)[field],
     );
 
-  const individualFireByMember = planned.individualFireByMember.map((member) => {
-    const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
-    const ownPlannedAge =
-      usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
-    const memberAt = (age: number) =>
-      at(age).individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
-    const years = yearsHeldToStopAge(
-      member.yearsToIndividualFire,
-      member.anchorAge,
-      ownPlannedAge,
-      (age) => sameNeed(age, ownPlannedAge, member.anchorAge),
-      (age) => memberAt(age).yearsToIndividualFire,
-    );
-    if (years === member.yearsToIndividualFire) return member;
-    return {
-      ...memberAt(member.anchorAge + Math.ceil(years)),
-      yearsToIndividualFire: years,
-      individualFireAge: member.anchorAge + Math.ceil(years),
-    };
-  });
+  const members = once(() =>
+    planned.individualFireByMember.map((member) => {
+      const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
+      const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
+      const inRun = (run: PlannedDerive) =>
+        run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
+      const years = yearsHeldToStopAge(
+        member.yearsToIndividualFire,
+        member.anchorAge,
+        ownPlannedAge,
+        (age) => sameNeed(age, ownPlannedAge, member.anchorAge),
+        (age) => inRun(at(age)).yearsToIndividualFire,
+      );
+      if (years === member.yearsToIndividualFire) return member;
+      const age = member.anchorAge + Math.ceil(years);
+      return {
+        ...inRun(at(age)),
+        yearsToIndividualFire: years,
+        individualFireAge: age,
+      };
+    }),
+  );
 
   const yearsToRegular = held("yearsToRegular");
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
@@ -292,9 +308,10 @@ function heldToStopAge(
     sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
       ? planned
       : at(stopAge);
-  const expectedYearsToRegular = held("expectedYearsToRegular");
-  const yearsToLean = held("yearsToLean");
-  const yearsToFat = held("yearsToFat");
+  const expectedYearsToRegular = once(() => held("expectedYearsToRegular"));
+  const yearsToLean = once(() => held("yearsToLean"));
+  // Fat spends more than Regular, so it can never come first.
+  const yearsToFat = once(() => Math.max(held("yearsToFat"), yearsToRegular));
   const household = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   // The money meets this plan's need today, yet the date is later: stopping sooner takes more, and
   // the chart's early years must show that bigger need instead of a line already crossed.
@@ -333,31 +350,44 @@ function heldToStopAge(
         }
       : plan.bridgeCoverage;
 
-  return {
-    ...plan,
+  const crossovers = once(() => ({
+    lean: marker(plan.crossovers.lean, yearsToLean()),
+    regular: marker(plan.crossovers.regular, yearsToRegular),
+    fat: marker(plan.crossovers.fat, yearsToFat()),
+  }));
+
+  return withChanges(plan, {
     projection,
-    crossovers: {
-      lean: marker(plan.crossovers.lean, yearsToLean),
-      regular: marker(plan.crossovers.regular, yearsToRegular),
-      fat: marker(plan.crossovers.fat, yearsToFat),
+    get crossovers() {
+      return crossovers();
     },
     bridgeCoverage: bridge,
     dateHeld: yearsToRegular > planned.yearsToRegular,
     targetRetirementAge: planned.targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
-    expectedYearsToRegular,
-    expectedFireAgeBasis:
-      expectedYearsToRegular < yearsToRegular - 1e-9 ? planned.expectedFireAgeBasis : null,
-    yearsToLean,
-    yearsToFat,
+    get expectedYearsToRegular() {
+      return expectedYearsToRegular();
+    },
+    get expectedFireAgeBasis() {
+      return expectedYearsToRegular() < yearsToRegular - 1e-9 ? planned.expectedFireAgeBasis : null;
+    },
+    get yearsToLean() {
+      return yearsToLean();
+    },
+    get yearsToFat() {
+      return yearsToFat();
+    },
     householdFireAge: household,
-    expectedFireAge: Number.isFinite(expectedYearsToRegular)
-      ? planned.anchorAge + Math.ceil(expectedYearsToRegular)
-      : null,
+    get expectedFireAge() {
+      const years = expectedYearsToRegular();
+      return Number.isFinite(years) ? planned.anchorAge + Math.ceil(years) : null;
+    },
     salaryStops: salaryStopsThatMatter(plan.salaryStops, yearsToRegular),
-    individualFireByMember,
-  };
+    get individualFireByMember() {
+      return members();
+    },
+  });
 }
 
 function deriveAtPlannedAge(
@@ -400,15 +430,14 @@ function deriveAtPlannedAge(
     later.anchorAge + later.yearsToRegular > 60 &&
     Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
-  return {
-    ...later,
+  return withChanges(later, {
     yearsToRegular: to60,
     salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
     householdFireAge: 60,
     expectedFireAgeBasis:
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
-  };
+  });
 }
 
 /**
@@ -2118,7 +2147,8 @@ function deriveWithNpsExit(
       taxProfile: profile,
       premiumReserveNominalAt,
     });
-  const individualFireByMember = members
+  // Worked out on first use: the solver's many runs read it only under a member lens.
+  const individualFire = once(() => members
     .filter((m) => isAdultRole(m.role))
     .map((m) => {
       const result = memberFire(m.id, taxProfile);
@@ -2126,15 +2156,15 @@ function deriveWithNpsExit(
         result != null && result.anchorAge + Math.floor(result.yearsToIndividualFire) < 60;
       return stopsBefore60 && taxProfile.mixes.length === 1 ? memberFire(m.id, lockedTaxProfile) : result;
     })
-    .filter((r): r is NonNullable<ReturnType<typeof computeIndividualFire>> => r != null);
-  const sumAdultAttributableExpenses = individualFireByMember.reduce(
-    (s, r) => s + r.attributableAnnualExpenses,
-    0,
-  );
-  const individualFireExpenseGapAnnual = Math.max(
-    0,
-    Math.round(householdScope.annualExpensesToday - sumAdultAttributableExpenses),
-  );
+    .filter((r): r is NonNullable<ReturnType<typeof computeIndividualFire>> => r != null));
+  const individualFireExpenseGap = () =>
+    Math.max(
+      0,
+      Math.round(
+        householdScope.annualExpensesToday -
+          individualFire().reduce((s, r) => s + r.attributableAnnualExpenses, 0),
+      ),
+    );
 
   return {
     applyMemberLens,
@@ -2263,12 +2293,20 @@ function deriveWithNpsExit(
     // value is the member's ATTRIBUTABLE slice, never a second attribution rule. On the default
     // (no-lens) view `effectiveLensMemberId` is null → falls through to `lensedScope`, byte-identical
     // to today.
-    lensedTotalCorpus:
-      individualFireByMember.find((r) => r.memberId === effectiveLensMemberId)?.attributableCorpus ??
-      lensedScope.totalCorpus,
-    lensedTotalLiabilitiesValue:
-      individualFireByMember.find((r) => r.memberId === effectiveLensMemberId)
-        ?.attributableLiabilitiesValue ?? lensedScope.totalLiabilitiesValue,
+    get lensedTotalCorpus() {
+      return (
+        (effectiveLensMemberId
+          ? individualFire().find((r) => r.memberId === effectiveLensMemberId)?.attributableCorpus
+          : undefined) ?? lensedScope.totalCorpus
+      );
+    },
+    get lensedTotalLiabilitiesValue() {
+      return (
+        (effectiveLensMemberId
+          ? individualFire().find((r) => r.memberId === effectiveLensMemberId)?.attributableLiabilitiesValue
+          : undefined) ?? lensedScope.totalLiabilitiesValue
+      );
+    },
     npsAnnuityIncome,
     fireWithdrawableCorpus,
     // Whole-household income/tax — the coherent denominator for the cashflow / financial-health
@@ -2281,8 +2319,12 @@ function deriveWithNpsExit(
     householdAnnualIncome: householdScope.annualIncome.total,
     householdAnnualTax: householdScope.annualTax,
     // #81 Phase 2 — standalone individual FIRE per adult + the household−Σ(adults) gap (display-only).
-    individualFireByMember,
-    individualFireExpenseGapAnnual,
+    get individualFireByMember() {
+      return individualFire();
+    },
+    get individualFireExpenseGapAnnual() {
+      return individualFireExpenseGap();
+    },
     // Canonical household FIRE age (anchor + ceil(years)); null if unreachable. One source for
     // every surface (FireHero, the individual-FIRE card) so the displayed age never diverges.
     householdFireAge,
