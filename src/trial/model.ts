@@ -141,23 +141,25 @@ export function useTrial() {
   });
 
   /** When no age works: changes re-run through the same calculation. Slow, so only on request. */
-  function waysForward(): string[] {
+  async function waysForward(): Promise<string[]> {
     const base = toQuick(state.saved);
-    const reach = (patch: Partial<typeof base>, latest = 65) => {
+    const reach = async (patch: Partial<typeof base>, latest = 65) => {
+      // Each run takes a while; hand the page back in between so it never freezes.
+      await new Promise((r) => setTimeout(r));
       const k = kernel(applyQuickAnswers(emptyHousehold(), { ...base, ...patch }, { assumptions: a.values }).household);
       return k.householdFireAge != null && k.householdFireAge <= latest && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
     };
-    const least = (max: number, patch: (c: number) => Partial<typeof base>, latest = 65) => {
+    const least = async (max: number, patch: (c: number) => Partial<typeof base>, latest = 65) => {
       const top = Math.floor(max / 1000);
-      if (top < 1 || reach(patch(top * 1000), latest) == null) return null;
+      if (top < 1 || (await reach(patch(top * 1000), latest)) == null) return null;
       let lo = 0;
       let hi = top;
       while (hi - lo > 1) {
         const mid = (lo + hi) >> 1;
-        if (reach(patch(mid * 1000), latest) != null) hi = mid;
+        if ((await reach(patch(mid * 1000), latest)) != null) hi = mid;
         else lo = mid;
       }
-      return { amount: hi * 1000, age: reach(patch(hi * 1000), latest) };
+      return { amount: hi * 1000, age: await reach(patch(hi * 1000), latest) };
     };
     const sip = base.sip ?? 0;
     const income = base.income ?? 0;
@@ -165,21 +167,21 @@ export function useTrial() {
     // The app counts provident fund cut from pay when it is more than what was typed, so amounts are then totals.
     const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
     const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
-    const spare = least(left, (c) => ({ sip: sip + c }));
+    const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {
       const what = pf > sip ? `Invest ${total(spare.amount)} (about ${money(Math.round(sip + spare.amount - pf))} more than now).` : `Invest ${money(spare.amount)} more a month from what is left.`;
       return [`${what} You could stop at ${spare.age}.`];
     }
     const out: string[] = [];
-    const less = least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }));
+    const less = await least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }));
     if (less) out.push(`Spend ${money(less.amount)} less a month and invest ${pf > sip ? total(less.amount) : "it"}. You could stop at ${less.age}.`);
-    const more = least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }));
+    const more = await least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }));
     if (more) out.push(`Take home ${money(more.amount)} more a month and invest ${pf > sip ? total(more.amount) : "it"}. You could stop at ${more.age}.`);
     if (out.length) return out;
     // Neither alone reaches 65: try both together, allowing up to 75.
     const cut = (f: number) => Math.round((base.spend * 0.4 * f) / 1000) * 1000;
     const add = (f: number) => Math.round((income * 0.5 * f) / 1000) * 1000;
-    const both = least(100_000, (p) => {
+    const both = await least(100_000, (p) => {
       const f = p / 100_000;
       return { spend: base.spend - cut(f), income: income + add(f), sip: sip + cut(f) + add(f) };
     }, 75);
@@ -194,6 +196,13 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  /** Switch from the made-up family to the saved answers; false when there are none yet. */
+  function useMine() {
+    if (!state.done) return false;
+    useOwn();
+    return true;
+  }
+
+  return { useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;

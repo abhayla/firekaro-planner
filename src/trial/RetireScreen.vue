@@ -11,13 +11,14 @@
       <p class="big verdict" :class="x.ok ? (conditional ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
-      <p class="mute">Today's money, at {{ age }}.{{ why }}</p>
-      <button class="row" @click="sheet = true"><span>What is in {{ money(x.need) }}</span><span class="link">Why</span></button>
+      <p class="mute">Today's money, at {{ age }}.</p>
+      <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
         <button v-else-if="head.age != null" class="btn" @click="emit('go', 'plan')">Back to the plan</button>
         <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
       </div>
+      <p v-if="why" class="mute">{{ why }}</p>
     </div>
     <div class="col only-wide"><Bars class="full" :have="x.have" :need="x.need" :who="name" /></div>
     <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" />
@@ -50,7 +51,7 @@ const why = computed(() => {
   const now = x.value;
   if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
   if (now.swr !== before.swr)
-    return ` From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
+    return `From ${age.value} the plan takes out ${pct(now.swr)} a year instead of ${pct(before.swr)}, as the money has fewer years to last, so the need ${now.need < before.need ? "drops" : "rises"}.`;
   // Name only the parts that moved the same way as the total.
   const up = now.need > before.need;
   const goals = props.trial.household.data.expenses.plannedFuture.length;
@@ -63,7 +64,7 @@ const why = computed(() => {
   ).filter(([, d]) => (up ? d > 10_000 : d < -10_000)).map(([n]) => n);
   if (!moved.length) return "";
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
-  return ` Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
+  return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
 const conditional = computed(() => !!head.value.condition);
 const line = computed(() => {

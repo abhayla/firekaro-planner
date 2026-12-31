@@ -17,7 +17,7 @@
       </template>
       <div class="btnrow">
         <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ goals.length ? "Change these costs" : "Add children's costs" }}</button>
-        <button v-else class="btn" @click="emit('go', 'q1')">Use my own numbers</button>
+        <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
       </div>
     </div>
     <div class="col only-wide">

@@ -21,8 +21,7 @@ const own = computed(() => props.trial.state.mode === "own");
 const open = ref(false);
 function mine() {
   open.value = false;
-  if (!props.trial.state.done) return emit("go", "q1");
-  props.trial.useOwn();
+  if (!props.trial.useMine()) emit("go", "q1");
 }
 function family() {
   open.value = false;

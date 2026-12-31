@@ -17,7 +17,7 @@
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>{{ who }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
-      <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>{{ who }} would need <b>{{ money(goalAt.need) }}</b></span><span class="link">Why</span></button>
+      <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
       <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
@@ -67,7 +67,9 @@ const short = computed(() => Math.max(0, printed(goalAt.value.need) - printed(go
 function openWays() {
   sheet.value = "ways";
   // Let "Working it out" paint before the search, which can take seconds.
-  if (ways.value == null) setTimeout(() => (ways.value = own.value ? props.trial.waysForward() : ["Stop later, spend less or invest more."]), 50);
+  if (ways.value != null) return;
+  if (!own.value) ways.value = ["Stop later, spend less or invest more."];
+  else void props.trial.waysForward().then((w) => (ways.value = w));
 }
 // Who the age belongs to and who is counted in it.
 const condition = computed(() => {
