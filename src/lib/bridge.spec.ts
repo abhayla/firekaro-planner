@@ -780,7 +780,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     expect(b.unlockTimeline[0]?.age).toBe(60);
     // ADR-0009 (2026-12-29): 37,99,513 -> 35,02,370. The target is bigger with tax in it.
     // 2026-12-31: 35,02,370 -> 33,12,007. Solved at the age reached (59), as the age slider does.
-    expect(b.reachableCorpus).toBe(3_312_007);
+    // 2026-12-31: -> 35,15,925 with the gradual withdrawal rate.
+    expect(b.reachableCorpus).toBe(3_515_925);
     expect(b.lockedCorpus).toBeCloseTo(18_847_205, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -995,7 +996,7 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // (tax is worked out for the date reached, not the hoped-for age of 50).
     // 2026-12-31: the need is that of stopping at the date too: 55 -> 54.
     // The partner's salary now stops at the age they chose (48), so the date is a year later: 55.
-    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 55 },
+    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 57 },
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.

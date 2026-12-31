@@ -256,7 +256,7 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
       // #232 round 2: the member age now rounds UP like the household (anchor + ceil(years)), not to
       // nearest. Each lock can only move later by <= 1: arjun 55->56, ravi 63->64; the other seven
       // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, meera/lakshmi unreachable) did not move.
-      ["sharmas", loadSeedPersona as never, [["rohit", 43], ["priya", 54]]],
+      ["sharmas", loadSeedPersona as never, [["rohit", 44], ["priya", 54]]],
       ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 62]]],
       ["iyers", loadIyersSeed as never, [["ashwin", 45], ["lakshmi", null]]],
       ["vermas", loadVermasSeed as never, [["arjun", 57], ["meera", null]]],
@@ -414,7 +414,8 @@ describe("gh #204 — Iyers §24 rupee lock (real seed with a shared home loan)"
     const lakshmi = computeIndividualFire(h.data, a.values, "lakshmi", "2025-26", undefined, asOf)!;
     // #232: the shared home loan's EMI is now split 50/50 instead of 100% on Ashwin (47 → 45); on
     // her ₹8L income Lakshmi's half of the EMI leaves no surplus, so she is not within horizon.
-    expect(ashwin.individualFireAge).toBe(45);
+    // 46 since the withdrawal rate moves with each year of horizon (31 Dec 2026).
+    expect(ashwin.individualFireAge).toBe(46);
     expect(Number.isFinite(lakshmi.individualFireAge)).toBe(false);
   });
 });
