@@ -229,7 +229,7 @@ const baristaProgress = computed(() => {
         <div class="d-flex align-center justify-space-between mb-1">
           <strong>Coast FIRE</strong>
           <v-chip
-            v-if="hasFireTarget && coast.hasReachedCoast(currentCorpus)"
+            v-if="hasFireTarget && !fire.dateCondition.value && coast.hasReachedCoast(currentCorpus)"
             color="success"
             size="small"
             variant="tonal"
@@ -277,7 +277,7 @@ const baristaProgress = computed(() => {
         <div class="d-flex align-center justify-space-between mb-1">
           <strong>Barista FIRE</strong>
           <v-chip
-            v-if="hasFireTarget && barista.hasReachedBarista(currentCorpus)"
+            v-if="hasFireTarget && !fire.dateCondition.value && barista.hasReachedBarista(currentCorpus)"
             color="success"
             size="small"
             variant="tonal"

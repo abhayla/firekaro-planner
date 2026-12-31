@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { progressTowards } from "@/lib/progress-percent";
 import StudyAbroadCard from "@/components/goals/StudyAbroadCard.vue";
 import { plannedGoalRise } from "@/lib/derived-records";
@@ -151,6 +152,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       eyebrow="FIRE · Goals"
       title="Life-event Goals"
     />
+    <DateCondition />
     <p class="text-body-2 text-medium-emphasis mb-6" style="max-width: 760px; margin-top: -16px">
       Roadmap of every major financial event. Retirement is auto-included from your FIRE math.
       Other goals come from <router-link to="/expenses/planned">Expenses → Planned</router-link> — same data, two views.

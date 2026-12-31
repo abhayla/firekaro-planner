@@ -13,6 +13,7 @@
  */
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
+import { dateConditionText } from "@/lib/date-condition";
 import { computeReadiness, type ReadinessState } from "@/lib/readiness";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -96,7 +97,14 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
   }),
 };
 
-const p = computed(() => PRESENTATION[verdict.value.state]());
+const p = computed(() => {
+  const shown = PRESENTATION[verdict.value.state]();
+  const condition = fire.dateCondition.value;
+  if (!condition || shown.color !== "success") return shown;
+  // No "on track" while today's mix does not carry the plan.
+  const { headline, detail } = dateConditionText(condition);
+  return { ...shown, color: "warning", alertType: "warning" as const, icon: "mdi-alert-outline", headline, detail };
+});
 const isUnplannable = computed(() => verdict.value.state === "unplannable");
 </script>
 

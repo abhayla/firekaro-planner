@@ -159,7 +159,7 @@ const signedOut = computed(() => !getAuthProvider().isAuthenticated());
 async function onShare() {
   const url = shareUrl.value;
   if (!url) return;
-  const text = shareText(fireAge.value);
+  const text = shareText(fireAge.value, fire.dateCondition.value?.needs);
   const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
   if (typeof nav.share === "function") {
     try {

@@ -11,6 +11,7 @@
  * whether years-to-FIRE breaches a tolerance (default: +5 years over
  * baseline).
  */
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { runStressScenarios, isReached } from "@/lib/stress-test";
@@ -67,6 +68,7 @@ const summary = computed(() => run.value.summary);
     />
 
     <WholeHouseholdBadge class="mb-4" />
+    <DateCondition />
 
     <v-row dense class="mb-3">
       <v-col cols="12" md="4">

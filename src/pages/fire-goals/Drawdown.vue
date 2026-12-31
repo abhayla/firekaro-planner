@@ -46,6 +46,7 @@ const atFire = computed(
     corpus.value > 0 &&
     fireNumber.value > 0 &&
     fire.yearsToRegular.value <= 0 &&
+    !fire.dateCondition.value &&
     corpus.value >= Math.max(fireNumber.value, planNeed.value),
 );
 

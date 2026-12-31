@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { progressTowards } from "@/lib/progress-percent";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -81,6 +82,7 @@ function printReport() {
 
     <PanelCard title="FIRE picture" icon="mdi-fire" icon-color="warning" class="mb-4">
       <WholeHouseholdBadge class="mb-2" />
+      <DateCondition />
       <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
       <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
       <div class="report-row"><span>Current corpus</span><span class="text-currency">{{ formatINRCompact(fire.totalCorpus.value) }}</span></div>

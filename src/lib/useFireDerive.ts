@@ -1,4 +1,4 @@
-import { returnShortfall } from "@/lib/decumulation";
+import { dateConditionFor } from "@/lib/date-condition";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -115,7 +115,7 @@ export function useFireDerive() {
   // The lens defaults to the whole household (derive() only scopes to a member when
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
-  const d = computed(() =>
+  const run = (atTodaysMix: boolean) =>
     readNow(derive(
       h.data,
       a.values,
@@ -131,9 +131,10 @@ export function useFireDerive() {
       // ADR-0006 Phase 1d: the wall clock enters HERE, at the composable boundary. The kernel is
       // pure and never calls Date, so a dated goal's "years from now" cannot silently change under
       // a golden master on 1 January (see DeriveOverrides.currentYear).
-      { currentYear: new Date().getFullYear() },
-    )),
-  );
+      { currentYear: new Date().getFullYear(), atTodaysMix },
+    ));
+  const d = computed(() => run(false));
+  const atTodaysMix = () => run(true);
 
   // #81 Phase 3 — the SAME-SCOPE Financial-Health resolver. When an adult is selected in "Viewing
   // as", every figure is THAT member's own slice; on the default "Whole household" view it is the
@@ -619,17 +620,7 @@ export function useFireDerive() {
     latePlan: computed(() => d.value.latePlan),
     soonerPlan: computed(() => d.value.soonerPlan),
     datePlan: computed(() => d.value.latePlan ?? d.value),
-    returnShortfall: computed(() => {
-      const plan = d.value.latePlan ?? d.value;
-      return returnShortfall({
-        swr: plan.effectiveSWR,
-        stopAge: d.value.householdFireAge ?? plan.targetRetirementAge,
-        planToAge: d.value.planToAge,
-        retirementReturn: plan.retirementReturn,
-        realLivingReturn: plan.realLivingReturn,
-        householdInflation: plan.householdInflation,
-      });
-    }),
+    dateCondition: computed(() => dateConditionFor(d.value, atTodaysMix)),
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
     projection: computed(() => d.value.projection),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateCondition from "@/components/shared/DateCondition.vue";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { whatIf } from "@/lib/what-if";
 import { isReached } from "@/lib/stress-test";
@@ -361,6 +362,7 @@ function resetTargetAge() {
     </LeafPageHeader>
 
     <WholeHouseholdBadge class="mb-4" />
+    <DateCondition />
 
     <v-alert v-if="unpaidBill > 0" type="warning" variant="tonal" class="mb-4" data-testid="whatif-unpaid-bill">
       This bill is {{ formatINRCompact(unpaidBill) }} more than your savings. It would have to be

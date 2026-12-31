@@ -28,6 +28,7 @@ import {
   projectCorpus,
   findCrossovers,
   calculateFireTarget,
+  sustainableWithdrawalRate,
   type TargetSchedule,
 } from "@/lib/fire-math";
 import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
@@ -1315,9 +1316,6 @@ function deriveWithNpsExit(
   const householdOtherIncome = householdScope.scopeOtherIncome;
   const householdEarners = householdScope.scopeEarners;
 
-  // Horizon-driven SWR (A1.1).
-  const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-
   // EPF/VPF after-tax yield drag (A15.3).
   const annualEpfVpfContribution = fireCorpusInvestments
     .filter((i) => i.type === "EPF_VPF")
@@ -1382,6 +1380,13 @@ function deriveWithNpsExit(
       ? expectedReturnSchedule(glideYearsToRetirement)
       : expectedReturnSchedule;
   const realLivingReturn = (1 + retirementReturn) / (1 + resolveHouseholdBasket(assumptions)) - 1;
+
+  // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
+  // the plan-to age, which answers "when could we stop if the money stays invested as it is".
+  const horizonSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
+  const effectiveSWR = overrides?.atTodaysMix
+    ? Math.min(horizonSWR, sustainableWithdrawalRate(realLivingReturn, planToAge - targetRetirementAge))
+    : horizonSWR;
 
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
