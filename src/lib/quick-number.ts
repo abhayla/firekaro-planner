@@ -51,7 +51,10 @@ export const QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX = "All investments (quick esti
  * `EPF_VPF`/`NPS` (return closer to 8.25%). Without an `openingYear` the accessibility layer falls
  * back to "locked until 60" — also the conservative direction (never assumed spendable early).
  */
-export const QUICK_DEBT_INVESTMENT_LABEL = "PF / PPF / NPS / FDs (quick estimate)";
+export const QUICK_DEBT_INVESTMENT_LABEL = "PF / PPF / NPS (quick estimate)";
+export const QUICK_DEPOSIT_INVESTMENT_LABEL = "FDs and deposits (quick estimate)";
+/** The label while FDs were still booked with PF and PPF: how such a saved plan is recognised. */
+export const QUICK_DEBT_LABEL_WITH_DEPOSITS = "PF / PPF / NPS / FDs (quick estimate)";
 /** Ages the goal timings come from (transcript: education at 18, weddings "at the age of 30"). */
 export const EDUCATION_AT_AGE = 18;
 export const POSTGRAD_AT_AGE = 22;
@@ -285,6 +288,15 @@ export function quickPfInSip(
   return sip > 0 ? Math.min(sip, quickPfFromPay(answers, assumptions, household)) : 0;
 }
 
+/** The two shares as they are booked: FDs first, then PF, PPF and NPS from what is left. */
+export function quickShares(answers: Pick<QuickAnswers, "debtSharePercent" | "depositSharePercent">): {
+  debt: number;
+  deposits: number;
+} {
+  const deposits = Math.min(100, Math.max(0, n(answers.depositSharePercent)));
+  return { deposits, debt: Math.min(100 - deposits, Math.max(0, n(answers.debtSharePercent))) };
+}
+
 export function applyQuickAnswers(
   household: Household,
   answers: QuickAnswers,
@@ -393,23 +405,40 @@ export function applyQuickAnswers(
   // 100% equity at 12%. The SIP goes entirely to the equity line (monthlyContribution: 0 here) —
   // card 5 never asked which slice the monthly investing lands in, so splitting it would invent a
   // number we were not told; the copy says so (`quickPortfolioCaveat()`).
+  // A plan from before FDs were asked keeps its label until that question is answered.
+  const depositsUnasked =
+    answers.depositSharePercent === undefined && n(answers.debtSharePercent) > 0;
   const quickDebtInvestment = (owner: Member, value: number): Investment => ({
     id: `${QUICK_ID_PREFIX}debt-${owner.id}`,
     type: "PPF",
-    label: QUICK_DEBT_INVESTMENT_LABEL,
+    label: depositsUnasked ? QUICK_DEBT_LABEL_WITH_DEPOSITS : QUICK_DEBT_INVESTMENT_LABEL,
+    value,
+    monthlyContribution: 0,
+    ownerId: owner.id,
+    quickSource: true,
+  });
+  // A deposit is money in the bank: taxed every year and open before 60, so never booked as PPF.
+  const quickDepositInvestment = (owner: Member, value: number): Investment => ({
+    id: `${QUICK_ID_PREFIX}fd-${owner.id}`,
+    type: "FD",
+    label: QUICK_DEPOSIT_INVESTMENT_LABEL,
     value,
     monthlyContribution: 0,
     ownerId: owner.id,
     quickSource: true,
   });
   // Display-only split of the stated monthly investing across the adults who hold money.
-  const debtShare = Math.min(100, Math.max(0, n(answers.debtSharePercent))) / 100;
+  const shares = quickShares(answers);
+  const debtShare = shares.debt / 100;
   const selfCorpusTotal = n(answers.corpus);
   const spouseCorpusTotal = answers.includeSpouse ? n(answers.spouseCorpus) : 0;
   const selfDebtCorpus = Math.round(selfCorpusTotal * debtShare);
-  const selfEquityCorpus = selfCorpusTotal - selfDebtCorpus;
+  const depositShare = shares.deposits / 100;
+  const selfDeposits = Math.round(selfCorpusTotal * depositShare);
+  const spouseDeposits = Math.round(spouseCorpusTotal * depositShare);
+  const selfEquityCorpus = Math.max(0, selfCorpusTotal - selfDebtCorpus - selfDeposits);
   const spouseDebtCorpus = Math.round(spouseCorpusTotal * debtShare);
-  const spouseEquityCorpus = spouseCorpusTotal - spouseDebtCorpus;
+  const spouseEquityCorpus = Math.max(0, spouseCorpusTotal - spouseDebtCorpus - spouseDeposits);
   const sip = n(answers.sip);
   const totalCorpus = selfCorpusTotal + spouseCorpusTotal;
   const selfShare = totalCorpus > 0 ? selfCorpusTotal / totalCorpus : 1;
@@ -417,6 +446,7 @@ export function applyQuickAnswers(
   if (selfDebtCorpus > 0) {
     hh.investments.push(track(quickDebtInvestment(self, selfDebtCorpus)));
   }
+  if (selfDeposits > 0) hh.investments.push(track(quickDepositInvestment(self, selfDeposits)));
   if (spouse) {
     hh.investments.push(
       track(quickInvestment(spouse, spouseEquityCorpus, Math.round(sip * (1 - selfShare)))),
@@ -424,6 +454,7 @@ export function applyQuickAnswers(
     if (spouseDebtCorpus > 0) {
       hh.investments.push(track(quickDebtInvestment(spouse, spouseDebtCorpus)));
     }
+    if (spouseDeposits > 0) hh.investments.push(track(quickDepositInvestment(spouse, spouseDeposits)));
   }
 
   // ---- 4. spending + the loan (the ONLY place the EMI enters spending) ----
@@ -688,6 +719,8 @@ export function quickAnswersFromHousehold(
     household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${ownerId}`);
   const quickDebtInv = (ownerId: string) =>
     household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}debt-${ownerId}`);
+  const quickDeposits = (ownerId: string) =>
+    n(household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}fd-${ownerId}`)?.value);
   const goal = (suffix: string) =>
     household.expenses.plannedFuture.find((p) => p.id === `${QUICK_ID_PREFIX}goal-${suffix}`);
   const loan = household.liabilities.find((l) => l.id === `${QUICK_ID_PREFIX}home-loan`);
@@ -708,6 +741,13 @@ export function quickAnswersFromHousehold(
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
+  const selfTotal = n(selfInv?.value) + n(selfDebtInv?.value) + quickDeposits(self.id);
+  const spouseTotal = spouse
+    ? n(spouseInv?.value) + n(spouseDebtInv?.value) + quickDeposits(spouse.id)
+    : 0;
+  // One share is asked for both adults, so it is read from both: either may hold all the money.
+  const shareOf = (value: number) =>
+    selfTotal + spouseTotal > 0 ? Math.round((value / (selfTotal + spouseTotal)) * 1000) / 10 : 0;
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
@@ -742,14 +782,15 @@ export function quickAnswersFromHousehold(
     // out; the share is read from self's split (both adults are asked the SAME question, so the
     // ratio the store already applied to self is definitional for the card, not re-derived per
     // owner — the spouse's own ratio can differ only if a hand-edit changed one line since).
-    corpus: n(selfInv?.value) + n(selfDebtInv?.value),
-    debtSharePercent:
-      n(selfInv?.value) + n(selfDebtInv?.value) > 0
-        ? Math.round((n(selfDebtInv?.value) / (n(selfInv?.value) + n(selfDebtInv?.value))) * 100)
-        : 0,
+    corpus: selfTotal,
+    debtSharePercent: shareOf(n(selfDebtInv?.value) + n(spouseDebtInv?.value)),
+    depositSharePercent:
+      n(selfDebtInv?.value) + n(spouseDebtInv?.value) > 0 && quickPlanMayHoldDepositsAsPpf(household)
+        ? undefined
+        : shareOf(quickDeposits(self.id) + (spouse ? quickDeposits(spouse.id) : 0)),
     sip,
     includeSpouse: Boolean(spouse),
-    spouseCorpus: n(spouseInv?.value) + n(spouseDebtInv?.value),
+    spouseCorpus: spouseTotal,
     kids: kids.length,
     kidsAge: kids.length > 0 ? ageOf(kids[0]) : 0,
     education: n(goal("education")?.todayAmount),
@@ -776,5 +817,12 @@ export function quickPlanMayCountPfTwice(household: Household): boolean {
     household.investments.some(
       (i) => i.id === `${QUICK_ID_PREFIX}inv-${self}` && i.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX,
     )
+  );
+}
+
+/** A quick plan saved while FDs were booked as PPF, which leaves their tax out and locks them to 60. */
+export function quickPlanMayHoldDepositsAsPpf(household: Household): boolean {
+  return household.investments.some(
+    (i) => i.id.startsWith(`${QUICK_ID_PREFIX}debt-`) && i.label === QUICK_DEBT_LABEL_WITH_DEPOSITS,
   );
 }
