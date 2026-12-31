@@ -1631,6 +1631,22 @@ function deriveWithNpsExit(
     return value;
   };
   const healthPremiumReserve = healthPremiumReserveAt(0);
+  // Lean spends less, so it already holds less of the premium and must reserve more of it.
+  const leanPremiumInput: PremiumInput = {
+    ...premiumInput,
+    ownPremiums: premiumInput.ownPremiums * Math.min(1, assumptions.leanMultiplier),
+  };
+  const leanReserveSeen = new Map<number, number>();
+  const leanPremiumReserveAt = (t: number): number => {
+    const stopIn = Math.max(0, t);
+    let value = leanReserveSeen.get(stopIn);
+    if (value === undefined) {
+      const years = planToAge - anchorAge - stopIn;
+      value = premiumGrossUp * premiumReserve(leanPremiumInput, stopIn, years, premiumRate);
+      leanReserveSeen.set(stopIn, value);
+    }
+    return value;
+  };
   const healthcareReservation = shockBuffer + healthPremiumReserve;
 
   // Headline FIRE target = base + family layer + healthcare reservation.
@@ -1943,6 +1959,10 @@ function deriveWithNpsExit(
     premiumInput.premiumToday > 0
       ? healthPremiumReserveAt(t) * Math.pow(1 + assumptions.inflation, Math.max(0, t))
       : 0;
+  const leanPremiumNominalAt = (t: number): number =>
+    premiumInput.premiumToday > 0
+      ? leanPremiumReserveAt(t) * Math.pow(1 + assumptions.inflation, Math.max(0, t))
+      : 0;
   const healthcareReservationNominalAt = (t: number): number =>
     shockBuffer * Math.pow(1 + assumptions.healthcareInflation, Math.max(0, t)) +
     premiumReserveNominalAt(t);
@@ -1978,16 +1998,16 @@ function deriveWithNpsExit(
       healthcareReservation: healthcareReservationReal,
       /** The part of `healthcareReservation` that pays health insurance after the job (F10). */
       healthPremium: premiumReserveNominalAt(Math.max(0, t)) / deflator,
+      /** What Lean reserves for the same cover (not in `total`). */
+      leanHealthPremium: leanPremiumNominalAt(Math.max(0, t)) / deflator,
       total: base + plannedGoals + healthcareReservationReal,
     };
   };
 
   // Lean and Fat carry the same premium on top of their own spending.
-  const withPremium = (schedule: (t: number) => number) =>
-    premiumInput.premiumToday > 0
-      ? (t: number) => schedule(t) + premiumReserveNominalAt(t)
-      : schedule;
-  const leanTargetSchedule = withPremium(toNominalTarget(variants.leanFIRE));
+  const withPremium = (schedule: (t: number) => number, premiumAt = premiumReserveNominalAt) =>
+    premiumInput.premiumToday > 0 ? (t: number) => schedule(t) + premiumAt(t) : schedule;
+  const leanTargetSchedule = withPremium(toNominalTarget(variants.leanFIRE), leanPremiumNominalAt);
   const fatTargetSchedule = withPremium(toNominalTarget(variants.fatFIRE));
 
   const corpusOnlyYearsToRegular = hasFireTarget
@@ -2425,7 +2445,7 @@ function deriveWithNpsExit(
     healthcareReservation,
     healthcareReservationPercent,
     variants: {
-      leanFIRE: variants.leanFIRE + healthPremiumReserve,
+      leanFIRE: variants.leanFIRE + leanPremiumReserveAt(0),
       regularFIRE: variants.regularFIRE + healthPremiumReserve,
       fatFIRE: variants.fatFIRE + healthPremiumReserve,
     },
