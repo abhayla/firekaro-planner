@@ -823,6 +823,11 @@ function resetTargetAge() {
 </template>
 
 <style scoped>
+/* The always-on value bubble sits above the thumb; keep it off the label above. */
+.what-if-page :deep(.v-slider) {
+  margin-top: 30px;
+}
+
 .what-if-page {
   max-width: 1280px;
 }

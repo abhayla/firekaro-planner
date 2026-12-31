@@ -135,3 +135,9 @@
 .v-application .v-navigation-drawer {
   position: fixed !important;
 }
+
+/* An off switch must still show: its default track colour is near-white in this theme. */
+:is(.v-application, .v-overlay-container) .v-switch__track:not([class*="bg-"]) {
+  background-color: #7c89a8;
+  opacity: 1;
+}

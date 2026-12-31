@@ -86,6 +86,11 @@ describe("FireHero binding locks — T-377 QN-2 gap hero", () => {
     expect(src).toMatch(/req\.value\.paceFireAge == null/);
   });
 
+  it("phones keep a short version of the explanation, with its own link to the assumptions", () => {
+    expect(template).toContain("fire-hero__unreachable-body--short");
+    expect(template).toContain('data-testid="fire-hero-unreachable-assumptions-phone"');
+  });
+
   it("the unreachable state prints NO number and points at BOTH the moves and the assumptions", () => {
     const block = template.slice(
       template.indexOf('data-testid="fire-hero-unreachable"'),
