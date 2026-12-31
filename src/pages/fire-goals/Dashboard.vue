@@ -13,13 +13,11 @@ import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import FireHero from "@/components/dashboard/FireHero.vue";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
-import { computeRunway } from "@/lib/runway";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
-import RunwayCard from "@/components/dashboard/RunwayCard.vue";
 import PlanVarianceCard from "@/components/dashboard/PlanVarianceCard.vue";
 import AccelerationCard from "@/components/dashboard/AccelerationCard.vue";
 import IndividualFireCard from "@/components/dashboard/IndividualFireCard.vue";
@@ -132,17 +130,15 @@ const monthlyEMI = computed(() =>
 const dtiPercent = computed(() =>
   fire.monthlyTakeHome.value > 0 ? (monthlyEMI.value / fire.monthlyTakeHome.value) * 100 : 0,
 );
-// What a closed group must still say (the runway and bridge warnings live inside it).
+// What a closed group must still say (the bridge warning lives inside it).
 const stopWarning = computed(() => {
   const bridge = fire.bridgeCoverage.value;
-  if (bridge && !bridge.covered) return "Locked savings open too late, so your FIRE age moves later.";
-  const runway = computeRunway({
-    investments: household.data.investments,
-    monthlyBurn: monthlyBurn.value,
-    marginalRate: fire.householdMarginalRate.value,
-  });
-  if (runway.volatilePortion <= 0) return "";
-  return `${Math.round(runway.volatilePortion * 100)}% of the money you can reach moves with markets.`;
+  return bridge && !bridge.covered ? "Locked savings open too late, so your FIRE age moves later." : "";
+});
+// The bridge card hides itself when there is nothing locked or assumed; its group goes with it.
+const showBridge = computed(() => {
+  const b = fire.bridgeCoverage.value;
+  return !!b && (b.lockedCorpus > 0 || b.unlockTimeline.length > 0 || b.assumptions.length > 0);
 });
 // An estimate that moves the date a lot is said next to the date, not only further down.
 const health = useHealthEffect();
@@ -312,6 +308,8 @@ onMounted(() => {
         </v-chip>
       </div>
 
+      <IncomeTodayCard class="mb-4" />
+
       <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
       <v-row dense>
@@ -327,23 +325,10 @@ onMounted(() => {
 
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-shield-half-full" tone="sky" title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
-      <IncomeTodayCard class="mb-4" />
-      <!-- Honesty pair: is my money actually reachable when I need it? -->
-      <v-row dense>
-        <!-- #15 — accessible-money bridge (compact, #74/#76): honest verdict + the unlock
-             timeline; links to Readiness for the full per-holding detail. Self-hides for a
-             fully-liquid household. -->
-        <v-col cols="12" md="6">
-          <BridgeBreakdownCard variant="compact" class="h-100" />
-        </v-col>
-        <!-- #140 — layoff runway gauge: months of FULL obligations covered from post-tax
-             liquid savings with zero income. -->
-        <v-col cols="12" md="6">
-          <RunwayCard class="h-100" />
-        </v-col>
-      </v-row>
-
+      <!-- #15 — accessible-money bridge (compact, #74/#76): honest verdict + the unlock
+           timeline; links to Readiness for the full per-holding detail. -->
+      <DashboardGroup v-if="showBridge" icon="mdi-shield-half-full" tone="sky" title="Money you can reach" note="Whether locked savings open in time." :warning="stopWarning">
+        <BridgeBreakdownCard variant="compact" class="mb-4" />
       </DashboardGroup>
 
       <DashboardGroup icon="mdi-home-heart" tone="violet" title="Health cover, and own or rent" note="Health cover after your job ends, and whether to buy a home." :warning="healthNote" :anchors="['.health-after-job', '.own-or-rent']">

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** F4: monthly income after tax if work stopped today. */
-import { computed, ref, watch } from "vue";
+/** F4: what work stopping today would pay each month, and how long today's spending would last. */
+import { computed, nextTick, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
-import { formatINRCompact } from "@/lib/formatters";
+import { formatINRCompact, groupIndian, rupeeDigits } from "@/lib/formatters";
 
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
@@ -19,19 +19,49 @@ const result = computed(() =>
   }),
 );
 
+// Both halves use one money: with the goals kept aside, or without them when that leaves nothing.
+const goalsDropped = computed(
+  () => result.value.status === "all-set-aside" && result.value.monthlyWithoutGoals >= 1,
+);
+const hasFigure = computed(() => result.value.status === "ok" || goalsDropped.value);
+const monthly = computed(() =>
+  goalsDropped.value ? result.value.monthlyWithoutGoals : result.value.monthlyAfterTax,
+);
+
 // F2: starts at today's spending until the person types their own.
 const typed = ref<string | null>(null);
-const spend = computed(() =>
-  typed.value == null ? Math.round(result.value.monthlySpendToday) : Number(typed.value) || 0,
-);
-const runway = computed(() => howLongItLasts(result.value.basis, spend.value));
+const digits = computed(() => typed.value ?? String(Math.round(result.value.monthlySpendToday)));
+const spend = computed(() => Number(digits.value) || 0);
 // Another household's spending replaces anything typed for the last one.
 watch(
   () => `${result.value.monthlySpendToday}|${result.value.basis.money}`,
   () => (typed.value = null),
 );
-const lasts = (age: number | null) =>
-  age == null ? `some is left at age ${result.value.lastsToAge}` : `it runs out at about age ${age}`;
+function onSpend(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const before = rupeeDigits(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
+  typed.value = rupeeDigits(input.value);
+  const shown = groupIndian(typed.value);
+  input.value = shown;
+  // Keep the cursor after the same digit once the commas have moved.
+  let at = 0;
+  for (let seen = 0; at < shown.length && seen < before; at++) if (shown[at] !== ",") seen++;
+  void nextTick(() => input.setSelectionRange(at, at));
+}
+
+const lasting = computed(() => {
+  const basis = goalsDropped.value ? result.value.basisWithoutGoals : result.value.basis;
+  const { steadyUntil, badStartUntil } = howLongItLasts(basis, spend.value);
+  const bare = (until: number) => (until - basis.age < 1 ? "under a year" : String(until - basis.age));
+  const years = (until: number) =>
+    until - basis.age < 1 ? bare(until) : `${bare(until)} year${until - basis.age === 1 ? "" : "s"}`;
+  const toPlanAge = `to age ${result.value.lastsToAge}`;
+  if (badStartUntil == null) return toPlanAge;
+  if (steadyUntil === badStartUntil) return years(badStartUntil);
+  if (steadyUntil == null) return `${toPlanAge}, or ${years(badStartUntil)} after a bad start`;
+  // The second figure does not repeat "years".
+  return `${years(steadyUntil)}, ${bare(badStartUntil)} after a bad start`;
+});
 
 const list = (rows: [string, number][]) =>
   rows
@@ -41,33 +71,49 @@ const list = (rows: [string, number][]) =>
 const setAside = computed(() =>
   list([
     ["loans", result.value.setAside.loans],
-    ["planned goals", result.value.setAside.goals],
+    ["planned goals", goalsDropped.value ? 0 : result.value.setAside.goals],
     ["six months of spending", result.value.setAside.emergency],
-    ["health premiums from today to your plan-to age", result.value.setAside.health],
+    [`health premiums to age ${result.value.lastsToAge}`, result.value.setAside.health],
   ]),
 );
 const leftOut = computed(() =>
   list([
     ["property", result.value.leftOut.property],
     ["NPS", result.value.leftOut.nps],
-    ["PPF and EPF (locked until 60)", result.value.leftOut.lockedPf],
+    ["PPF and EPF (not counted before 60)", result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
   ]),
 );
+// Named when nothing is left even without the goals, so the person sees where the money went.
+const takers = computed(() => {
+  const { loans, emergency, health } = result.value.setAside;
+  const names = [
+    loans >= 1 && "loans",
+    health >= 1 && "health cover",
+    emergency >= 1 && "six months of spending",
+  ].filter(Boolean) as string[];
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+});
 </script>
 
 <template>
   <v-card variant="outlined" class="pa-4" data-testid="income-today">
-    <h3 class="text-subtitle-1 mb-1">
-      {{ household.data.members.length > 1 ? "If your household" : "If you" }} stopped working today
-    </h3>
-    <template v-if="result.status === 'ok'">
+    <h3 class="text-subtitle-1 mb-1">If work stopped today</h3>
+    <template v-if="hasFigure">
       <p class="text-h6" data-testid="income-today-amount">
-        About {{ formatINRCompact(result.monthlyAfterTax) }} a month after tax
+        About {{ formatINRCompact(monthly) }} a month after tax, to age {{ result.lastsToAge }}.
       </p>
-      <p class="text-body-2">
-        In today's rupees, raised with prices every year, planned to last until age
-        {{ result.lastsToAge }}.
+      <p class="text-body-2" data-testid="runway-line">
+        <template v-if="spend > 0">
+          You spend {{ formatINRCompact(spend) }}; that lasts {{ lasting }}.
+        </template>
+        <template v-else>Type your monthly spending to see how long it lasts.</template>
+      </p>
+      <p v-if="goalsDropped" class="text-body-2 income-warning" data-testid="income-today-no-goals">
+        Keeping goals aside leaves nothing.
+      </p>
+      <p v-else-if="result.setAside.goals >= 1" class="text-body-2" data-testid="income-today-goals">
+        Goals are kept aside.
       </p>
     </template>
     <p v-else-if="result.status === 'past-plan'" class="text-body-2">
@@ -77,52 +123,57 @@ const leftOut = computed(() =>
       You have no money entered that can be drawn today.
     </p>
     <template v-else>
-      <p class="text-body-2">
-        After the amounts below are set aside, nothing is left to draw a monthly income from.
-      </p>
-      <p v-if="result.monthlyWithoutGoals >= 1" class="text-body-2" data-testid="income-today-no-goals">
-        Without the planned goals it would be about
-        {{ formatINRCompact(result.monthlyWithoutGoals) }} a month after tax, until age
-        {{ result.lastsToAge }}.
+      <p class="text-h6" data-testid="income-today-amount">Nothing left for a monthly income.</p>
+      <p class="text-body-2" data-testid="income-today-nothing">
+        <template v-if="result.setAside.goals >= 1">Even without your goals, </template>{{ takers }} need
+        all {{ formatINRCompact(result.reachable) }} you can reach.
       </p>
     </template>
-    <div v-if="result.status === 'ok'" class="mt-3" data-testid="runway">
-      <v-text-field
-        :model-value="typed ?? String(spend)"
-        type="number"
-        min="0"
-        prefix="₹"
-        label="Monthly spending to try"
-        density="compact"
-        hide-details
-        data-testid="runway-spend"
-        @update:model-value="typed = String($event ?? '')"
-      />
-      <template v-if="spend > 0">
-        <p class="text-body-2 mt-2" data-testid="runway-steady">
-          Steady markets: {{ lasts(runway.steadyUntil) }}.
-        </p>
-        <p class="text-body-2" data-testid="runway-bad">
-          Bad first few years: {{ lasts(runway.badStartUntil) }}.
-        </p>
-      </template>
-      <p v-else class="text-body-2 mt-2">Enter a monthly spending figure.</p>
-      <p class="text-caption text-medium-emphasis">
-        Uses the same money as above, after keeping a medical buffer aside (smaller if you spend less){{
-          result.basis.contingency > 0 ? " and adding your family contingency to the spending" : ""
-        }}. In today's rupees, with spending rising with your household's prices and tax on what you
-        draw included. The bad start assumes shares fall 30% in the first year and nothing grows for
-        two more. An estimate.
-      </p>
-    </div>
-    <p v-if="setAside" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
-    <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
-    <p class="text-caption text-medium-emphasis">
-      Rent, insurance premiums and all living costs come out of this figure. Employer health cover
-      ends with the job. An estimate, not advice.
-      <template v-if="result.leftOut.lockedMixed >= 1">
-        To have your deposits counted, replace that one figure in the full planner with your EPF, PPF, NPS and deposits entered separately.
-      </template>
+    <p v-if="!result.healthCounted" class="text-body-2 income-warning" data-testid="income-today-no-health">
+      No health premium counted.
     </p>
+    <v-text-field
+      v-if="hasFigure"
+      :model-value="groupIndian(digits)"
+      type="text"
+      inputmode="numeric"
+      prefix="₹"
+      label="Try spending"
+      density="compact"
+      hide-details
+      class="mt-3"
+      data-testid="runway-spend"
+      @input="onSpend"
+    />
+    <details class="mt-2" data-testid="income-today-details">
+      <summary class="text-body-2">Details</summary>
+      <p v-if="setAside" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
+      <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
+      <p class="text-caption text-medium-emphasis">
+        In today's rupees, with spending rising with your household's prices, tax on what you draw and
+        a medical buffer held back{{ result.basis.contingency > 0 ? ", plus your family contingency" : "" }}.
+        A bad start means shares fall 30% in the first year and nothing grows for two more. Rent,
+        insurance premiums and all living costs come out of your spending.<template
+          v-if="result.setAside.loans >= 1"
+        >
+          Any EMI still in it is counted although the loan is paid off above, which errs on the low
+          side.</template
+        >
+        Employer health cover ends with the job. An estimate, not advice.
+        <template v-if="result.leftOut.lockedMixed >= 1">
+          To have your deposits counted, replace that one figure in the full planner with your EPF,
+          PPF, NPS and deposits entered separately.
+        </template>
+      </p>
+    </details>
   </v-card>
 </template>
+
+<style scoped>
+.income-warning {
+  color: var(--color-warning-fg);
+}
+summary {
+  cursor: pointer;
+}
+</style>

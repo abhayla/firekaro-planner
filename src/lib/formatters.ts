@@ -26,6 +26,16 @@ export function formatINRCompact(amount: number): string {
   return formatINR(amount);
 }
 
+/** A typed rupee amount as whole digits, ignoring commas, signs and anything after the point. */
+export function rupeeDigits(typed: string): string {
+  return (typed.split(".")[0] ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 10);
+}
+
+/** Those digits with Indian grouping: 173083 → 1,73,083. */
+export function groupIndian(digits: string): string {
+  return digits === "" ? "" : Number(digits).toLocaleString("en-IN");
+}
+
 export function formatPercent(value: number, decimals = 1): string {
   if (typeof value !== "number" || isNaN(value)) return "0%";
   return `${value.toFixed(decimals)}%`;

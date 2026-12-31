@@ -38,7 +38,7 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `coast-fire.ts` | Coast / Barista FIRE crossover |
 | `glide-path.ts` | Equity→debt glide path over the horizon |
 | `withdrawal-tax.ts` | Tax on living off the corpus; what the FIRE number must cover on top of spending (ADR-0009) |
-| `income-today.ts` | F4: monthly after-tax income if work stopped today, from drawable money only (no property, NPS, or PF before 60; loans, goals and 6 months set aside) |
+| `income-today.ts` | F4: monthly after-tax income if work stopped today, and how long today's spending would last on the same money (no property, NPS, unvested ESOP, or PF before 60; loans, goals, 6 months and health premiums set aside) |
 | `health-after-job.ts` | F10: health premium after the job ends (age chart, medical then general inflation), as money needed when work stops |
 | `own-or-rent.ts` | F8: FIRE number and date if you rent or buy, both laid on the planner's own savings and target |
 | `study-abroad.ts` | F9: a goal priced in another currency (fee rise and rupee fall), brought to this year's rupees |
@@ -78,7 +78,6 @@ never create a second table; `CLAUDE.md` keeps only the kernel/ADR-0004/bridge p
 | `decumulation.ts` | Obj-4 post-FIRE guardrails |
 | `plan-variance.ts` | #138 plan-vs-actual variance against the persisted `plan-baseline` document |
 | `dashboard-verdict.ts` | #155 Option-D hero verdict-tone resolver consuming `plan-variance.ts` — no-baseline/NaN makes NO claim, ±Infinity does |
-| `runway.ts` | #140 layoff/income-shock runway |
 | `member-earning.ts` · `member-draft.ts` | Member model — `Member.role` is DERIVED from income, not stored; feeds the app-wide "View as \<member\>" lens while keeping household-solvency ratios coherent (#66/#67) |
 | `expense-attribution.ts` | The ONE canonical ring/lens expense attributor — "Household"/"Dependents" sentinels are deliberately distinct from the asset "Joint" sentinel |
 | `individual-fire.ts` | #81 — one adult's standalone FIRE as a "mini-household": attributed corpus/expenses/per-individual tax; household stays the primary + invariant headline |

@@ -1,8 +1,8 @@
 /**
  * F4: what the money held today would pay each month after tax if work stopped now.
  *
- * Only money that can be drawn today is counted: no property, no NPS, and no PPF or EPF while its
- * owner is under 60.
+ * Only money that can be drawn today is counted: no property, no NPS, no unvested ESOP, and no PPF
+ * or EPF while its owner is under 60.
  * Loans, planned goals and six months of spending are set aside first. What is left goes through the
  * same method as the public withdrawal page. PURE.
  */
@@ -25,6 +25,7 @@ import {
 } from "@/lib/decumulation";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
 import { foreignRise, withPricedForeignGoals } from "@/lib/study-abroad";
+import { estimatedFamilyPremium } from "@/lib/health-after-job";
 
 export interface IncomeTodayClock {
   today: string;
@@ -60,6 +61,12 @@ export interface IncomeToday {
   monthlySpendToday: number;
   /** What `howLongItLasts` runs on: the same money, tax and returns as the figure above. */
   basis: RunwayBasis;
+  /** The same basis with the planned goals given up, for when keeping them leaves nothing. */
+  basisWithoutGoals: RunwayBasis;
+  /** Money that can be drawn today, before anything is set aside. */
+  reachable: number;
+  /** False when no health premium after the job is in the figures. */
+  healthCounted: boolean;
   /** Held but not counted. */
   leftOut: {
     property: number;
@@ -100,9 +107,10 @@ export function incomeIfYouStopToday(
   const isPf = (i: Investment) => i.type === "PPF" || i.type === "EPF_VPF";
   const locked = (i: Investment) => isPf(i) && !((ageOf.get(i.ownerId) ?? youngestAdult) >= 60);
   const mixed = (i: Investment) => i.type === "PPF" && i.quickSource === true;
-  const drawable = household.investments.filter(
-    (i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0,
-  );
+  const drawable = household.investments
+    // Unvested ESOP is lost when the job ends.
+    .map((i) => (i.type === "ESOP" ? { ...i, value: i.vestedValueINR ?? i.value } : i))
+    .filter((i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0);
   const leftOut = {
     property: sum(household.investments.filter((i) => i.type === "RealEstate")),
     nps: sum(household.investments.filter((i) => i.type === "NPS")),
@@ -188,6 +196,10 @@ export function incomeIfYouStopToday(
   return {
     monthlySpendToday: actual.annualExpensesToday / 12,
     basis,
+    basisWithoutGoals: { ...basis, money: Math.max(0, spare) },
+    reachable: held,
+    healthCounted:
+      (household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, clock.year)) > 0,
     status:
       k.planToAge <= age
         ? "past-plan"

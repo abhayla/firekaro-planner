@@ -138,6 +138,30 @@ describe("income if you stop today (F4)", () => {
     expect(r.monthlyWithoutGoals).toBeGreaterThan(0);
   });
 
+  it("counts only the vested part of ESOP", () => {
+    const esop = { ...hold("ESOP", 10_000_000), vestedValueINR: 4_000_000 };
+    expect(run(household([esop])).reachable).toBe(4_000_000);
+  });
+
+  it("runs both halves on the money without goals when keeping them leaves nothing", () => {
+    const h = household([hold("MutualFunds", 10_000_000)]);
+    h.expenses.plannedFuture = [
+      { id: "g", label: "College", todayAmount: 20_000_000, targetYear: 2035, isMultiYear: false },
+    ];
+    const r = run(h);
+    expect(r.basis.money).toBe(0);
+    expect(r.basisWithoutGoals.money).toBeGreaterThan(0);
+    expect(howLongItLasts(r.basisWithoutGoals, r.monthlyWithoutGoals).steadyUntil).toBeNull();
+  });
+
+  it("says when no health premium is counted", () => {
+    const h = household([hold("MutualFunds", 10_000_000)]);
+    h.expenses.avgMonthly = 50_000;
+    expect(run(h).healthCounted).toBe(true);
+    h.healthPremiumAfterJob = 0;
+    expect(run(h).healthCounted).toBe(false);
+  });
+
   it("stays finite and under the safe rate for the sample households", () => {
     for (const load of [loadSeedPersona, loadVermasSeed, loadMehtasSeed, loadIyersSeed]) {
       setActivePinia(createPinia());
