@@ -363,6 +363,9 @@ function resetTargetAge() {
 
     <WholeHouseholdBadge class="mb-4" />
     <DateCondition />
+    <v-btn variant="text" color="primary" class="mb-2 px-0" data-testid="whatif-own-or-rent" :to="{ path: '/fire-goals', query: { open: 'own-or-rent' } }">
+      Own or rent? Compare the two
+    </v-btn>
 
     <v-alert v-if="unpaidBill > 0" type="warning" variant="tonal" class="mb-4" data-testid="whatif-unpaid-bill">
       This bill is {{ formatINRCompact(unpaidBill) }} more than your savings. It would have to be

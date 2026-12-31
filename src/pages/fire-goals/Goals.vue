@@ -184,7 +184,7 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
         <PanelCard :title="g.label" :icon="g.icon" :icon-color="g.color" class="h-100">
           <div class="text-caption text-medium-emphasis mb-3 font-mono">Target · {{ g.unreachable ? '—' : g.targetYear }}</div>
           <div class="d-flex justify-space-between mb-1">
-            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Today's ₹, later years' rises in" : g.category === "retirement" && g.inflatedAmount == null ? "At today's prices" : "Today's ₹" }}</span>
+            <span class="text-caption text-medium-emphasis">{{ g.abroad ? "Whole course if started today" : g.category === "retirement" && g.inflatedAmount == null ? "At today's prices" : "Today's ₹" }}</span>
             <span class="font-weight-medium text-currency">{{ formatINRCompact(g.todayAmount) }}</span>
           </div>
           <div class="d-flex justify-space-between mb-3">

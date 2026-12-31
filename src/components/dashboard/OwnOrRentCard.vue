@@ -142,7 +142,7 @@ const columns = computed(() => {
 </script>
 
 <template>
-  <v-card variant="outlined" class="pa-4" data-testid="own-or-rent">
+  <v-card variant="outlined" class="pa-4 own-or-rent" data-testid="own-or-rent">
     <div class="text-subtitle-1">
       Own or rent: what it does to your FIRE date
     </div>
@@ -166,7 +166,8 @@ const columns = computed(() => {
             type="number"
             min="0"
             density="compact"
-            hide-details
+            :hint="num(form[key]) > 0 ? formatINRCompact(num(form[key])) : ''"
+            persistent-hint
           />
         </v-col>
       </v-row>
@@ -195,6 +196,14 @@ const columns = computed(() => {
           <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
           <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
         </p>
+        <p class="text-body-2 mb-2" data-testid="own-or-rent-cash">
+          Cash needed to buy now: {{ formatINRCompact(result.upfront) }} (down payment and fees). You
+          can spend {{ formatINRCompact(result.spendable) }} today.
+        </p>
+        <p v-if="!(num(form.stayYears) > 0) && result.buy && result.buy.fireNumber < result.rent.fireNumber" class="text-body-2 mb-2">
+          Why the two differ: rent rises {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}% a
+          year for as long as you rent, while the loan payment stays level and then ends.
+        </p>
         <p v-if="ownsHome" class="text-body-2 mb-2">
           You already have property or a home loan; this counts a new purchase on top.
         </p>
@@ -206,7 +215,7 @@ const columns = computed(() => {
             <div class="text-subtitle-2">{{ name }}</div>
             <template v-if="side">
               <div class="text-body-2">
-                Needs {{ formatINRCompact(side.fireNumber) }} at today's prices
+                To stop working: {{ formatINRCompact(side.fireNumber) }} at today's prices
               </div>
               <div class="text-body-2">
                 {{
@@ -223,6 +232,10 @@ const columns = computed(() => {
             </div>
           </v-col>
         </v-row>
+        <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
+          Compare the two with each other. They can differ from the top of your dashboard, because here
+          rent is counted only up to your plan-to age and money locked until 60 is not checked.
+        </p>
       </div>
       <v-btn
         variant="text"
@@ -251,8 +264,7 @@ const columns = computed(() => {
         <p class="text-caption text-medium-emphasis mt-2">
           Rent already counted in your spending is taken out first, then each side's housing costs are added. Needs is in today's rupees. A home sold after
           your stay grows at the price rise above, pays selling costs, the loan
-          and gains tax, and you rent from then. Both sides skip the
-          locked-money check, so ages can differ from your headline. No
+          and gains tax, and you rent from then. No
           home-loan tax deduction is counted. An estimate; it does not say which
           to choose.
         </p>
