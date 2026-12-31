@@ -531,7 +531,7 @@ describe("member-lensed FIRE headline (heroHeadline) — D-2026-06-13-02 locks",
       expect(hh.fireAge).toBe(fire.householdFireAge.value);
       expect(hh.yearsToFire).toBe(fire.yearsToRegular.value);
       expect(hh.fireNumber).toBe(fire.fireNumber.value);
-      expect(hh.corpusForProgress).toBe(fire.totalCorpus.value);
+      expect(hh.corpusForProgress).toBe(fire.fireWithdrawableCorpus.value);
       // ADR-0006 Phase 1d — the progress pair is NO LONGER the kernel's anchor-year `fireNumber`.
       // It is the SAME need the hero's headline sentence quotes, `requiredContribution.needReal`
       // at the hero's target age. The card used to print "₹1.10 Cr / ₹10.60 Cr" directly under

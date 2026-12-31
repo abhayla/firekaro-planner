@@ -13,6 +13,9 @@ import PanelCard from "@/components/shared/PanelCard.vue";
 import EntityRow from "@/components/shared/EntityRow.vue";
 import { useInlineAddForm } from "@/composables/useInlineAddForm";
 
+const props = defineProps<{ editId?: string }>();
+const emit = defineEmits<{ editClosed: [] }>();
+
 const household = useHouseholdStore();
 const fire = useFireDerive();
 const ui = useUiStore();
@@ -167,6 +170,18 @@ const showEdit = computed({
 function startEdit(row: Liability) {
   editing.value = { ...row };
 }
+// A row tapped elsewhere (Net worth) arrives as `editId`.
+watch(
+  () => props.editId,
+  (id) => {
+    const row = household.data.liabilities.find((l) => l.id === id);
+    if (row) startEdit(row);
+  },
+  { immediate: true },
+);
+watch(editing, (now, before) => {
+  if (!now && before && before.id === props.editId) emit("editClosed");
+});
 const editingDerivedYear = computed(() => {
   if (!editing.value?.outstandingBalance || !editing.value?.monthlyEMI) return null;
   return derivedEndYear(

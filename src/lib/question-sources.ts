@@ -70,9 +70,9 @@ export const BUFFERS: SourceRow = {
 
 export const HEALTH_COVER: SourceRow = {
   what: "Your own health insurance, once no employer pays it",
-  value: `An estimate for one person by age (₹10 lakh cover, zone 1), premiums rising ${pct(DEFAULT_PREMIUM_RISE)} a year at first and easing later, up to your plan-to age`,
+  value: `An estimate for one person by age (₹10 lakh cover, or ₹5 lakh when yearly spending is under ₹5 lakh; Maharashtra and Gujarat prices), premiums rising ${pct(DEFAULT_PREMIUM_RISE)} a year at first and easing later, up to your plan-to age`,
   source: "New India Assurance family floater chart; Aon's projected 2027 medical cost rise; the easing is our own assumption",
-  date: "Chart read 29 Dec 2026",
+  date: "Chart read 31 Dec 2026",
   url: "https://telanganatoday.com/medical-costs-in-india-projected-to-rise-10-1pc-in-2027-aon",
 };
 

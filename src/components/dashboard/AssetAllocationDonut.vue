@@ -89,7 +89,7 @@ const chartOptions = computed(() => ({
   },
 }));
 
-// Judged on the money counted towards FIRE, under the same member view, as the Investments summary.
+// Judged on everything but the home, under the same member view, as the Investments summary.
 const countedCorpus = computed(() =>
   holdings.value
     .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
@@ -112,12 +112,13 @@ function pctOf(bucket: number): string {
       Add investments to see allocation.
     </div>
     <div v-else class="donut-wrap d-flex flex-column align-center">
-      <div class="chart-wrap" role="img" :aria-label="`Asset allocation donut chart. ${allocation.equityPercent}% of the money counted for FIRE is in equity`">
+      <div class="chart-wrap" role="img" :aria-label="`Asset allocation donut chart. ${allocation.equityPercent}% of your investments outside your home is equity`">
         <Doughnut :data="chartData" :options="chartOptions" aria-label="Asset allocation breakdown" />
       </div>
       <div class="text-h6 font-weight-bold mt-2">{{ formatINRCompact(total) }}</div>
+      <div class="text-caption font-weight-medium">All you own</div>
       <div class="text-caption text-medium-emphasis mb-2">
-        {{ allocation.equityPercent }}% of the money counted for FIRE is equity
+        {{ allocation.equityPercent }}% of your investments outside your home is equity
       </div>
       <v-chip
         size="small"
@@ -133,7 +134,7 @@ function pctOf(bucket: number): string {
         {{ allocation.message }}
       </v-chip>
 
-      <div class="text-caption text-medium-emphasis mt-3">Shares of everything listed, your home included:</div>
+      <div class="text-caption text-medium-emphasis mt-3">Shares of all you own:</div>
       <div class="segment-legend mt-1 d-flex flex-wrap justify-center ga-2">
         <span class="legend-row" :style="`--swatch:${CHART_COLORS.equity}`">Equity {{ pctOf(buckets.equity) }}</span>
         <span class="legend-row" :style="`--swatch:${CHART_COLORS.debt}`">Debt {{ pctOf(buckets.debt) }}</span>

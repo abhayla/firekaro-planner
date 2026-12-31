@@ -52,6 +52,12 @@ const runArgs = computed(() => ({
   planYears: planYears.value,
 }));
 
+// Rows are solved from today's figure; shown as the FIRE screen states it, for stopping at its age.
+const atStopAge = computed(() => {
+  const factor = fire.planParts.value.total / fire.datePlan.value.fireNumber;
+  return Number.isFinite(factor) && factor > 0 ? factor : 1;
+});
+
 const reached = (years: number) => isReached(years, planYears.value);
 const run = computed(() => runStressScenarios(runArgs.value));
 const baselineYears = computed(() => run.value.baselineYears);
@@ -106,7 +112,7 @@ const summary = computed(() => run.value.summary);
         :data-testid="`stress-${r.scenario.id}`"
         :title="r.scenario.name"
         :accent="r.passed ? 'success' : 'warning'"
-        :value="formatINRCompact(r.fireNumber)"
+        :value="formatINRCompact(r.fireNumber * atStopAge)"
       >
         <template #leading>
           <v-icon
@@ -116,7 +122,7 @@ const summary = computed(() => run.value.summary);
         </template>
         <template #meta>
           {{ r.scenario.description }} ·
-          New target{{ fire.latePlan.value ? ` to stop at ${fire.householdFireAge.value}` : "" }} at today's prices {{ formatINRCompact(r.fireNumber) }} ·
+          New target to stop at {{ fire.stopAge.value }}, in today's money, {{ formatINRCompact(r.fireNumber * atStopAge) }} ·
           {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}

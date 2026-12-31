@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
+import { useHouseholdStore } from "@/stores/household";
 import { formatINRCompact } from "@/lib/formatters";
-import type { InvestmentType, LoanType } from "@/types/household";
+import type { LoanType } from "@/types/household";
 import { typeLabel as investmentTypeLabel } from "@/lib/investment-traits";
+import { ALL_YOU_OWN, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
 import NetWorthOverTime from "@/components/charts/NetWorthOverTime.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import MetricCard from "@/components/shared/MetricCard.vue";
@@ -18,12 +20,8 @@ import MemberLensBadge from "@/components/shared/MemberLensBadge.vue";
 // is byte-identical to before. Both sides (assets − liabilities) use the identical convention.
 const fire = useFireDerive();
 const fh = computed(() => fire.memberFinancials.value);
-const investments = computed(() => fh.value.scopedInvestments);
-const liabilities = computed(() => fh.value.scopedLiabilities);
+const money = useMoneyTotals();
 
-const totalAssets = computed(() => fh.value.totalAssets);
-const totalLiabilities = computed(() => fh.value.totalLiabilities);
-const netWorth = computed(() => totalAssets.value - totalLiabilities.value);
 const LOAN_LABEL: Record<LoanType, string> = {
   HomeLoan: "Home Loan",
   CommercialPropertyLoan: "Commercial Loan",
@@ -34,21 +32,51 @@ const LOAN_LABEL: Record<LoanType, string> = {
   Other: "Other",
 };
 
-const assetsByType = computed(() => {
-  const map = new Map<InvestmentType, number>();
-  for (const inv of investments.value) {
-    map.set(inv.type, (map.get(inv.type) ?? 0) + inv.value);
-  }
-  return Array.from(map.entries()).map(([type, value]) => ({ type, label: investmentTypeLabel(type), value }));
+// One row for each holding and loan, so a tap can open that very item. Two rows of the same name
+// (each earner's "EPF") carry the owner's name.
+const household = useHouseholdStore();
+const assetRows = computed(() => {
+  const rows = fh.value.scopedInvestments.map((i) => ({
+    id: i.id,
+    ownerId: i.ownerId,
+    name: i.label || investmentTypeLabel(i.type),
+    value: i.value,
+  }));
+  return rows
+    .map((r) => {
+      const owner = household.data.members.find((m) => m.id === r.ownerId)?.name;
+      const shared = rows.some((o) => o.id !== r.id && o.name === r.name);
+      return { id: r.id, title: shared && owner ? `${r.name} · ${owner}` : r.name, value: r.value };
+    })
+    .sort((a, b) => b.value - a.value);
+});
+const loanRows = computed(() =>
+  fh.value.scopedLiabilities
+    .map((l) => ({ id: l.id, title: l.name || LOAN_LABEL[l.type], value: l.outstandingBalance }))
+    .sort((a, b) => b.value - a.value),
+);
+
+const usableNote = computed(() => {
+  const m = money.value;
+  const out: string[] = [];
+  if (m.home > 0) out.push(`home ${formatINRCompact(m.home)}`);
+  if (m.npsLocked > 0) out.push(`locked NPS and its tax ${formatINRCompact(m.npsLocked)}`);
+  const notes: string[] = [];
+  if (out.length) notes.push(`Without ${out.join(", ")}.`);
+  if (m.isMemberView && m.holdsNps) notes.push("NPS lock not taken off.");
+  if (m.otherProperty > 0) notes.push(`Includes ${formatINRCompact(m.otherProperty)} of property you would have to sell.`);
+  return notes.join(" ") || undefined;
 });
 
-const liabilitiesByType = computed(() => {
-  const map = new Map<LoanType, number>();
-  for (const l of liabilities.value) {
-    map.set(l.type, (map.get(l.type) ?? 0) + l.outstandingBalance);
-  }
-  return Array.from(map.entries()).map(([type, value]) => ({ type, label: LOAN_LABEL[type], value }));
+const missingNote = computed(() => {
+  const m = money.value;
+  const base = "Not included: savings-account balances and cash, which cannot be added yet.";
+  if (!m.isMemberView) return base;
+  const child = m.dependantsOwn > 0 ? ` ${formatINRCompact(m.dependantsOwn)} in a child's name is only in the household view.` : "";
+  return `${base} Joint items show this person's share.${child}`;
 });
+
+const editLink = (path: string, id: string) => ({ path, query: { edit: id, from: "net-worth" } });
 </script>
 
 <template>
@@ -56,7 +84,7 @@ const liabilitiesByType = computed(() => {
     <LeafPageHeader
       eyebrow="Financial Health · Net Worth"
       title="Net Worth"
-      description="Current snapshot — total assets minus total liabilities — and how it has tracked over the last 36 months."
+      description="All you own, minus loans."
     >
       <template #actions>
         <MemberLensBadge />
@@ -64,20 +92,20 @@ const liabilitiesByType = computed(() => {
     </LeafPageHeader>
 
     <v-row dense>
-      <v-col cols="12" md="4">
-        <MetricCard
-          label="Net worth"
-          :value="formatINRCompact(netWorth)"
-          value-color="primary"
-        />
+      <v-col cols="6" md="3">
+        <MetricCard label="Net worth" :value="formatINRCompact(money.netWorth)" value-color="primary" min-height="0" data-testid="nw-net" />
       </v-col>
-      <v-col cols="12" md="4">
-        <MetricCard label="Total assets" :value="formatINRCompact(totalAssets)" value-color="success" />
+      <v-col cols="6" md="3">
+        <MetricCard :label="ALL_YOU_OWN" :value="formatINRCompact(money.allYouOwn)" min-height="0" data-testid="nw-all" />
       </v-col>
-      <v-col cols="12" md="4">
-        <MetricCard label="Total liabilities" :value="formatINRCompact(totalLiabilities)" value-color="error" />
+      <v-col cols="6" md="3">
+        <MetricCard label="Loans" :value="formatINRCompact(money.loans)" min-height="0" data-testid="nw-loans" />
+      </v-col>
+      <v-col cols="6" md="3">
+        <MetricCard :label="USABLE" :value="formatINRCompact(money.usable)" :footnote="usableNote" min-height="0" data-testid="nw-usable" />
       </v-col>
     </v-row>
+    <p class="text-caption text-medium-emphasis mt-2 mb-0" data-testid="nw-missing">{{ missingNote }}</p>
 
     <!-- The 36-month trend is HOUSEHOLD-level (snapshots have no per-member history), so it is hidden
          under a member lens to avoid showing a household series beneath a member headline. -->
@@ -89,29 +117,37 @@ const liabilitiesByType = computed(() => {
 
     <v-row dense class="mt-2">
       <v-col cols="12" md="6">
-        <div class="section-eyebrow">Assets breakdown</div>
+        <div class="section-eyebrow">{{ ALL_YOU_OWN }} · tap to edit</div>
         <PanelCard>
-          <EntityRow
-            v-for="row in assetsByType"
-            :key="row.type"
-            :title="row.label"
-            :value="formatINRCompact(row.value)"
-            accent="success"
-          />
-          <div v-if="assetsByType.length === 0" class="text-medium-emphasis text-caption pa-2">No investments yet.</div>
+          <router-link
+            v-for="row in assetRows"
+            :key="row.id"
+            class="networth-row"
+            :to="editLink('/investments/holdings', row.id)"
+          >
+            <EntityRow :title="row.title" :value="formatINRCompact(row.value)" accent="success">
+              <template #trailing><v-icon icon="mdi-chevron-right" size="small" /></template>
+            </EntityRow>
+          </router-link>
+          <router-link v-if="assetRows.length === 0" class="text-caption pa-2" to="/investments/holdings">
+            Add what you own
+          </router-link>
         </PanelCard>
       </v-col>
       <v-col cols="12" md="6">
-        <div class="section-eyebrow">Liabilities breakdown</div>
+        <div class="section-eyebrow">Loans</div>
         <PanelCard>
-          <EntityRow
-            v-for="row in liabilitiesByType"
-            :key="row.type"
-            :title="row.label"
-            :value="formatINRCompact(row.value)"
-            accent="error"
-          />
-          <div v-if="liabilitiesByType.length === 0" class="text-medium-emphasis text-caption pa-2">No liabilities.</div>
+          <router-link
+            v-for="row in loanRows"
+            :key="row.id"
+            class="networth-row"
+            :to="editLink('/liabilities/loans', row.id)"
+          >
+            <EntityRow :title="row.title" :value="formatINRCompact(row.value)" accent="error">
+              <template #trailing><v-icon icon="mdi-chevron-right" size="small" /></template>
+            </EntityRow>
+          </router-link>
+          <div v-if="loanRows.length === 0" class="text-medium-emphasis text-caption pa-2">No loans.</div>
         </PanelCard>
       </v-col>
     </v-row>
@@ -121,5 +157,16 @@ const liabilitiesByType = computed(() => {
 <style scoped>
 .networth-page {
   max-width: 1280px;
+}
+.networth-row {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.networth-row + .networth-row {
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+.networth-row :deep(.entity-row) {
+  flex-wrap: nowrap;
 }
 </style>
