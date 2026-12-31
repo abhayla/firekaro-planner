@@ -254,3 +254,25 @@ describe("NPS exit rule uses the owner's age, not the household axis", () => {
     expect(r.accessibleLumpGross).toBe(4_000_000);
   });
 });
+
+describe("a partner's PPF opens in the partner's year, on the household's age axis", () => {
+  const asOf = new Date("2026-06-01");
+  // Made-up: the plan owner is 45, the PPF's owner 37; work stops at 50.
+  const unlock = (openingYear: number | undefined) =>
+    accessibleAtAge(
+      { id: "p", label: "PPF", type: "PPF", ownerId: "b", value: 1_000_000, openingYear } as never,
+      50,
+      "1989-01-01",
+      asOf,
+      "private",
+      50 - 45,
+    ).unlockAge;
+
+  it("opens when it matures, ten years from now, not at the younger owner's age", () => {
+    expect(unlock(2021)).toBe(55);
+  });
+
+  it("waits for the owner to turn 60 when the opening year is not known", () => {
+    expect(unlock(undefined)).toBe(68);
+  });
+});
