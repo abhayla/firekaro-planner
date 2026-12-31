@@ -195,6 +195,14 @@ describe("premiums typed as spending", () => {
       line("Health club membership"),
       line("Health insurance", { endYear: 2030 }),
       line("Health premium", { source: "auto-insurance" }),
+      line("Mummy Papa mediclaim"),
+      line("In laws health insurance"),
+      line("Medical bills not covered by insurance"),
+      line("Mediclaim copay and medicines"),
+      line("Health and term insurance premium"),
+      line("Health & car insurance"),
+      line("Pet health insurance"),
+      line("Kamla health insurance"),
     ];
     expect(ownHealthPremiums(home(lines))).toBe(0);
   });

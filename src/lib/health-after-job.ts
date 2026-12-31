@@ -91,16 +91,34 @@ function covered(household: Household) {
   });
 }
 
-const HEALTH_LINE = /mediclaim|\b(health|medical)\b.*\b(insurance|premium|policy|cover)\b/i;
-/** A line paying for someone who is not on the family policy stays outside it. */
-const OTHERS_LINE = /\b(parents?|father|mother|mom|mum|dad|in-?laws?|brother|sister|sibling)\b/i;
+/**
+ * A typed line is taken off only when every word in it is one a family premium line would use.
+ * Anything else (parents, bills, another kind of insurance, an unknown name) stays in: counting a
+ * premium twice makes the date late, taking off the wrong money would make it early.
+ */
+const PREMIUM_WORDS = new Set(
+  ("health medical insurance premium premiums policy cover plan mediclaim family floater my our self " +
+    "spouse wife husband children kids yearly annual monthly super top up topup star niva bupa hdfc " +
+    "ergo icici lombard care new india tata aig bajaj allianz sbi aditya birla the and for of").split(" "),
+);
+
+function isFamilyPremiumLine(label: string, names: Set<string>): boolean {
+  const words = label.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const has = (...any: string[]) => any.some((w) => words.includes(w));
+  return (
+    (has("mediclaim") || (has("health", "medical") && has("insurance", "premium", "premiums", "policy", "cover"))) &&
+    words.every((w) => PREMIUM_WORDS.has(w) || names.has(w))
+  );
+}
 
 /**
  * Health premiums for the covered family that already sit in yearly spending: recorded policies,
  * plus premium lines the user typed as spending. A line with an end year stops, so it is left in.
  */
 export function ownHealthPremiums(household: Household): number {
-  const ids = new Set(covered(household).map((m) => m.id));
+  const family = covered(household);
+  const ids = new Set(family.map((m) => m.id));
+  const names = new Set(family.flatMap((m) => m.name.toLowerCase().split(/[^a-z]+/).filter(Boolean)));
   const policies = household.insurance
     .filter((p) => p.type === "Health" && ids.has(p.insuredPersonId))
     .reduce((sum, p) => sum + Math.max(0, p.annualPremium || 0), 0);
@@ -110,8 +128,7 @@ export function ownHealthPremiums(household: Household): number {
         (r.source ?? "manual") === "manual" &&
         r.endYear === undefined &&
         r.kind !== "parents" &&
-        HEALTH_LINE.test(r.label) &&
-        !OTHERS_LINE.test(r.label),
+        isFamilyPremiumLine(r.label, names),
     )
     .reduce((sum, r) => sum + Math.max(0, toMonthly({ amount: r.amount, period: r.frequency }) * 12), 0);
   return policies + typed;

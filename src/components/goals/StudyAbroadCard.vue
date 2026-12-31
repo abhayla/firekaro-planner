@@ -60,25 +60,41 @@ const cost = computed<ForeignCost>(() => ({
   rupeeFall: Math.min(100, num(form.rupeeFall, pct(CURRENCIES[form.currency].rupeeFall))) / 100,
   asOfYear: year,
 }));
+/**
+ * Saved prices are as of the year they were typed. Saving an edit that leaves them alone must keep
+ * that year, or the course would silently get cheaper.
+ */
+const priced = computed<ForeignCost>(() => {
+  const o = original.value;
+  const c = cost.value;
+  const same =
+    o && o.currency === c.currency && o.yearlyCost === c.yearlyCost && (o.oneOff ?? 0) === c.oneOff &&
+    o.exchangeRate === c.exchangeRate;
+  return same ? { ...c, asOfYear: o.asOfYear } : c;
+});
 const ready = computed(() => cost.value.yearlyCost > 0 && num(form.startYear) >= year);
 const inStartYear = (f: ForeignCost, start: number) =>
   foreignTodayAmount(f, year) * Math.pow(1 + foreignRise(f), Math.max(0, start - year));
 
 const saved = computed(() => household.data.expenses.plannedFuture.filter((g) => g.foreign));
 
+/** The saved course being changed, if any, and its prices as saved. */
+const editingId = ref<string | null>(null);
+const original = ref<ForeignCost | null>(null);
 const line = computed<Omit<PlannedFutureLine, "id">>(() => ({
   label: form.label.trim() || "Study abroad",
-  todayAmount: foreignTodayAmount(cost.value, year),
+  todayAmount: foreignTodayAmount(priced.value, year),
   targetYear: Math.round(num(form.startYear)),
-  isMultiYear: cost.value.years > 1,
-  durationYears: cost.value.years,
+  isMultiYear: priced.value.years > 1,
+  durationYears: priced.value.years,
   kind: "education",
   inflationBucket: "education",
-  foreign: cost.value,
+  foreign: priced.value,
 }));
 
 const children = computed(() => household.data.members.filter((m) => m.role === "DEPENDENT"));
 function pickChild(name: string, dateOfBirth: string) {
+  if (editingId.value) cancel();
   form.label = `${name} abroad`;
   const adultAt = Number(dateOfBirth.slice(0, 4)) + 18;
   form.startYear = adultAt >= year ? adultAt : null;
@@ -94,8 +110,6 @@ const sameChild = computed(() => {
     ) ?? null
   );
 });
-/** The saved course being changed, if any. */
-const editingId = ref<string | null>(null);
 function edit(g: PlannedFutureLine) {
   const f = g.foreign!;
   Object.assign(form, {
@@ -111,14 +125,34 @@ function edit(g: PlannedFutureLine) {
     rupeeFall: pct(f.rupeeFall),
   });
   editingId.value = g.id;
+  original.value = { ...f };
 }
+function cancel() {
+  Object.assign(form, blank());
+  replace.value = false;
+  editingId.value = null;
+  original.value = null;
+}
+watch(
+  () => saved.value.some((g) => g.id === editingId.value),
+  (there) => {
+    if (!there && editingId.value) cancel();
+  },
+);
 /** Any other education goal could be this same course under another name. */
 const educationGoals = computed(() =>
   household.data.expenses.plannedFuture.filter((g) => g.kind === "education" && g.id !== editingId.value),
 );
-const clash = computed(
-  () => sameChild.value ?? (educationGoals.value.length === 1 ? educationGoals.value[0]! : null),
-);
+const clash = computed(() => {
+  if (sameChild.value) return sameChild.value;
+  const only = educationGoals.value.length === 1 ? educationGoals.value[0]! : null;
+  if (!only) return null;
+  // A goal that names a different child is a different course.
+  const names = children.value.map((m) => m.name);
+  const typedFor = childNamedIn(form.label, names);
+  const savedFor = childNamedIn(only.label, names);
+  return typedFor && savedFor && typedFor !== savedFor ? null : only;
+});
 const replaceId = computed(() => editingId.value ?? (replace.value ? (clash.value?.id ?? null) : null));
 
 // A tick belongs to the goal it was made for.
@@ -155,9 +189,7 @@ function add() {
     if (replaceId.value) household.removePlannedFuture(replaceId.value);
     household.addPlannedFuture(line.value);
   }
-  Object.assign(form, blank());
-  replace.value = false;
-  editingId.value = null;
+  cancel();
 }
 
 type Key = "yearlyCost" | "oneOff" | "years" | "startYear" | "exchangeRate" | "markup" | "feeRise" | "rupeeFall";
@@ -234,8 +266,8 @@ const assumed = computed<Array<[Key, string]>>(() => [
       <div v-if="ready" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
         <p class="text-body-2">
-          Whole course: about {{ formatINRCompact(foreignTodayAmount(cost, year)) }} if it started today,
-          {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} starting in {{ form.startYear }}.
+          Whole course: about {{ formatINRCompact(foreignTodayAmount(priced, year)) }} if it started today,
+          {{ formatINRCompact(inStartYear(priced, num(form.startYear))) }} starting in {{ form.startYear }}.
           Tax collected on money sent abroad is not included.
         </p>
         <p class="text-body-2" data-testid="abroad-rise">
@@ -245,6 +277,9 @@ const assumed = computed<Array<[Key, string]>>(() => [
       </div>
       <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
         {{ editingId ? "Save changes" : "Add to my goals" }}
+      </v-btn>
+      <v-btn v-if="editingId" class="mt-2 ml-2" variant="text" data-testid="abroad-cancel" @click="cancel">
+        Cancel
       </v-btn>
 
       <div>

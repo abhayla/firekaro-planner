@@ -31,18 +31,21 @@ const risePercent = computed(
 // A blank box goes back to the estimate; "0" is the user's choice not to count it.
 function save(value: string | null) {
   const n = Number(value);
+  lastTyped.value = undefined;
   household.data.healthPremiumAfterJob = value && Number.isFinite(n) && n >= 0 ? n : undefined;
   editing.value = false;
 }
 // So that "Don't count" followed by "Count it" keeps the user's own figure.
-const lastTyped = ref<number>();
+const lastTyped = ref<{ family: string; value?: number }>();
+const family = () => household.data.members.map((m) => m.id).join();
 function dontCount() {
-  lastTyped.value = typed.value;
+  lastTyped.value = { family: family(), value: typed.value };
   household.data.healthPremiumAfterJob = 0;
   editing.value = false;
 }
 function countAgain() {
-  household.data.healthPremiumAfterJob = lastTyped.value;
+  const kept = lastTyped.value;
+  household.data.healthPremiumAfterJob = kept && kept.family === family() ? kept.value : undefined;
 }
 function saveRise(input: HTMLInputElement) {
   const n = Number(input.value);
@@ -72,7 +75,9 @@ function saveRise(input: HTMLInputElement) {
       <p class="text-body-2 mt-1" data-testid="health-then">
         By age {{ effect.stopAge }} the premium would be about
         <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your spending holds now, in
-        today's rupees. Adults are counted to age {{ effect.planToAge }}. Price chart read December 2026.
+        today's rupees. Adults are counted until
+        {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}. Price chart
+        read December 2026.
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">

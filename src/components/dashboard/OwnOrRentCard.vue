@@ -200,7 +200,7 @@ const columns = computed(() => {
           Cash needed to buy now: {{ formatINRCompact(result.upfront) }} (down payment and fees). You
           can spend {{ formatINRCompact(result.spendable) }} today.
         </p>
-        <p v-if="!(num(form.stayYears) > 0)" class="text-body-2 mb-2">
+        <p v-if="!(num(form.stayYears) > 0) && result.buy && result.buy.fireNumber < result.rent.fireNumber" class="text-body-2 mb-2">
           Why the two differ: rent rises {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}% a
           year for as long as you rent, while the loan payment stays level and then ends.
         </p>

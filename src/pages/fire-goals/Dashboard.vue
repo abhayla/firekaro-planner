@@ -147,8 +147,14 @@ const stopWarning = computed(() => {
 // An estimate that moves the date a lot is said next to the date, not only further down.
 const health = useHealthEffect();
 const healthMoves = computed(() => {
-  const months = health.typed.value === undefined ? health.effect.value?.months : null;
-  return months != null && months >= 24 ? aboutHowLong(months) : "";
+  // A member view shows that adult's own age, which this household figure does not describe.
+  const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
+  if (!e) return "";
+  if (e.unreachable && !e.alreadyUnreachable)
+    return "With a health premium we estimated, the plan does not reach FIRE yet.";
+  return e.months != null && e.months >= 24
+    ? `The FIRE age includes a health premium we estimated: ${aboutHowLong(e.months)} later than without it.`
+    : "";
 });
 function showCard(selector: string) {
   window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
@@ -177,10 +183,10 @@ const planningHorizonYears = computed(() =>
     0,
     fire.planToAge.value -
       Math.min(
-        fire.heroTargetAge.value,
+        fire.targetRetirementAge.value,
         Number.isFinite(fire.yearsToRegular.value)
           ? fire.anchorAge.value + Math.ceil(fire.yearsToRegular.value)
-          : fire.heroTargetAge.value,
+          : fire.targetRetirementAge.value,
       ),
   ),
 );
@@ -282,8 +288,8 @@ onMounted(() => {
              LENSES to the selected member, so a "does not change when you view X" badge would be
              actively false on this screen. The hero's member caveat carries the household anchor. -->
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          Planning horizon: {{ planningHorizonYears }} yrs
-          (retire @{{ fire.heroTargetAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
+          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
 
@@ -293,7 +299,7 @@ onMounted(() => {
            KPI strip (vs-plan / corpus progress / biggest win). -->
       <FireHero />
       <p v-if="healthMoves" class="text-body-2 mt-2" data-testid="health-moves-date">
-        The FIRE age includes a health premium we estimated: {{ healthMoves }} later than without it.
+        {{ healthMoves }}
         <v-btn variant="text" color="primary" size="small" class="px-1" @click="showCard('.health-after-job')">
           See or change
         </v-btn>
@@ -301,8 +307,8 @@ onMounted(() => {
       <!-- Phones: the horizon note sits under the card so the card starts higher. -->
       <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
-          Planning horizon: {{ planningHorizonYears }} yrs
-          (retire @{{ fire.heroTargetAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          {{ memberLensActive ? "Household planning horizon:" : "Planning horizon:" }} {{ planningHorizonYears }} yrs
+          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
 
