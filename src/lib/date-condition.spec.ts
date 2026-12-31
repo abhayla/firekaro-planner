@@ -46,6 +46,14 @@ describe("before saying no age works on today's mix", () => {
     expect(c?.todaysMixAge).toBe(61);
   });
 
+  it("still speaks when today's mix lands on the same age some months later", () => {
+    const later = { ...(result(51) as object), yearsToRegular: 6.34 } as never;
+    const c = dateConditionFor(result(51), () => later)!;
+    expect(c.todaysMixAge).toBe(51);
+    expect(c.extraMonths).toBe(4);
+    expect(dateConditionText(c).detail).toContain("4 more months of saving");
+  });
+
   it("says none only when no later age works either", () => {
     expect(dateConditionFor(result(51), () => result(null))?.todaysMixAge).toBeNull();
   });

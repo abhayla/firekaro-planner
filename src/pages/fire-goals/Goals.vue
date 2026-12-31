@@ -17,6 +17,11 @@ import PanelCard from "@/components/shared/PanelCard.vue";
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const fire = useFireDerive();
+/** A share of the amount needed means little without the return that amount assumes. */
+const onCondition = () => {
+  const c = fire.dateCondition.value;
+  return c ? ` (if your money earns ${(c.needs * 100).toFixed(1)}% after that)` : "";
+};
 const ui = useUiStore();
 
 interface GoalCard {
@@ -79,7 +84,7 @@ const retirementCard = computed<GoalCard>(() => {
       color: "fire-orange",
       unreachable: !reachable,
       note: reachable
-        ? `${percent}% of what they'll need to stop at ${age} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
+        ? `${percent}% of what they'll need to stop at ${age}${onCondition()} · their corpus ${formatINRCompact(hh.corpusForProgress)}`
         : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · their corpus ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
@@ -110,7 +115,7 @@ const retirementCard = computed<GoalCard>(() => {
     category: "retirement",
     icon: "mdi-beach",
     color: "fire-orange",
-    note: `${percent}% of what you'll need to stop at ${shownAge}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
+    note: `${percent}% of what you'll need to stop at ${shownAge}${onCondition()}${reachable ? "" : ", not reached at your pace"} · money you can use for it ${formatINRCompact(fire.fireWithdrawableCorpus.value)}`,
   };
 });
 

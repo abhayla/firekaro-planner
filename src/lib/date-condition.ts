@@ -14,6 +14,8 @@ export interface DateCondition {
   earns: number;
   /** The age that works if the money stays invested as it is, or null when none does. */
   todaysMixAge: number | null;
+  /** Extra months of saving today's mix needs, when it still lands on the same age. */
+  extraMonths: number;
   runsShortAge: number;
 }
 
@@ -36,9 +38,21 @@ export function dateConditionFor(
   });
   if (!short) return null;
   // Someone holding more than the date asks for may be covered on today's mix all the same.
-  const todaysMixAge = workingAge(atTodaysMix(), shown.planToAge) ?? laterAge(age, shown.planToAge, atTodaysMix);
-  if (todaysMixAge != null && todaysMixAge <= age) return null;
-  return { age, needs: short.needs, earns: short.earns, todaysMixAge, runsShortAge: short.runsShortAge };
+  const own = atTodaysMix();
+  const atPlanned = workingAge(own, shown.planToAge);
+  // Compared in years, not ages: two dates months apart can round to the same age.
+  const extraYears = atPlanned == null ? 0 : own.yearsToRegular - shown.yearsToRegular;
+  if (atPlanned != null && extraYears <= 1 / 12) return null;
+  const todaysMixAge = atPlanned ?? laterAge(age, shown.planToAge, atTodaysMix);
+  if (atPlanned == null && todaysMixAge != null && todaysMixAge < age) return null;
+  return {
+    age,
+    needs: short.needs,
+    earns: short.earns,
+    todaysMixAge,
+    extraMonths: Math.round(extraYears * 12),
+    runsShortAge: short.runsShortAge,
+  };
 }
 
 const workingAge = (r: DeriveResult, planToAge: number): number | null =>
@@ -73,11 +87,13 @@ const percent = (r: number) => `${(r * 100).toFixed(1)}%`;
 export function dateConditionText(c: DateCondition): { headline: string; detail: string } {
   const headline = `Age ${c.age} if the money you live on earns about ${percent(c.needs)} a year after you stop.`;
   const today = `Today's mix earns about ${percent(c.earns)}`;
-  return {
-    headline,
-    detail:
-      c.todaysMixAge != null
-        ? `${today}: left as it is, age ${c.todaysMixAge}. Stopping at ${c.age} on it, money runs short around age ${c.runsShortAge}.`
-        : `${today}: left as it is, no age works, and stopping at ${c.age} runs short around age ${c.runsShortAge}.`,
-  };
+  const short = `money runs short around age ${c.runsShortAge}`;
+  let detail = `${today}: left as it is, no age works, and stopping at ${c.age} ${short.replace("money ", "")}.`;
+  if (c.todaysMixAge != null) {
+    detail =
+      c.todaysMixAge > c.age
+        ? `${today}: left as it is, age ${c.todaysMixAge}. Stopping at ${c.age} on it, ${short}.`
+        : `${today}: left as it is, you need about ${c.extraMonths} more ${c.extraMonths === 1 ? "month" : "months"} of saving. Without them, ${short}.`;
+  }
+  return { headline, detail };
 }

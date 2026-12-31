@@ -543,7 +543,7 @@ function yearsLabel(years: number): string {
         {{ hh.isMember ? `${hh.memberName}'s individual plan — to retire at` : "To retire at" }}
       </div>
       <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
-      <DateCondition v-if="!hh.isMember" />
+      <DateCondition />
       <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
         we can't put a number on this yet —
         <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.

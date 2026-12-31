@@ -1,4 +1,4 @@
-import { dateConditionFor } from "@/lib/date-condition";
+import { dateConditionFor, type DateCondition } from "@/lib/date-condition";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -107,6 +107,8 @@ export interface HeroHeadline {
  * `derive.spec.ts`, and `useFireDerive.seed.spec.ts` locks the end-to-end
  * behaviour through the real stores.
  */
+let lastCondition: { key: string; value: DateCondition | null } | null = null;
+
 export function useFireDerive() {
   const h = useHouseholdStore();
   const a = useAssumptionsStore();
@@ -115,13 +117,13 @@ export function useFireDerive() {
   // The lens defaults to the whole household (derive() only scopes to a member when
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
-  const run = (atTodaysMix: boolean, targetRetirementAge?: number) =>
+  const run = (atTodaysMix: boolean, targetRetirementAge?: number, wholeHousehold = false) =>
     readNow(derive(
       h.data,
       a.values,
       {
         isFamilyView: ui.isFamilyView,
-        viewingMemberId: ui.viewingMemberId,
+        viewingMemberId: wholeHousehold ? null : ui.viewingMemberId,
         currentFY: ui.currentFY,
         // #176 follow-up: the wall clock enters HERE too (mirroring `currentYear` below) so a
         // member's derived age matches their profile TODAY, not a stale FY-start snapshot that
@@ -134,7 +136,16 @@ export function useFireDerive() {
       { currentYear: new Date().getFullYear(), atTodaysMix, targetRetirementAge },
     ));
   const d = computed(() => run(false));
-  const atTodaysMix = (stopAge?: number) => run(true, stopAge);
+  // The condition is the household's, whoever is being viewed. Every screen asks for it, so the
+  // answer is kept until something it rests on changes.
+  const condition = computed(() => {
+    const key = JSON.stringify([h.data, a.values, ui.currentFY, ui.isFamilyView, todayIsoLocal()]);
+    if (lastCondition?.key !== key) {
+      const shown = ui.viewingMemberId ? run(false, undefined, true) : d.value;
+      lastCondition = { key, value: dateConditionFor(shown, (stopAge) => run(true, stopAge, true)) };
+    }
+    return lastCondition.value;
+  });
 
   // #81 Phase 3 — the SAME-SCOPE Financial-Health resolver. When an adult is selected in "Viewing
   // as", every figure is THAT member's own slice; on the default "Whole household" view it is the
@@ -620,7 +631,7 @@ export function useFireDerive() {
     latePlan: computed(() => d.value.latePlan),
     soonerPlan: computed(() => d.value.soonerPlan),
     datePlan: computed(() => d.value.latePlan ?? d.value),
-    dateCondition: computed(() => dateConditionFor(d.value, atTodaysMix)),
+    dateCondition: condition,
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
     projection: computed(() => d.value.projection),
