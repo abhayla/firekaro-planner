@@ -1599,7 +1599,7 @@ function deriveWithNpsExit(
     const p = premiumInput.premiumToday;
     if (!(p > 0) || !(effectiveSWR > 0)) return 1;
     // Premiums grow with age, so tax is taken at the margin of the largest one (the cautious end).
-    const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge));
+    const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge, 0));
     const ratio =
       (corpusNeeded(retirementAnnualExpensesToday + largest) - baseFireNumber) /
       (largest / effectiveSWR);
@@ -1946,6 +1946,8 @@ function deriveWithNpsExit(
       base,
       plannedGoals,
       healthcareReservation: healthcareReservationReal,
+      /** The part of `healthcareReservation` that pays health insurance after the job (F10). */
+      healthPremium: premiumReserveNominalAt(Math.max(0, t)) / deflator,
       total: base + plannedGoals + healthcareReservationReal,
     };
   };

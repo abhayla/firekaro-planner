@@ -191,8 +191,10 @@ export interface ExplainerInput {
    * annuity income, so re-dividing over-sums the steps for anyone holding NPS.
    */
   baseCorpus: number;
-  /** The 20% medical-shock reservation the kernel adds on top of the base corpus. */
+  /** The medical money the kernel adds: the 20% shock reservation plus `healthPremium`. */
   healthcareReservation: number;
+  /** The part of it that pays health insurance after the job; absent or 0 when not counted. */
+  healthPremium?: number;
   currentCorpus: number;
   monthlyContributionReal: number;
   expectedReturn: number;
@@ -278,8 +280,11 @@ export function howWeGotThis(input: ExplainerInput): string[] {
       input.plannedGoalsCorpus,
     )}. Every planned purchase counts, not just the ones we label.`,
     `Plus ${formatINRCompact(
-      input.healthcareReservation,
-    )} reserved purely for medical shocks — 20% of the base, because health is the one cost that reliably outruns everything else.`,
+      input.healthcareReservation - (input.healthPremium ?? 0),
+    )} reserved purely for medical shocks — 20% of the base, because health is the one cost that reliably outruns everything else.` +
+      ((input.healthPremium ?? 0) > 0
+        ? ` And about ${formatINRCompact(input.healthPremium!)} for your family's health insurance once no employer pays it (an estimate unless you typed a premium).`
+        : ""),
     // #207: the monthly figure is a STARTING amount that rises with income, not a flat one held
     // for `yearsToTarget` years. "X a month ... for 17 years" read as flat; the one exported clause
     // (`PRESCRIPTION_GROWTH_CLAUSE`) fixes that, drift-locked in `lens-coverage-invariant.spec.ts`.

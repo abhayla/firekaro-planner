@@ -101,6 +101,7 @@ export function ownHealthPremiums(household: Household): number {
 /** A child leaves the family policy at this age and buys their own (our assumption). */
 export const CHILD_COVER_ENDS_AT = 25;
 const CHILD = /\b(child|children|son|daughter)\b/i;
+const IN_LAW = /in-law/i;
 
 export interface Insured {
   name: string;
@@ -111,11 +112,16 @@ export interface Insured {
 
 /** The people on the family policy today, with their ages. */
 export function insuredPeople(household: Household, year: number): Insured[] {
+  const first = household.members.find((m) => m.role === "ADULT");
   return covered(household)
     .map((m): Insured => {
       const age = year - Number(m.dateOfBirth.slice(0, 4));
       const relation = m.relation ?? "";
-      const child = CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT);
+      // "Son" or "Daughter-in-law" can describe the user or their partner, who stay on the policy.
+      const child =
+        m !== first &&
+        !IN_LAW.test(relation) &&
+        (CHILD.test(relation) || (!relation && m.role !== "ADULT" && age < CHILD_COVER_ENDS_AT));
       return child ? { name: m.name, age, until: CHILD_COVER_ENDS_AT } : { name: m.name, age };
     })
     .filter((p) => Number.isFinite(p.age) && p.age >= 0 && p.age < (p.until ?? Infinity));
@@ -151,24 +157,28 @@ export interface PremiumInput {
 const extraCache = new WeakMap<PremiumInput, Map<number, number>>();
 
 /** What the premium costs beyond what spending already holds, `t` years from now. */
-export function extraPremiumAt(input: PremiumInput, t: number): number {
+export function extraPremiumAt(input: PremiumInput, t: number, heldFrom: number = t): number {
   let seen = extraCache.get(input);
   if (!seen) extraCache.set(input, (seen = new Map()));
-  let value = seen.get(t);
-  if (value === undefined) seen.set(t, (value = computeExtraPremiumAt(input, t)));
-  return value;
+  let gross = seen.get(t);
+  if (gross === undefined) seen.set(t, (gross = familyPremiumAt(input, t)));
+  if (!(gross > 0)) return 0;
+  // `heldFrom` is when the premiums already in spending stop growing: after the day work stops,
+  // the FIRE number holds them level in today's money, so no more of them can be taken off.
+  const years = Math.min(LONGEST_WAIT_YEARS, Math.max(0, heldFrom));
+  const ownRise = (1 + input.householdInflation) / (1 + input.generalInflation);
+  const own = input.ownPremiums * (Number.isFinite(ownRise) ? Math.pow(ownRise, years) : 1);
+  return Math.max(0, gross - own);
 }
 
-function computeExtraPremiumAt(input: PremiumInput, t: number): number {
-  const { premiumToday, ownPremiums, insured } = input;
+/** The whole family premium `t` years from now, before taking off what spending holds. */
+function familyPremiumAt(input: PremiumInput, t: number): number {
+  const { premiumToday, insured } = input;
   const startingTotal = chartTotal(insured, 0);
   if (!(premiumToday > 0) || !(startingTotal > 0)) return 0;
   const years = Math.min(LONGEST_WAIT_YEARS, Math.max(0, t));
   const excess = premiumPriceFactor(input.premiumRise, input.generalInflation, years);
-  const ageing = chartTotal(insured, years) / startingTotal;
-  const ownRise = (1 + input.householdInflation) / (1 + input.generalInflation);
-  const own = ownPremiums * (Number.isFinite(ownRise) ? Math.pow(ownRise, years) : 1);
-  return Math.max(0, premiumToday * excess * ageing - own);
+  return premiumToday * excess * (chartTotal(insured, years) / startingTotal);
 }
 
 /**
@@ -205,7 +215,7 @@ export function premiumReserve(
   const n = Math.max(0, payYears);
   for (let k = 0; k < Math.ceil(n); k++) {
     const part = Math.min(1, n - k);
-    total += (part * extraPremiumAt(input, stopIn + k)) / Math.pow(1 + rate, k);
+    total += (part * extraPremiumAt(input, stopIn + k, stopIn)) / Math.pow(1 + rate, k);
   }
   return total;
 }

@@ -86,6 +86,28 @@ describe("health premium after the job ends (F10)", () => {
     expect(insuredPeople(h, 2026)).toEqual([{ name: "A", age: 35 }]);
   });
 
+  it("never drops the user or their partner as a child, however they are labelled", () => {
+    const h: Household = {
+      ...emptyHousehold(),
+      members: [
+        { id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT", relation: "Son" },
+        { id: "b", name: "B", dateOfBirth: "1992-01-01", role: "ADULT", relation: "Daughter-in-law" },
+        { id: "c", name: "C", dateOfBirth: "2016-01-01", role: "CHILD", relation: "Daughter" },
+      ] as Household["members"],
+    };
+    expect(insuredPeople(h, 2026)).toEqual([
+      { name: "A", age: 35 },
+      { name: "B", age: 34 },
+      { name: "C", age: 10, until: 25 },
+    ]);
+  });
+
+  it("takes off only the premiums spending holds on the day work stops", () => {
+    const own = { ...input, ownPremiums: 20_000 };
+    // Twenty years after stopping today, spending still holds today's 20,000 and no more.
+    expect(extraPremiumAt(own, 20, 0)).toBeCloseTo(extraPremiumAt(input, 20) - 20_000, 6);
+  });
+
   it("counts an estimate when blank, nothing at zero, and never brings the date earlier", () => {
     const store = useHouseholdStore();
     store.hydrate();

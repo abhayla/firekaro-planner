@@ -3,6 +3,7 @@
  * Values are read from the planner's own constants so the table cannot drift from the maths.
  * A figure that is our own planning assumption says so; it is never dressed up as a forecast.
  */
+import { DEFAULT_PREMIUM_RISE } from "@/lib/health-after-job";
 import { DEFAULT_ASSUMPTIONS as A } from "@/types/assumptions";
 import { SWR_HORIZON_TABLE } from "@/lib/fire-math";
 import { resolveHouseholdInflation } from "@/lib/assumption-math";
@@ -65,6 +66,14 @@ export const BUFFERS: SourceRow = {
   value: `Family emergencies ${pct(DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT)} of yearly spending; medical shocks ${pct(DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT)} of the base amount`,
   source: OURS,
   date: "In the planner on 24 Dec 2026",
+};
+
+export const HEALTH_COVER: SourceRow = {
+  what: "Your own health insurance, once no employer pays it",
+  value: `An estimate for one person by age (₹10 lakh cover, zone 1), premiums rising ${pct(DEFAULT_PREMIUM_RISE)} a year at first and easing later, up to your plan-to age`,
+  source: "New India Assurance family floater chart; Aon's projected 2027 medical cost rise; the easing is our own assumption",
+  date: "Chart read 29 Dec 2026",
+  url: "https://telanganatoday.com/medical-costs-in-india-projected-to-rise-10-1pc-in-2027-aon",
 };
 
 export const EQUITY_TAX: SourceRow = {

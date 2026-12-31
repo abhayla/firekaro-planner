@@ -177,8 +177,6 @@ describe("ADR-0006 — the FIRE target and the corpus must not share one inflati
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a, DEFAULT_PRODUCT_LENS.currentFY); // Sharmas: anchor 30, stored target 47 ⇒ T = 17 (≥ 10)
-    // Health cover is counted by default (F10). This test is about something else, so it is off here.
-    h.data.healthPremiumAfterJob = 0;
 
     const baseline = a.values;
     // ONLY healthcare moves. CPI, weights, returns, step-up all identical.

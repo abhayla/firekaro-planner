@@ -117,6 +117,30 @@ describe("monthly withdrawal", () => {
   });
 });
 
+describe("page 2 read back through page 1", () => {
+  it("never asks for more money than was held, at any age or mix", () => {
+    for (const retireAge of [25, 40, 55, 70]) {
+      for (const total of [5e6, 2e7, 1.5e8]) {
+        for (const lockedShare of [0, 0.9]) {
+          const savings = {
+            equity: total * (1 - lockedShare) * 0.7,
+            deposits: total * (1 - lockedShare) * 0.3,
+            locked: total * lockedShare,
+          };
+          const w = monthlyWithdrawal(base, { retireAge, planToAge: 90, savings }, clock);
+          if (!(w.monthlyAfterTax > 0)) continue;
+          const back = isItEnough(
+            base,
+            { age: retireAge, planToAge: 90, monthlySpend: w.monthlyAfterTax, savings },
+            clock,
+          );
+          expect(back.need, `${retireAge}/${total}/${lockedShare}`).toBeLessThan(total * 1.001);
+        }
+      }
+    }
+  }, 60_000);
+});
+
 describe("plausibility", () => {
   it("keeps the headline figures in a sane band", () => {
     for (const age of [30, 40, 50, 60, 70]) {

@@ -187,12 +187,10 @@ onMounted(() => {
   // Read before this month's point is replaced by one worked out the current way.
   if (hasSnapshotWithoutTax()) ui.raiseTaxNote();
   // Only when the estimate is what moved their number: they typed nothing and it is counted.
-  if (
-    hasOlderMethodSnapshot() &&
-    household.data.healthPremiumAfterJob === undefined &&
-    fire.healthPremiumReserve.value > 0
-  ) {
-    ui.raiseHealthNote();
+  if (hasOlderMethodSnapshot()) {
+    // A figure they chose themselves is not news, now or if they later go back to the estimate.
+    if (household.data.healthPremiumAfterJob !== undefined) ui.dismissHealthNote();
+    else if (fire.healthPremiumReserve.value > 0) ui.raiseHealthNote();
   }
   household.recordFireSnapshot(fire.fireNumber.value, targetYear, netWorth);
 });
@@ -225,7 +223,11 @@ onMounted(() => {
       </v-alert>
 
       <v-alert
-        v-if="ui.healthNote === 'show'"
+        v-if="
+          ui.healthNote === 'show' &&
+          household.data.healthPremiumAfterJob === undefined &&
+          fire.healthPremiumReserve.value > 0
+        "
         type="info"
         variant="tonal"
         closable

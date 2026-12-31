@@ -8,7 +8,7 @@ import WithdrawalAnswer from "@/components/questions/WithdrawalAnswer.vue";
 import { emptyHousehold } from "@/stores/household";
 import { inputProblem, monthlyWithdrawal, savingsTotal, QUESTION_TAX_FY, type Savings } from "@/lib/question-pages";
 import {
-  BUFFERS, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX,
+  BUFFERS, HEALTH_COVER, EQUITY_TAX, GAIN_SHARE, INFLATION, RETURNS, SAFE_RATE, SLAB_TAX,
 } from "@/lib/question-sources";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
@@ -41,7 +41,7 @@ watch(
     current="q-withdrawal"
     title="How much can I withdraw each month, after tax and inflation?"
     intro="Enter the money you will retire with, in today's rupees."
-    :sources="[SAFE_RATE, BUFFERS, EQUITY_TAX, SLAB_TAX, GAIN_SHARE, RETURNS, INFLATION]"
+    :sources="[SAFE_RATE, BUFFERS, HEALTH_COVER, EQUITY_TAX, SLAB_TAX, GAIN_SHARE, RETURNS, INFLATION]"
   >
     <template #inputs>
       <v-row dense class="mb-3">
