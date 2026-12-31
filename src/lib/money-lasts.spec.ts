@@ -178,6 +178,13 @@ describe("howLongMoneyLasts", () => {
     expect(howLongMoneyLasts(bills).steadyRunsOutAge).toBe(54);
   });
 
+  it("pays the tax on interest from what is left of the pay while still working", () => {
+    const pf = open(2000 * LAKH, 20, 0, "deposits");
+    const working = input({ endYear: 12, workStopsYear: 8, pots: [open(LAKH / 2), pf], spendAt: (y) => (y < 8 ? 0 : LAKH / 10) });
+    expect(howLongMoneyLasts(working).steadyRunsOutAge).toBe(50);
+    expect(howLongMoneyLasts({ ...working, savedAt: () => 100 * LAKH }).steadyRunsOutAge ?? 99).toBeGreaterThan(55);
+  });
+
   it("adds what is saved before work stops to the money that can be spent", () => {
     const base = input({ endYear: 15, workStopsYear: 5 });
     expect(howLongMoneyLasts(base).steadyRunsOutAge).toBe(60);

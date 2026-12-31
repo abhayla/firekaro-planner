@@ -1,0 +1,148 @@
+<script setup lang="ts">
+/**
+ * MoneyLastsCard — "does your money last?" answered from the money the household is on course to
+ * hold at the stop age, never from the FIRE target. When it runs short, one change that fixes it.
+ * Decision support, not advice.
+ */
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { formatINRCompact } from "@/lib/formatters";
+import { moneyFix, type MoneyFix } from "@/lib/money-fix";
+import { useMoneyLasts } from "@/lib/useMoneyLasts";
+
+const { stopAge, input, money, lasts } = useMoneyLasts();
+
+const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
+const shortAt = computed(() => lasts.value.steadyRunsOutAge);
+const state = computed(() => {
+  if (lasts.value.status !== "ok") return lasts.value.status;
+  if (shortAt.value === null) return "lasts";
+  return shortAt.value < stopAge.value ? "short-before-stop" : "short";
+});
+/** Why the money runs out while still working: the monthly gap that year, or a goal falling due. */
+const beforeStopReason = computed(() => {
+  const year = (shortAt.value ?? 0) - money.value.anchorAge;
+  const gap = money.value.spendAt(year) / 12;
+  const goal = money.value.goals.some((g) => g.year === year);
+  const spending = `you would be spending about ${formatINRCompact(gap)} a month more than comes in`;
+  if (gap >= 500 && goal) return `That year a planned goal falls due, and ${spending}.`;
+  if (gap >= 500) return `By then ${spending}. Closing that gap is the change to make first.`;
+  return "A planned goal falls due that year, and the money open to you does not cover it.";
+});
+
+// Finding the change runs the plan many times over, so it waits until the card is on screen.
+const fix = ref<MoneyFix | null>(null);
+const looking = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => (state.value === "short" ? JSON.stringify(input.value) : null),
+  (key) => {
+    clearTimeout(timer);
+    fix.value = null;
+    looking.value = key !== null;
+    if (key === null) return;
+    timer = setTimeout(() => {
+      fix.value = moneyFix(input.value);
+      looking.value = false;
+    }, 50);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(timer));
+
+const monthlySpend = computed(() => money.value.spendAt(money.value.workStopsYear) / 12);
+/** Shown only when the money is priced at the stop, not followed there year by year. */
+const haveAtStop = computed(() =>
+  money.value.stopYear === money.value.workStopsYear ? money.value.haveAtStop : null,
+);
+
+const headline = computed(() => {
+  switch (state.value) {
+    case "lasts":
+      return `Yes. If you stop at ${stopAge.value}, your money lasts to ${planToAge.value} in steady markets.`;
+    case "short":
+      return `No. If you stop at ${stopAge.value}, your money runs out at ${shortAt.value}.`;
+    case "short-before-stop":
+      return `No. Your money runs out at ${shortAt.value}, while you are still working.`;
+    case "past-plan":
+      return `Your plan ends at ${planToAge.value}. Choose an earlier stop age.`;
+    case "no-spending":
+      return "Add your monthly expenses to see how long your money lasts.";
+    default:
+      return "We cannot work this out from the figures entered.";
+  }
+});
+const badStart = computed(() => {
+  const age = lasts.value.badStartRunsOutAge;
+  if (state.value !== "lasts" && state.value !== "short") return "";
+  // A fall that comes after the money has gone adds nothing.
+  if (age === null) return "It still lasts after a bad start: a 30% fall in shares as you stop.";
+  return `After a bad start, a 30% fall in shares as you stop, it would run out at ${age}.`;
+});
+const change = computed(() => {
+  const f = fix.value;
+  const until = `to ${planToAge.value} in steady markets`;
+  if (!f) return "No single change is enough. Try more than one on the What-If page.";
+  // Today's saving is already all that is left over, so more of it comes out of spending.
+  if (f.kind === "save-more") return `Spending ${formatINRCompact(f.monthlyMore)} a month less from now, and saving it, would make it last ${until}.`;
+  if (f.kind === "stop-later") return `Stopping at ${f.age} instead would make it last ${until}.`;
+  return `Spending ${formatINRCompact(f.monthlySpend)} a month instead of ${formatINRCompact(f.monthlyPlanned)} from then would make it last ${until}.`;
+});
+const answered = computed(() => ["lasts", "short", "short-before-stop"].includes(state.value));
+const tone = computed(() => {
+  if (!answered.value) return "info";
+  if (state.value !== "lasts") return "error";
+  return lasts.value.badStartRunsOutAge === null ? "success" : "warning";
+});
+</script>
+
+<template>
+  <v-card variant="outlined" class="money-card pa-5 mb-4" data-testid="money-lasts" :data-state="state">
+    <div class="d-flex align-center mb-3">
+      <v-icon icon="mdi-timer-sand" color="primary" size="26" class="mr-2" />
+      <h3 class="money-card__eyebrow">Does your money last?</h3>
+    </div>
+
+    <v-alert :type="tone" variant="tonal" density="comfortable" class="mb-3" data-testid="money-lasts-verdict">
+      <div class="money-card__headline">{{ headline }}</div>
+      <div v-if="badStart" class="text-body-2 mt-1" data-testid="money-lasts-bad-start">{{ badStart }}</div>
+      <div v-if="state === 'short'" class="text-body-2 font-weight-medium mt-2" data-testid="money-lasts-fix">
+        {{ looking ? "Looking for the change that would fix it…" : change }}
+      </div>
+      <div
+        v-if="state === 'short-before-stop'"
+        class="text-body-2 font-weight-medium mt-2"
+        data-testid="money-lasts-fix"
+      >
+        {{ beforeStopReason }}
+      </div>
+    </v-alert>
+
+    <p v-if="state === 'lasts' || state === 'short'" class="text-body-2 text-medium-emphasis mb-0">
+      <template v-if="haveAtStop !== null">
+        You are on course to have {{ formatINRCompact(haveAtStop) }} at {{ stopAge }}.
+      </template>
+      It has to pay about {{ formatINRCompact(monthlySpend) }} a month from then, your planned goals and
+      the tax on taking it out. Money for a medical shock is kept aside. EPF and PPF count only once they
+      open. All amounts are in today's rupees. Your FIRE number asks for more than lasting to
+      {{ planToAge }}: it keeps a cushion for bad years and a longer life.
+    </p>
+  </v-card>
+</template>
+
+<style scoped>
+.money-card {
+  border-color: var(--border-subtle);
+}
+.money-card__eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--type-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.money-card__headline {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+</style>

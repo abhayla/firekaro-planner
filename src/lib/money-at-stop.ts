@@ -32,6 +32,8 @@ export interface MoneyAtStopInput {
  */
 export interface MoneyAtStop extends MoneyLastsInput {
   workStopsYear: number;
+  /** What today's saving reaches by the stop, today's rupees. */
+  haveAtStop: number;
   /** ₹ a year that spending and tax exceed take-home pay today; 0 when something is left over. */
   gapNow: number;
   /** The part of `spendAt` that is health premiums, which cutting back does not reduce. */
@@ -190,6 +192,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     anchorAge,
     stopYear: fromYear,
     workStopsYear: stopYear,
+    haveAtStop: solved.haveAtTargetReal,
     endYear: k.planToAge - anchorAge,
     pots,
     spendAt: (year) =>
