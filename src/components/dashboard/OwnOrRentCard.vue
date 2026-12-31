@@ -1,8 +1,14 @@
+<script lang="ts">
+/** What was typed stays for the session, one household at a time. */
+const kept = new Map<string, { open: boolean; form: Record<string, unknown> }>();
+</script>
+
 <script setup lang="ts">
 /** F8: what renting or buying does to the FIRE number and date. Shows both, recommends neither. */
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
+import { useFireDerive } from "@/lib/useFireDerive";
 import {
   buyVersusRent,
   buyVersusStaying,
@@ -20,7 +26,9 @@ import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
-const open = ref(false);
+const familyKey = household.data.members.map((m) => `${m.id}:${m.name}:${m.dateOfBirth}`).join();
+const saved = kept.get(familyKey);
+const open = ref(saved?.open ?? false);
 const more = ref(false);
 const ownsHome = computed(() =>
   household.data.liabilities.some((l) => l.type === "HomeLoan") ||
@@ -52,6 +60,13 @@ const form = reactive({
   sellingCost: pct(OWN_OR_RENT_DEFAULTS.sellingCost),
   priceRise: pct(assumptions.values.realEstateReturn),
 });
+
+if (saved) Object.assign(form, saved.form);
+watch(
+  [open, form],
+  () => kept.set(familyKey, { open: open.value, form: { ...form } }),
+  { deep: true },
+);
 
 type Key = Exclude<keyof typeof form, "rentInSpending">;
 const main: Array<[Key, string]> = [
@@ -136,6 +151,13 @@ const summary = computed(() => {
   const r = result.value;
   if (!r?.buy || downTooLow.value) return "";
   return asNow.value ? buyVersusStaying(r.rent, r.buy) : buyVersusRent(r.rent, r.buy);
+});
+
+const fire = useFireDerive();
+// The card must not leave a gap with the main screen unexplained.
+const differsFromMain = computed(() => {
+  const r = result.value;
+  return !!r && !asNow.value && r.mainAge != null && r.rent.fireAge != null && r.rent.fireAge !== r.mainAge;
 });
 
 const columns = computed(() => {
@@ -245,8 +267,22 @@ const columns = computed(() => {
           </v-col>
         </v-row>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
-          Compare the two with each other. They can differ from the top of your dashboard, because here
-          housing is counted only up to your plan-to age and money locked until 60 is not checked.
+          <template v-if="asNow && result.mainAge != null">
+            "As you are now" is the age on your main screen; buying is counted from it.
+          </template>
+          <template v-else-if="differsFromMain">
+            Your main screen says {{ result.mainAge }} and Rent here says {{ result.rent.fireAge }}: here rent
+            rises on its own each year, is counted only up to your plan-to age, and money locked until 60 is
+            not checked. Compare the two columns with each other.
+          </template>
+          <template v-else>
+            Compare the two with each other. Housing is counted only up to your plan-to age.
+          </template>
+          <template v-if="fire.dateCondition.value">
+            As on your main screen, these ages assume your money earns about
+            {{ (fire.dateCondition.value.needs * 100).toFixed(1) }}% a year after you stop; today's mix earns
+            about {{ (fire.dateCondition.value.earns * 100).toFixed(1) }}%.
+          </template>
         </p>
       </div>
       <v-btn

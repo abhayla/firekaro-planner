@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore, emptyHousehold } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
+import { loadSeed } from "@/seeds";
 import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import {
@@ -44,7 +45,25 @@ describe("own or rent (F8)", () => {
     h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
     const k = derive(h, DEFAULT_ASSUMPTIONS, { isFamilyView: false, viewingMemberId: null, currentFY: CLOCK.fy, asOfDate: CLOCK.today }, { currentYear: CLOCK.year });
     const none = ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, monthlyRent: 0, rentInSpending: false }, CLOCK);
-    expect(none.rent.fireAge).toBe(k.anchorAge + Math.ceil(k.corpusOnlyYearsToRegular));
+    expect(none.rent.fireAge).toBe(k.householdFireAge);
+  });
+
+  it("gives the main screen's age for 'as you are now', even across a year boundary", () => {
+    // More saving puts this sample a month past a whole year, where stepping monthly rounded down.
+    loadSeed("iyers");
+    const store = useHouseholdStore();
+    store.hydrate();
+    const h = store.data;
+    h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
+    h.investments.forEach((i) => {
+      i.value *= 1.3;
+      i.monthlyContribution = (i.monthlyContribution ?? 0) * 1.3;
+    });
+    const a = useAssumptionsStore().values;
+    const k = derive(h, a, { isFamilyView: false, viewingMemberId: null, currentFY: CLOCK.fy, asOfDate: CLOCK.today }, { currentYear: CLOCK.year });
+    const none = ownOrRent(h, a, { ...input, monthlyRent: 0, rentInSpending: false }, CLOCK);
+    expect(none.rent.fireAge).toBe(k.householdFireAge);
+    expect(none.mainAge).toBe(k.householdFireAge);
   });
 
   it("gets later with more rent, or a dearer house", () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** F10: the family health premium that starts when the employer's cover ends. */
-import { computed, ref } from "vue";
+import { computed, ref, nextTick } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
 import {
@@ -27,6 +27,16 @@ const covered = computed(() => {
 const coverLakh = computed(() => estimateCoverLakh(household.data));
 const unclear = computed(() => unclearPremiumLines(household.data));
 const editing = ref(false);
+const premiumField = ref<{ $el: HTMLElement } | null>(null);
+// The box opens ready to type over.
+async function change() {
+  editing.value = !editing.value;
+  if (!editing.value) return;
+  await nextTick();
+  const input = premiumField.value?.$el.querySelector("input");
+  input?.focus();
+  input?.select();
+}
 const own = computed(() => ownHealthPremiums(household.data));
 const risePercent = computed(
   () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
@@ -103,7 +113,7 @@ function saveRise(input: HTMLInputElement) {
     <div class="d-flex flex-wrap ga-2 mt-2">
       <v-btn
         v-if="typed === 0"
-        size="small"
+        min-height="44"
         variant="tonal"
         color="primary"
         data-testid="health-count"
@@ -113,15 +123,15 @@ function saveRise(input: HTMLInputElement) {
       </v-btn>
       <template v-else>
         <v-btn
-          size="small"
+          min-height="44"
           variant="tonal"
           color="primary"
           data-testid="health-change"
-          @click="editing = !editing"
+          @click="change"
         >
           Change
         </v-btn>
-        <v-btn size="small" variant="text" data-testid="health-dont-count" @click="dontCount">
+        <v-btn min-height="44" variant="text" data-testid="health-dont-count" @click="dontCount">
           Don't count
         </v-btn>
       </template>
@@ -129,6 +139,7 @@ function saveRise(input: HTMLInputElement) {
 
     <v-text-field
       v-if="editing"
+      ref="premiumField"
       :model-value="premium || ''"
       type="number"
       min="0"

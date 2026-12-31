@@ -21,6 +21,8 @@ import type { ForeignCost, PlannedFutureLine } from "@/types/household";
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const open = ref(false);
+/** What the last save did, said once it is in the goals. */
+const added = ref("");
 const more = ref(false);
 const replace = ref(false);
 const year = new Date().getFullYear();
@@ -98,6 +100,8 @@ const sameChild = computed(() => {
   );
 });
 function edit(g: PlannedFutureLine) {
+  open.value = true;
+  added.value = "";
   const f = g.foreign!;
   // Saved prices are as of the year they were typed. The form shows and saves this year's, so an
   // edit cannot make the course cheaper by forgetting the rises since.
@@ -172,6 +176,7 @@ const effectText = computed(() => {
 
 function add() {
   if (!ready.value) return;
+  added.value = `${editingId.value ? "Saved" : "Added"} “${line.value.label}”. ${effectText.value}`;
   if (editingId.value) {
     household.updatePlannedFuture(editingId.value, line.value);
   } else {
@@ -240,7 +245,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
         </v-col>
       </v-row>
 
-      <p v-if="!editingId && !clash && educationGoals.length" class="text-body-2 mt-2" data-testid="abroad-others">
+      <p v-if="ready && !editingId && !clash && educationGoals.length" class="text-body-2 mt-2" data-testid="abroad-others">
         Your goals already hold {{ educationGoals.map((g) => `“${g.label}”`).join(", ") }}. If one of
         these is this course, delete it, or it is counted twice.
       </p>
@@ -305,15 +310,15 @@ const assumed = computed<Array<[Key, string]>>(() => [
           with your bank.
         </p>
       </template>
-
-      <div v-for="g in saved" :key="g.id" class="d-flex align-center justify-space-between mt-2" data-testid="abroad-saved">
-        <span class="text-body-2">
-          {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} for the course
-          starting {{ g.targetYear }} ({{ g.foreign!.currency }})
-        </span>
-        <v-btn icon="mdi-pencil" variant="text" size="small" :aria-label="`Edit ${g.label}`" data-testid="abroad-edit" @click="edit(g)" />
-        <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
-      </div>
+    </div>
+    <p v-if="added" class="text-body-2 font-weight-medium" role="status" data-testid="abroad-added">{{ added }}</p>
+    <div v-for="g in saved" :key="g.id" class="d-flex align-center justify-space-between mt-2" data-testid="abroad-saved">
+      <span class="text-body-2">
+        {{ g.label }}: about {{ formatINRCompact(inStartYear(g.foreign!, g.targetYear)) }} for the course
+        starting {{ g.targetYear }} ({{ g.foreign!.currency }})
+      </span>
+      <v-btn icon="mdi-pencil" variant="text" size="small" :aria-label="`Edit ${g.label}`" data-testid="abroad-edit" @click="edit(g)" />
+      <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Remove ${g.label}`" @click="confirmDelete('this goal', () => household.removePlannedFuture(g.id))" />
     </div>
   </v-card>
 </template>
