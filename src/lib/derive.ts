@@ -2454,7 +2454,11 @@ function deriveWithNpsExit(
     /** F10: the same money if work stops `t` years from now. */
     healthPremiumReserveAt,
     /** F10: yearly premium beyond what spending already holds, `t` years from now. */
-    extraHealthPremiumAt: (t: number) => extraPremiumAt(premiumInput, t),
+    extraHealthPremiumAt: (t: number, heldFrom?: number) => extraPremiumAt(premiumInput, t, heldFrom),
+    /** Each holding with its value (future rupees) and tax treatment when work stops. */
+    /** Part of the shares the glide path has moved into deposits by then, 0 to 1. */
+    equityShiftedAtStop: glideShift,
+    holdingsAtStop: taxedHoldings.map((asset, i) => ({ asset, ...retirementHoldings[i]! })),
     blendedReturn,
     // ADR-0006: the glide-tapered NOMINAL per-year return the headline solver + the projection
     // both compound at. Exposed so the QN-2 solver's "what you'll have by N" grows the corpus on
