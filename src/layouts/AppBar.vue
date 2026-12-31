@@ -94,7 +94,7 @@ const viewingValue = computed({
     if (!v) return "all";
     return adultMembers.value.some((m) => m.id === v) ? v : "all";
   },
-  set: (v: string) => ui.setViewingMemberId(v === "all" ? null : v),
+  set: (v: string | null) => ui.setViewingMemberId(!v || v === "all" ? null : v),
 });
 
 // Reset a STALE store selection (a now-hidden dependent / removed member) to null so the lens the
@@ -193,6 +193,8 @@ const savedLabel = computed(() => {
         :label="display.xs.value ? undefined : 'Viewing as'"
         aria-label="Viewing as"
         class="viewing-as"
+        :clearable="viewingValue !== 'all'"
+        persistent-clear
       >
         <!-- On a phone "Whole household" does not fit, so the closed control says "Household". -->
         <template v-if="display.xs.value" #selection="{ item }">
