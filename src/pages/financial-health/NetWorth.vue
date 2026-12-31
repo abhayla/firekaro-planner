@@ -60,9 +60,12 @@ const usableNote = computed(() => {
   const m = money.value;
   const out: string[] = [];
   if (m.home > 0) out.push(`home ${formatINRCompact(m.home)}`);
-  if (m.npsLocked > 0) out.push(`locked NPS ${formatINRCompact(m.npsLocked)}`);
-  if (m.isMemberView && m.holdsNps) return `${out.length ? `Without ${out.join(", ")}. ` : ""}NPS lock not taken off.`;
-  return out.length ? `Without ${out.join(", ")}` : undefined;
+  if (m.npsLocked > 0) out.push(`locked NPS and its tax ${formatINRCompact(m.npsLocked)}`);
+  const notes: string[] = [];
+  if (out.length) notes.push(`Without ${out.join(", ")}.`);
+  if (m.isMemberView && m.holdsNps) notes.push("NPS lock not taken off.");
+  if (m.otherProperty > 0) notes.push(`Includes ${formatINRCompact(m.otherProperty)} of property you would have to sell.`);
+  return notes.join(" ") || undefined;
 });
 
 const missingNote = computed(() => {

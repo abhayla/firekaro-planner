@@ -15,13 +15,16 @@ import { formatINRCompact } from "@/lib/formatters";
 
 registerChartJSOnce();
 
+const SAME_BASIS_FROM = "2027-01";
+
 const household = useHouseholdStore();
 
 // Depend on snapshotVersion so we re-read (non-reactive) localStorage whenever a
 // snapshot is captured/enriched.
 const points = computed(() => {
   void household.snapshotVersion;
-  return loadAllSnapshots().filter((s) => typeof s.netWorth === "number");
+  // Months before this one saved net worth without the home, so they are not comparable.
+  return loadAllSnapshots().filter((s) => typeof s.netWorth === "number" && s.period >= SAME_BASIS_FROM);
 });
 
 const isEmpty = computed(() => points.value.length <= 1);

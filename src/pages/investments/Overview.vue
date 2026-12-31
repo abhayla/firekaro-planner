@@ -76,8 +76,7 @@ const rollupTotal = computed(() => rollup.value.reduce((s, r) => s + r.value, 0)
 const notUsable = computed(() =>
   [
     money.value.home > 0 ? `your home ${formatINRCompact(money.value.home)}` : "",
-    money.value.npsLocked > 0 ? `locked NPS ${formatINRCompact(money.value.npsLocked)}` : "",
-    money.value.isMemberView && money.value.holdsNps ? "(NPS lock not taken off)" : "",
+    money.value.npsLocked > 0 ? `locked NPS and its tax ${formatINRCompact(money.value.npsLocked)}` : "",
   ]
     .filter(Boolean)
     .join(", "),
@@ -121,6 +120,7 @@ const allocationSegments = computed<ProportionSegment[]>(() =>
               <div class="hero-corpus__sublabel">
                 {{ ALL_YOU_OWN }}: {{ formatINRCompact(money.allYouOwn) }}.
                 <span v-if="notUsable">Not usable: {{ notUsable }}.</span>
+                <span v-if="money.isMemberView && money.holdsNps"> NPS lock not taken off.</span>
               </div>
               <v-chip
                 :color="allocStatus.status === 'adequate' ? 'success' : 'warning'"

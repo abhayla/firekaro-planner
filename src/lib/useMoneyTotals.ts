@@ -35,6 +35,10 @@ export function useMoneyTotals() {
       allYouOwn,
       usable,
       home,
+      /** Property other than the home: counted as usable, but only once it is sold. */
+      otherProperty: mf.scopedInvestments
+        .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
+        .reduce((s, i) => s + i.value, 0),
       // A person's own figure does not take the NPS lock off, so there is nothing to name there.
       npsLocked: adult ? 0 : Math.max(0, allYouOwn - home - usable),
       holdsNps: mf.scopedInvestments.some((i) => i.type === "NPS" && i.value > 0),

@@ -97,7 +97,7 @@ function printReport() {
       <div class="report-row"><span>Savings rate</span><span class="font-mono">{{ Math.round(fire.savingsRate.value) }}%</span></div>
     </PanelCard>
 
-    <PanelCard title="Investments &amp; Liabilities" icon="mdi-scale-balance" icon-color="info" class="mb-4">
+    <PanelCard title="Household investments &amp; loans" icon="mdi-scale-balance" icon-color="info" class="mb-4">
       <div class="report-row"><span>{{ ALL_YOU_OWN }}</span><span class="text-currency">{{ formatINRCompact(totalAssets) }}</span></div>
       <div class="report-row"><span>{{ USABLE }}</span><span class="text-currency">{{ formatINRCompact(fire.fireWithdrawableCorpus.value) }}</span></div>
       <div class="report-row"><span>Total liabilities</span><span class="text-currency">{{ formatINRCompact(fire.totalLiabilitiesValue.value) }}</span></div>

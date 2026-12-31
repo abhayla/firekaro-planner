@@ -434,9 +434,6 @@ onMounted(() => {
             :sub-line="investmentsSub"
             route="/investments/overview"
           />
-          <router-link to="/financial-health/net-worth" class="text-caption d-block mt-1">
-            Net worth {{ formatINRCompact(fire.memberFinancials.value.netWorth) }} ›
-          </router-link>
         </v-col>
         <v-col cols="12" sm="6" md="4" lg="3">
           <SectionCard
