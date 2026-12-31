@@ -93,6 +93,8 @@ export function feasibilityNoteCopy(input: {
   feasibleMonthlyCeilingReal: number;
   /** ₹/month — the CASH take-home, net of PF and professional tax. */
   monthlyTakeHome: number;
+  /** ₹/month of PF already going into savings: part of the prescription, never part of take-home. */
+  monthlyPfSaved?: number;
   /** True only when the prescription exceeds today's pace; else there is nothing to caveat. */
   mustInvestMore: boolean;
   formatCurrency: (amount: number) => string;
@@ -110,7 +112,7 @@ export function feasibilityNoteCopy(input: {
   }
   // Inside the ceiling: what is left to LIVE on is a cash question, so it is quoted off cash. It
   // can be negative for an amount funded partly out of PF — a real, honest squeeze, not an error.
-  const left = monthlyTakeHome - requiredMonthlyReal;
+  const left = monthlyTakeHome + (input.monthlyPfSaved ?? 0) - requiredMonthlyReal;
   if (left < 0) {
     return `That is within reach, but it would take ${input.formatCurrency(-left)}/month more than your bank credit — some of it is already going to PF. Spending less also lowers the number above, which this figure does not yet credit you for.`;
   }
