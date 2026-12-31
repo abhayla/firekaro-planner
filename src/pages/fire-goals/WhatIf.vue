@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { stopAgeVariants } from "@/lib/stop-age-variants";
+import { ageAsOf } from "@/lib/as-of-date";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { whatIf } from "@/lib/what-if";
@@ -86,15 +88,20 @@ function resetLevers() {
 const amount = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 
-function runWhatIf(extra: { targetAge?: number; lens?: typeof fire.solverLens.value } = {}) {
-  const l = levers.value;
+/** The plan owner's age: a viewed member's own age must not price the household's plan. */
+function householdAge() {
+  const born = household.earners[0]?.dateOfBirth;
+  return born && fire.solverLens.value.viewingMemberId ? ageAsOf(born) : fire.anchorAge.value;
+}
+function runWhatIf(extra: { targetAge?: number; lens?: typeof fire.solverLens.value; untouched?: boolean } = {}) {
+  const l: Partial<typeof levers.value> = extra.untouched ? {} : levers.value;
   return whatIf({
     household: household.data,
     assumptions: assumptions.values,
     lens: extra.lens ?? fire.solverLens.value,
     targetAge: extra.targetAge,
     npsExitYears:
-      extra.targetAge === undefined ? undefined : Math.max(0, extra.targetAge - fire.anchorAge.value),
+      extra.targetAge === undefined ? undefined : Math.max(0, extra.targetAge - householdAge()),
     currentYear: new Date().getFullYear(),
     baseline: {
       annualExpenses: baselineExpenses.value,
@@ -164,12 +171,15 @@ const percent = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 const baselineFireYear = computed(() => fireYear(baselineYearsToFire.value));
 
 const unpaidBill = computed(() => whatIfPlan.value.unpaidBill);
+/** The household run for stopping at the page's age, with or without the changes. */
+const runAtAge = (untouched: boolean) =>
+  runWhatIf({ targetAge: targetAge.value, lens: { ...fire.solverLens.value, viewingMemberId: null }, untouched });
+const partsAtAge = (plan: ReturnType<typeof runWhatIf>) =>
+  plan.regularTargetComponentsRealAt(Math.max(0, targetAge.value - plan.anchorAge));
+const changedRun = computed(() => runAtAge(false));
 const whatIfFireNumber = computed(() => {
-  const plan = runWhatIf({
-    targetAge: targetAge.value,
-    lens: { ...fire.solverLens.value, viewingMemberId: null },
-  });
-  const total = plan.regularTargetComponentsRealAt(Math.max(0, targetAge.value - plan.anchorAge)).total;
+  const plan = changedRun.value;
+  const total = partsAtAge(plan).total;
   return Number.isFinite(total) && total > 0 ? Math.round(total) : plan.fireNumber;
 });
 const whatIfYears = computed(() => years(whatIfPlan.value.yearsToRegular));
@@ -194,10 +204,14 @@ const deltaColor = computed(() => {
 });
 const deltaCorpus = computed(() => whatIfFireNumber.value - baselineFireNumber.value);
 
-const leanShiftWhatIf = computed(() => whatIfPlan.value.variants.leanFIRE);
-const fatShiftWhatIf = computed(() => whatIfPlan.value.variants.fatFIRE);
-const baselineLean = computed(() => fire.variants.value.leanFIRE);
-const baselineFat = computed(() => fire.variants.value.fatFIRE);
+const variantsAtAge = (plan: ReturnType<typeof runWhatIf>) =>
+  stopAgeVariants(plan, partsAtAge(plan), assumptions.values.leanMultiplier, assumptions.values.fatMultiplier);
+const changedVariants = computed(() => variantsAtAge(changedRun.value));
+const unchangedVariants = computed(() => variantsAtAge(runAtAge(true)));
+const leanShiftWhatIf = computed(() => changedVariants.value.lean);
+const fatShiftWhatIf = computed(() => changedVariants.value.fat);
+const baselineLean = computed(() => unchangedVariants.value.lean);
+const baselineFat = computed(() => unchangedVariants.value.fat);
 
 // Corpus path (today's rupees), baseline against what-if, over at most 30 years.
 const showChart = ref(false);
@@ -588,7 +602,7 @@ function resetTargetAge() {
               </v-chip>
             </v-col>
             <v-col cols="12" class="mt-3">
-              <div class="text-caption text-medium-emphasis">Lean / Fat shifts: living costs only, at today's prices</div>
+              <div class="text-caption text-medium-emphasis">Lean / Fat shifts: to stop at {{ targetAge }}, in today's money</div>
               <div class="text-body-2">
                 <InfoTip term="lean-fire">Lean</InfoTip>:
                 {{ formatINRCompact(baselineLean) }} → {{ formatINRCompact(leanShiftWhatIf) }}
