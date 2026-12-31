@@ -21,7 +21,7 @@ type DeriveResult = ReturnType<typeof derive>;
 
 export function dateConditionFor(
   shown: DeriveResult,
-  atTodaysMix: () => DeriveResult,
+  atTodaysMix: (targetRetirementAge?: number) => DeriveResult,
 ): DateCondition | null {
   const age = shown.householdFireAge;
   if (age == null || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
@@ -36,13 +36,36 @@ export function dateConditionFor(
   });
   if (!short) return null;
   // Someone holding more than the date asks for may be covered on today's mix all the same.
-  const own = atTodaysMix();
-  const todaysMixAge =
-    own.householdFireAge != null && isReached(own.yearsToRegular, own.planToAge - own.anchorAge)
-      ? own.householdFireAge
-      : null;
+  const todaysMixAge = workingAge(atTodaysMix(), shown.planToAge) ?? laterAge(age, shown.planToAge, atTodaysMix);
   if (todaysMixAge != null && todaysMixAge <= age) return null;
   return { age, needs: short.needs, earns: short.earns, todaysMixAge, runsShortAge: short.runsShortAge };
+}
+
+const workingAge = (r: DeriveResult, planToAge: number): number | null =>
+  r.householdFireAge != null && r.householdFireAge < planToAge && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
+    ? r.householdFireAge
+    : null;
+
+/**
+ * The planned age can be the hardest to reach, as it asks the money to last longest. So before
+ * saying no age works, ask at later ones: the horizon shortens, so once one works, later ones do.
+ */
+function laterAge(from: number, planToAge: number, at: (stopAge: number) => DeriveResult): number | null {
+  const works = (stopAge: number) => {
+    const found = workingAge(at(stopAge), planToAge);
+    return found != null && found <= stopAge ? found : null;
+  };
+  let low = from + 1;
+  let high = planToAge - 1;
+  let best = high >= low ? works(high) : null;
+  if (best == null) return null;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const found = works(mid);
+    if (found == null) low = mid + 1;
+    else [best, high] = [Math.min(best, found), mid];
+  }
+  return best;
 }
 
 const percent = (r: number) => `${(r * 100).toFixed(1)}%`;

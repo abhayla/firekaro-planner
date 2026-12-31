@@ -163,7 +163,7 @@ async function onShare() {
   const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
   if (typeof nav.share === "function") {
     try {
-      await nav.share({ title: shareOgTitle(fireAge.value), text, url });
+      await nav.share({ title: shareOgTitle(fireAge.value, fire.dateCondition.value?.needs), text, url });
       shareStatus.value = "";
       return;
     } catch (err) {
@@ -199,10 +199,10 @@ function setMeta(property: string, content: string) {
 }
 
 function applyOgTags() {
-  setMeta("og:title", shareOgTitle(fireAge.value));
+  setMeta("og:title", shareOgTitle(fireAge.value, fire.dateCondition.value?.needs));
   setMeta("og:description", SHARE_OG_DESCRIPTION);
   if (shareUrl.value) setMeta("og:url", shareUrl.value);
-  if (typeof document !== "undefined") document.title = shareOgTitle(fireAge.value);
+  if (typeof document !== "undefined") document.title = shareOgTitle(fireAge.value, fire.dateCondition.value?.needs);
 }
 
 onMounted(applyOgTags);

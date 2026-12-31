@@ -100,9 +100,11 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
 const p = computed(() => {
   const shown = PRESENTATION[verdict.value.state]();
   const condition = fire.dateCondition.value;
-  if (!condition || shown.color !== "success") return shown;
-  // No "on track" while today's mix does not carry the plan.
+  if (!condition) return shown;
   const { headline, detail } = dateConditionText(condition);
+  // Any other verdict that names an age carries the condition beside its own words.
+  if (shown.color !== "success") return { ...shown, detail: `${shown.detail} ${headline} ${detail}` };
+  // No "on track" while today's mix does not carry the plan.
   return { ...shown, color: "warning", alertType: "warning" as const, icon: "mdi-alert-outline", headline, detail };
 });
 const isUnplannable = computed(() => verdict.value.state === "unplannable");

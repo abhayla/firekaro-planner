@@ -115,7 +115,7 @@ export function useFireDerive() {
   // The lens defaults to the whole household (derive() only scopes to a member when
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
-  const run = (atTodaysMix: boolean) =>
+  const run = (atTodaysMix: boolean, targetRetirementAge?: number) =>
     readNow(derive(
       h.data,
       a.values,
@@ -131,10 +131,10 @@ export function useFireDerive() {
       // ADR-0006 Phase 1d: the wall clock enters HERE, at the composable boundary. The kernel is
       // pure and never calls Date, so a dated goal's "years from now" cannot silently change under
       // a golden master on 1 January (see DeriveOverrides.currentYear).
-      { currentYear: new Date().getFullYear(), atTodaysMix },
+      { currentYear: new Date().getFullYear(), atTodaysMix, targetRetirementAge },
     ));
   const d = computed(() => run(false));
-  const atTodaysMix = () => run(true);
+  const atTodaysMix = (stopAge?: number) => run(true, stopAge);
 
   // #81 Phase 3 — the SAME-SCOPE Financial-Health resolver. When an adult is selected in "Viewing
   // as", every figure is THAT member's own slice; on the default "Whole household" view it is the

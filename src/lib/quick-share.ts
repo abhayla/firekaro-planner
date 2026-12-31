@@ -168,9 +168,10 @@ export function shareText(fireAge: number | null, needsReturn?: number): string 
 }
 
 /** The OG title the result screen stamps onto the live DOM. */
-export function shareOgTitle(fireAge: number | null): string {
+export function shareOgTitle(fireAge: number | null, needsReturn?: number): string {
+  const condition = needsReturn ? ` if my money earns ${(needsReturn * 100).toFixed(1)}%` : "";
   return fireAge && Number.isFinite(fireAge)
-    ? `I can reach FIRE at ${Math.round(fireAge)} — check yours`
+    ? `I can reach FIRE at ${Math.round(fireAge)}${condition} — check yours`
     : "Find out when you can reach FIRE";
 }
 

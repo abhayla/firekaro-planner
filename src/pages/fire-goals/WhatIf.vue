@@ -676,11 +676,11 @@ function resetTargetAge() {
             <v-chip
               size="small"
               variant="tonal"
-              :color="retireByAge.onTrack ? 'success' : 'warning'"
-              :prepend-icon="retireByAge.onTrack ? 'mdi-check-circle' : 'mdi-alert'"
+              :color="retireByAge.onTrack && !fire.dateCondition.value ? 'success' : 'warning'"
+              :prepend-icon="retireByAge.onTrack && !fire.dateCondition.value ? 'mdi-check-circle' : 'mdi-alert'"
               data-testid="retire-ontrack-chip"
             >
-              {{ retireByAge.onTrack ? "On track" : "Needs more" }}
+              {{ !retireByAge.onTrack ? "Needs more" : fire.dateCondition.value ? "Enough, on the condition above" : "On track" }}
             </v-chip>
             <span class="text-caption text-medium-emphasis text-right">
               <template v-if="retireByAge.onTrack">
