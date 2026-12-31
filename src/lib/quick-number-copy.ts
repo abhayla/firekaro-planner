@@ -122,10 +122,12 @@ export function sanityLine(
 ): string {
   if (!incomeMonthly || incomeMonthly <= 0) return "";
   // PF is cut before the take-home, so it is not counted against it.
-  const out = spendMonthly + Math.max(0, sipMonthly - pfMonthly) + emiMonthly;
+  const outsidePf = Math.max(0, sipMonthly - pfMonthly);
+  const out = spendMonthly + outsidePf + emiMonthly;
+  const investing = investingWords(sipMonthly, outsidePf, pfMonthly);
   const share = Math.round((out / incomeMonthly) * 100);
   if (share > 105) {
-    return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus investing = ${formatINRCompact(
+    return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus ${investing} = ${formatINRCompact(
       out,
     )} — more than your ${formatINRCompact(
       incomeMonthly,
@@ -138,7 +140,7 @@ export function sanityLine(
           leak,
         )} is going somewhere too — we count it as spending, so your number isn't flattered.`
       : "";
-  return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus investing = ${formatINRCompact(
+  return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus ${investing} = ${formatINRCompact(
     out,
   )} of your ${formatINRCompact(incomeMonthly)} take-home (${share}%).${leakNote}`;
 }
@@ -159,15 +161,31 @@ export function overCommitmentWarning(
   pfMonthly = 0,
 ): string {
   if (!incomeMonthly || incomeMonthly <= 0) return "";
-  const unaccounted = incomeMonthly - spendMonthly - Math.max(0, sipMonthly - pfMonthly) - emiMonthly;
+  const outsidePf = Math.max(0, sipMonthly - pfMonthly);
+  const unaccounted = incomeMonthly - spendMonthly - outsidePf - emiMonthly;
   if (unaccounted >= 0) return "";
   return (
-    `Your spending (${formatINRCompact(spendMonthly)}), investing (${formatINRCompact(
-      sipMonthly,
-    )})${emiMonthly > 0 ? ` and EMI (${formatINRCompact(emiMonthly)})` : ""} add up to ` +
-    `${formatINRCompact(spendMonthly + sipMonthly + emiMonthly)} — more than your ` +
+    `Your spending (${formatINRCompact(spendMonthly)})${emiMonthly > 0 ? "," : " and"} ${
+      pfMonthly > 0 ? investingWords(sipMonthly, outsidePf, pfMonthly) : `investing (${formatINRCompact(sipMonthly)})`
+    }${emiMonthly > 0 ? ` and EMI (${formatINRCompact(emiMonthly)})` : ""} add up to ` +
+    `${formatINRCompact(spendMonthly + outsidePf + emiMonthly)} — more than your ` +
     `${formatINRCompact(incomeMonthly)} take-home. These three answers can't all be true; worth a ` +
     `re-check before you trust the number below.`
+  );
+}
+
+function investingWords(sipMonthly: number, outsidePf: number, pfMonthly: number): string {
+  return pfMonthly > 0 && sipMonthly > 0
+    ? `investing outside PF (about ${formatINRCompact(outsidePf)})`
+    : "investing";
+}
+
+/** Said when the typed investing is less than the PF already cut from pay. */
+export function pfAboveSipNote(sipMonthly: number, pfMonthly: number): string {
+  if (!(sipMonthly > 0) || !(pfMonthly > sipMonthly)) return "";
+  return (
+    `The PF from your pay alone is about ${formatINRCompact(pfMonthly)} a month, more than the ` +
+    `${formatINRCompact(sipMonthly)} you typed, so we count the PF as what you invest.`
   );
 }
 
@@ -351,12 +369,17 @@ export const PLAN_HONESTY_LINE =
  * debt share is 0% (unanswered, or genuinely none) the wording still needs to be honest about that
  * — the corpus really is one equity line then, not a hidden simplification.
  */
-export function quickPortfolioCaveat(debtSharePercentValue: number): string {
-  if (debtSharePercentValue > 0) {
+export function quickPortfolioCaveat(debtSharePercentValue: number, depositSharePercentValue = 0): string {
+  const deposits = Math.min(100, depositSharePercentValue);
+  const debt = Math.min(debtSharePercentValue, 100 - deposits);
+  const parts = [
+    debt > 0 ? `${debt}% in EPF, PPF or NPS (locked, ~7%)` : "",
+    deposits > 0 ? `${deposits}% in bank FDs or RDs (~7%, taxed as income)` : "",
+  ].filter(Boolean);
+  if (parts.length > 0) {
     return (
-      `You told us ${debtSharePercentValue}% of your corpus sits in EPF, PPF, NPS or FDs, so we ` +
-      "booked that share separately at a locked, debt-like return (~7%) and the rest as equity at " +
-      "12%. The full planner lets you split it holding-by-holding for an exact blend."
+      `You told us your corpus holds ${parts.join(" and ")}, so we booked that separately and the ` +
+      "rest as equity at 12%. The full planner lets you split it holding-by-holding for an exact blend."
     );
   }
   return (
