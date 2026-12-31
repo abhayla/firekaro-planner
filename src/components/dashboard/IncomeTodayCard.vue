@@ -85,8 +85,18 @@ const covers = computed(() => {
 const nextStep = computed(() => {
   if (noIncome.value && afterLoans.value < 1) return "Next: build savings you can reach and pay down loans.";
   const failing = noIncome.value || (hasFigure.value && spend.value > 0 && lasting.value.short);
-  return failing ? "Next: add reachable savings or spend less." : "";
+  if (failing) return "Next: add reachable savings or spend less.";
+  return result.value.status === "no-money" ? "Next: add your savings." : "";
 });
+
+// The monthly figure assumes steady markets; say so when an early fall would cut it short.
+const fallCutsShort = computed(() => {
+  const basis = goalsDropped.value ? result.value.basisWithoutGoals : result.value.basis;
+  return howLongItLasts(basis, monthly.value).badStartUntil != null;
+});
+const hasEsop = computed(() =>
+  household.data.investments.some((i) => i.type === "ESOP" && (i.vestedValueINR ?? i.vestedPercent ?? 0) > 0),
+);
 
 const list = (rows: [string, number][]) =>
   rows
@@ -97,15 +107,15 @@ const setAside = computed(() =>
   list([
     ["loans", result.value.setAside.loans],
     ["planned goals", goalsDropped.value ? 0 : result.value.setAside.goals],
-    ["six months of spending", result.value.setAside.emergency],
+    ["six months of spending (not part of the years shown)", result.value.setAside.emergency],
     [`health premiums to age ${result.value.lastsToAge}`, result.value.setAside.health],
   ]),
 );
 const leftOut = computed(() =>
   list([
-    ["property", result.value.leftOut.property],
-    ["NPS", result.value.leftOut.nps],
-    ["PPF and EPF (not counted before 60)", result.value.leftOut.lockedPf],
+    ["property (not cash today)", result.value.leftOut.property],
+    ["NPS (locked, so left out)", result.value.leftOut.nps],
+    ["PPF and EPF (left out before 60, to be careful)", result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
     ["ESOP with no vested value entered", result.value.leftOut.unvestedEsop],
   ]),
@@ -116,8 +126,13 @@ const leftOut = computed(() =>
   <v-card variant="outlined" class="pa-4" data-testid="income-today">
     <h3 class="text-subtitle-1 mb-1">If work stopped today</h3>
     <template v-if="hasFigure">
-      <p class="text-h6" data-testid="income-today-amount">
-        About {{ formatINRCompact(monthly) }} a month after tax, {{ until }}.
+      <p v-if="goalsDropped" class="text-h6 income-warning" data-testid="income-today-no-goals">
+        Keeping your goals, nothing is left.
+      </p>
+      <p :class="goalsDropped ? 'text-body-1' : 'text-h6'" data-testid="income-today-amount">
+        {{ goalsDropped ? "Using your goal money too: about" : "About" }}
+        {{ formatINRCompact(monthly) }} a month after tax, {{ until
+        }}{{ fallCutsShort ? ", if markets do not fall early" : "" }}.
       </p>
       <p class="text-body-2" data-testid="runway-line">
         <template v-if="spend > 0">
@@ -125,10 +140,11 @@ const leftOut = computed(() =>
         </template>
         <template v-else>Type your monthly spending to see how long it lasts.</template>
       </p>
-      <p v-if="goalsDropped" class="text-body-2 income-warning" data-testid="income-today-no-goals">
-        This uses your goal money. Keep goals aside and nothing is left.
+      <p class="text-body-2" data-testid="income-today-used">
+        Uses {{ formatINRCompact(goalsDropped ? result.basisWithoutGoals.money : result.moneyUsed) }}
+        of the {{ formatINRCompact(result.reachable) }} you can reach.
       </p>
-      <p v-else-if="result.setAside.goals >= 1" class="text-body-2" data-testid="income-today-goals">
+      <p v-if="!goalsDropped && result.setAside.goals >= 1" class="text-body-2" data-testid="income-today-goals">
         Goals are kept aside.
       </p>
     </template>
@@ -162,7 +178,9 @@ const leftOut = computed(() =>
     <p v-if="!result.healthCounted" class="text-body-2 income-warning" data-testid="income-today-no-health">
       No health premium counted.
     </p>
-    <p v-if="nextStep" class="text-body-2" data-testid="income-today-next">{{ nextStep }}</p>
+    <router-link v-if="nextStep" to="/investments" class="income-next" data-testid="income-today-next">
+      {{ nextStep }} ›
+    </router-link>
     <v-text-field
       v-if="showSpend"
       :model-value="groupIndian(digits)"
@@ -180,6 +198,9 @@ const leftOut = computed(() =>
       <summary class="text-body-2">Details</summary>
       <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
       <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
+      <p v-if="hasEsop" class="text-caption text-medium-emphasis">
+        ESOP is counted at its vested value, before the cost and tax of turning it into cash.
+      </p>
       <p class="text-caption text-medium-emphasis">
         In today's rupees, with spending rising with your household's prices, tax on what you draw and
         a medical buffer held back{{ result.basis.contingency > 0 ? ", plus your family contingency" : "" }}.
@@ -203,6 +224,12 @@ const leftOut = computed(() =>
 <style scoped>
 .income-warning {
   color: var(--color-warning-fg);
+}
+.income-next {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
 }
 summary {
   cursor: pointer;
