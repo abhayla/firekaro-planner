@@ -6,7 +6,7 @@ import { words } from "./format";
 export type Typed = Record<FieldKey, string>;
 export type FieldKey =
   | "age" | "targetAge" | "income" | "partner" | "spouseCorpus" | "spend" | "emi" | "loanYearsLeft"
-  | "market" | "safe" | "sip" | "kids" | "kidsAge" | "education" | "wedding";
+  | "market" | "safe" | "deposits" | "sip" | "kids" | "kidsAge" | "education" | "wedding";
 
 export interface Field {
   key: FieldKey;
@@ -49,7 +49,8 @@ export const STEPS: Step[] = [
     note: "Leave out the home you live in.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
-      { key: "safe", label: "Provident funds, pension and deposits", unit: "₹" },
+      { key: "safe", label: "Provident funds, PPF and pension", unit: "₹" },
+      { key: "deposits", label: "Fixed deposits and bank savings", unit: "₹", optional: true },
       { key: "spouseCorpus", label: "Partner's savings", unit: "₹", optional: true, onlyWithPartner: true },
     ],
   },
@@ -122,7 +123,8 @@ export function toQuick(d: Draft): QuickAnswersDraft {
   const t = d.typed;
   const market = num(t.market);
   const safe = num(t.safe);
-  const corpus = market + safe;
+  const deposits = num(t.deposits);
+  const corpus = market + safe + deposits;
   const emi = num(t.emi);
   return {
     ...emptyQuickAnswers(num(t.age)),
@@ -136,6 +138,7 @@ export function toQuick(d: Draft): QuickAnswersDraft {
     loanYearsLeft: num(t.loanYearsLeft),
     corpus,
     debtSharePercent: corpus ? (safe / corpus) * 100 : 0,
+    depositSharePercent: corpus ? (deposits / corpus) * 100 : 0,
     spouseCorpus: d.partner ? num(t.spouseCorpus) : 0,
     includeSpouse: d.partner,
     sip: num(t.sip),

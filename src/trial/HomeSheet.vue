@@ -25,7 +25,7 @@
         <p v-if="out.buy.fireNumber < out.rent.fireNumber">Buying needs less partly because rent keeps rising for life while a loan ends. The down payment still leaves the savings today.</p>
       </template>
       <p v-if="owns">This adds another home.</p>
-      <p class="mute">Assumed: rent rises {{ pct(d.rentRise) }} a year, house prices {{ pct(out.rise) }}, loan at {{ pct(d.loanRate) }} for {{ d.loanYears }} years, fees {{ pct(d.buyingCost) }}, upkeep {{ pct(d.upkeep) }} a year. No tax benefit counted.{{ own ? " Deposits and provident funds are not counted as cash for buying." : "" }}</p>
+      <p class="mute">Assumed: rent rises {{ pct(d.rentRise) }} a year, house prices {{ pct(out.rise) }}, loan at {{ pct(d.loanRate) }} for {{ d.loanYears }} years, fees {{ pct(d.buyingCost) }}, upkeep {{ pct(d.upkeep) }} a year. No tax benefit counted.{{ own ? " Provident funds are not counted as cash for buying." : "" }}</p>
     </div>
   </Sheet>
 </template>

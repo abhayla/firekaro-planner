@@ -104,6 +104,9 @@ const warning = computed(() => {
   const w = head.value.age == null ? null : props.trial.worstCase.value;
   const you = own.value ? "you" : "they";
   const risk = !w ? "" : w.age === head.value.age ? `the age stays ${w.age}` : w.age == null ? `${you} would never get there` : `${you} could stop only at ${w.age}, not ${head.value.age}`;
+  const atGoal = goalAt.value;
+  if ((head.value.age == null || head.value.age > head.value.goal) && head.value.goal < 60 && props.trial.locked.value > 0 && printed(atGoal.have) >= printed(atGoal.need))
+    add(`Enough by ${head.value.goal}, but locked until 60.`, `In total there is enough at ${head.value.goal}, but too much of it is in provident funds and pension, which cannot all be drawn before about 60. The money that can be drawn would run out first.`);
   if (own.value && left < 0)
     add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${money(-left)} a month more than your take-home. We counted ${money(counted.value)} a month as invested. Check the three figures before you trust the age.`);
   const c = head.value.condition;

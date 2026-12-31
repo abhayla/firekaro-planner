@@ -1,7 +1,7 @@
 <template>
   <Sheet title="If work stopped today" @close="emit('close')">
     <p v-if="r.status === 'past-plan'">You are past the age the plan runs to.</p>
-    <p v-else-if="r.status === 'no-money'">None of the savings entered can be used today. Provident funds and pension are locked until about 60, and deposits typed with them are left out too.</p>
+    <p v-else-if="r.status === 'no-money'">None of the savings entered can be used today. Provident funds and pension are locked until about 60.</p>
     <template v-else-if="hasFigure">
       <p v-if="goalsDropped"><b>Keeping the goals, nothing is left.</b></p>
       <p>{{ goalsDropped ? "Using goal money too: about" : "About" }} <b>{{ money(monthly) }}</b> a month after tax, until {{ whose }} {{ r.lastsToAge }}{{ fallShort ? ", if markets do not fall early" : "" }}.</p>
@@ -16,7 +16,7 @@
     <p v-else>Loans take all the money that can be drawn today.</p>
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
-    <details><summary>What is held back</summary><p>The home, locked pension and provident funds{{ own ? " (your deposits too, as they were typed with them)" : "" }}, loans, goals, six months of spending and health cover.</p></details>
+    <details><summary>What is held back</summary><p>The home, locked pension and provident funds, loans, goals, six months of spending and health cover.</p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
   </Sheet>

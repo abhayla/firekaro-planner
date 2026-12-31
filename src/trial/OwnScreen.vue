@@ -5,6 +5,7 @@
       <h1>What {{ own ? "you" : "they" }} own</h1>
       <p class="big">{{ money(total) }}</p>
       <p v-if="!total">Nothing saved yet.</p>
+      <p v-else-if="locked > 0">saved today. <b>{{ money(locked) }}</b> is in provident funds and pension, mostly locked until about 60.</p>
       <p v-else-if="money(usable) === money(total)">saved today. All of it can pay for life after work.</p>
       <p v-else>saved today. <b>{{ money(usable) }}</b> of it can pay for life after work.</p>
       <Donut v-if="total" class="full narrow-only" :parts="parts" />
@@ -42,6 +43,7 @@ const own = computed(() => props.trial.state.mode === "own");
 const rows = computed(() => props.trial.household.data.investments.filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence")));
 const sum = (...types: string[]) => rows.value.filter((i) => types.includes(i.type)).reduce((s, i) => s + i.value, 0);
 const total = computed(() => rows.value.reduce((s, i) => s + i.value, 0));
+const locked = computed(() => sum("EPF_VPF", "PPF", "NPS"));
 const usable = computed(() => props.trial.fire.fireWithdrawableCorpus.value);
 const parts = computed(() => {
   const list = [
@@ -51,6 +53,6 @@ const parts = computed(() => {
     { name: "Property", value: sum("RealEstate"), colour: "#C2410C" },
   ];
   const rest = total.value - list.reduce((s, p) => s + p.value, 0);
-  return [...list, { name: "Gold, deposits, other", value: rest, colour: "#FFC845" }];
+  return [...list, { name: own.value ? "Deposits and other" : "Gold, deposits, other", value: rest, colour: "#FFC845" }];
 });
 </script>

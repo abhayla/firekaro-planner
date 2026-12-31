@@ -10,6 +10,7 @@
       </div>
       <p class="big verdict" :class="x.ok ? (conditional || borrow ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional || borrow ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
+      <p v-if="stuck">Enough in total, but too much is locked in provident funds and pension until about 60.</p>
       <p v-if="borrow && x.ok">Only if you can borrow for {{ borrow.label }} in {{ borrow.year }} and repay it.</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
@@ -86,12 +87,13 @@ const why = computed(() => {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
   return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
-const todo = computed(() => (x.value.ok ? "Try an earlier age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
+const todo = computed(() => (stuck.value ? "A later age helps, or more savings outside provident funds." : x.value.ok ? "Try an earlier age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
 // A goal due before this age that savings cannot pay.
 const borrow = computed(() => {
   const u = props.trial.unpaid.value;
   return u && u.year < new Date().getFullYear() + age.value - props.trial.head.value.now ? u : null;
 });
+const stuck = computed(() => !x.value.ok && age.value < 60 && props.trial.locked.value > 0 && printed(x.value.have) >= printed(x.value.need));
 const conditional = computed(() => !!head.value.condition);
 const line = computed(() => {
   const { ok } = x.value;

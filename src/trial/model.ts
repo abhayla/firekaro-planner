@@ -115,6 +115,9 @@ export function useTrial() {
   }
 
   // The first goal the savings cannot pay on its date.
+  // Provident funds, PPF and pension cannot all be drawn before about 60.
+  const locked = computed(() => h.data.investments.filter((i) => ["EPF_VPF", "PPF", "NPS"].includes(i.type)).reduce((s, i) => s + i.value, 0));
+
   const unpaid = computed(() => fire.goalShortfalls.value[0]);
 
   const head = computed(() => {
@@ -252,6 +255,6 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  return { locked, unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;
