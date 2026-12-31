@@ -22,7 +22,8 @@ import { derive } from "@/lib/derive";
 import { evaluateNudges, type NudgeSeverity } from "@/lib/nudge-engine";
 import { derivedFamilyLayer } from "@/lib/derived-records";
 import { analyzeLifestyleInflation, detectGoalPostShift } from "@/lib/expense-history";
-import { runStressScenarios, isReached } from "@/lib/stress-test";
+import { isReached } from "@/lib/stress-test";
+import { useStressRun } from "@/composables/useStressRun";
 import { useDismissedNudges } from "@/composables/useDismissedNudges";
 import type { RouteLocationRaw } from "vue-router";
 
@@ -112,28 +113,7 @@ const estateRedFlag = computed(
 // target — gh #39: a zero-data plan "survives" vacuously).
 const stressEnabled = computed(() => features.isEnabled("fire.stressTest"));
 const hasFireTarget = computed(() => fire.fireNumber.value > 0);
-const stressRun = computed(() =>
-  runStressScenarios({
-    annualExpenses: fire.annualExpensesToday.value,
-    swr: fire.effectiveSWR.value,
-    expectedReturn: fire.blendedReturn.value,
-    totalCorpus: fire.totalCorpus.value,
-    annualIncomeTotal: fire.householdAnnualIncome.value,
-    annualTaxTotal: fire.householdAnnualTax.value,
-    // ADR-0006 Phase 1b — the kernel triple, so the scenarios run the SAME nominal model as the
-    // headline (headline target incl. family layer + reservation, nominal returns, the step-up
-    // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
-    // Phase 1d — and the target grows at `effectiveTargetGrowthNominal`, the rate the headline was
-    // actually solved at, not at the raw spending basket (only the base leg's rate).
-    taxProfile: fire.taxProfile.value,
-    fireNumberToday: fire.fireNumber.value,
-    targetGrowthNominal: fire.effectiveTargetGrowthNominal.value,
-    contributionSchedule: fire.nominalContributionSchedule.value,
-    expectedReturnSchedule: fire.expectedReturnSchedule.value,
-    headlineYears: fire.yearsToRegular.value,
-    planYears: fire.planToAge.value - fire.anchorAge.value,
-  }),
-);
+const stressRun = useStressRun();
 const stressSummary = computed(() => stressRun.value.summary);
 // A plan that never gets there is not "failing under stress"; the FIRE screen says that itself.
 const stressBaselineReached = computed(() =>

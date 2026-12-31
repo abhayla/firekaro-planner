@@ -15,7 +15,7 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
  * confidence band (#18) non-removable; bridge-gated headline subline (#15); the
  * household-primary headline (#22/#66) — same useFireDerive fields as before.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -42,6 +42,8 @@ import InfoTip from "@/components/shared/InfoTip.vue";
 import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
 import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
+import AgeRoad from "@/components/dashboard/AgeRoad.vue";
+import PlanSummaryCards from "@/components/dashboard/PlanSummaryCards.vue";
 
 const fire = useFireDerive();
 const h = useHouseholdStore();
@@ -482,6 +484,25 @@ const sliderInset = computed(() => {
   return `${(Math.max(0, HERO_AGE_MIN.value - first) / (HERO_AGE_MAX - first)) * 100}%`;
 });
 
+// ---- The answer first: the age today's pace gets there, with everything else behind one button ----
+const likelyAge = computed(() => withinPlan(req.value.paceFireAge));
+/** Market range as ages for the road; none when it runs off the plan. */
+const roadRange = computed(() => {
+  if (!band.value || band.value.offChart) return null;
+  const [from, to] = band.value.text.split("–").map(Number);
+  return Number.isFinite(from) && Number.isFinite(to) ? { from, to } : null;
+});
+const showDetails = ref(false);
+// The demo tour points at things inside the details, so open them when it asks.
+function revealDetails(event: Event) {
+  const target = (event as CustomEvent<string>).detail;
+  if (target.includes(".stat-block") || target.includes(".progress-wrap")) {
+    void nextTick(() => (showDetails.value = true));
+  }
+}
+onMounted(() => window.addEventListener("fire:reveal", revealDetails));
+onBeforeUnmount(() => window.removeEventListener("fire:reveal", revealDetails));
+
 function yearsLabel(years: number): string {
   const abs = Math.abs(years);
   if (abs < 1) return `${Math.round(abs * 12)} mo`;
@@ -500,52 +521,32 @@ function yearsLabel(years: number): string {
   >
     <!-- ===== Version 3 hero: the answer on blue, the workings below on white ===== -->
     <div class="fire-hero__top">
-      <div class="fire-hero__grid" :class="{ 'fire-hero__grid--chart': req.hasTarget }">
-        <div class="fire-hero__main">
-          <div class="fire-hero__headline">
-            <div
-              v-if="req.hasTarget && !hh.isMember"
-              class="fire-hero__ring"
-              role="img"
-              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
-              data-testid="hero-ring"
-            >
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle cx="60" cy="60" r="52" class="fire-hero__ring-track" />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  class="fire-hero__ring-fill"
-                  :stroke-dasharray="`${(savedPercent / 100) * RING} ${RING}`"
-                />
-              </svg>
-              <div class="fire-hero__ring-text">
-                <b>{{ hh.progressPercent }}%</b>
-                <span>{{ formatINRCompact(ringSaved) }} saved</span>
-              </div>
-            </div>
-            <div class="fire-hero__headline-text">
-      <div class="fire-hero__eyebrow">
-        {{ hh.isMember ? `${hh.memberName}'s individual plan — to retire at` : "To retire at" }}
+      <!-- The answer: the age today's pace gets there. The goal age and its figures sit in the
+           details below, so the first screen says one thing. -->
+      <div class="fire-hero__answer">
+        <div class="fire-hero__eyebrow">
+          {{ hh.isMember ? `${hh.memberName}'s individual plan: ` : "" }}
+          <template v-if="!req.hasTarget">Your date</template>
+          <template v-else-if="achieved">You can stop working</template>
+          <template v-else-if="likelyAge != null">You can likely stop working at</template>
+          <template v-else>Not reached at today's pace</template>
+        </div>
+        <div v-if="req.hasTarget && likelyAge != null && !achieved" class="fire-hero__likely" data-testid="fire-hero-likely">
+          {{ likelyAge }}
+        </div>
+        <div v-else-if="req.hasTarget && achieved" class="fire-hero__likely">Now</div>
+        <p v-if="!req.hasTarget" class="fire-hero__when">
+          we can't put a number on this yet —
+          <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.
+        </p>
+        <AgeRoad
+          v-if="req.hasTarget && likelyAge != null && !achieved"
+          :today="Math.round(req.anchorAgeUsed)"
+          :goal="targetAge"
+          :likely="likelyAge"
+          :range="roadRange"
+        />
       </div>
-      <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
-      <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
-        we can't put a number on this yet —
-        <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.
-      </div>
-      <div v-else class="fire-hero__when" data-testid="fire-hero-need">
-        you'll need <b class="text-currency">{{ formatINRCompact(req.needReal) }}</b> in today's rupees
-        <span class="fire-hero__sep">·</span> that's
-        <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
-      </div>
-      <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
-        The ages for the whole household are <b>{{ agesOwner }}'s</b>.
-      </p>
-
-            </div>
-          </div>
-
           <div v-if="req.hasTarget" class="fire-hero__verdict">
       <!-- ADR-0006 item 4 — the honest headline-level state when no monthly amount closes the gap.
            It prints NO figure of its own (that is the whole point): it names the two things that
@@ -682,6 +683,72 @@ function yearsLabel(years: number): string {
       </p>
 
           </div>
+    </div>
+
+    <PlanSummaryCards v-if="req.hasTarget" :age="achieved ? Math.round(req.anchorAgeUsed) : likelyAge" :goal="targetAge" />
+
+    <div class="pa-4">
+      <v-btn
+        variant="tonal"
+        color="primary"
+        block
+        size="large"
+        :append-icon="showDetails ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+        :aria-expanded="showDetails"
+        data-testid="fire-hero-details-toggle"
+        @click="showDetails = !showDetails"
+      >
+        {{ showDetails ? "Hide the workings" : "How we worked this out, and try other ages" }}
+      </v-btn>
+    </div>
+
+    <div v-show="showDetails" data-testid="fire-hero-details">
+    <div class="fire-hero__top">
+      <div class="fire-hero__grid" :class="{ 'fire-hero__grid--chart': req.hasTarget }">
+        <div class="fire-hero__main">
+          <div class="fire-hero__headline">
+            <div
+              v-if="req.hasTarget && !hh.isMember"
+              class="fire-hero__ring"
+              role="img"
+              :aria-label="`${formatINRCompact(ringSaved)} saved, ${hh.progressPercent}% of what you need`"
+              data-testid="hero-ring"
+            >
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" class="fire-hero__ring-track" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  class="fire-hero__ring-fill"
+                  :stroke-dasharray="`${(savedPercent / 100) * RING} ${RING}`"
+                />
+              </svg>
+              <div class="fire-hero__ring-text">
+                <b>{{ hh.progressPercent }}%</b>
+                <span>{{ formatINRCompact(ringSaved) }} saved</span>
+              </div>
+            </div>
+            <div class="fire-hero__headline-text">
+      <div class="fire-hero__eyebrow">
+        {{ hh.isMember ? `${hh.memberName}'s individual plan — to retire at` : "To retire at" }}
+      </div>
+      <div class="fire-hero__age" data-testid="fire-hero-age">{{ targetAge }}</div>
+      <div v-if="!req.hasTarget" class="fire-hero__when" data-testid="fire-hero-need">
+        we can't put a number on this yet —
+        <RouterLink to="/expenses">add your monthly spending</RouterLink> and your FIRE number appears here.
+      </div>
+      <div v-else class="fire-hero__when" data-testid="fire-hero-need">
+        you'll need <b class="text-currency">{{ formatINRCompact(req.needReal) }}</b> in today's rupees
+        <span class="fire-hero__sep">·</span> that's
+        <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
+      </div>
+      <p v-if="agesOwner" class="fire-hero__frame-note" data-testid="fire-hero-ages-owner">
+        The ages for the whole household are <b>{{ agesOwner }}'s</b>.
+      </p>
+
+            </div>
+          </div>
 
       <!-- The four numbers: need (above) · have by target · gap · do this. -->
       <div v-if="req.hasTarget" class="gap-tiles" data-testid="hero-gap-tiles">
@@ -745,6 +812,7 @@ function yearsLabel(years: number): string {
 
         <div v-if="req.hasTarget" class="fire-hero__side">
           <SavingsPathChart
+            v-if="showDetails"
             class="fire-hero__chart"
             :points="req.savingsPath"
             :need-real="chartNeed"
@@ -971,6 +1039,7 @@ function yearsLabel(years: number): string {
       </v-expansion-panel>
     </v-expansion-panels>
     </div>
+    </div>
   </v-card>
 </template>
 
@@ -1082,6 +1151,18 @@ function yearsLabel(years: number): string {
   font-size: 11px;
   font-weight: var(--weight-semibold);
   max-width: 84px;
+}
+.fire-hero__answer {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 12px;
+}
+.fire-hero__likely {
+  font-family: var(--font-display);
+  font-size: 88px;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffd45c;
 }
 .fire-hero__verdict {
   background: #ffffff;

@@ -258,7 +258,8 @@ onMounted(() => {
         </v-chip>
       </div>
 
-      <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan.">
+      <div id="ways-to-get-there">
+      <DashboardGroup icon="mdi-fire" tone="royal" title="Ways to get there sooner" note="Moves you can switch on, and how you track against your plan." :anchors="['ways']">
       <!-- Accountability pair: am I tracking my plan, and what's my biggest move? -->
       <v-row dense>
         <!-- #138 — plan-vs-actual variance waterfall (progress / reality / goalpost). -->
@@ -272,6 +273,7 @@ onMounted(() => {
       </v-row>
 
       </DashboardGroup>
+      </div>
 
       <DashboardGroup icon="mdi-shield-half-full" tone="sky" title="If you stopped working today" note="The income your money could pay, and how long it lasts." :warning="stopWarning">
       <IncomeTodayCard class="mb-4" />
