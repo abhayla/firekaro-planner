@@ -60,7 +60,7 @@ const agesOwner = computed(() => {
 });
 // Property other than the home counts towards the target, but cannot be spent without selling.
 const otherProperty = computed(() =>
-  h.data.investments
+  fire.memberFinancials.value.scopedInvestments
     .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
     .reduce((s, i) => s + Math.max(0, i.value), 0),
 );
@@ -928,7 +928,7 @@ function yearsLabel(years: number): string {
              unlabelled targets on one card is what this replaced. Under a member lens the figure
              is that member's own number, so the label stays generic there. -->
         <div class="kpi__sub" data-testid="hero-kpi-corpus-sub">
-          <span v-if="!hh.isMember && otherProperty > 0" data-testid="hero-kpi-property">
+          <span v-if="otherProperty > 0" data-testid="hero-kpi-property">
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
             would have to sell to spend.<br />
           </span>

@@ -36,7 +36,7 @@ const rollup = computed<ClassRollup[]>(() => {
   // the SAME (member-scoped) holdings. On the default "Whole household" lens lensedInvestments === the
   // full set, so this is byte-identical to the household corpus. (Previously the hero used the
   // household-invariant fire.totalCorpus while the bars lensed — a hero-vs-bars scope mismatch.)
-  for (const inv of fire.lensedInvestments.value) {
+  for (const inv of fire.memberFinancials.value.scopedInvestments) {
     switch (assetClass(inv)) {
       case "equity":
         buckets.equity += inv.value;
@@ -71,7 +71,7 @@ const rollup = computed<ClassRollup[]>(() => {
 // under a member lens. On the default lens this equals fire.totalCorpus (householdScope, also
 // primary-residence-excluded), so the whole-household display is byte-identical.
 const totalCorpus = computed(() =>
-  fire.lensedInvestments.value
+  fire.memberFinancials.value.scopedInvestments
     .filter((i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"))
     .reduce((s, i) => s + i.value, 0),
 );
