@@ -626,8 +626,11 @@ describe("#212 reconciliation identity — Σ pre-tax projections === the adequa
       // The target the adequacy leg solved to, at the age the bridge was tested at — read from the
       // same component schedule `derive()` hands the bridge, so this is the identity's other half
       // and not a re-derivation of it.
-      const targetReal = (k.latePlan ?? k).regularTargetComponentsRealAt(
-        b!.corpusOnlyFireAge - k.anchorAge,
+      // A date past the planned age is solved by its own plan (`latePlan`); read the age from there,
+      // because the one shown on `k` is never earlier than the date.
+      const solved = (k.latePlan ?? k) as typeof k; // the whole plan, typed narrower on the field
+      const targetReal = solved.regularTargetComponentsRealAt(
+        solved.bridgeCoverage!.corpusOnlyFireAge - k.anchorAge,
       ).total;
       expect(Math.abs(b!.projectedPreTaxTotal! - targetReal)).toBeLessThan(1);
     });
@@ -752,6 +755,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     ] as typeof h.data.members;
     h.data.expenses.avgMonthly = 66_667; // ₹8L/yr today — inside the ₹8-10L/yr band the issue names
     h.data.investments = [];
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    h.data.healthPremiumAfterJob = 0;
     // PPF at the derived cap: 30y at the ₹1.5L statutory cap compounding at ~7.5% ≈ ₹1.5 Cr. NO
     // openingYear set — the household never recorded it, which is the DEFAULT path every real user
     // hits (per the #211 "no plannedSaleAge" precedent above) — so it locks to age 60
@@ -1002,6 +1007,8 @@ describe("#211 per-seed bounds through the real derive() path", () => {
       const h = useHouseholdStore();
       const a = useAssumptionsStore();
       persona.load(h, a);
+      // Health cover is counted by default (F10). This test is about something else, so it is off here.
+      h.data.healthPremiumAfterJob = 0;
       const k = derive(h.data, a.values, IDENTITY_LENS, { currentYear: 2026 });
       const b = k.bridgeCoverage;
       expect(b).not.toBeNull();

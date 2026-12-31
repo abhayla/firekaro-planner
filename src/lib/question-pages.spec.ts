@@ -23,11 +23,17 @@ describe("is it enough", () => {
     // ADR-0009: the spending part covers the tax on drawing it, so it is above spending ÷ rate.
     expect(r.parts.spending).toBeGreaterThan((70_000 * 12) / 0.0325);
     expect(r.parts.spending).toBeLessThan(((70_000 * 12) / 0.0325) * 1.3);
-    expect(r.parts.spending + r.parts.familyBuffer + r.parts.medicalBuffer).toBeCloseTo(r.need, 0);
+    expect(
+      r.parts.spending + r.parts.familyBuffer + r.parts.medicalBuffer + r.parts.healthCover,
+    ).toBeCloseTo(r.need, 0);
+    // One person aged 45 buying their own cover: a real sum, yet small beside the spending part.
+    expect(r.parts.healthCover).toBeGreaterThan(0);
+    expect(r.parts.healthCover).toBeLessThan(r.parts.spending * 0.3);
     expect(r.parts.medicalBuffer).toBeCloseTo(r.parts.spending * 0.2, 0);
     // The family buffer is 7.5% more spending, plus the slightly higher tax on it.
-    expect(r.need / r.parts.spending).toBeGreaterThanOrEqual(1.275);
-    expect(r.need / r.parts.spending).toBeLessThan(1.3);
+    const buffered = (r.need - r.parts.healthCover) / r.parts.spending;
+    expect(buffered).toBeGreaterThanOrEqual(1.275);
+    expect(buffered).toBeLessThan(1.3);
     expect(r.have).toBe(4e7);
     expect(r.verdict).toBe("enough");
   });

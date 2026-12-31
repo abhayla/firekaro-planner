@@ -1606,9 +1606,17 @@ function deriveWithNpsExit(
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
-  const healthPremiumReserveAt = (t: number): number =>
-    premiumGrossUp *
-    premiumReserve(premiumInput, Math.max(0, t), planToAge - anchorAge - Math.max(0, t), premiumRate);
+  const reserveSeen = new Map<number, number>();
+  const healthPremiumReserveAt = (t: number): number => {
+    const stopIn = Math.max(0, t);
+    let value = reserveSeen.get(stopIn);
+    if (value === undefined) {
+      const years = planToAge - anchorAge - stopIn;
+      value = premiumGrossUp * premiumReserve(premiumInput, stopIn, years, premiumRate);
+      reserveSeen.set(stopIn, value);
+    }
+    return value;
+  };
   const healthPremiumReserve = healthPremiumReserveAt(0);
   const healthcareReservation = shockBuffer + healthPremiumReserve;
 

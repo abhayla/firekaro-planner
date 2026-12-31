@@ -76,6 +76,7 @@ watch(
           <tr><td>· for spending, at {{ (result.safeRate * 100).toFixed(2) }}% a year</td><td class="text-right">{{ formatINRCompact(result.parts.spending) }}</td></tr>
           <tr><td>· for family emergencies</td><td class="text-right">{{ formatINRCompact(result.parts.familyBuffer) }}</td></tr>
           <tr><td>· for medical shocks</td><td class="text-right">{{ formatINRCompact(result.parts.medicalBuffer) }}</td></tr>
+          <tr><td>· for your own health insurance once no employer pays it</td><td class="text-right" data-testid="q-health-cover">{{ formatINRCompact(result.parts.healthCover) }}</td></tr>
         </tbody>
       </v-table>
       <p class="text-caption text-medium-emphasis mt-2">

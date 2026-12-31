@@ -68,7 +68,7 @@ watch(
       <h2 class="question-section mt-5">How we got there</h2>
       <v-table density="compact">
         <tbody>
-          <tr><td>Kept aside for family and medical shocks</td><td class="text-right">{{ formatINRCompact(result.setAside) }}</td></tr>
+          <tr><td>Kept aside for family and medical shocks, and health insurance</td><td class="text-right">{{ formatINRCompact(result.setAside) }}</td></tr>
           <tr><td>Safe withdrawal on the rest, {{ (result.safeRate * 100).toFixed(2) }}% a year</td><td class="text-right">{{ formatINRCompact(result.yearlyBeforeTax) }}</td></tr>
           <tr><td>Tax on equity gains</td><td class="text-right" data-testid="q-tax-equity">{{ formatINRCompact(result.tax.equity) }}</td></tr>
           <tr><td>Tax on deposit interest</td><td class="text-right" data-testid="q-tax-interest">{{ formatINRCompact(result.tax.interest) }}</td></tr>

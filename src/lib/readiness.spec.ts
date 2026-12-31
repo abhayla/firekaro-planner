@@ -186,7 +186,7 @@ describe("computeReadiness — real seed-persona integration (derive path)", () 
     // Honesty anchor: readyAtAge is the bridge's effective age VERBATIM...
     expect(v.readyAtAge).toBe(d.bridgeCoverage!.effectiveFireAge);
     // ...and coherent with the FireHero headline frame (anchorAge + yearsToRegular, ±1).
-    expect(v.readyAtAge!).toBeCloseTo(Math.round(d.anchorAge + d.yearsToRegular), 0);
+    expect(v.readyAtAge!).toBe(Math.ceil(d.anchorAge + d.yearsToRegular));
     expect(v.gapYears).toBeGreaterThan(0);
     // Never more optimistic than the headline date.
     expect(v.readyAtAge!).toBeGreaterThanOrEqual(Math.floor(d.anchorAge + d.yearsToRegular));

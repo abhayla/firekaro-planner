@@ -29,22 +29,35 @@ export const PREMIUM_RISE_HOLD_YEARS = 5;
 export const PREMIUM_RISE_EASED_BY = 20;
 export const PREMIUM_RISE_LONG_RUN_EXCESS = 0.01;
 
-/** The premium's price rise over prices, compounded over `years`. */
 /** A "never reached" plan passes an endless wait; no one is insured longer than this. */
 const LONGEST_WAIT_YEARS = 120;
 
+/** Whole-year factors per (rise, inflation): the plan asks for these many thousands of times. */
+const factorTables = new Map<string, number[]>();
+
+/** The premium's price rise over prices, compounded over `years`. */
 export function premiumPriceFactor(rise: number, inflation: number, years: number): number {
   const floor = Math.min(rise, inflation + PREMIUM_RISE_LONG_RUN_EXCESS);
   const rateIn = (y: number) => {
     const eased = (y - PREMIUM_RISE_HOLD_YEARS + 1) / (PREMIUM_RISE_EASED_BY - PREMIUM_RISE_HOLD_YEARS);
     return rise + (floor - rise) * Math.min(1, Math.max(0, eased));
   };
-  let factor = 1;
   const span = Math.min(years, LONGEST_WAIT_YEARS);
-  for (let y = 0; y < span; y++) {
-    factor *= Math.pow((1 + rateIn(y)) / (1 + inflation), Math.min(1, span - y));
+  // A rate that is not a number must not reach the user: the premium then stays in today's money.
+  if (!(span > 0) || !Number.isFinite(rise) || !Number.isFinite(inflation)) return 1;
+  const key = `${rise}|${inflation}`;
+  let table = factorTables.get(key);
+  if (!table) {
+    if (factorTables.size >= 64) factorTables.clear();
+    factorTables.set(key, (table = [1]));
   }
-  return factor;
+  const whole = Math.floor(span);
+  for (let y = table.length - 1; y < whole; y++) {
+    table.push(table[y]! * ((1 + rateIn(y)) / (1 + inflation)));
+  }
+  const part = span - whole;
+  const factor = table[whole]!;
+  return part > 0 ? factor * Math.pow((1 + rateIn(whole)) / (1 + inflation), part) : factor;
 }
 
 export function premiumAgeFactor(age: number): number {
@@ -133,16 +146,27 @@ export interface PremiumInput {
   householdInflation: number;
 }
 
+/** Answers already worked out for one input. An input is never changed after it is built. */
+const extraCache = new WeakMap<PremiumInput, Map<number, number>>();
+
 /** What the premium costs beyond what spending already holds, `t` years from now. */
 export function extraPremiumAt(input: PremiumInput, t: number): number {
+  let seen = extraCache.get(input);
+  if (!seen) extraCache.set(input, (seen = new Map()));
+  let value = seen.get(t);
+  if (value === undefined) seen.set(t, (value = computeExtraPremiumAt(input, t)));
+  return value;
+}
+
+function computeExtraPremiumAt(input: PremiumInput, t: number): number {
   const { premiumToday, ownPremiums, insured } = input;
   const startingTotal = chartTotal(insured, 0);
   if (!(premiumToday > 0) || !(startingTotal > 0)) return 0;
   const years = Math.min(LONGEST_WAIT_YEARS, Math.max(0, t));
   const excess = premiumPriceFactor(input.premiumRise, input.generalInflation, years);
   const ageing = chartTotal(insured, years) / startingTotal;
-  const own =
-    ownPremiums * Math.pow((1 + input.householdInflation) / (1 + input.generalInflation), years);
+  const ownRise = (1 + input.householdInflation) / (1 + input.generalInflation);
+  const own = ownPremiums * (Number.isFinite(ownRise) ? Math.pow(ownRise, years) : 1);
   return Math.max(0, premiumToday * excess * ageing - own);
 }
 

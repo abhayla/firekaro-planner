@@ -15,6 +15,8 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadVermasSeed(h, a, LENS.currentFY);
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    h.data.healthPremiumAfterJob = 0;
     const k = derive(h.data, a.values, LENS);
     expect(k.anchorAge + k.yearsToRegular).toBeGreaterThanOrEqual(60);
     expect(k.taxProfile.mixes).toHaveLength(1);

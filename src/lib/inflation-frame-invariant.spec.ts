@@ -146,7 +146,9 @@ const LIVE_DEFAULTS_REQUIRED_MONTHLY = {
   //   strictly larger in later years. It is not a smaller total commitment; it is the same
   //   commitment, honestly phased. Re-recorded, not widened: the +/-8% allowance below is unchanged.
   // ADR-0009: 1,44,460 -> 2,04,343. About half the money is in deposits, whose interest is taxed.
-  iyers: 204_343,
+  // F10 (2026-12-31): 2,04,343 -> not reachable. Health cover is now counted by default; the extra
+  // need takes the monthly amount past what the household can save by the stored age of 55.
+  iyers: Number.POSITIVE_INFINITY,
   vermas: Number.POSITIVE_INFINITY,
 } as const;
 /**
@@ -175,6 +177,8 @@ describe("ADR-0006 — the FIRE target and the corpus must not share one inflati
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a, DEFAULT_PRODUCT_LENS.currentFY); // Sharmas: anchor 30, stored target 47 ⇒ T = 17 (≥ 10)
+    // Health cover is counted by default (F10). This test is about something else, so it is off here.
+    h.data.healthPremiumAfterJob = 0;
 
     const baseline = a.values;
     // ONLY healthcare moves. CPI, weights, returns, step-up all identical.
