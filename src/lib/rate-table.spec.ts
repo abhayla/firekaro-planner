@@ -25,8 +25,35 @@ describe("withdrawal rate table", () => {
     for (let i = 1; i < rows.length; i++) {
       expect(rows[i]!.rate).toBeGreaterThan(rows[i - 1]!.rate);
       expect(rows[i]!.need).toBeLessThan(rows[i - 1]!.need);
-      expect(rows[i]!.lasts!.steady ?? planToAge + 1).toBeLessThanOrEqual(rows[i - 1]!.lasts!.steady ?? planToAge + 1);
+      // Ravi holds nothing yet, so there is no lasting age to compare.
+      if (rows[i]!.lasts) expect(rows[i]!.lasts!.steady ?? planToAge + 1).toBeLessThanOrEqual(rows[i - 1]!.lasts!.steady ?? planToAge + 1);
     }
+  });
+
+  it("gives each row what setting that rate would give", () => {
+    setActivePinia(createPinia());
+    loadSeed("sharmas");
+    const assumptions = useAssumptionsStore().values;
+    const base = { snapshot: useHouseholdStore().data, lens, currentYear: 2026, stopAge: 55 };
+    for (const rate of [0.03, 0.04]) {
+      const row = rateTable({ ...base, assumptions }).rows.find((r) => r.rate === rate)!;
+      const set = rateTable({ ...base, assumptions: { ...assumptions, swrOverride: rate } }).rows.find((r) => r.used)!;
+      expect(row.need).toBe(set.need);
+      expect(row.lasts).toEqual(set.lasts);
+    }
+  });
+
+  it("says nothing about lasting when nothing is invested", () => {
+    setActivePinia(createPinia());
+    loadSeed("sharmas");
+    const table = rateTable({
+      snapshot: { ...useHouseholdStore().data, investments: [] },
+      assumptions: useAssumptionsStore().values,
+      lens,
+      currentYear: 2026,
+      stopAge: 55,
+    });
+    expect(table.rows.every((r) => r.lasts === null)).toBe(true);
   });
 
   it("shows two rows when the rate in use is 4%", () => {

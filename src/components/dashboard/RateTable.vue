@@ -1,24 +1,24 @@
 <script setup lang="ts">
-/** "If you withdraw less or more": inside the workings under the FIRE number. Household figures. */
+/** "If you withdraw less or more": inside the workings under the FIRE number, hidden in member view. */
 import { computed } from "vue";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 import { rateTable } from "@/lib/rate-table";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 
 const fire = useFireDerive();
-const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
 const ui = useUiStore();
 
 const stopAge = computed(() => fire.heroTargetAge.value);
 const table = computed(() =>
   rateTable({
-    snapshot: household.data,
-    assumptions: assumptions.values,
+    // The same plan the headline prices, switched-on moves included.
+    snapshot: fire.activePlan.value.snapshot,
+    assumptions: fire.activePlan.value.assumptions,
+    extraContributionSegments: fire.activePlan.value.extraSegments,
     lens: { isFamilyView: false, viewingMemberId: null, currentFY: ui.currentFY, asOfDate: todayIsoLocal() },
     currentYear: new Date().getFullYear(),
     stopAge: stopAge.value,
@@ -33,12 +33,11 @@ const lastsText = (age: number | null | undefined) =>
 <template>
   <div class="rate-table mt-4" data-testid="rate-table">
     <p class="text-body-2 font-weight-bold mb-1">If you withdraw less or more</p>
-    <p v-if="ui.viewingMemberId" class="text-caption mb-1">Whole household</p>
     <table class="rate-table__grid text-body-2">
       <thead>
         <tr>
           <th scope="col">Withdraw in first year</th>
-          <th scope="col">Needed to stop at {{ stopAge }} (today's rupees)</th>
+          <th scope="col">Money needed to stop at {{ stopAge }} (today's rupees)</th>
           <th scope="col">Lasts to, steady markets</th>
           <th scope="col">After a bad start</th>
         </tr>
