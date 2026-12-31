@@ -7,6 +7,13 @@ import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import type { Assumptions } from "@/types/assumptions";
 import type { Household } from "@/types/household";
 
+/** Whole percent, 0 to 100. Short of the need is never shown as 100. */
+export function progressTowards(corpus: number, need: number): number {
+  if (!(need > 0) || !Number.isFinite(corpus)) return 0;
+  if (corpus >= need) return 100;
+  return Math.min(99, Math.max(0, Math.round((corpus / need) * 100)));
+}
+
 export interface PlannedProgressInput {
   snapshot: Household;
   assumptions: Assumptions;
@@ -36,9 +43,6 @@ export function plannedProgress(input: PlannedProgressInput) {
   const todaysPrices = adult ? adult.individualFireNumber : kernel.fireNumber;
   const need = solved.hasTarget && solved.needReal > 0 ? solved.needReal : todaysPrices;
   const corpus = adult ? adult.attributableCorpus : kernel.fireWithdrawableCorpus;
-  const percent =
-    need > 0 && Number.isFinite(corpus)
-      ? Math.min(100, Math.max(0, Math.round((corpus / need) * 100)))
-      : 0;
+  const percent = progressTowards(corpus, need);
   return { age, need, percent, solved };
 }

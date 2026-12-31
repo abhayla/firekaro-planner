@@ -33,6 +33,7 @@ const planNeed = computed(() => fire.householdNeed.value ?? 0);
 const progress = computed(() =>
   planNeed.value > 0 ? Math.round(Math.min(100, Math.max(0, (corpus.value / planNeed.value) * 100))) : 0,
 );
+// Infinity when the pace never gets there.
 const yearsToFire = computed(() => Math.max(0, Math.round(fire.yearsToRegular.value ?? 0)));
 const planToAge = computed(() => Math.round(fire.planToAge.value ?? 0));
 // "At FIRE" must clear both figures, so it never contradicts the FIRE number shown beside it.
@@ -43,6 +44,12 @@ const atFire = computed(
 const checkInLine = computed(() => {
   if (atFire.value) {
     return "You're at your FIRE number — the guardrails above keep your independence safe. Check back each year, or whenever your corpus or expenses move.";
+  }
+  if (planNeed.value > 0 && corpus.value >= fireNumber.value) {
+    return `You have your target at today's prices, but not yet the FIRE number to stop at ${fire.householdPlanAge.value}.`;
+  }
+  if (fireNumber.value > 0 && !Number.isFinite(yearsToFire.value)) {
+    return "At your current pace you do not reach your FIRE number. Try changes on the What-If page.";
   }
   if (fireNumber.value > 0 && yearsToFire.value > 0) {
     return `On your current pace you reach your FIRE number in about ${yearsToFire.value} ${yearsToFire.value === 1 ? "year" : "years"}. The guardrails above preview what your drawdown will look like then.`;

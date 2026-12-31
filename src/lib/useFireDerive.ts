@@ -19,7 +19,7 @@ import {
   requiredMonthlyContributionFor,
   type RequiredContributionResult,
 } from "@/lib/required-contribution";
-import { plannedProgress } from "@/lib/planned-progress";
+import { plannedProgress, progressTowards } from "@/lib/planned-progress";
 import { runMonteCarloFire, headlineBandInputs } from "@/lib/monte-carlo";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
 import { ownedRowShare, liabilityShare } from "@/lib/member-row-share";
@@ -267,7 +267,7 @@ export function useFireDerive() {
     if (!(target > 0)) return { target: k.fireNumber, percent: 0 };
     return {
       target,
-      percent: Math.min(100, Math.max(0, Math.round((k.fireWithdrawableCorpus / target) * 100))),
+      percent: progressTowards(k.fireWithdrawableCorpus, target),
     };
   });
 
@@ -276,10 +276,7 @@ export function useFireDerive() {
     if (!adult) return { target: 0, percent: 0 };
     const solved = requiredContribution.value;
     const target = solved.hasTarget && solved.needReal > 0 ? solved.needReal : adult.individualFireNumber;
-    const percent =
-      target > 0 && Number.isFinite(adult.attributableCorpus)
-        ? Math.min(100, Math.max(0, Math.round((adult.attributableCorpus / target) * 100)))
-        : 0;
+    const percent = progressTowards(adult.attributableCorpus, target);
     return { target, percent };
   });
 

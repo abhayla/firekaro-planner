@@ -64,7 +64,7 @@ describe("evaluateLifecycle", () => {
     const m = out.find((n) => n.key === "milestone");
     expect(m).toBeDefined();
     expect(m!.dedupeKey).toBe("milestone:50"); // 62 → highest crossed band is 50
-    expect(m!.values).toEqual(["₹1.25Cr", "62%"]);
+    expect(m!.values).toEqual(["1.25Cr", "62%"]); // the template prints the ₹
   });
 
   it("treats 100% as the top milestone band", () => {

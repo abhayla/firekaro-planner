@@ -67,6 +67,12 @@ export function formatINRCompact(n: number): string {
 // until they cross 75%.
 const MILESTONE_BANDS = [100, 75, 50, 25] as const;
 
+/** Keys of the bands above this milestone: once one was sent, a lower band is old news. */
+export function higherMilestoneKeys(dedupeKey: string): string[] {
+  const band = Number(dedupeKey.split(":")[1]);
+  return MILESTONE_BANDS.filter((b) => b > band).map((b) => `milestone:${b}`);
+}
+
 /**
  * ADR-0006 — the date ADR-0006's frame change reached production.
  *
@@ -99,7 +105,8 @@ export function evaluateLifecycle(input: LifecycleInput): LifecycleNudge[] {
     out.push({
       key: "milestone",
       dedupeKey: `milestone:${band}`,
-      values: [formatINRCompact(s.fireWithdrawableCorpus), `${Math.round(s.progressPercent)}%`],
+      // The approved template already prints the rupee sign before this value.
+      values: [formatINRCompact(s.fireWithdrawableCorpus).replace("₹", ""), `${Math.round(s.progressPercent)}%`],
     });
   }
 

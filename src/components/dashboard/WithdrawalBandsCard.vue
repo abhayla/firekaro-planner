@@ -98,10 +98,16 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         data-testid="withdrawal-bands-range"
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
-          Preview — once you reach your target at today's prices (~{{ formatINRCompact(fireNumber) }}<template
-            v-if="yearsToFire > 0"
-          >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
-          >):
+          <template v-if="corpusNow >= fireNumber">
+            Preview at today's prices (~{{ formatINRCompact(fireNumber) }}). Your FIRE number to stop at
+            {{ fire.householdPlanAge.value }} is ~{{ formatINRCompact(fire.householdNeed.value) }}:
+          </template>
+          <template v-else>
+            Preview — once you reach your target at today's prices (~{{ formatINRCompact(fireNumber) }}<template
+              v-if="yearsToFire > 0 && Number.isFinite(yearsToFire)"
+            >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
+            >):
+          </template>
         </div>
         <div class="bands-card__headline">
           Withdraw

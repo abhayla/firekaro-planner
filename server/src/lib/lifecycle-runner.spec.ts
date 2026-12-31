@@ -46,7 +46,7 @@ describe("runLifecycle", () => {
     expect(d.fire).toHaveBeenCalledWith(
       "milestone",
       expect.objectContaining({ userId: "u1", toNumber: "919999900001", firstName: "Arjun" }),
-      ["Arjun", "₹1.25Cr", "62%"],
+      ["Arjun", "1.25Cr", "62%"],
       "milestone:50",
     );
     expect(d.fire).toHaveBeenCalledWith(
@@ -64,6 +64,14 @@ describe("runLifecycle", () => {
     expect(fire).not.toHaveBeenCalled();
     expect(r.sent).toBe(0);
     expect(r.deduped).toBe(2); // milestone + annual_review both deduped
+  });
+
+  it("does not send a lower milestone to a user already told a higher one", async () => {
+    const fire = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    const alreadySent = vi.fn(async (_u: string, key: string) => key === "milestone:75");
+    const r = await runLifecycle(deps({ alreadySent, fire }));
+    expect(r.deduped).toBe(1); // the 50% milestone only; annual_review still goes
+    expect(fire).toHaveBeenCalledTimes(1);
   });
 
   it("skips a user with no derivable household (loadSignals → null)", async () => {
@@ -106,7 +114,7 @@ describe("runLifecycle", () => {
     expect(d.fire).toHaveBeenCalledWith(
       "milestone",
       expect.objectContaining({ firstName: "there" }),
-      ["there", "₹1.25Cr", "62%"],
+      ["there", "1.25Cr", "62%"],
       "milestone:50",
     );
   });

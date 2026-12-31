@@ -6,6 +6,7 @@ import { prisma } from "./prisma";
 import { logger } from "./logger";
 import {
   evaluateLifecycle,
+  higherMilestoneKeys,
   financialYearOf,
   type LifecycleNudgeKey,
   type LifecycleSignals,
@@ -145,7 +146,10 @@ export async function runLifecycle(
 
     for (const n of nudges) {
       candidates++;
-      if (await deps.alreadySent(u.userId, n.dedupeKey)) {
+      const keys = n.key === "milestone" ? [n.dedupeKey, ...higherMilestoneKeys(n.dedupeKey)] : [n.dedupeKey];
+      let sentBefore = false;
+      for (const key of keys) sentBefore ||= await deps.alreadySent(u.userId, key);
+      if (sentBefore) {
         deduped++;
         continue;
       }
