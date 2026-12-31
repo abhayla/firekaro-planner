@@ -76,7 +76,7 @@ const rollupTotal = computed(() => rollup.value.reduce((s, r) => s + r.value, 0)
 const notUsable = computed(() =>
   [
     money.value.home > 0 ? `your home ${formatINRCompact(money.value.home)}` : "",
-    money.value.npsLocked > 0 ? `locked NPS and its tax ${formatINRCompact(money.value.npsLocked)}` : "",
+    money.value.npsLocked > 0 ? `NPS (locked until 60) and the tax on it, ${formatINRCompact(money.value.npsLocked)}` : "",
   ]
     .filter(Boolean)
     .join(", "),

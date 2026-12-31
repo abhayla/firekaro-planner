@@ -584,19 +584,21 @@ onMounted(() => {
   .dash-header {
     margin-bottom: 4px !important;
   }
-  /* "Viewing: whole household" is short enough to share the Edit profile row. */
-  .dash-header--shared {
-    margin-bottom: -32px !important;
-  }
-  .dash-header--shared :deep(.page-header__row) {
-    justify-content: flex-end;
-  }
   .dash-header :deep(.page-eyebrow),
   .dash-header :deep(p) {
     display: none;
   }
   .dash-header :deep(.page-header__row) {
     align-items: center;
+  }
+}
+/* "Viewing: whole household" is short enough to share the Edit profile row, from 360px up. */
+@media (min-width: 360px) and (max-width: 600px) {
+  .dash-header--shared {
+    margin-bottom: -32px !important;
+  }
+  .dash-header--shared :deep(.page-header__row) {
+    justify-content: flex-end;
   }
 }
 </style>
