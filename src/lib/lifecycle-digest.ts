@@ -18,7 +18,7 @@
  * `ui` storage blob unchanged.
  */
 import type { DerivedFinancials } from "@/lib/derive";
-import { APP_BUILD } from "@/lib/app-build";
+import { CALC_VERSION } from "@/lib/calc-version";
 import { runMonteCarloFire, headlineBandInputs, MAX_PROJECTION_YEARS } from "@/lib/monte-carlo";
 
 /**
@@ -126,14 +126,14 @@ export interface LifecycleSnapshot {
    * ADR-0006 — which is how a pre-frame-change baseline is recognised.
    */
   frameVersion?: string;
-  /** `APP_BUILD` at capture. Absent on older snapshots, which are therefore not diffed. */
-  build?: string;
+  /** `CALC_VERSION` at capture. Absent on older snapshots, which are therefore not diffed. */
+  calcVersion?: number;
   inputsKey?: string;
 }
 
 /** True when a stored snapshot can honestly be differenced against a live one. */
 export function isSnapshotFrameCurrent(snapshot: LifecycleSnapshot | null | undefined): boolean {
-  return !!snapshot && snapshot.frameVersion === FRAME_VERSION && snapshot.build === APP_BUILD;
+  return !!snapshot && snapshot.frameVersion === FRAME_VERSION && snapshot.calcVersion === CALC_VERSION;
 }
 
 export interface LifecycleDigest {
@@ -215,7 +215,7 @@ export function captureSnapshot(
   return {
     capturedAt: now.toISOString(),
     frameVersion: FRAME_VERSION,
-    build: APP_BUILD,
+    calcVersion: CALC_VERSION,
     inputsKey: derived.inputsKey,
     fireAge,
     fireYear,

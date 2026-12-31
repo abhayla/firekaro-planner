@@ -11,7 +11,7 @@
  * default==family-view parity (#22 invariant). Those live at the bottom of this
  * file (see the "substance" describe block).
  */
-import { APP_BUILD } from "@/lib/app-build";
+import { CALC_VERSION } from "@/lib/calc-version";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import {
@@ -37,7 +37,7 @@ const base: LifecycleSnapshot = {
   capturedAt: "2026-01-01T00:00:00.000Z",
   // Same frame on both sides, so the diff tests below exercise the DIFF and not the frame gate.
   frameVersion: FRAME_VERSION,
-  build: APP_BUILD,
+  calcVersion: CALC_VERSION,
   fireAge: 56,
   fireYear: 2052,
   currentCorpus: 10_000_000,
@@ -372,7 +372,7 @@ describe("a move that is not the user's progress", () => {
   const state = {
     capturedAt: "2026-12-01T00:00:00.000Z",
     frameVersion: FRAME_VERSION,
-    build: APP_BUILD,
+    calcVersion: CALC_VERSION,
     inputsKey: "a",
     fireAge: 55,
     fireYear: 2051,
@@ -384,8 +384,8 @@ describe("a move that is not the user's progress", () => {
     monteCarloP50Age: null,
   };
 
-  it("says nothing after a release, whatever moved", () => {
-    const d = computeLifecycleDigest({ ...state, fireAge: 50.8 }, { ...state, build: "older" });
+  it("says nothing after a calculation change, whatever moved", () => {
+    const d = computeLifecycleDigest({ ...state, fireAge: 50.8 }, { ...state, calcVersion: CALC_VERSION - 1 });
     expect(d.hasMeaningfulChange).toBe(false);
     expect(d.fireDirection).toBe("same");
   });

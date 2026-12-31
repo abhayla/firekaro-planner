@@ -64,8 +64,8 @@ function expectNoStrippedKeys(sample: unknown, parsed: unknown) {
 
 describe("server-schema-parity — frontend type vs server Zod schema (T-379-fix)", () => {
   // Fully-populated PlanBaseline — every optional field set, incl. frameVersion (ADR-0006).
-  const planBaselineSample: Required<PlanBaseline> = {
-    build: "abc",
+  const planFigures: Required<Omit<PlanBaseline, "rebased">> = {
+    calcVersion: 1,
     capturedAt: "2026-08-27T00:00:00.000Z",
     fireNumber: 34285714,
     fireAge: 52.4,
@@ -76,6 +76,7 @@ describe("server-schema-parity — frontend type vs server Zod schema (T-379-fix
     assumptions: DEFAULT_ASSUMPTIONS,
     frameVersion: "adr-0006",
   };
+  const planBaselineSample: Required<PlanBaseline> = { ...planFigures, rebased: planFigures };
 
   it("plan-baseline: planBaselineSchema keeps every field, including frameVersion", () => {
     const parsed = planBaselineSchema.safeParse(planBaselineSample);
@@ -87,7 +88,7 @@ describe("server-schema-parity — frontend type vs server Zod schema (T-379-fix
 
   // Fully-populated LifecycleSnapshot — every optional field set, incl. frameVersion (ADR-0006).
   const lifecycleSnapshotSample: Required<LifecycleSnapshot> = {
-    build: "abc",
+    calcVersion: 1,
     inputsKey: "10:123",
     capturedAt: "2026-08-27T00:00:00.000Z",
     fireAge: 52.4,
