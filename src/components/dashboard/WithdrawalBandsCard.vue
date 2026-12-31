@@ -19,16 +19,8 @@ import { isReached } from "@/lib/stress-test";
 const fire = useFireDerive();
 
 const corpusNow = computed(() => fire.fireWithdrawableCorpus.value ?? 0);
-// The plan behind the date shown, priced at the age that date names, so the two cards on this
-// page and the FIRE screen quote one amount for one stop age.
-const stopAge = computed(() => fire.householdFireAge.value ?? fire.householdPlanAge.value);
-const parts = computed(() =>
-  fire.datePlan.value.regularTargetComponentsRealAt(
-    Math.max(0, stopAge.value - fire.anchorAge.value),
-  ),
-);
-const fireNumber = computed(() => parts.value.total ?? 0);
-const swr = computed(() => fire.datePlan.value.effectiveSWR ?? 0);
+const fireNumber = computed(() => fire.fireNumber.value ?? 0);
+const swr = computed(() => fire.effectiveSWR.value ?? 0);
 const planReaches = computed(() =>
   isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
 );
@@ -48,7 +40,7 @@ const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 
 // Only the part of the FIRE number that pays for living is drawn down yearly. Money set aside for
 // family goals and medical shocks has its own use, so drawing a share of it would overstate.
-const livingNumber = computed(() => parts.value.base ?? 0);
+const livingNumber = computed(() => fire.baseFireNumber.value ?? 0);
 const setAside = computed(() => Math.max(0, fireNumber.value - livingNumber.value));
 
 // The corpus the bands are evaluated on: the real one once at FIRE, the target while still
@@ -111,10 +103,16 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         data-testid="withdrawal-bands-range"
       >
         <div v-if="isPreview" class="bands-card__preview-label text-caption text-medium-emphasis mb-1">
-          Preview for stopping at {{ stopAge }}: your FIRE number then is ~{{ formatINRCompact(fireNumber) }}
-          in today's rupees<template v-if="yearsToFire > 0 && planReaches"
-          >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
-          >.
+          <template v-if="corpusNow >= fireNumber">
+            Preview at today's prices (~{{ formatINRCompact(fireNumber) }}). Your FIRE number to stop at
+            {{ fire.householdPlanAge.value }} is ~{{ formatINRCompact(fire.householdNeed.value) }}:
+          </template>
+          <template v-else>
+            Preview — once you reach your target at today's prices (~{{ formatINRCompact(fireNumber) }}<template
+              v-if="yearsToFire > 0 && planReaches"
+            >, about {{ yearsToFire }} {{ yearsToFire === 1 ? "year" : "years" }} away</template
+            >):
+          </template>
         </div>
         <div class="bands-card__headline">
           Withdraw
