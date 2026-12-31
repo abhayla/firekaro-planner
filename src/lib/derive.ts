@@ -69,8 +69,9 @@ import { computeBridgeCoverage, type BridgeHolding } from "@/lib/bridge";
 import { withPricedForeignGoals } from "@/lib/study-abroad";
 import {
   DEFAULT_PREMIUM_RISE,
-  eldestAdultAge,
+  estimatedFamilyPremium,
   extraPremiumAt,
+  insuredPeople,
   impliedRealRate,
   ownHealthPremiums,
   premiumReserve,
@@ -1584,9 +1585,10 @@ function deriveWithNpsExit(
 
   // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
   const premiumInput: PremiumInput = {
-    premiumToday: household.healthPremiumAfterJob ?? 0,
+    // Blank means "estimate it for us"; a typed 0 means "do not count it".
+    premiumToday: household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, currentCalendarYear),
     ownPremiums: ownHealthPremiums(household),
-    eldestAge: eldestAdultAge(household, currentCalendarYear),
+    insured: insuredPeople(household, currentCalendarYear),
     premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
     generalInflation: assumptions.inflation,
     householdInflation: resolveHouseholdBasket(assumptions),

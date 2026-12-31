@@ -7,7 +7,8 @@ import { derive } from "@/lib/derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household } from "@/types/household";
 import {
-  eldestAdultAge,
+  estimatedFamilyPremium,
+  insuredPeople,
   extraPremiumAt,
   impliedRealRate,
   ownHealthPremiums,
@@ -20,7 +21,7 @@ import {
 const input: PremiumInput = {
   premiumToday: 30_000,
   ownPremiums: 0,
-  eldestAge: 35,
+  insured: [{ age: 35 }],
   premiumRise: 0.09,
   generalInflation: 0.06,
   householdInflation: 0.0624,
@@ -82,15 +83,18 @@ describe("health premium after the job ends (F10)", () => {
       ],
     };
     expect(ownHealthPremiums(h)).toBe(10_000);
-    expect(eldestAdultAge(h, 2026)).toBe(35);
+    expect(insuredPeople(h, 2026)).toEqual([{ age: 35 }]);
   });
 
-  it("leaves every figure unchanged when blank, and never brings the date earlier", () => {
+  it("counts an estimate when blank, nothing at zero, and never brings the date earlier", () => {
     const store = useHouseholdStore();
     store.hydrate();
     loadSeedPersona(store, useAssumptionsStore());
-    const base = run(store.data);
-    expect(run({ ...store.data, healthPremiumAfterJob: 0 }).fireNumber).toBe(base.fireNumber);
+    const base = run({ ...store.data, healthPremiumAfterJob: 0 });
+    expect(base.healthPremiumReserve).toBe(0);
+    const estimated = run({ ...store.data, healthPremiumAfterJob: undefined });
+    expect(estimated.fireNumber).toBeGreaterThan(base.fireNumber);
+    expect(estimated.yearsToRegular).toBeGreaterThanOrEqual(base.yearsToRegular);
     const withPremium = run({ ...store.data, healthPremiumAfterJob: 60_000 });
     expect(withPremium.fireNumber).toBeGreaterThan(base.fireNumber);
     expect(withPremium.yearsToRegular).toBeGreaterThanOrEqual(base.yearsToRegular);
@@ -107,7 +111,7 @@ describe("health premium after the job ends (F10)", () => {
       ...emptyHousehold(),
       members: [member("you", 1991, "Father"), member("wife", 1992, "Mother"), member("mom", 1960, "Mom")],
     } as unknown as Household;
-    expect(eldestAdultAge(h, 2026)).toBe(35);
+    expect(insuredPeople(h, 2026).map((p) => p.age)).toEqual([35, 34]);
 
     const store = useHouseholdStore();
     store.hydrate();
@@ -116,5 +120,26 @@ describe("health premium after the job ends (F10)", () => {
     const after = run({ ...store.data, healthPremiumAfterJob: 60_000 }).individualFireByMember;
     after.forEach((m, i) => expect(m.individualFireNumber).toBeGreaterThan(before[i]!.individualFireNumber));
   });
-});
 
+  it("sums the chart person by person and drops a child at 25", () => {
+    const member = (id: string, year: number, role: string, relation?: string) => ({
+      id, name: id, dateOfBirth: `${year}-01-01`, role, relation,
+    });
+    const h = {
+      ...emptyHousehold(),
+      members: [
+        member("a", 1996, "ADULT"),
+        member("b", 1997, "ADULT", "Spouse"),
+        member("c", 2022, "DEPENDENT", "Child"),
+        member("d", 2024, "DEPENDENT", "Child"),
+      ],
+      expenses: { ...emptyHousehold().expenses, avgMonthly: 50_000 },
+    } as unknown as Household;
+    // Hand-worked from the chart: 7,636 + 7,615 + 6,380 + 6,380.
+    expect(estimatedFamilyPremium(h, 2026)).toBe(28_011);
+    const family: PremiumInput = { ...input, premiumToday: 28_011, insured: insuredPeople(h, 2026), premiumRise: 0.06 };
+    // In 35 years the children are gone: (39,109 + 37,964) over 28,011.
+    expect(extraPremiumAt(family, 35)).toBeCloseTo(77_073, -1);
+    expect(estimatedFamilyPremium(emptyHousehold(), 2026)).toBe(0);
+  });
+});
