@@ -160,10 +160,10 @@ const planningHorizonYears = computed(() =>
     0,
     fire.planToAge.value -
       Math.min(
-        fire.targetRetirementAge.value,
+        fire.heroTargetAge.value,
         Number.isFinite(fire.yearsToRegular.value)
           ? fire.anchorAge.value + Math.ceil(fire.yearsToRegular.value)
-          : fire.targetRetirementAge.value,
+          : fire.heroTargetAge.value,
       ),
   ),
 );
@@ -266,7 +266,7 @@ onMounted(() => {
              actively false on this screen. The hero's member caveat carries the household anchor. -->
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
           Planning horizon: {{ planningHorizonYears }} yrs
-          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          (retire @{{ fire.heroTargetAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
 
@@ -279,7 +279,7 @@ onMounted(() => {
       <div class="d-flex d-sm-none flex-wrap ga-2 mb-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-timer-sand" class="h-auto py-1 text-wrap">
           Planning horizon: {{ planningHorizonYears }} yrs
-          (retire @{{ fire.targetRetirementAge.value }} → money lasts to age {{ fire.planToAge.value }})
+          (retire @{{ fire.heroTargetAge.value }} → money lasts to age {{ fire.planToAge.value }})
         </v-chip>
       </div>
 

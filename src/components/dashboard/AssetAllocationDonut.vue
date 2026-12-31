@@ -109,12 +109,12 @@ function pctOf(bucket: number): string {
       Add investments to see allocation.
     </div>
     <div v-else class="donut-wrap d-flex flex-column align-center">
-      <div class="chart-wrap" role="img" :aria-label="`Asset allocation donut chart showing ${allocation.equityPercent}% equity exposure`">
+      <div class="chart-wrap" role="img" :aria-label="`Asset allocation donut chart. ${allocation.equityPercent}% of the money counted for FIRE is in equity`">
         <Doughnut :data="chartData" :options="chartOptions" aria-label="Asset allocation breakdown" />
       </div>
       <div class="text-h6 font-weight-bold mt-2">{{ formatINRCompact(total) }}</div>
       <div class="text-caption text-medium-emphasis mb-2">
-        Your portfolio is {{ allocation.equityPercent }}% equity
+        {{ allocation.equityPercent }}% of the money counted for FIRE is equity
       </div>
       <v-chip
         size="small"
@@ -130,7 +130,8 @@ function pctOf(bucket: number): string {
         {{ allocation.message }}
       </v-chip>
 
-      <div class="segment-legend mt-3 d-flex flex-wrap justify-center ga-2">
+      <div class="text-caption text-medium-emphasis mt-3">Shares of everything listed, your home included:</div>
+      <div class="segment-legend mt-1 d-flex flex-wrap justify-center ga-2">
         <span class="legend-row" :style="`--swatch:${CHART_COLORS.equity}`">Equity {{ pctOf(buckets.equity) }}</span>
         <span class="legend-row" :style="`--swatch:${CHART_COLORS.debt}`">Debt {{ pctOf(buckets.debt) }}</span>
         <span class="legend-row" :style="`--swatch:${CHART_COLORS.realEstate}`">RE {{ pctOf(buckets.realEstate) }}</span>
