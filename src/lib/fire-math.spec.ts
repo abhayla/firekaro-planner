@@ -31,20 +31,25 @@ describe("calculateFIRENumber", () => {
 });
 
 describe("getHorizonSWR (audit Entry #1 A1.1 — horizon-driven)", () => {
-  it("Sharmas case: retire@47, planTo@90 → 43yr horizon → 3.25%", () => {
-    expect(getHorizonSWR({ retirementAge: 47, planToAge: 90 })).toBe(0.0325);
+  it("Sharmas case: retire@47, planTo@90 → 43yr horizon → between 3.25% and 3.0%", () => {
+    expect(getHorizonSWR({ retirementAge: 47, planToAge: 90 })).toBe(0.0317);
   });
   it("≥50yr horizon → 3.0% (research-quoted)", () => {
     expect(getHorizonSWR({ retirementAge: 40, planToAge: 90 })).toBe(0.03);
   });
-  it("30–39yr horizon → 3.5% (research-quoted)", () => {
-    expect(getHorizonSWR({ retirementAge: 55, planToAge: 90 })).toBe(0.035);
+  it("moves in a straight line between the points, rounded down", () => {
+    const at = (years: number) => getHorizonSWR({ retirementAge: 90 - years, planToAge: 90 });
+    expect([10, 20, 30, 40, 50].map(at)).toEqual([0.045, 0.04, 0.035, 0.0325, 0.03]);
+    expect([5, 15, 25, 35, 39, 70].map(at)).toEqual([0.045, 0.0425, 0.0375, 0.0337, 0.0327, 0.03]);
+    expect(at(39.2)).toBe(at(40));
   });
-  it("20–29yr horizon → 4.0%", () => {
-    expect(getHorizonSWR({ retirementAge: 65, planToAge: 90 })).toBe(0.04);
-  });
-  it("<20yr horizon → 4.5%", () => {
-    expect(getHorizonSWR({ retirementAge: 75, planToAge: 90 })).toBe(0.045);
+  it("never rises with a longer horizon, and never drops by more than 0.05 points a year", () => {
+    for (let years = 1; years < 70; years++) {
+      const here = getHorizonSWR({ retirementAge: 100 - years, planToAge: 100 });
+      const next = getHorizonSWR({ retirementAge: 99 - years, planToAge: 100 });
+      expect(next).toBeLessThanOrEqual(here);
+      expect(here - next).toBeLessThan(0.00051);
+    }
   });
   it("is driven by horizon, NOT current age — equal horizon yields equal SWR at different ages", () => {
     // Both are 50-year horizons (40→90 and 45→95) → both resolve to 3.0%.

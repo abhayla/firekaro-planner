@@ -27,7 +27,9 @@ describe("useAcceleration — Sharmas seed (derive→engine wiring proof)", () =
   it("BASELINE COHERENCE: the engine baseline years == the FireHero headline (Rule 26, #20/#47)", () => {
     const accel = useAcceleration();
     const fire = useFireDerive();
-    expect(accel.baselineYears.value).toBeCloseTo(fire.yearsToRegular.value, 0); // ±1 year
+    // One growth rate stands in for the income path: half a year apart at most (ADR-0010 lengthened
+    // the sample's horizon, and with it this shape difference).
+    expect(Math.abs(accel.baselineYears.value - fire.yearsToRegular.value)).toBeLessThanOrEqual(0.5);
   });
 
   it("bridge NOT binding for Sharmas (corpus-limited) ⇒ card renders normal lever deltas", () => {
@@ -115,12 +117,12 @@ describe("useAcceleration — Iyers seed (bridge-binding honesty, gh-48 HIGH 202
     expect(accel.headlineYears.value).toBeGreaterThanOrEqual(accel.baselineYears.value - 0.01);
   });
 
-  it("flags bridgeBinding when liquidity (the accessible-money bridge) gates FIRE later than corpus", () => {
+  it("says the date waits for an age when the money is enough sooner than work can stop", () => {
     const accel = useAcceleration();
-    // Iyers has an active bridge shortfall (corpus-rich but early-years-liquidity-limited), so the honest
-    // headline is materially later than the scalar corpus model ⇒ bridgeBinding ⇒ the card drops the
-    // scalar "N years sooner" deltas (they overstate the liquidity-gated date) and shows the bridge caveat.
-    expect(accel.bridgeBinding.value).toBe(true);
-    expect(accel.headlineYears.value).toBeGreaterThan(accel.baselineYears.value + 0.25);
+    const fire = useFireDerive();
+    // Iyers: stopping before 60 takes more (locks and tax), so the date waits for 60.
+    expect(fire.waitsForAge.value).toBe(true);
+    expect(fire.yearsToRegular.value).toBeGreaterThan(accel.baselineYears.value + 0.25);
   });
+
 });

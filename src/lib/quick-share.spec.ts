@@ -61,15 +61,27 @@ describe("quick-share codec (#187)", () => {
     }
   });
 
+  it("carries the PF share, the FD share and no-PF, which all move the date", () => {
+    const sent = { ...FULL, hasEpf: false, debtSharePercent: 20, depositSharePercent: 80 };
+    const back = decodeQuickAnswers(encodeQuickAnswers(sent))!;
+    expect([back.hasEpf, back.debtSharePercent, back.depositSharePercent]).toEqual([false, 20, 80]);
+  });
+
+  it("still opens when a share over 100 was typed", () => {
+    const back = decodeQuickAnswers(encodeQuickAnswers({ ...FULL, debtSharePercent: 150, depositSharePercent: 101 }))!;
+    expect([back.debtSharePercent, back.depositSharePercent]).toEqual([0, 100]);
+  });
+
   it("keeps the token URL-safe and short enough for a WhatsApp message", () => {
     // MEASURED 2026-09-28: a maximal answer set (every field, crore-scale amounts) is 108 chars,
     // so the whole link is ~145 chars — well under WhatsApp's preview cut and any URL limit. The
     // ceiling is pinned so an added field cannot quietly bloat the link past a usable length.
     const token = encodeQuickAnswers(FULL);
     expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(token.length).toBe(108);
+    // 2026-12-31: the PF and FD shares were added (114).
+    expect(token.length).toBe(114);
     const minimal = encodeQuickAnswers({ ...emptyQuickAnswers(), age: 25, targetAge: 55, spend: 25_000 });
-    expect(minimal.length).toBeLessThan(60);
+    expect(minimal.length).toBeLessThan(65);
   });
 
   it("decodes to answers the intake schema itself accepts", () => {

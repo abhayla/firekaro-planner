@@ -36,8 +36,8 @@ export const TERM_GLOSSARY = {
   swr: {
     label: "Safe Withdrawal Rate (SWR)",
     explanation:
-      "The percentage of your corpus you can withdraw each year, adjusted for inflation, without running out of money over 30-50 years.",
-    formula: "Indian SWR ≈ 3-3.5% (vs 4% in the US, due to inflation + lower expected returns)",
+      "The share of your corpus you withdraw in the first year, raised with prices after that. With about half the money in shares and FireKaro's planning returns, it lasted in about 9 of 10 simulated futures (somewhat fewer at 50 years), before tax and fees. On lower published returns, plans of 30 years or more would need a lower rate, and so would money kept mostly in deposits.",
+    formula: "By years the money must last: 20 → 4%, 30 → 3.5%, 40 → 3.25%, 50 → 3%, in a straight line between (FireKaro's judgement)",
   },
   dti: {
     label: "Debt-to-Income (DTI)",
@@ -172,8 +172,8 @@ export const TERM_GLOSSARY = {
   "swr-horizon": {
     label: "Horizon-driven SWR",
     explanation:
-      "Safe Withdrawal Rate that adjusts to the horizon: shorter horizons can support higher SWR (4-4.5%), longer ones need lower (3-3.5%). The Indian default at age 50 is ~3.25-3.5%.",
-    formula: "Resolved via SWR_AGE_TABLE in lib/fire-math.ts",
+      "Safe Withdrawal Rate that follows how long the money must last: shorter can carry a higher rate, longer needs a lower one. It moves a little with each year.",
+    formula: "10 years or less 4.5%, 20 → 4%, 30 → 3.5%, 40 → 3.25%, 50 or more 3%",
   },
   "variant-multiplier": {
     label: "Variant Multiplier (28× / 30× / 50×)",
