@@ -1,6 +1,7 @@
 <script lang="ts">
+import { editsOf, withEdits, type KeptEdits } from "@/lib/kept-edits";
 /** What was typed stays for the session, one household at a time. */
-const kept = new Map<string, { open: boolean; form: Record<string, unknown> }>();
+const kept = new Map<string, { open: boolean; edits: KeptEdits }>();
 </script>
 
 <script setup lang="ts">
@@ -61,10 +62,11 @@ const form = reactive({
   priceRise: pct(assumptions.values.realEstateReturn),
 });
 
-if (saved) Object.assign(form, saved.form);
+const fresh: Record<string, unknown> = { ...form };
+Object.assign(form, withEdits(fresh, saved?.edits ?? {}));
 watch(
   [open, form],
-  () => kept.set(familyKey, { open: open.value, form: { ...form } }),
+  () => kept.set(familyKey, { open: open.value, edits: editsOf({ ...form }, fresh) }),
   { deep: true },
 );
 
@@ -273,7 +275,10 @@ const columns = computed(() => {
           <template v-else-if="differsFromMain">
             Your main screen says {{ result.mainAge }} and Rent here says {{ result.rent.fireAge }}: here rent
             rises on its own each year, is counted only up to your plan-to age, and money locked until 60 is
-            not checked. Compare the two columns with each other.
+            not checked.<template v-if="!rentNow && !form.rentInSpending">
+              The rent is also counted on top of your spending; tick the box above if your figures already
+              hold it.</template>
+            Compare the two columns with each other.
           </template>
           <template v-else>
             Compare the two with each other. Housing is counted only up to your plan-to age.
