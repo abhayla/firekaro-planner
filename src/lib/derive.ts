@@ -335,10 +335,12 @@ function heldToStopAge(
     plannedAge: number,
     solveAt: (stopAge: number) => number,
   ) => {
-    // A glide path moves money to safer assets ahead of the stop age, so the date itself depends on
-    // the age asked about, and each date has to be solved on its own age.
+    // A glide path moves money to safer assets ahead of the stop age, and NPS pays out by its own
+    // rules at it, so for those the date depends on the age asked about and is solved on that age.
+    const ownAgeMatters =
+      entered.glidePath?.enabled || entered.investments.some((i) => i.type === "NPS" && i.value > 0);
     const same = (age: number) =>
-      !entered.glidePath?.enabled &&
+      !ownAgeMatters &&
       (age < plannedAge ? sameNeed(age, plannedAge, anchorAge) : sameNeed(plannedAge, age, anchorAge));
     const notEarlier = yearsHeldToStopAge(years, anchorAge, plannedAge, same, solveAt);
     return notEarlier > years

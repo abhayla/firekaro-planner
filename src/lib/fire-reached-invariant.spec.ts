@@ -200,7 +200,8 @@ describe("a date after the planned age is the one that age itself gives", () => 
               solve: false,
             });
           expect(solve(k.householdFireAge).paceFireAge, at).toBeLessThanOrEqual(k.householdFireAge);
-          const paces = new Set([plannedAge, plannedAge + 3].filter((t) => t < k.householdFireAge!).map((t) => solve(t).paceFireAge));
+          const d = k.householdFireAge;
+          const paces = new Set([plannedAge, d, d + 3, d + 8].map((t) => solve(t).paceFireAge));
           expect(paces.size, `${at}: ${[...paces]}`).toBeLessThanOrEqual(1);
           expect(runMonteCarloFire(headlineBandInputs(k)).p10Years, at).toBeGreaterThanOrEqual(0);
         }

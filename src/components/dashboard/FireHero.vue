@@ -345,6 +345,12 @@ const unreachableAtAssumptions = computed(
     req.value.solved &&
     (!requiredFinite.value || req.value.paceFireAge == null),
 );
+const dateNote = computed(() => {
+  const pace = withinPlan(req.value.paceFireAge);
+  const planned = fire.targetRetirementAge.value;
+  if (hh.value.isMember || pace == null || pace === planned || !(pace > fire.anchorAge.value)) return "";
+  return `Age ${pace} is worked out for stopping at ${pace}, not at your planned ${planned}: the age you stop changes the amount you need and how long your money stays in growth.`;
+});
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(
   () =>
@@ -597,6 +603,9 @@ function yearsLabel(years: number): string {
 
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
+      <!-- The date and the plan can name different ages; say why in one line. -->
+      <p v-if="dateNote" class="fire-hero__frame-note" data-testid="fire-hero-date-note">{{ dateNote }}</p>
+
       <p
         v-if="req.hasTarget"
         class="fire-hero__pace"
