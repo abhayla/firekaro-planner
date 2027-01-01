@@ -157,6 +157,25 @@ describe("the confirmed spending line on /quick", () => {
     expect(back.income!).toBeLessThanOrEqual(base.income + 4_000);
   });
 
+  it.each([0, 60_000])('"I invest it" survives re-saving (typed investing %i)', (sip) => {
+    let r = run({ ...base, sip, spend: 80_000, spendFixed: true });
+    r.household.expenses.notInvestedMonthly = 0;
+    const chosen = deriveFor(r.household);
+    for (let i = 0; i < 2; i += 1) {
+      const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, {
+        spendFixed: true, takeHome: base.income,
+      })!;
+      r = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+      expect(r.household.expenses.notInvestedMonthly).toBe(0);
+      expect(r.household.expenses.recurring.find((x) => x.id === QUICK_UNACCOUNTED_ID)).toBeUndefined();
+      const now = deriveFor(r.household);
+      expect(Math.abs(now.monthlyContribution - chosen.monthlyContribution)).toBeLessThanOrEqual(
+        chosen.monthlyContribution * 0.02,
+      );
+    }
+    expect(quickSpending(r.household, { ...base, sip, spend: 80_000, spendFixed: true }).leftover).toBe(0);
+  });
+
   it("a shared link keeps the confirmation, so it shows the same number", () => {
     expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);
     expect(decodeQuickAnswers(encodeQuickAnswers(base))?.spendFixed).toBeUndefined();

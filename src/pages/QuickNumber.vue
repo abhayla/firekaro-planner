@@ -128,6 +128,7 @@ const sanity = computed(() =>
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
     pfMonthly.value,
     answers.value.spendFixed,
+    household.data.expenses.notInvestedMonthly === 0,
   ),
 );
 
@@ -236,6 +237,8 @@ function finish() {
 /** The spending line on the result: the figure given there is all they spend from now on. */
 function onSpend(spend: number) {
   answers.value = { ...answers.value, spend, spendFixed: true };
+  // A new spending figure leaves new money over, which they have not said they invest.
+  delete household.data.expenses.notInvestedMonthly;
   applyAnswers();
 }
 

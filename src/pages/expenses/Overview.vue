@@ -70,7 +70,7 @@ function inflatedAt(amount: number, year: number, rise: number): number {
         size="small"
         variant="text"
         data-testid="expenses-not-invested-remove"
-        @click="delete household.data.expenses.notInvestedMonthly"
+        @click="household.data.expenses.notInvestedMonthly = 0"
       >
         I invest it
       </v-btn>
