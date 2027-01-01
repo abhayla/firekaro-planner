@@ -1,0 +1,18 @@
+/** Starting again erases the household, so ask first when something has been entered. PURE. */
+import type { Household } from "@/types/household";
+
+export const START_OVER_QUESTION = "Start again? Everything entered so far will be erased.";
+
+export function hasEntries(h: Household): boolean {
+  return (
+    h.members.length > 0 ||
+    h.businesses.length > 0 ||
+    h.otherIncome.length > 0 ||
+    h.investments.length > 0 ||
+    h.liabilities.length > 0 ||
+    h.insurance.length > 0 ||
+    h.expenses.avgMonthly > 0 ||
+    h.expenses.recurring.length > 0 ||
+    h.expenses.plannedFuture.length > 0
+  );
+}
