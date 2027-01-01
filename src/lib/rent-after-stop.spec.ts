@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
 import { moneyAtStop } from "@/lib/money-at-stop";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
-import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
+import { howLongItLasts, incomeIfYouStopToday, largestMonthlySpend } from "@/lib/income-today";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household, Investment, OtherIncomeLine } from "@/types/household";
 
@@ -47,9 +47,9 @@ describe("rent that goes on after work stops", () => {
     const today = { fy: "2026-27", today: "2026-07-01", year: 2026 };
     const none = incomeIfYouStopToday(household(0), DEFAULT_ASSUMPTIONS, today);
     const let_ = incomeIfYouStopToday(household(80_000), DEFAULT_ASSUMPTIONS, today);
-    expect(let_.monthlyAfterTax).toBeGreaterThan(none.monthlyAfterTax + 60_000);
-    expect(howLongItLasts(let_.basis, 70_000).steadyUntil).toBeNull();
-    expect(howLongItLasts(none.basis, 70_000).steadyUntil).not.toBeNull();
+    expect(let_.monthlyAfterTax).toBeGreaterThan(none.monthlyAfterTax + 50_000);
+    expect(howLongItLasts(let_.basis, 60_000).steadyUntil).toBeNull();
+    expect(howLongItLasts(none.basis, 60_000).steadyUntil).not.toBeNull();
   });
 
   it("is not counted as spare while loans are left unpaid", () => {
@@ -59,12 +59,31 @@ describe("rent that goes on after work stops", () => {
     expect(r.monthlyAfterTax).toBe(0);
   });
 
-  it("is not counted twice with a let property already held as money", () => {
-    const flat: Investment = {
-      id: "flat", type: "RealEstate", label: "Let flat", value: 20_000_000, ownerId: "a", realEstateRole: "Investment",
+  it("is not counted beside a property the plan holds as money and sells", () => {
+    const shop = {
+      id: "shop", type: "RealEstate", label: "Let shop", value: 10_000_000, ownerId: "a", realEstateRole: "Investment",
     } as Investment;
-    // A 1.2% rent is below what the flat gives when counted as money, so nothing is added.
-    const k = derive(household(20_000, [flat]), DEFAULT_ASSUMPTIONS, lens, clock);
+    const k = derive(household(70_000, [shop]), DEFAULT_ASSUMPTIONS, lens, clock);
     expect(k.taxProfile.rentNetAnnual).toBe(0);
+    expect(need(household(70_000, [shop]))).toBe(need(household(0, [shop])));
+  });
+
+  it("keeps a buffer, and a date, where rent covers all the spending", () => {
+    const rich = household(300_000);
+    rich.healthPremiumAfterJob = 0;
+    const k = derive(rich, DEFAULT_ASSUMPTIONS, lens, clock);
+    expect(k.healthcareReservationPercent).toBeGreaterThan(0);
+    expect(k.fireNumber).toBeGreaterThan(80_000 * 12);
+    expect(k.yearsToRegular).toBeLessThanOrEqual(5);
+  });
+
+  it("gives a landlord with no savings a figure that does not use up a buffer", () => {
+    const r = incomeIfYouStopToday(
+      { ...household(80_000), investments: [] },
+      DEFAULT_ASSUMPTIONS,
+      { fy: "2026-27", today: "2026-07-01", year: 2026 },
+    );
+    const largest = largestMonthlySpend(r.basis);
+    expect(largest.steady).toBeLessThanOrEqual(80_000);
   });
 });

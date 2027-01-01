@@ -224,13 +224,11 @@ describe("derive() — pure kernel", () => {
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.fireNumber).toBeGreaterThan(k.baseFireNumber);
-    expect(k.fireNumber).toBeCloseTo(
-      k.baseFireNumber +
-        k.familyLayerCorpus +
-        k.baseFireNumber * k.healthcareReservationPercent +
-        k.healthPremiumReserve,
-      0,
+    // The Sharmas have rent: the buffer is sized without it, so it is more than 20% of the base.
+    expect(k.healthcareReservation).toBeGreaterThanOrEqual(
+      k.baseFireNumber * k.healthcareReservationPercent + k.healthPremiumReserve,
     );
+    expect(k.fireNumber).toBeCloseTo(k.baseFireNumber + k.familyLayerCorpus + k.healthcareReservation, 0);
   });
 
   it("is pure — same inputs yield an equal headline across repeated calls", () => {
@@ -1060,11 +1058,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     //
     // RE-ANCHORED (release 22, one rule for where money sits): 25.25y -> 23.92y. Saving not typed
     // against a holding now goes half to share funds instead of following today's mix.
-    // RE-ANCHORED (rent goes on after work stops, A0): 24y -> 22.17y. The sample's Rs 15K rent was
+    // RE-ANCHORED (rent goes on after work stops, A0): 24y -> 22.83y. The sample's Rs 15K rent was
     // taxed after stopping but never counted as income.
-    expect(k.yearsToRegular).toBeCloseTo(22.17, 2);
-    expect(Math.round(k.fireNumber / 1e3)).toBe(93_344);
-    expect(Math.round(k.healthPremiumReserve)).toBe(4_529_716); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
+    expect(k.yearsToRegular).toBeCloseTo(22.83, 2);
+    expect(Math.round(k.fireNumber / 1e3)).toBe(95_204);
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_541_983); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
   });
 });
 

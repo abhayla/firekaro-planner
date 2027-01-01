@@ -271,8 +271,14 @@ export function spendSupportedBy(
 ): number {
   if (!(total > 0 || clean(plan.profile.rentNetAnnual ?? 0) > 0) || !(plan.rate > 0)) return 0;
   const corpusAt = (yearly: number) => corpusFor(yearly, plan.rate, plan.profile);
+  // The medical buffer is sized without rent, as the planner's target sizes it.
+  const noRent = { ...plan.profile, rentNetAnnual: 0 };
   const needFor = (yearly: number) =>
-    corpusAt(yearly * (1 + plan.contingency)) + plan.healthcarePercent * corpusAt(yearly);
+    corpusAt(yearly * (1 + plan.contingency)) +
+    Math.min(
+      plan.healthcarePercent * corpusFor(yearly, plan.rate, noRent),
+      (total * plan.healthcarePercent) / (1 + plan.healthcarePercent),
+    );
   let low = 0;
   let high = total * plan.rate + clean(plan.profile.rentNetAnnual ?? 0);
   for (let i = 0; i < 60; i++) {

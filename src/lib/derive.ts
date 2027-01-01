@@ -122,6 +122,9 @@ import {
 // importers (derive.spec) keep working unchanged.
 export { SEC_24A_DEDUCTION_RATE, SEC_71_HP_LOSS_SETOFF_CAP };
 
+/** Share of rent lost to upkeep and empty months: a cautious assumption, not a researched figure. */
+export const RENT_UPKEEP_ALLOWANCE = 0.1;
+
 /**
  * Post-tax annual rental CASH for the accessible-money bridge, computed PER-LINE. A let-out
  * (taxable) rental nets gross − marginalRate·(0.7·gross) = gross·(1 − mr·0.7) (Sec 24a: only 70% of
@@ -1648,17 +1651,20 @@ function deriveWithNpsExit(
     equityShiftedToDeposits: glideShift,
     unsaved: { held: shownToday, owners: newOwners },
   };
-  // Rent goes on after work stops. A let property still counted in the money already gives its
-  // share of the withdrawals, so only the rent above that share is added (never both).
-  const rentKept =
-    householdOtherIncome
-      .filter((o) => o.type === "Rental")
-      .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }) - (o.municipalTaxes ?? 0), 0) -
-    taxOnIncomeAlone(rentTaxable * (1 - SEC_24A_DEDUCTION_RATE), lens.currentFY);
-  const letPropertyToday =
-    retirementHoldings.reduce((s, h, i) => (taxedHoldings[i]!.type === "RealEstate" ? s + h.value : s), 0) /
-    (1 + resolveHouseholdBasket(assumptions)) ** yearsToStop;
-  const rentNetAnnual = Math.max(0, Math.round(rentKept - letPropertyToday * effectiveSWR));
+  // Rent goes on after work stops. Where a property is held as money the plan sells it, so its
+  // rent is not counted as well; otherwise rent, less upkeep, empty months and tax, pays spending.
+  const holdsProperty = retirementHoldings.some((h, i) => taxedHoldings[i]!.type === "RealEstate" && h.value > 0);
+  const rentCash = holdsProperty
+    ? 0
+    : householdOtherIncome
+        .filter((o) => o.type === "Rental")
+        .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }) - (o.municipalTaxes ?? 0), 0) *
+      (1 - RENT_UPKEEP_ALLOWANCE);
+  const rentTaxed = holdsProperty ? 0 : rentTaxable;
+  const rentNetAnnual = Math.max(
+    0,
+    Math.round(rentCash - taxOnIncomeAlone(rentTaxed * (1 - SEC_24A_DEDUCTION_RATE), lens.currentFY)),
+  );
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
       ...shown,
@@ -1666,7 +1672,7 @@ function deriveWithNpsExit(
     }),
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
-    otherTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
+    otherTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,
     fy: lens.currentFY,
   };
@@ -1683,7 +1689,21 @@ function deriveWithNpsExit(
   const corpusNeeded = (spending: number, profile: WithdrawalTaxProfile = taxProfile) =>
     corpusFor(spending, effectiveSWR, profile);
 
-  const baseFireNumber = corpusNeeded(retirementAnnualExpensesToday);
+  // The medical buffer is sized on the whole spending: rent can stop, and a hospital bill cannot
+  // be paid out of next month's. Six months' spending is kept even where rent covers all of it.
+  const needWithoutRent =
+    rentNetAnnual > 0
+      ? corpusNeeded(retirementAnnualExpensesToday, {
+          ...taxProfile,
+          rentNetAnnual: 0,
+          otherTaxableAnnual: epsTaxable,
+        })
+      : null;
+  const needAfterRent = corpusNeeded(retirementAnnualExpensesToday);
+  const baseFireNumber =
+    needWithoutRent == null
+      ? needAfterRent
+      : Math.max(needAfterRent, Math.min(needWithoutRent, retirementAnnualExpensesToday / 2));
 
   // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
   // (general/education/marriage/medical/undefined kind) enters the lump — not just
@@ -1730,7 +1750,7 @@ function deriveWithNpsExit(
   // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
   // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
   // path, because both legs are explicit schedules rather than one blended rate.
-  const shockBuffer = baseFireNumber * healthcareReservationPercent;
+  const shockBuffer = (needWithoutRent ?? baseFireNumber) * healthcareReservationPercent;
 
   // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
   const premiumInput: PremiumInput = {
@@ -1788,6 +1808,7 @@ function deriveWithNpsExit(
   // Headline FIRE target = base + family layer + healthcare reservation.
   const fireNumber =
     calculateFireTarget({ baseFireNumber, familyLayerCorpus, healthcareReservationPercent }) +
+    (shockBuffer - baseFireNumber * healthcareReservationPercent) +
     healthPremiumReserve;
 
   // These `variants` are not what any screen shows as Lean or Fat: `stopAgeVariants` is.

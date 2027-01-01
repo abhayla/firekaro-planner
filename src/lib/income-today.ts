@@ -280,7 +280,7 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
 
   // The medical buffer is held back as the card above holds it, and never more than its share.
   const share = basis.healthcarePercent / (1 + basis.healthcarePercent);
-  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, profile));
+  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, { ...profile, rentNetAnnual: 0 }));
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
   // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out
@@ -328,7 +328,8 @@ export function largestMonthlySpend(basis: RunwayBasis): { badStart: number; ste
     const step = low >= 10_000_000 ? 100_000 : low >= 100_000 ? 1_000 : 100;
     return Math.floor(low / step) * step;
   };
-  if (!(basis.money > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
+  const rent = basis.profile.rentNetAnnual ?? 0;
+  if (!(basis.money > 0 || rent > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
   return {
     badStart: solve((m) => howLongItLasts(basis, m).badStartUntil == null),
     steady: solve((m) => howLongItLasts(basis, m).steadyUntil == null),

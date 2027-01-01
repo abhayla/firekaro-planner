@@ -202,6 +202,8 @@ export const SO_FAR_PLACEHOLDER = "Answer a few more and your number appears her
 export interface ExplainerInput {
   /** What is spent today, in all. Unset ⇒ only the figure at the stop age is known. */
   spendTodayAnnual?: number;
+  /** Rent after upkeep and tax that pays spending once work stops. */
+  rentAnnual?: number;
   /** The part of `spendTodayAnnual` that is take-home the visitor did not account for. */
   unaccountedAnnual?: number;
   /** The yearly draw behind `baseCorpus`: spending after pension, plus `withdrawalTaxAnnual`. */
@@ -280,7 +282,7 @@ function spendingSentence(input: ExplainerInput, tax: number): string {
     Math.abs(atStop - today) >= 1000
       ? ` At age ${input.targetAge} we count ${formatINRCompact(
           atStop,
-        )} a year in today's money, after leaving out any pension and any loans or bills that end before then, and allowing for costs that rise faster than prices.`
+        )} a year in today's money, after leaving out any pension${(input.rentAnnual ?? 0) > 0 ? `, ${formatINRCompact(input.rentAnnual!)} a year of rent that goes on,` : ""} and any loans or bills that end before then, and allowing for costs that rise faster than prices.`
       : "";
   return `You spend ${formatINRCompact(today)} a year today.${parts}${later}`;
 }
