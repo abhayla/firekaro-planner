@@ -13,7 +13,7 @@ import {
   salaryEditPercents,
 } from "@/lib/salary-percent";
 import { previewEarnerTakeHome } from "@/lib/tax-deductions";
-import { partnerPayCarve } from "@/lib/quick-number";
+import { partnerPayCarve, QUICK_UNACCOUNTED_ID } from "@/lib/quick-number";
 import { EPS_PREVIOUS_WAGE_CEILING, EPS_WAGE_CEILING, epsStatus } from "@/lib/eps-pension";
 import { resolveBasicAnnual } from "@/lib/salary-cash";
 import type { Member } from "@/types/household";
@@ -219,11 +219,16 @@ function saveEdit() {
     if (split.leftover?.id) {
       household.updateRecurring(split.leftover.id, { amount: split.leftover.amount });
     } else if (split.leftover) {
-      household.addRecurring({
+      // Under the calculator's own id, so that it stays that line and is not read as a bill.
+      household.data.expenses.recurring.push({
+        id: QUICK_UNACCOUNTED_ID,
         label: "Unaccounted spending (from your take-home)",
         amount: split.leftover.amount,
         frequency: "M",
         source: "manual",
+        kind: "general",
+        inflationBucket: "general",
+        ownerId: "Household",
       });
     }
     if (split.notInvestedMonthly !== null) {
