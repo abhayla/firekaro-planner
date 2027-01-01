@@ -15,10 +15,10 @@ import { formatINRCompact } from "@/lib/formatters";
 export const ALL_YOU_OWN = "All you own";
 export const USABLE = "Usable for retirement";
 
-/** What is left out for NPS: the pension share and the tax, not the whole balance. */
+/** What is left out for NPS: any pension share and any tax, not the whole balance. */
 export function npsLeftOut(npsLocked: number, nps: number): string {
   return npsLocked <= nps
-    ? `${formatINRCompact(npsLocked)} of your ${formatINRCompact(nps)} NPS (the part that must buy a pension, and tax)`
+    ? `${formatINRCompact(npsLocked)} of your ${formatINRCompact(nps)} NPS (kept back for a pension or for tax)`
     : `${formatINRCompact(npsLocked)} of locked money and tax`;
 }
 
