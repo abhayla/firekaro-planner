@@ -51,7 +51,7 @@ import { netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { toMonthly, toAnnual } from "@/lib/cashflow";
-import { expectedReturn } from "@/lib/investment-traits";
+import { accessibilityClass, expectedReturn } from "@/lib/investment-traits";
 import {
   deriveDeductions,
   computeHousePropertyTax,
@@ -1708,16 +1708,16 @@ function deriveWithNpsExit(
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
-  const reserveSeen = sharedReserves([premiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
+  const reserveSeen = sharedReserves([premiumInput, planToAge - anchorAge, premiumRate]);
   const healthPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = reserveSeen.get(stopIn);
     if (value === undefined) {
       const years = planToAge - anchorAge - stopIn;
-      value = premiumGrossUp * premiumReserve(premiumInput, stopIn, years, premiumRate);
+      value = premiumReserve(premiumInput, stopIn, years, premiumRate);
       reserveSeen.set(stopIn, value);
     }
-    return value;
+    return premiumGrossUp * value;
   };
   const healthPremiumReserve = healthPremiumReserveAt(0);
   // Lean spends less, so it already holds less of the premium and must reserve more of it.
@@ -1725,16 +1725,16 @@ function deriveWithNpsExit(
     ...premiumInput,
     ownPremiums: premiumInput.ownPremiums * Math.min(1, assumptions.leanMultiplier),
   };
-  const leanReserveSeen = sharedReserves([leanPremiumInput, planToAge - anchorAge, premiumRate, premiumGrossUp]);
+  const leanReserveSeen = sharedReserves([leanPremiumInput, planToAge - anchorAge, premiumRate]);
   const leanPremiumReserveAt = (t: number): number => {
     const stopIn = Math.max(0, t);
     let value = leanReserveSeen.get(stopIn);
     if (value === undefined) {
       const years = planToAge - anchorAge - stopIn;
-      value = premiumGrossUp * premiumReserve(leanPremiumInput, stopIn, years, premiumRate);
+      value = premiumReserve(leanPremiumInput, stopIn, years, premiumRate);
       leanReserveSeen.set(stopIn, value);
     }
-    return value;
+    return premiumGrossUp * value;
   };
   const healthcareReservation = shockBuffer + healthPremiumReserve;
 
@@ -2341,17 +2341,29 @@ function deriveWithNpsExit(
       corpusScale: alreadyThere ? 1 : corpusScale,
       projection: alreadyThere ? undefined : {
         targetReal: driftedTargetReal,
-        // What each pot really holds then; money already spent on goals comes out of all alike.
+        // What each pot really holds then. Goals come out of money that is open before 60 first.
         heldAt: (years: number) => {
-          const held = pots.heldAt((y) => resolveContribution(nominalContributionSchedule, y), years);
-          const total =
-            held.savedShares + held.savedDeposits + [...held.byHolding.values()].reduce((s, v) => s + v, 0);
-          const left = total > 0 ? Math.max(0, 1 - goalsPaidNominalAt(years) / total) : 0;
-          const today = left / Math.pow(1 + generalInflation, years);
+          const held = pots.heldAt(
+            (y) => resolveContribution(nominalContributionSchedule, y),
+            years,
+            glideShedAt,
+          );
+          const open = new Set(
+            fireCorpusInvestments.filter((i) => accessibilityClass(i) === "liquid").map((i) => i.id),
+          );
+          const sum = (ids: [string, number][]) => ids.reduce((s, [, v]) => s + v, 0);
+          const rows = [...held.byHolding];
+          const openTotal = held.savedShares + held.savedDeposits + sum(rows.filter(([id]) => open.has(id)));
+          const lockedTotal = sum(rows.filter(([id]) => !open.has(id)));
+          const paid = goalsPaidNominalAt(years);
+          const kept = (total: number, taken: number) => (total > 0 ? Math.max(0, 1 - taken / total) : 0);
+          const price = Math.pow(1 + generalInflation, years);
+          const openKept = kept(openTotal, paid) / price;
+          const lockedKept = kept(lockedTotal, Math.max(0, paid - openTotal)) / price;
           return {
-            byHolding: new Map([...held.byHolding].map(([id, v]) => [id, v * today])),
-            savedShares: held.savedShares * today,
-            savedDeposits: held.savedDeposits * today,
+            byHolding: new Map(rows.map(([id, v]) => [id, v * (open.has(id) ? openKept : lockedKept)])),
+            savedShares: held.savedShares * openKept,
+            savedDeposits: held.savedDeposits * openKept,
           };
         },
         realReturnFor: (asset) => toRealReturn(expectedReturn(asset, assumptions)),
@@ -2720,7 +2732,7 @@ function deriveWithNpsExit(
     // obj-2 acceleration composable computes the risk-notch's current-equity headroom + perturbed
     // volatility off the SAME basis as the headline (gh-48 coherence; do not re-aggregate from a
     // lensed/residence-inclusive set, which silently diverges).
-    returnWeights: stopWeights,
+    returnWeights: pots.heldNow,
     householdInflation,
     annualEpfVpfContribution,
     householdMarginalRate,

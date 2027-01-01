@@ -125,6 +125,13 @@ const returnShown = computed(() => {
   return hh.value.isMember && own ? own.nominalReturn : fire.blendedReturn.value;
 });
 
+// The plan's own assumption about where unentered saving goes matters to the date, so it is said.
+const savingNotPlaced = computed(() => {
+  if (hh.value.isMember) return false;
+  const entered = h.data.investments.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
+  return fire.monthlyContribution.value > entered + 500;
+});
+
 // ---- #18 Monte Carlo confidence band (NON-REMOVABLE honesty surface) ----
 // Compact range in the subline (mockup: "most likely 48–62 allowing for markets");
 // the full history-informed disclosure stays one hover away in the tooltip. The
@@ -902,6 +909,9 @@ function showStopToday() {
         <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
         ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
         deflate by.
+      </p>
+      <p v-if="req.hasTarget && savingNotPlaced" class="fire-hero__frame-note" data-testid="fire-hero-saving-mix">
+        Saving you haven't entered against a holding is counted half in share funds, half in deposits.
       </p>
       <!-- Gut-feel comparison (only when the /quick path recorded a guess). -->
       <p v-if="guessLine" class="fire-hero__guess" data-testid="fire-hero-guess">{{ guessLine }}</p>

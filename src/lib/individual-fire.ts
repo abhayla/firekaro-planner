@@ -466,6 +466,7 @@ export function computeIndividualFire(
     ? corpusFor(attributableAnnualExpenses, effectiveSWR, {
         ...householdTax,
         ownerShares: [1],
+        unsaved: householdTax.unsaved && { ...householdTax.unsaved, ownerShares: [1] },
         pensionAnnual: 0,
         otherTaxableAnnual: 0,
       })

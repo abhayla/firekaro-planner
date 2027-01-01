@@ -777,8 +777,8 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // 2026-12-31: 35,02,370 -> 33,12,007. Solved at the age reached (59), as the age slider does.
     // 2026-12-31: -> 35,15,925 with the gradual withdrawal rate.
     // Release 22 (one rule for where money sits): 35,15,925 -> 29,08,418, as the date is sooner.
-    expect(b.reachableCorpus).toBe(8_158_691); // separate pots: saving beyond typed amounts is open money
-    expect(b.lockedCorpus).toBeCloseTo(18_831_188, -1);
+    expect(b.reachableCorpus).toBe(8_205_187); // separate pots: saving beyond typed amounts is open money
+    expect(b.lockedCorpus).toBeCloseTo(18_783_089, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_043); // NPS annuity only (hasEpf: false), in the money of that year
 
     // THE HONEST RESULT: covered, not false. Recording the margin rather than forcing a fail.
@@ -800,7 +800,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(7572460.0368468305, 0); // separate pots: was 23,22,283.04; ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
+    expect(margin).toBeCloseTo(7618956.0368468305, 0); // separate pots: was 23,22,283.04; ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
   });
 });
 

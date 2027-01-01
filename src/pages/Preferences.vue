@@ -659,12 +659,14 @@ const featuresBySection = computed(() => {
             density="compact"
             class="mt-2"
           >
-            Portfolio-weighted return on your current mix:
+            Average yearly return until your planned stop:
             <strong data-testid="pref-return-nominal">{{ weightedNominalPct }}% nominal</strong>
             ·
             <strong data-testid="pref-return-real">{{ weightedRealPct }}% real</strong>
-            after {{ generalInflationPct }}% general inflation — <em>this is the real return your
-            plan is solved with</em>, and the same one the Coast card and the projection chart use.
+            after {{ generalInflationPct }}% general inflation. Your plan works out each year from
+            where the money sits: what you hold stays where it is, a monthly amount entered against a
+            holding goes into it, and saving not entered against any goes half to share funds, half
+            to deposits.
             <br />
             For information: against your own {{ blendedInflationPct }}% spending basket it is
             <strong data-testid="pref-return-real-basket">{{ weightedRealVsBasketPct }}%</strong>.

@@ -63,6 +63,8 @@ async function defaultLoadSignals(userId: string): Promise<LifecycleSignals | nu
     isFamilyView: true, // whole-household aggregate (no member lens) for the scheduled run
     viewingMemberId: null,
     currentFY: financialYearOf(now),
+    // The same day the screens plan from, so ages and goal years match.
+    asOfDate: now.toISOString().slice(0, 10),
   };
   const d = derive(
     household,
