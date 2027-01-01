@@ -292,11 +292,11 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
   // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out
-  // on the full money.
-  const need = Math.max(0, spend * (1 + basis.contingency) - (profile.rentNetAnnual ?? 0));
-  let draw = need;
+  // on the full money. Rent left over after the spending pays that tax before the money does.
+  const need = spend * (1 + basis.contingency) - (profile.rentNetAnnual ?? 0);
+  let draw = Math.max(0, need);
   for (let i = 0; i < 30; i++) {
-    draw = need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile)));
+    draw = Math.max(0, need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile))));
   }
 
   const until = (returnFor: (year: number) => number): number | null => {
