@@ -149,6 +149,7 @@ export function bridgeRentalPostTaxAnnual(
     }, 0);
 }
 
+import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { usableOverride, financialYearStartYear, type DeriveOverrides } from "@/lib/derive-overrides";
 export type { DeriveOverrides } from "@/lib/derive-overrides";
 
@@ -471,6 +472,17 @@ function heldToStopAge(
   };
   const held = (field: DateField) =>
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
+  // The amount test gives the age; the money must also last after a bad start from it. Each later
+  // age is tried in turn, as far as any age is quoted.
+  const lasting = (years: number): number => {
+    if (overrides?.amountOnly || !Number.isFinite(years)) return years;
+    const first = planned.anchorAge + Math.ceil(years);
+    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
+      const passes = survivesBadStart({ snapshot: entered, assumptions, lens, stopAge, currentYear, overrides });
+      if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
+    }
+    return first > LATEST_QUOTED_AGE ? years : Number.POSITIVE_INFINITY;
+  };
 
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
@@ -496,7 +508,7 @@ function heldToStopAge(
     }),
   );
 
-  const yearsToRegular = held("yearsToRegular");
+  const yearsToRegular = lasting(held("yearsToRegular"));
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   const plan =

@@ -11,6 +11,7 @@ import { withoutEpsShare } from "@/lib/eps-pension";
 import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
+import type { DeriveOverrides } from "@/lib/derive-overrides";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import { pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
@@ -22,6 +23,8 @@ export interface MoneyAtStopInput {
   lens: DeriveLens;
   stopAge: number;
   currentYear: number;
+  /** What is being tried in the plan this money is for (a saving amount, a lever). */
+  overrides?: DeriveOverrides;
 }
 
 /**
@@ -54,12 +57,14 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     targetAge: input.stopAge,
     currentYear,
     solve: false,
+    overrides: { ...input.overrides, amountOnly: true },
   });
   const anchorAge = solved.anchorAgeUsed;
   const stopYear = Math.max(0, Math.round(input.stopAge) - anchorAge);
   const stopAge = anchorAge + stopYear;
+  const tried: DeriveOverrides = { ...input.overrides, amountOnly: true, currentYear };
   const k = derive(snapshot, assumptions, lens, {
-    currentYear,
+    ...tried,
     targetRetirementAge: stopAge,
     npsExitYears: stopYear,
   });
@@ -79,10 +84,22 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   let drawsBeforeStop = false;
   for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
-    ? derive(snapshot, assumptions, lens, { currentYear, targetRetirementAge: anchorAge }).holdingsAtStop
+    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined }).holdingsAtStop
     : k.holdingsAtStop;
   const fromYear = drawsBeforeStop ? 0 : stopYear;
   const gapAt = (year: number) => Math.max(0, -cashAt(year));
+  // Saving more than today while the years before the stop are lived through is put by as well:
+  // the surplus path alone would leave a tried amount out of the money.
+  const trying = tried.monthlyContributionReal;
+  const extraSaved =
+    drawsBeforeStop && trying != null
+      ? Math.max(
+          0,
+          trying -
+            derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+              .monthlyContribution,
+        ) * 12
+      : 0;
 
   const deflator = Math.pow(1 + assumptions.inflation, fromYear);
   const youngestAdult = snapshot.members
@@ -211,7 +228,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     spendAt: (year) =>
       year < stopYear ? gapAt(year) : spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
     premiumAt: (year) => (year < stopYear ? 0 : k.extraHealthPremiumAt(year, stopYear)),
-    savedAt: drawsBeforeStop ? (year) => Math.max(0, cashAt(year)) : undefined,
+    savedAt: drawsBeforeStop ? (year) => Math.max(0, cashAt(year)) + (year < stopYear ? extraSaved : 0) : undefined,
     gapNow: gapAt(0),
     salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,

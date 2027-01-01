@@ -47,7 +47,8 @@ import { drawFor } from "./withdrawal-tax";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
-import { derive, type DeriveLens } from "@/lib/derive";
+import { derive, type DeriveLens, type DeriveOverrides } from "@/lib/derive";
+import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { projectCorpus } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
 import { expenseRowShare } from "@/lib/member-row-share";
@@ -108,6 +109,8 @@ export interface RequiredContributionInput {
    * away a goal is. Callers supply the wall clock; specs pin it. See `DeriveOverrides.currentYear`.
    */
   currentYear?: number;
+  /** Other things being tried in every run of this solve. */
+  overrides?: DeriveOverrides;
   /**
    * `false` skips the bisection (the expensive part) and returns `requiredMonthlyReal = Infinity`
    * with `solved: false` — for callers that only need need / have-by-target / gap (the QN-4 chart
@@ -154,6 +157,8 @@ export interface RequiredContributionResult {
    * amount is above today's investing: enough only if what pay rises leave over is invested too.
    */
   enoughAsSaving: boolean;
+  /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
+  shortInBadStart: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -229,7 +234,8 @@ export function requiredMonthlyContributionFor(
   // this solver — baseline, at-target, and each bisection probe — evaluates dated goals against the
   // same year. A solver whose probes disagreed with its own baseline about a goal's due date would
   // bisect against a moving target.
-  const extraOverride = {
+  const extraOverride: DeriveOverrides = {
+    ...input.overrides,
     ...(extra.length > 0 ? { extraContributionSegments: extra } : {}),
     ...(input.currentYear != null ? { currentYear: input.currentYear } : {}),
   };
@@ -240,6 +246,7 @@ export function requiredMonthlyContributionFor(
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
+      shortInBadStart: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -512,10 +519,44 @@ export function requiredMonthlyContributionFor(
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
 
+  // The money must also last after a bad start from that age. Runs are dear, so the amount is
+  // found first and the run tried on it; only where it fails is a larger one looked for. The
+  // member view has no run: joint money cannot be run for one person.
+  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge <= LATEST_QUOTED_AGE;
+  const lasts = (monthly: number | null): boolean =>
+    !runs ||
+    survivesBadStart({
+      snapshot,
+      assumptions,
+      lens,
+      stopAge: targetAge,
+      currentYear: input.currentYear ?? base.planYear,
+      overrides: { ...extraOverride, ...(monthly === null ? {} : { monthlyContributionReal: monthly }) },
+    });
+  let shortInBadStart = false;
+  if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(requiredMonthlyReal)) {
+    if (!lasts(hi)) {
+      shortInBadStart = true;
+      requiredMonthlyReal = Number.POSITIVE_INFINITY;
+    } else {
+      let lo = requiredMonthlyReal;
+      let up = hi;
+      while (up - lo > REQUIRED_CONTRIBUTION_TOLERANCE) {
+        const mid = (lo + up) / 2;
+        if (lasts(mid)) up = mid;
+        else lo = mid;
+      }
+      requiredMonthlyReal = Math.ceil(up);
+    }
+  }
+
   // A tried amount replaces today's whole saving path, pay rises and all, so it can be more than
   // today's investing at an age the date itself already reaches. The surfaces say that instead.
   const enoughAsSaving =
-    solve && requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && reaches(null);
+    solve &&
+    requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) &&
+    reaches(null) &&
+    lasts(null);
 
   // The hero renders needReal and needNominal in ONE sentence, so the nominal figure is grown
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
@@ -523,6 +564,7 @@ export function requiredMonthlyContributionFor(
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
   return {
     requiredMonthlyReal,
+    shortInBadStart,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,
