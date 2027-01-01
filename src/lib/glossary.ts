@@ -391,7 +391,7 @@ export const TERM_GLOSSARY = {
   "power-of-attorney": {
     label: "Power of Attorney (POA)",
     explanation:
-      "A document authorising a trusted person to act on your financial or medical behalf if you're incapacitated. Financial + medical POA routes around weeks of paperwork during a crisis.",
+      "A document authorising a trusted person to handle money matters for you, for example while you are away or in hospital. In India it ends if you lose mental capacity.",
   },
   "joint-survivor": {
     label: "Either-or-Survivor",
