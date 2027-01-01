@@ -62,7 +62,7 @@ const savingsRate = computed(() => fh.value.savingsRatePercent);
       </v-col>
       <v-col cols="12" md="3">
         <MetricCard
-          :label="annualShortfall > 0 ? 'Short each year' : 'Annual surplus'"
+          :label="annualShortfall > 0 ? (fh.isMemberView ? 'Short each year, family covers' : 'Short each year') : 'Annual surplus'"
           :value="formatINRCompact(annualShortfall > 0 ? annualShortfall : annualSurplus)"
           :value-color="annualShortfall > 0 ? 'error' : 'primary'"
           min-height="124px"

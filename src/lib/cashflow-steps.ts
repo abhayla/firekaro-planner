@@ -9,10 +9,19 @@ export interface CashflowInput {
   income: number;
   tax: number;
   expenses: number;
+  /** Money kept aside by choice, as stored: only what is left over can be. */
   notInvested: number;
   /** What the plan saves. Never negative. */
   saved: number;
 }
+
+/** Spending beyond take-home. PURE. */
+export function shortfallOf(income: number, tax: number, expenses: number): number {
+  return Math.max(0, expenses - (income - tax));
+}
+
+/** Below this a month, a gap is rounding between the household and one member's figures. */
+const COVER_FLOOR = 500;
 
 /**
  * Income, then each thing that takes from it, then what is left. Money spent beyond take-home shows
@@ -28,8 +37,8 @@ export function cashflowSteps({ income, tax, expenses, notInvested, saved }: Cas
   };
   take("Tax", tax);
   take("Expenses", expenses);
-  take("Not invested", notInvested);
-  take("Covers the family", left - saved);
+  take("Not invested", Math.min(notInvested, Math.max(0, left - saved)));
+  if (left - saved >= COVER_FLOOR) take("Covers the family", left - saved);
   steps.push(
     left < -0.5
       ? { label: "Short", base: 0, value: -left }
