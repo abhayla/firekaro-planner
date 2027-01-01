@@ -7,11 +7,12 @@ import { SHARE_TYPES } from "./money-lasts";
 import type { Assumptions } from "@/types/assumptions";
 import { isAdultRole, type Household, type Investment } from "@/types/household";
 import { accessibleAtAge } from "@/lib/accessibility";
+import { withoutEpsShare } from "@/lib/eps-pension";
 import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
-import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
+import { pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
 
@@ -64,8 +65,9 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   });
 
   // The kernel counts PF and the employer's NPS share as income left over, but neither can pay a
-  // bill. Professional tax leaves the pay too.
-  const pfAnnual = pfFromInvestmentRows(snapshot, null);
+  // bill. Professional tax leaves the pay too. Its surplus has already taken off the pension (EPS)
+  // share of the PF, so that part is not taken off again.
+  const pfAnnual = pfFromRows(withoutEpsShare(snapshot.investments, snapshot.members));
   const salaried = snapshot.members.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
   const neverInHand =
     pfAnnual +
