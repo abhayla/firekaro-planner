@@ -102,6 +102,10 @@ export function moneyPots(input: PotsInput): MoneyPots {
     for (const h of holdings) {
       if (y >= h.yearsLeft) continue;
       into[returnBucketKey(h.investment)] += 12 * rowMonthly(h, y) * funded;
+      // What an account could take today but no longer can, as prices rise past its limit.
+      const over = (typedMonthly(h.investment) * priceGrowth ** y * h.share - rowMonthly(h, y)) * funded;
+      into.equity += 6 * over;
+      into.debt += 6 * over;
     }
     for (const o of owners) {
       if (y >= o.yearsLeft) continue;

@@ -1602,7 +1602,7 @@ function deriveWithNpsExit(
       atStop(
         0,
         newReturn,
-        (y) => ((inv.monthlyContribution ?? 0) * priceGrowth ** y - typedMonthly(inv, priceGrowth ** y)) * taxedFunded,
+        (y) => (typedMonthly(inv) * priceGrowth ** y - typedMonthly(inv, priceGrowth ** y)) * taxedFunded,
         salaryYearsLeft(inv.ownerId),
       ),
     0,

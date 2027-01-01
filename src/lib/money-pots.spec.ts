@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { moneyPots } from "@/lib/money-pots";
+import { derive } from "@/lib/derive";
+import { emptyHousehold } from "@/stores/household";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Investment } from "@/types/household";
 
@@ -25,5 +27,26 @@ describe("moneyPots — PPF takes no more than its yearly limit", () => {
     for (let i = 0; i < 25 * 12; i++) atLimit = atLimit * (1 + m) + monthly;
     expect(held.byHolding.get("p")).toBeCloseTo(atLimit, 0);
     expect(held.savedShares).toBeGreaterThan(0);
+  });
+});
+
+describe("derive — a PPF amount typed above the limit is not counted twice", () => {
+  it("gives the same date and number as one typed at the limit", () => {
+    const plan = (monthlyContribution: number) => {
+      const h = emptyHousehold();
+      h.members = [
+        {
+          id: "a", name: "A", dateOfBirth: "1991-01-01", role: "ADULT", targetRetirementAge: 50, city: "Metro",
+          health: "Healthy", riskAppetite: "Moderate", marital: "Single",
+          salary: { annualCTC: 12e5, hikePercent: 0, hasEpf: false },
+        },
+      ];
+      h.investments = [ppf(monthlyContribution)];
+      h.expenses.avgMonthly = 50_000;
+      const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-31" };
+      const d = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026 });
+      return [d.yearsToRegular, d.fireNumber];
+    };
+    expect(plan(100_000)).toEqual(plan(12_500));
   });
 });

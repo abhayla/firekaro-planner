@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
@@ -129,7 +130,7 @@ const returnShown = computed(() => {
 // The plan's own assumption about where unentered saving goes matters to the date, so it is said.
 const savingNotPlaced = computed(() => {
   if (hh.value.isMember) return false;
-  const entered = h.data.investments.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
+  const entered = h.data.investments.reduce((s, i) => s + typedMonthly(i), 0);
   return fire.monthlyContribution.value > entered + 500;
 });
 
