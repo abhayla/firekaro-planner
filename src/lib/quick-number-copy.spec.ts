@@ -293,3 +293,13 @@ describe("PF in the investing figure", () => {
     expect(pfAboveSipNote(0, 18_000)).toBe("");
   });
 });
+
+describe("howWeGotThis — goals due before the stop", () => {
+  const due = { ...explainer, goalsPaidBeforeReal: 20_00_000 };
+  it("says savings pay them only when they can", () => {
+    expect(howWeGotThis(due)[1]).toContain("Your savings pay them on the way");
+    const short = howWeGotThis({ ...due, unpaidGoal: { label: "College", shortToday: 5_00_000 } })[1];
+    expect(short).toContain("do not fully cover College");
+    expect(short).not.toContain("savings pay them");
+  });
+});

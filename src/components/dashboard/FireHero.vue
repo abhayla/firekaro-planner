@@ -26,6 +26,7 @@ import { createReusableTemplate } from "@vueuse/core";
 import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
+import { billsStillRunning } from "@/lib/running-bills";
 import { useHouseholdStore } from "@/stores/household";
 import { quickPlanMayCountPfTwice, quickPlanMayHoldDepositsAsPpf } from "@/lib/quick-number";
 import { isAdultRole } from "@/types/household";
@@ -310,6 +311,15 @@ const reqPlus3 = computed(() => fire.requiredContributionAtTargetPlus3.value);
  * SAME `ui.whatIfTargetAge` field /fire-goals/what-if writes.
  */
 const targetAge = computed<number>(() => fire.heroTargetAge.value);
+const runningBill = computed(() =>
+  hh.value.isMember
+    ? null
+    : billsStillRunning(
+        h.data.expenses.recurring,
+        new Date().getFullYear(),
+        targetAge.value - fire.anchorAge.value,
+      ),
+);
 
 /**
  * The thumb's live position. The slider is bound to this local ref and only COMMITS to the
@@ -1011,6 +1021,12 @@ function showStopToday() {
         <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
         ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
         deflate by.
+      </p>
+      <p v-if="req.hasTarget && runningBill" class="fire-hero__frame-note" data-testid="fire-hero-running-bill">
+        {{ runningBill.label }}<template v-if="runningBill.more"> and {{ runningBill.more }} more</template>
+        {{ runningBill.more ? "are" : "is" }} still running if you stop at {{ targetAge }}, so the number counts
+        {{ runningBill.more ? "them" : "it" }} for your whole retirement, to be safe.<template v-if="!runningBill.more">
+          It drops if you stop in {{ runningBill.endYear + 1 }} or later.</template>
       </p>
       <p v-if="req.hasTarget && savingNotPlaced" class="fire-hero__frame-note" data-testid="fire-hero-saving-mix">
         Saving you haven't entered against a holding is counted half in share funds, half in deposits.
