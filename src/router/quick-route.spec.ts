@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { hasMoney, mayReplaceSilently } from "@/lib/start-over";
+import type { Household } from "@/types/household";
 
 /**
  * T-378 (QN-1) — the router contract for `/quick`.
@@ -12,9 +14,9 @@ import { resolve } from "node:path";
  * Two things must hold or the express path is unreachable for exactly the user it exists for:
  *   1. NO `meta.layout` — App.vue only special-cases `sidebar`, so `/quick` must NOT go through
  *      `realRoute()` (which stamps `meta: { layout: "sidebar" }` on every route it builds).
- *   2. The onboarding guard bounces layout-less-free sidebar routes to the wizard when the
- *      household is empty. `/quick` is the alternative TO the wizard, so it must stay outside
- *      that branch — which it does precisely BECAUSE it carries no sidebar layout.
+ *   2. The onboarding guard bounces sidebar routes away while the household is empty. `/quick` is
+ *      where it is filled in, so it must stay outside that branch, which it does BECAUSE it
+ *      carries no sidebar layout.
  */
 const routerSrc = readFileSync(resolve(__dirname, "index.ts"), "utf8");
 const splashSrc = readFileSync(resolve(__dirname, "../pages/Splash.vue"), "utf8");
@@ -37,9 +39,32 @@ describe("/quick route", () => {
     expect(routerSrc).toContain('if (household.members.length === 0) return { name: "splash" }');
   });
 
-  it("is what the splash 'start my own plan' card now opens", () => {
+  it("is the only way in, and old wizard links land on it", () => {
     expect(splashSrc).toMatch(/function startMyOwnPlan\(\)[\s\S]{0,160}router\.push\(\{ name: "quick" \}\)/);
-    // The seven-step wizard stays reachable as the explicit "refine" path.
-    expect(splashSrc).toMatch(/startDetailedWizard[\s\S]{0,200}name: "wizard"/);
+    expect(splashSrc).not.toContain('name: "wizard"');
+    expect(routerSrc).toContain('{ path: "/wizard/:step?", redirect: { name: "quick" } }');
+  });
+});
+
+describe("what may be lost on entering through /quick", () => {
+  const plan = (over: Partial<Household> = {}) =>
+    ({
+      wizardCompleted: false,
+      members: [{ id: "self" }],
+      businesses: [],
+      otherIncome: [],
+      investments: [],
+      liabilities: [],
+      insurance: [],
+      expenses: { avgMonthly: 0, recurring: [], plannedFuture: [] },
+      ...over,
+    }) as unknown as Household;
+
+  it("replaces only an unfinished family with no money without asking", () => {
+    expect(mayReplaceSilently(plan())).toBe(true);
+    expect(mayReplaceSilently(plan({ wizardCompleted: true }))).toBe(false);
+    expect(mayReplaceSilently(plan({ members: [{ id: "self", salary: { annualCTC: 1 } }] } as never))).toBe(false);
+    expect(hasMoney(plan({ investments: [{}] } as never))).toBe(true);
+    expect(hasMoney(plan())).toBe(false);
   });
 });

@@ -137,7 +137,7 @@ export function buildCommands(): CmdItem[] {
             household.hydrate();
             if (hasEntries(household.data) && !window.confirm(SAMPLE_QUESTION)) return;
             loadSeed(s);
-            const path = s === "empty" ? "/wizard" : "/fire-goals/dashboard";
+            const path = s === "empty" ? "/quick" : "/fire-goals/dashboard";
             router.push(path).then(() => setTimeout(() => window.location.reload(), 50));
           },
         }))),

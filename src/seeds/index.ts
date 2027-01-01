@@ -35,7 +35,7 @@ export const SEED_META: Record<SeedName, SeedMeta> = {
   empty: {
     id: "empty",
     label: "Empty Sheet",
-    description: "Start fresh · the wizard launches automatically",
+    description: "Start fresh with your own figures",
     icon: "mdi-file-document-outline",
   },
   mehtas: {

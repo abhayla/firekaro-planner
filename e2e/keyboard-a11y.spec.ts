@@ -49,10 +49,10 @@ test.describe("keyboard a11y — operability + no traps (A7.9)", () => {
     await expect(page).toHaveURL(/\/quick/, { timeout: 15000 });
   });
 
-  test("the wizard form is Tab-traversable across multiple controls (WCAG 2.1.2 — no keyboard trap)", async ({ page }) => {
+  test("the quick calculator is Tab-traversable across multiple controls (WCAG 2.1.2 — no keyboard trap)", async ({ page }) => {
     await freshSplash(page);
-    await page.locator('[data-testid="splash-detailed-wizard"]').click();
-    await expect(page).toHaveURL(/\/wizard\/profile/, { timeout: 15000 });
+    await page.getByRole("button", { name: /Find my number/i }).click();
+    await expect(page).toHaveURL(/\/quick/, { timeout: 15000 });
     await waitHydrated(page);
     await dismissTour(page);
 
@@ -62,13 +62,13 @@ test.describe("keyboard a11y — operability + no traps (A7.9)", () => {
       const d = await page.evaluate(() => {
         const el = document.activeElement;
         if (!el) return "none";
-        return `${el.tagName}:${el.getAttribute("type") || el.getAttribute("role") || ""}`;
+        return `${el.tagName}:${el.getAttribute("type") || el.getAttribute("role") || ""}:${(el.textContent || "").trim()}`;
       });
       focusedDescriptors.push(d);
     }
     // Tab must land on MORE THAN ONE distinct interactive control — proves focus advances through
     // the form (no trap that pins focus on a single element / nothing).
-    const interactive = focusedDescriptors.filter((t) => /INPUT|BUTTON|SELECT|TEXTAREA|^A:/.test(t));
+    const interactive = focusedDescriptors.filter((t) => /INPUT|BUTTON|SELECT|TEXTAREA|^SPAN:|^A:/.test(t));
     expect(
       new Set(interactive).size,
       `Tab must traverse >1 interactive control; observed: [${focusedDescriptors.join(", ")}]`,

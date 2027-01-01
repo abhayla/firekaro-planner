@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { hasMoney } from "@/lib/start-over";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { isSharedPreview } from "@/lib/shared-preview";
@@ -40,13 +41,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/questions/enough-to-retire", name: "q-enough", component: () => import("@/pages/questions/Enough.vue") },
   { path: "/questions/monthly-withdrawal", name: "q-withdrawal", component: () => import("@/pages/questions/Withdrawal.vue") },
   { path: "/questions/4-percent-rule-at-40", name: "q-four-percent", component: () => import("@/pages/questions/FourPercent.vue") },
-  { path: "/wizard", redirect: "/wizard/profile" },
-  {
-    path: "/wizard/:step",
-    name: "wizard",
-    component: () => import("@/pages/Wizard.vue"),
-    props: true,
-  },
+  // The seven-step wizard is gone; old links and bookmarks land on the quick calculator.
+  { path: "/wizard/:step?", redirect: { name: "quick" } },
 
   // ---- Income (Q12B) ----
   { path: "/income", redirect: "/income/overview" },
@@ -208,11 +204,14 @@ router.beforeEach((to) => {
   // digest baseline would never accumulate. Guard-hydrate closes that ordering race.
   useUiStore().hydrate();
 
-  if (String(to.name ?? "").startsWith("wizard")) return true;
-
   if (to.meta?.layout === "sidebar") {
     if (household.members.length === 0) return { name: "splash" };
-    if (!household.profileComplete) return { name: "wizard", params: { step: "profile" } };
+    if (!household.profileComplete) {
+      // Left half-way through the old wizard. With money entered it is a plan: keep it and open it.
+      if (!hasMoney(household.data)) return { name: "quick" };
+      household.markProfileComplete();
+      household.markWizardComplete();
+    }
   }
 
   return true;

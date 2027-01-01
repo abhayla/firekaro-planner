@@ -35,24 +35,15 @@ function exploreWithSample() {
   router.push({ name: "fire-dashboard" });
 }
 
-// T-378 (QN-1): "start my own plan" now means the ten-card express path. The seven-step wizard
-// stays as "refine your plan" — reachable from the link below and from the quick result.
 function startMyOwnPlan() {
   if (!mayStartOver()) return;
   household.resetAll();
   router.push({ name: "quick" });
 }
 
-function startDetailedWizard() {
-  if (!mayStartOver()) return;
-  household.resetAll();
-  router.push({ name: "wizard", params: { step: "profile" } });
-}
-
 function continuePlan() {
-  if (household.wizardCompleted) router.push({ name: "fire-dashboard" });
-  else if (household.profileComplete) router.push({ name: "wizard", params: { step: "income" } });
-  else router.push({ name: "wizard", params: { step: "profile" } });
+  // The router opens a plan with money in it, and sends one without back to the quick calculator.
+  router.push({ name: "fire-dashboard" });
 }
 </script>
 
@@ -109,14 +100,6 @@ function continuePlan() {
                 Find my number
                 <v-icon icon="mdi-arrow-right" class="ml-1" />
               </v-btn>
-              <a
-                class="text-caption mt-3 d-inline-block"
-                href="#"
-                data-testid="splash-detailed-wizard"
-                @click.stop.prevent="startDetailedWizard"
-              >
-                Prefer the detailed seven-step wizard?
-              </a>
             </v-card>
           </v-col>
         </v-row>

@@ -73,8 +73,8 @@ const checkInLine = computed(() => {
       <p class="text-body-2 text-medium-emphasis mb-4">
         Add at least one earner so we can build your post-FIRE withdrawal guardrails.
       </p>
-      <v-btn color="primary" variant="flat" :to="{ name: 'wizard', params: { step: 'profile' } }">
-        Open the wizard
+      <v-btn color="primary" variant="flat" to="/profile">
+        Add an earner
       </v-btn>
     </div>
 

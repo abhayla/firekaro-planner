@@ -64,7 +64,7 @@ async function onSwitchSeed(name: SeedName) {
   activeSeedName.value = name;
   loadSeed(name);
   if (name === "empty") {
-    await router.push("/wizard");
+    await router.push("/quick");
   } else {
     await router.push("/fire-goals/dashboard");
   }

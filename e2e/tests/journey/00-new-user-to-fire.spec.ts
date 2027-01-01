@@ -58,7 +58,7 @@ async function freshSplash(page: Page) {
 }
 
 test.describe("new-user journey (v6) — entry surfaces, guards, demo entry, tour", () => {
-  test("splash offers BOTH entry surfaces in demo mode (sample + start-my-own)", async ({ page }) => {
+  test("splash offers the sample and the one way to start a plan", async ({ page }) => {
     await freshSplash(page);
     await expect(page.getByRole("heading", { level: 1, name: "FIREKaro" })).toBeVisible();
     // The demo-only sample card (hidden in server mode, gh#36/#53).
@@ -66,10 +66,8 @@ test.describe("new-user journey (v6) — entry surfaces, guards, demo entry, tou
     await expect(page.getByRole("button", { name: /Try the sample/i })).toBeVisible();
     // The primary new-user front door — always present.
     await expect(page.getByText("Start my own plan")).toBeVisible();
-    // T-378: "Start my own plan" now leads with the ten-card express path; the seven-step
-    // wizard is still offered, one link down.
+    // "Start my own plan" is the quick calculator; there is no other way in.
     await expect(page.getByRole("button", { name: /Find my number/i })).toBeVisible();
-    await expect(page.locator('[data-testid="splash-detailed-wizard"]')).toBeVisible();
   });
 
   test("router guard: a brand-new (zero-member) user hitting a deep route is bounced to onboarding", async ({ page }) => {
@@ -78,11 +76,11 @@ test.describe("new-user journey (v6) — entry surfaces, guards, demo entry, tou
     await page.goto("/fire-goals/dashboard", { waitUntil: "networkidle", timeout: 20000 });
     await waitHydrated(page);
     // The onboarding guard (members.length === 0 → splash) must NOT leave a zero-data user on the
-    // dashboard. Either the splash CTA is shown (bounced) or we are on a wizard/splash route.
+    // dashboard. Either the splash CTA is shown (bounced) or we are on the quick/splash route.
     const onSplash = await page.getByRole("button", { name: /Try the sample/i }).isVisible({ timeout: 8000 }).catch(() => false);
     const url = page.url();
     expect(
-      onSplash || /\/(wizard|$)/.test(url) || url.endsWith("/"),
+      onSplash || /\/(quick|$)/.test(url) || url.endsWith("/"),
       `empty user must be bounced to onboarding, not stranded on ${url}`,
     ).toBe(true);
   });

@@ -27,8 +27,8 @@ const showEmpty = computed(() => household.members.length === 0);
       <p class="text-body-2 text-medium-emphasis mb-4">
         Add at least one earner so we can tell you whether your plan supports stopping.
       </p>
-      <v-btn color="primary" variant="flat" :to="{ name: 'wizard', params: { step: 'profile' } }">
-        Open the wizard
+      <v-btn color="primary" variant="flat" to="/profile">
+        Add an earner
       </v-btn>
     </div>
 
