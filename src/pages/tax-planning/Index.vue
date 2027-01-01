@@ -764,6 +764,13 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
           <p v-if="effectiveRegime === 'NEW'" class="text-body-2 mb-3" data-testid="new-regime-deduction-note">
             Under the new regime, of the limits below only employer NPS lowers your tax. The others count in the old regime only.
           </p>
+          <p
+            v-if="derivedDeductions.employerNpsByMember.some((m) => m.employerPf)"
+            class="text-body-2 mb-3"
+            data-testid="employer-pf-not-taxed-note"
+          >
+            Your employer's PF share, which is part of your CTC, is not taxed.
+          </p>
           <div class="meters">
             <LimitMeter label="80C" :used="derivedDeductions.section80C" :limit="LIMIT_80C" color="primary" :format-value="formatINRCompact" />
             <LimitMeter label="80CCD(1B) · NPS" :used="derivedDeductions.section80CCD1B" :limit="LIMIT_80CCD_1B" color="info" :format-value="formatINRCompact" />

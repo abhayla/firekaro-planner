@@ -132,9 +132,9 @@ const chartOptions = computed(() => ({
   <v-card variant="outlined" class="pa-4" data-testid="tax-cliff-chart">
     <div class="d-flex align-center justify-space-between mb-2 flex-wrap ga-2">
       <div>
-        <h3 class="text-subtitle-1 font-weight-bold">Tax cliff — salary vs tax</h3>
+        <h3 class="text-subtitle-1 font-weight-bold">Tax cliff — salary without employer PF vs tax</h3>
         <div class="text-caption text-medium-emphasis">
-          The shaded band (salary of ₹12.75L–₹13.46L) is where the new-regime 87A rebate phases out —
+          The shaded band (₹12.75L–₹13.46L of salary, leaving out your employer's PF) is where the new-regime 87A rebate phases out —
           a small raise here triggers a sharp tax jump (softened by marginal relief).
         </div>
       </div>

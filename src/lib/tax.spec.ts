@@ -1,3 +1,4 @@
+import { employerPfOf } from "@/lib/salary-cash";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -951,6 +952,21 @@ describe("employer PF inside CTC is not taxable pay", () => {
 
   it("comes off before tax", () => {
     expect(taxable(120_000)).toBe(2_000_000 - 75_000 - 120_000);
+  });
+
+  it("comes off in the old regime too", () => {
+    const old = computeTax({
+      grossIncome: 2_000_000,
+      regime: "OLD",
+      fy: "2026-27",
+      employerNpsByMember: [{ nps: 0, basic: 1_000_000, employerPf: 120_000 }],
+    });
+    expect(old.taxableIncome).toBe(2_000_000 - 50_000 - 120_000);
+  });
+
+  it("is nothing for an earner with no PF", () => {
+    expect(employerPfOf({ annualCTC: 2_000_000, hasEpf: false })).toBe(0);
+    expect(employerPfOf({ annualCTC: 2_000_000 })).toBe(120_000);
   });
 
   it("is taxable above 7.5 lakh counted together with employer NPS", () => {
