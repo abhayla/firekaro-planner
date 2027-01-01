@@ -102,7 +102,7 @@ function saveRise(input: HTMLInputElement) {
         <template v-else-if="effect.ageWith == null">With it, the plan does not reach FIRE yet.</template>
         <template v-else-if="effect.ageWith === effect.ageWithout">Your age stays {{ effect.ageWith }}.</template>
         <template v-else>It moves your age from {{ effect.ageWithout }} to {{ effect.ageWith }}.</template>
-        <template v-if="movesOn && effect.ageWith != null">Both ages are before the moves you switched on.</template>
+        <template v-if="movesOn">This is before the moves you switched on.</template>
       </p>
       <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
         This is more than New India's chart for them ({{ formatINRCompact(chart) }}). If it includes

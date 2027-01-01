@@ -51,6 +51,19 @@ export interface OwnOrRentResult {
   buy: HousingOutcome | null;
   upfront: number;
   spendable: number;
+  /** Six months of spending, kept back and not counted in `spendable`. */
+  reserve: number;
+  /** The down payment used: the typed one, or the least a bank allows if that is more. */
+  downPayment: number;
+  /** True when no rent is paid or tried: "as you are now" is the main screen's age. */
+  anchored: boolean;
+  /**
+   * True when the rent tried is the family's own and this card's age for renting is not the main
+   * screen's. Only the gap between the two choices should then be shown, never a second age.
+   */
+  gapOnly: boolean;
+  /** What the planner counts as saved each month today, PF included and no What-If move applied. */
+  saving: number;
   /** The FIRE age the main screen shows for the plan as it is, or null. */
   mainAge: number | null;
 }
@@ -87,12 +100,13 @@ export function withoutRent(household: Household, input: OwnOrRentInput): Househ
 }
 
 /** One line on how buying differs from renting; no verdict. */
-export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string {
+export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome, dates = true): string {
   const extra = buy.fireNumber - rent.fireNumber;
   const need =
     Math.abs(extra) < 1e5
       ? "Buying needs about the same"
-      : `Buying needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"}`;
+      : `Buying needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"} than renting`;
+  if (!dates) return `${need}.`;
   if (rent.fireAge == null && buy.fireAge == null) return `${need}. Neither reaches FIRE in your plan.`;
   if (buy.fireAge == null) return `${need}, and FIRE is not reached if you buy.`;
   if (rent.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;
@@ -162,9 +176,10 @@ export function saleProceeds(input: OwnOrRentInput, years: number, priceRise: nu
 export function ownOrRent(
   household: Household,
   assumptions: Assumptions,
-  input: OwnOrRentInput,
+  typed: OwnOrRentInput,
   clock: { today: string; year: number; fy: string },
 ): OwnOrRentResult {
+  const input = { ...typed, downPayment: Math.max(typed.downPayment, minDownPayment(typed.price)) };
   const lens = {
     isFamilyView: false,
     viewingMemberId: null,
@@ -277,9 +292,20 @@ export function ownOrRent(
   };
 
   const upfront = input.downPayment + input.price * input.buyingCost;
-  const spendable = household.investments
+  const paid = household.expenses.recurring
+    .filter(isHomeRent)
+    .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
+  const monthlySpending =
+    household.expenses.avgMonthly +
+    // A rent that spending does not hold still has to be in the reserve.
+    (paid > 0 || input.rentInSpending ? 0 : Math.max(0, input.monthlyRent)) +
+    household.expenses.recurring.reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
+  const reserve = Math.max(0, monthlySpending * 6);
+  // Unvested shares cannot be sold.
+  const free = household.investments
     .filter((i) => !LOCKED.has(i.type))
-    .reduce((s, i) => s + Math.max(0, i.value || 0), 0);
+    .reduce((s, i) => s + Math.max(0, i.value || 0) * (i.type === "ESOP" ? (i.vestedPercent ?? 100) / 100 : 1), 0);
+  const spendable = Math.max(0, free - reserve);
 
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
@@ -290,7 +316,15 @@ export function ownOrRent(
   // With no rent to lay on top, that column IS today's plan: it takes the main screen's age, and
   // buying keeps its distance from it. This card steps month by month, so left alone the two can
   // round to different years.
-  if (!(input.monthlyRent > 0) && !input.rentInSpending) {
+  const anchored = !(input.monthlyRent > 0) && !input.rentInSpending;
+  // The rent the family pays is the plan too, but this card counts rent its own way. Moving its
+  // ages onto the main screen's would date buying years before the card itself does.
+  const ownRent =
+    input.monthlyRent > 0 &&
+    Math.abs(input.rentRise - OWN_OR_RENT_DEFAULTS.rentRise) < 1e-9 &&
+    (paid > 0 ? Math.abs(input.monthlyRent - paid) < 1 : input.rentInSpending);
+  const gapOnly = ownRent && rent.fireAge !== mainAge;
+  if (anchored) {
     // Without both ages there is nothing to count from: an age for buying alone would claim that
     // taking on a house reaches a date today's plan does not.
     if (buy?.fireAge != null) {
@@ -302,5 +336,16 @@ export function ownOrRent(
     rent.fireAge = mainAge;
   }
 
-  return { rent, buy, upfront, spendable, mainAge };
+  return {
+    rent,
+    buy,
+    upfront,
+    spendable,
+    reserve,
+    downPayment: input.downPayment,
+    anchored,
+    gapOnly,
+    saving: actual.monthlyContribution,
+    mainAge,
+  };
 }
