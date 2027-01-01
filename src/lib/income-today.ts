@@ -197,7 +197,15 @@ export function incomeIfYouStopToday(
   // them to pay, as a figure of nothing already says.
   const noRent = { ...k.taxProfile, rentNetAnnual: 0 };
   const rentOnceCovered = (left: number, owed: number) => (left > 0 || owed <= 0 ? k.taxProfile : noRent);
-  const profile = rentOnceCovered(spare - setAside.goals, setAside.loans + setAside.goals);
+  // Health premiums and emergency money the savings cannot set aside come out of the rent, spread
+  // over the years of the plan.
+  const unfunded = Math.max(0, setAside.emergency + setAside.health - Math.max(0, held - setAside.loans));
+  const shortAYear = unfunded / Math.max(1, k.planToAge - age);
+  const lessShort = (p: typeof k.taxProfile) => ({
+    ...p,
+    rentNetAnnual: Math.max(0, (p.rentNetAnnual ?? 0) - shortAYear),
+  });
+  const profile = lessShort(rentOnceCovered(spare - setAside.goals, setAside.loans + setAside.goals));
   const monthlyFrom = (amount: number, taxed = profile) =>
     spendSupportedBy(amount, {
       rate: k.effectiveSWR,
@@ -240,11 +248,11 @@ export function incomeIfYouStopToday(
     basisAfterLoans: {
       ...basis,
       money: Math.max(0, held - setAside.loans),
-      profile: rentOnceCovered(held - setAside.loans, setAside.loans),
+      profile: lessShort(rentOnceCovered(held - setAside.loans, setAside.loans)),
     },
     monthlySpendToday: actual.annualExpensesToday / 12,
     basis,
-    basisWithoutGoals: { ...basis, money: Math.max(0, spare), profile: rentOnceCovered(spare, setAside.loans) },
+    basisWithoutGoals: { ...basis, money: Math.max(0, spare), profile: lessShort(rentOnceCovered(spare, setAside.loans)) },
     reachable: held,
     healthCounted:
       (household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, clock.year)) > 0,
@@ -258,7 +266,7 @@ export function incomeIfYouStopToday(
             : "ok",
     monthlyAfterTax: monthly,
     monthlyWithoutGoals:
-      goals > 0 ? monthlyFrom(Math.max(0, spare), rentOnceCovered(spare, setAside.loans)) : 0,
+      goals > 0 ? monthlyFrom(Math.max(0, spare), lessShort(rentOnceCovered(spare, setAside.loans))) : 0,
     lastsToAge: k.planToAge,
     moneyUsed: money,
     setAside,

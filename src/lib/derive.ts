@@ -38,7 +38,7 @@ import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
 import { marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { JOINT_DEDUCTION_OWNER, jointShareFor } from "@/lib/tax-deductions";
 import {
-  corpusFor,
+  corpusFor, baseCorpusFor, withoutRent,
   drawFor,
   taxOnIncomeAlone,
   profileMoney,
@@ -1672,6 +1672,7 @@ function deriveWithNpsExit(
     }),
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
+    rentTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE),
     otherTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,
     fy: lens.currentFY,
@@ -1690,20 +1691,10 @@ function deriveWithNpsExit(
     corpusFor(spending, effectiveSWR, profile);
 
   // The medical buffer is sized on the whole spending: rent can stop, and a hospital bill cannot
-  // be paid out of next month's. Six months' spending is kept even where rent covers all of it.
+  // be paid out of next month's.
   const needWithoutRent =
-    rentNetAnnual > 0
-      ? corpusNeeded(retirementAnnualExpensesToday, {
-          ...taxProfile,
-          rentNetAnnual: 0,
-          otherTaxableAnnual: epsTaxable,
-        })
-      : null;
-  const needAfterRent = corpusNeeded(retirementAnnualExpensesToday);
-  const baseFireNumber =
-    needWithoutRent == null
-      ? needAfterRent
-      : Math.max(needAfterRent, Math.min(needWithoutRent, retirementAnnualExpensesToday / 2));
+    rentNetAnnual > 0 ? corpusNeeded(retirementAnnualExpensesToday, withoutRent(taxProfile)) : null;
+  const baseFireNumber = baseCorpusFor(retirementAnnualExpensesToday, effectiveSWR, taxProfile);
 
   // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
   // (general/education/marriage/medical/undefined kind) enters the lump — not just
@@ -2303,7 +2294,9 @@ function deriveWithNpsExit(
     // Bridge rental cash, post-tax & per-line (Sec 24a let-out → gross·(1−mr·0.7); exempt → full).
     // Extracted to bridgeRentalPostTaxAnnual() so the #29 formula is unit-tested directly. #29
     // Uses HOUSEHOLD-scope other-income (adequacy, not the lensed display) — #23.
-    const rentalAnnualPostTax = bridgeRentalPostTaxAnnual(householdOtherIncome, householdMarginalRate);
+    const rentalAnnualPostTax = holdsProperty
+      ? 0
+      : bridgeRentalPostTaxAnnual(householdOtherIncome, householdMarginalRate) * (1 - RENT_UPKEEP_ALLOWANCE);
     const postTax = (gross: number) => gross * (1 - householdMarginalRate);
 
     // EPS pension + gratuity aggregated over the HOUSEHOLD earners (Phases D, E) — adequacy stays

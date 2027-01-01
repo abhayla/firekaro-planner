@@ -1,3 +1,4 @@
+import { stopAgeVariants } from "@/lib/stop-age-variants";
 import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
 import { moneyAtStop } from "@/lib/money-at-stop";
@@ -85,5 +86,22 @@ describe("rent that goes on after work stops", () => {
     );
     const largest = largestMonthlySpend(r.basis);
     expect(largest.steady).toBeLessThanOrEqual(80_000);
+  });
+  it("keeps Lean no dearer than Regular, and Regular no dearer than Fat", () => {
+    for (const r of [60_000, 150_000, 300_000]) {
+      const k = derive(household(r), DEFAULT_ASSUMPTIONS, lens, clock);
+      const v = stopAgeVariants(k, k.regularTargetComponentsRealAt(15), DEFAULT_ASSUMPTIONS.leanMultiplier, DEFAULT_ASSUMPTIONS.fatMultiplier);
+      expect(v.lean).toBeLessThanOrEqual(v.regular);
+      expect(v.regular).toBeLessThanOrEqual(v.fat);
+    }
+  });
+
+  it("is not paid beside the price of a property before 60", () => {
+    const shop = {
+      id: "shop", type: "RealEstate", label: "Let shop", value: 10_000_000, ownerId: "a", realEstateRole: "Investment",
+    } as Investment;
+    const income = (r: number) =>
+      derive(household(r, [shop]), DEFAULT_ASSUMPTIONS, lens, clock).bridgeCoverage?.bridgeIncomeAnnual;
+    expect(income(70_000)).toBe(income(0));
   });
 });

@@ -5,7 +5,7 @@
  * (useFireDerive) and the kernel agree byte-for-byte on the Sharmas headline —
  * the behaviour lock for the extraction.
  */
-import { corpusFor, saleTaxGrossUp } from "@/lib/withdrawal-tax";
+import { corpusFor, withoutRent, saleTaxGrossUp } from "@/lib/withdrawal-tax";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
@@ -224,10 +224,9 @@ describe("derive() — pure kernel", () => {
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.fireNumber).toBeGreaterThan(k.baseFireNumber);
-    // The Sharmas have rent: the buffer is sized without it, so it is more than 20% of the base.
-    expect(k.healthcareReservation).toBeGreaterThanOrEqual(
-      k.baseFireNumber * k.healthcareReservationPercent + k.healthPremiumReserve,
-    );
+    // The Sharmas have rent: the buffer is sized on the need without it.
+    const noRent = corpusFor(k.retirementAnnualExpensesToday, k.effectiveSWR, withoutRent(k.taxProfile));
+    expect(k.healthcareReservation).toBeCloseTo(noRent * k.healthcareReservationPercent + k.healthPremiumReserve, 0);
     expect(k.fireNumber).toBeCloseTo(k.baseFireNumber + k.familyLayerCorpus + k.healthcareReservation, 0);
   });
 

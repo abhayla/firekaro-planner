@@ -50,6 +50,8 @@ export interface WithdrawalTaxProfile {
    * would give. It pays spending, like the pension.
    */
   rentNetAnnual?: number;
+  /** The part of `otherTaxableAnnual` that is that rent. */
+  rentTaxableAnnual?: number;
   /** Rent after the 30% deduction and EPS pension: they only fill slabs. */
   otherTaxableAnnual: number;
   depositReturn: number;
@@ -253,6 +255,25 @@ export function corpusFor(spending: number, rate: number, profile: WithdrawalTax
   return Number.isFinite(draw) ? draw / rate : Infinity;
 }
 
+export function withoutRent(profile: WithdrawalTaxProfile): WithdrawalTaxProfile {
+  return {
+    ...profile,
+    rentNetAnnual: 0,
+    rentTaxableAnnual: 0,
+    otherTaxableAnnual: Math.max(0, profile.otherTaxableAnnual - (profile.rentTaxableAnnual ?? 0)),
+  };
+}
+
+/**
+ * The corpus behind a year's spending. Where rent pays part of it, six months' spending is still
+ * held even if the rent covers all of it: a tenant can leave.
+ */
+export function baseCorpusFor(spending: number, rate: number, profile: WithdrawalTaxProfile): number {
+  const need = corpusFor(spending, rate, profile);
+  if (!((profile.rentNetAnnual ?? 0) > 0)) return need;
+  return Math.max(need, Math.min(corpusFor(spending, rate, withoutRent(profile)), clean(spending) / 2));
+}
+
 /**
  * The yearly spend that `total` supports: the corpus for the spend and its family buffer, plus the
  * medical buffer, add up to the money. Tax does not rise in a straight line, so it is found by
@@ -272,7 +293,7 @@ export function spendSupportedBy(
   if (!(total > 0 || clean(plan.profile.rentNetAnnual ?? 0) > 0) || !(plan.rate > 0)) return 0;
   const corpusAt = (yearly: number) => corpusFor(yearly, plan.rate, plan.profile);
   // The medical buffer is sized without rent, as the planner's target sizes it.
-  const noRent = { ...plan.profile, rentNetAnnual: 0 };
+  const noRent = withoutRent(plan.profile);
   const needFor = (yearly: number) =>
     corpusAt(yearly * (1 + plan.contingency)) +
     Math.min(

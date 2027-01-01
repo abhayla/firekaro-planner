@@ -1,3 +1,4 @@
+import { corpusFor, withoutRent } from "@/lib/withdrawal-tax";
 /**
  * Integration proof for the research-grounded FIRE-math spine (workstream 1).
  *
@@ -43,8 +44,9 @@ describe("useFireDerive — Sharmas seed (research-spine proof)", () => {
     expect(headline).toBeGreaterThan(base);
     // Headline must equal base + familyLayerCorpus + the reservation exactly.
     expect(headline).toBeCloseTo(base + d.familyLayerCorpus.value + d.healthcareReservation.value, 0);
-    // The Sharmas have rent: the buffer is sized without it, so it is more than 20% of the base.
-    expect(d.healthcareReservation.value).toBeGreaterThanOrEqual(base * 0.2 + d.healthPremiumReserve.value);
+    // The Sharmas have rent: the buffer is sized on the need without it.
+    const noRent = corpusFor(d.retirementAnnualExpensesToday.value, d.effectiveSWR.value, withoutRent(d.taxProfile.value));
+    expect(d.healthcareReservation.value).toBeCloseTo(noRent * 0.2 + d.healthPremiumReserve.value, 0);
   });
 
   it("progress is measured against the full research target (corpus ÷ full FIRE number)", () => {
