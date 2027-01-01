@@ -36,6 +36,10 @@ const rollup = computed<ClassRollup[]>(() => {
   // gh #66/#27: bars, hero and footnotes all describe the same member-scoped holdings, a Joint one
   // at that person's share (as on Net worth). Whole household: every holding in full.
   for (const inv of fire.memberFinancials.value.scopedInvestments) {
+    if (inv.type === "Cash") {
+      buckets.cashOther += inv.value;
+      continue;
+    }
     switch (assetClass(inv)) {
       case "equity":
         buckets.equity += inv.value;

@@ -1034,7 +1034,7 @@ import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 
 const ZERO_WEIGHTS: PortfolioReturnWeights = {
   equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-  international: 0, reit: 0, crypto: 0, other: 0,
+  international: 0, reit: 0, crypto: 0, other: 0, cash: 0,
 };
 
 const BUCKET_KEYS = Object.keys(ZERO_WEIGHTS) as Array<keyof PortfolioReturnWeights>;
@@ -1057,6 +1057,7 @@ const returnRateOf = (bucket: keyof PortfolioReturnWeights): number => {
     case "reit": return v.reitReturn;
     case "crypto": return v.cryptoReturn;
     case "other": return v.debtReturn;
+    case "cash": return Math.min(0.03, v.debtReturn);
   }
 };
 
