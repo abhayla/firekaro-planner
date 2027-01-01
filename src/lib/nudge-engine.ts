@@ -365,7 +365,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       kind: "healthcare-buffer",
       severity: "info",
       title: "Earmark healthcare expenses",
-      body: `Your FIRE corpus reserves ${Math.round((ctx.household.healthcareCorpusReservationPercent ?? 0) * 100)}% for healthcare but no recurring expense is tagged with the healthcare inflation bucket. Tag parents' premiums + chronic-care recurring lines so they grow at the faster healthcare rate, not the general rate.`,
+      body: `Your FIRE corpus reserves ${Math.round((ctx.household.healthcareCorpusReservationPercent ?? 0) * 100)}% for healthcare but no recurring expense is tagged with the healthcare inflation bucket. Tag parents' premiums + chronic-care recurring lines so you can see them, and check the healthcare share of your spending in Preferences → Inflation.`,
       routes: ["fire-dashboard", "expenses-recurring"],
     });
   }
@@ -462,7 +462,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       kind: "family-parents-bucket",
       severity: "info",
       title: "Track parent expenses separately",
-      body: `Your household has parents but no expense is tagged with kind='parents'. The parents bucket grows at the faster healthcare rate, not the general rate — under-counting their cost masks the sandwich-gen reality.`,
+      body: `Your household has parents but no expense is tagged with kind='parents'. Tag their costs so you can see them, and check the healthcare share of your spending in Preferences → Inflation.`,
       routes: ["fire-dashboard", "expenses-recurring"],
     });
   }
