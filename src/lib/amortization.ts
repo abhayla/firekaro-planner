@@ -39,7 +39,7 @@ export function derivedEndYear(
   // alone moved a seed's endYear a year forward between two calls in the same FY). Every caller
   // passes both: the kernel's `financialYearStartYear(lens.currentFY)` + a FIXED month (seeds use
   // April, the FY start month, so a seed is deterministic for a given FY regardless of the day it
-  // is loaded), or the store's `ui.currentFY`-derived year + the actual date for a live form.
+  // is loaded), or today's year and month for a live form (`endYearFromToday`).
   startYear: number,
   startMonth: number,
 ): number | null {

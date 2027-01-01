@@ -105,16 +105,6 @@ const rateRules = [(v: number | null) => (v !== null && v >= 0 && v <= 50) || "0
 const neverEnds = (balance: number | null, emi: number | null, rate: number) =>
   !!balance && !!emi && !Number.isFinite(monthsRemaining(Number(balance), Number(emi), Number(rate)));
 const NEVER_ENDS = "This EMI does not cover the monthly interest, so the loan would never end. Check the EMI or the rate.";
-const addEmiRules = computed(() => [
-  ...positiveRules,
-  () => !neverEnds(draft.value.outstandingBalance, draft.value.monthlyEMI, draft.value.interestRate) || NEVER_ENDS,
-]);
-const editEmiRules = computed(() => [
-  ...positiveRules,
-  () =>
-    !neverEnds(editing.value?.outstandingBalance ?? null, editing.value?.monthlyEMI ?? null, editing.value?.interestRate ?? 0) ||
-    NEVER_ENDS,
-]);
 const isAddValid = computed(() =>
   !neverEnds(draft.value.outstandingBalance, draft.value.monthlyEMI, draft.value.interestRate) &&
   !!draft.value.name?.trim() &&
@@ -194,8 +184,20 @@ const editingDerivedYear = computed(() => {
     todayIsoLocal(),
   );
 });
+function figuresChanged(): boolean {
+  const e = editing.value;
+  const was = household.data.liabilities.find((l) => l.id === e?.id);
+  return (
+    !e ||
+    !was ||
+    Number(e.outstandingBalance) !== was.outstandingBalance ||
+    Number(e.monthlyEMI) !== was.monthlyEMI ||
+    Number(e.interestRate) !== was.interestRate
+  );
+}
 function saveEdit() {
   if (!editing.value) return;
+  const original = household.data.liabilities.find((l) => l.id === editing.value!.id);
   household.updateLiability(editing.value.id, {
     name: editing.value.name,
     type: editing.value.type,
@@ -204,7 +206,7 @@ function saveEdit() {
     interestRate: Number(editing.value.interestRate),
     ownerId: editing.value.ownerId,
     isSharedWithSpouse: editing.value.isSharedWithSpouse,
-    derivedEndYear: editingDerivedYear.value ?? undefined,
+    derivedEndYear: figuresChanged() ? editingDerivedYear.value ?? undefined : original?.derivedEndYear,
   });
   editing.value = null;
 }
@@ -232,7 +234,7 @@ function saveEdit() {
           <v-text-field v-model.number="draft.outstandingBalance" type="number" label="Outstanding *" prefix="₹" density="compact" :rules="positiveRules" />
         </v-col>
         <v-col cols="6" md="2">
-          <v-text-field v-model.number="draft.monthlyEMI" type="number" label="Monthly EMI *" prefix="₹" density="compact" :rules="addEmiRules" />
+          <v-text-field v-model.number="draft.monthlyEMI" type="number" label="Monthly EMI *" prefix="₹" density="compact" :rules="positiveRules" />
         </v-col>
         <v-col cols="6" md="2">
           <v-text-field v-model.number="draft.interestRate" type="number" label="Interest % *" suffix="%" density="compact" step="0.1" :rules="rateRules" />
@@ -342,7 +344,7 @@ function saveEdit() {
               <v-text-field v-model.number="editing.outstandingBalance" type="number" label="Outstanding *" prefix="₹" density="comfortable" :rules="positiveRules" />
             </v-col>
             <v-col cols="6" md="4">
-              <v-text-field v-model.number="editing.monthlyEMI" type="number" label="Monthly EMI *" prefix="₹" density="comfortable" :rules="editEmiRules" />
+              <v-text-field v-model.number="editing.monthlyEMI" type="number" label="Monthly EMI *" prefix="₹" density="comfortable" :rules="positiveRules" />
             </v-col>
             <v-col cols="6" md="4">
               <v-text-field v-model.number="editing.interestRate" type="number" label="Interest % *" suffix="%" density="comfortable" step="0.1" :rules="rateRules" />
@@ -361,6 +363,9 @@ function saveEdit() {
               <v-checkbox v-model="editing.isSharedWithSpouse" label="Shared with spouse" density="comfortable" hide-details />
             </v-col>
           </v-row>
+          <div v-if="neverEnds(editing.outstandingBalance, editing.monthlyEMI, editing.interestRate)" class="text-caption text-error mt-1">
+            {{ NEVER_ENDS }}
+          </div>
           <div v-if="editingDerivedYear" class="text-caption text-medium-emphasis mt-1">
             At {{ editing.interestRate }}%, this loan ends in <strong>{{ editingDerivedYear }}</strong>.
           </div>
