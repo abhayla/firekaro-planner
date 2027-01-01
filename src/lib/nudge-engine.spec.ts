@@ -87,6 +87,20 @@ describe("evaluateNudges — tax & family", () => {
     expect(kinds(evaluateNudges(ctx({ taxableIncome: 800_000 })))).not.toContain("marginal-relief");
   });
 
+  it("offers no old-regime tip to a household filing the new regime", () => {
+    const household = emptyHousehold({ members: [parentMember()] });
+    const assessees = [{ regime: "OLD" as const, taxableIncome: 0, oldTax: 0, newTax: 0 }];
+    const out = kinds(evaluateNudges(ctx({ household, assessees, taxableIncome: 2_000_000 })));
+    expect(out).not.toContain("sandwich-gen-tax");
+    expect(out).not.toContain("deduction-under-utilization");
+  });
+
+  it("judges the rebate band on each new-regime return, not the pooled income", () => {
+    const one = (regime: "OLD" | "NEW", taxableIncome: number) => ({ regime, taxableIncome, oldTax: 1, newTax: 1 });
+    expect(kinds(evaluateNudges(ctx({ taxableIncome: 2_460_000, assessees: [one("NEW", 1_230_000), one("NEW", 1_230_000)] })))).toContain("marginal-relief");
+    expect(kinds(evaluateNudges(ctx({ taxableIncome: 1_230_000, assessees: [one("OLD", 1_230_000)] })))).not.toContain("marginal-relief");
+  });
+
   it("fires sandwich-gen-tax AND family-parents-bucket when parents present but untracked", () => {
     const out = evaluateNudges(
       ctx({ household: emptyHousehold({ members: [parentMember()] }), family: emptyFamily() }),

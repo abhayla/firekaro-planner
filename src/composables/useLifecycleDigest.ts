@@ -75,6 +75,7 @@ export function useLifecycleDigest() {
       family: derivedFamilyLayer(household.data),
       annualExpenses: fire.annualExpensesToday.value,
       taxableIncome,
+      assessees: fire.perAssesseeTax.value.perAssessee,
       fy: ui.currentFY ?? "2025-26",
       marginalSlabRate: fire.householdMarginalRate.value,
       currentMonth: setupNow.getMonth(),

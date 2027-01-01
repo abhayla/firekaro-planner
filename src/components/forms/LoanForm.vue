@@ -266,7 +266,7 @@ function saveEdit() {
             density="compact"
             multiple
             chips
-            hint="Joint home loan — each co-borrower claims ₹2L Sec 24 interest deduction independently."
+            hint="Joint home loan: in the old regime each co-borrower claims up to ₹2L of interest."
             persistent-hint
             data-testid="loan-coborrowers"
           />

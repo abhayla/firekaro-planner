@@ -550,9 +550,7 @@ export function marginalReliefMitigations(taxableIncome: number, fy: string): st
   const overshoot = taxableIncome - 1_200_000;
   return [
     `Your taxable income is ₹${(overshoot / 100000).toFixed(2)}L above the ₹12L rebate threshold — you sit in the marginal-relief band.`,
-    `Option A: Increase 80C contributions (EPF/PPF/ELSS) by up to ₹${(overshoot / 100000).toFixed(2)}L to drop back under ₹12L.`,
-    `Option B: Use 80CCD(1B) NPS top-up (up to ₹50k additional).`,
-    `Option C: Boost HRA exemption if applicable (re-check rent paid vs basic).`,
+    `In the new regime 80C, NPS top-ups and HRA do not count. What still does is your employer's NPS contribution under 80CCD(2): ask for ₹${(overshoot / 100000).toFixed(2)}L of your pay to go there (up to 14% of basic), if your employer offers it.`,
   ];
 }
 
