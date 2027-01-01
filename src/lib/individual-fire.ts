@@ -57,7 +57,6 @@ import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
 import { afterInterestTax, moneyPots } from "@/lib/money-pots";
 import {
   resolveEffectiveSWRByHorizon,
-  blendPortfolioReturn,
   resolveHouseholdBasket,
 } from "@/lib/assumption-math";
 

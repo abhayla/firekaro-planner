@@ -51,7 +51,7 @@ import { netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { toMonthly, toAnnual } from "@/lib/cashflow";
-import { returnBucketKey, expectedReturn } from "@/lib/investment-traits";
+import { expectedReturn } from "@/lib/investment-traits";
 import {
   deriveDeductions,
   computeHousePropertyTax,
