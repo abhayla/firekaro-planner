@@ -249,7 +249,8 @@ swap_in() { # swap_in <new folder> <where the live folder goes>
 
 swap_back() {
   say "Putting the version that was running back"
-  rm -rf "$INCOMING"
+  if [[ -d $LIVE ]]; then rm -rf "$INCOMING"; fi
+  # If the new folder never arrived, what was meant to move in is left where it is.
   if [[ -d $LIVE ]]; then mv "$LIVE" "$INCOMING"; fi
   mv "$OUTGOING" "$LIVE"
   pm2 reload "$PM2_NAME" || true
@@ -274,6 +275,8 @@ on_exit() {
     if [[ $VERIFIED == yes || -d $PREVIOUS ]]; then rm -rf "$OLDER"; else mv "$OLDER" "$PREVIOUS"; fi
   fi
   rm -rf "$STAGE" "$STATE_DIR"/compare.* "$STATE_DIR/auth-header"
+  # After every run, successful or not.
+  tidy
   exit "$code"
 }
 trap on_exit EXIT
@@ -287,15 +290,22 @@ verify_switch() {
   VERIFIED=yes
 }
 
-back_up() { # back_up <commit that is live>
+# A release stops without its backups. A rollback must not: it is the way out when the live
+# version is broken, and it changes no data.
+missed() { # missed <message> <best-effort|>
+  [[ -n $2 ]] || fail "$1"
+  say "NOTE: $1; going back anyway"
+}
+
+back_up() { # back_up <commit that is live> [best-effort]
   say "Backing up code and database"
   STAMP=$(date +%Y%m%d-%H%M%S)
   CODE_BACKUP="$BACKUP_DIR/gh-code-$STAMP-${1:0:12}.tar.gz"
   tar -czf "$CODE_BACKUP" --exclude=node_modules -C "$(dirname "$LIVE")" "$(basename "$LIVE")" ||
-    fail "code backup failed"
-  [[ -s $CODE_BACKUP ]] || fail "code backup is empty"
-  node "$LIB_DIR/export-tables.cjs" "$LIVE/server" "$BACKUP_DIR/gh-db-$STAMP.jsonl.gz" ||
-    fail "database export failed"
+    { rm -f "$CODE_BACKUP"; missed "code backup failed" "${2:-}"; }
+  [[ ! -e $CODE_BACKUP || -s $CODE_BACKUP ]] || missed "code backup is empty" "${2:-}"
+  timeout 600 node "$LIB_DIR/export-tables.cjs" "$LIVE/server" "$BACKUP_DIR/gh-db-$STAMP.jsonl.gz" ||
+    missed "database export failed" "${2:-}"
 }
 
 # Backups hold user data and server secrets, so they are not kept for ever: at most ten of
@@ -329,7 +339,7 @@ if [[ $ACTION == rollback ]]; then
       fail "the live version changed the database and that change stays; tick 'database_change' to go back anyway"
     DATABASE_CHANGED=yes
   fi
-  back_up "$CURRENT"
+  back_up "$CURRENT" best-effort
   # Settings edited on the server since the last release must survive going back.
   for settings in server/.env .env.production; do
     if [[ -f $LIVE/$settings ]]; then cp -p "$LIVE/$settings" "$PREVIOUS/$settings"; fi
@@ -350,9 +360,16 @@ fetch_main || fail "could not fetch main from GitHub"
 
 if [[ $ACTION == mark ]]; then
   if [[ $SHA == auto ]]; then
-    SHA=
+    SHA='' most=0
     for candidate in $(git -C "$REPO" rev-list --first-parent --max-count=150 refs/heads/main); do
-      if matches "$candidate" "$LIVE" >/dev/null; then SHA=$candidate; break; fi
+      # Extra files on the server are ignored, so neighbouring commits can all match (one
+      # that only added or only removed files). The one that explains most files is live.
+      if matches "$candidate" "$LIVE" >/dev/null; then
+        files=$(git -C "$REPO" ls-tree -r --name-only "$candidate" | wc -l)
+        if ((files > most)); then SHA=$candidate most=$files; fi
+      elif [[ -n $SHA ]]; then
+        break
+      fi
     done
     [[ -n $SHA ]] || fail "no commit on main matches the live folder"
   else
@@ -360,7 +377,15 @@ if [[ $ACTION == mark ]]; then
     matches "$SHA" "$LIVE" || fail "the live folder does not match that commit"
   fi
   # A release made by hand leaves the kept previous version out of date.
-  if [[ $SHA != "$CURRENT" ]]; then rm -f "$STATE_DIR/previous"; fi
+  # Unless the kept folder is exactly what was recorded until now (a run that was killed
+  # between switching and recording), it is out of date.
+  if [[ $SHA != "$CURRENT" ]]; then
+    if [[ -n $CURRENT ]] && matches "$CURRENT" "$PREVIOUS" >/dev/null; then
+      echo "$CURRENT" >"$STATE_DIR/previous"
+    else
+      rm -f "$STATE_DIR/previous"
+    fi
+  fi
   echo "$SHA" >"$STATE_DIR/current"
   say "OK: ${SHA:0:12} recorded as the live version"
   exit 0
@@ -399,10 +424,10 @@ mkdir -p "$STAGE"
 # release from the laptop does, then lay the new commit on top.
 tar -cf - -C "$LIVE" --exclude=./node_modules --exclude=./server/node_modules --exclude=./dist . |
   tar -xpf - -C "$STAGE"
-export_commit "$SHA" "$STAGE"
 # Files that the new commit removed from git must not live on in the build.
 git -C "$REPO" diff --no-renames --diff-filter=D -z --name-only "$CURRENT" "$SHA" |
   (cd "$STAGE" && xargs -0 -r rm -f --)
+export_commit "$SHA" "$STAGE"
 (cd "$STAGE/server" && npm ci && npm run prisma:generate) || fail "server install failed (nothing changed)"
 (cd "$STAGE" && npm ci && npm run build) || fail "build failed (nothing changed)"
 [[ -f $STAGE/dist/index.html ]] || fail "build made no page (nothing changed)"
@@ -429,5 +454,4 @@ verify_switch
 echo "$SHA" >"$STATE_DIR/current"
 echo "$CURRENT" >"$STATE_DIR/previous"
 record "done"
-tidy
 say "RELEASED ${SHA:0:12}: health, database and page checks passed"

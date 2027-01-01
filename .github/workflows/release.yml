@@ -27,8 +27,9 @@ permissions:
   contents: read
   checks: read
 
+# A status run has its own group, so it can never push a waiting release out of the queue.
 concurrency:
-  group: production-release
+  group: ${{ inputs.action == 'status' && format('status-{0}', github.run_id) || 'production-release' }}
   cancel-in-progress: false
 
 jobs:

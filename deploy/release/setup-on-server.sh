@@ -32,7 +32,7 @@ curl -fsS --max-time 20 -o /dev/null https://api.github.com/repos/abhayla/fireka
 address=${FIREKARO_HOST_IP:-$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oE 'src [0-9.]+' | awk '{print $2}')}
 [[ $address =~ ^[0-9.]+$ && ! $address =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]] ||
   [[ -n ${FIREKARO_HOST_IP:-} ]] ||
-  stop "could not work out the public address; run again as FIREKARO_HOST_IP=<address> bash setup-on-server.sh"
+  stop "could not work out the public address; type  export FIREKARO_HOST_IP=<address>  and paste the block again"
 host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub) || stop "no ed25519 host key"
 
 # --- install ----------------------------------------------------------------------
@@ -40,13 +40,16 @@ install -d -m 755 /usr/local/lib/firekaro-release
 install -m 755 "$HERE/firekaro-release" /usr/local/sbin/firekaro-release
 install -m 644 "$HERE/export-tables.cjs" /usr/local/lib/firekaro-release/export-tables.cjs
 
+if [[ -d /var/lib/firekaro-release ]] && ! flock -n /var/lib/firekaro-release/lock true; then
+  stop "a release is running right now; wait for it and paste the block again"
+fi
 echo "Finding which version is live (a minute or two)..."
 /usr/local/sbin/firekaro-release mark auto || {
   echo
   echo "The live folder does not match any recent version. Files that differ from the newest:"
   tmp=$(mktemp -d)
   git -C /var/lib/firekaro-release/repo.git archive refs/heads/main | tar -x -C "$tmp"
-  { diff -rq --strip-trailing-cr "$tmp" "$LIVE" || true; } | { grep -v "^Only in $LIVE" || true; } | head -n 15
+  { diff -rq --strip-trailing-cr "$tmp" "$LIVE" || true; } | { grep -v "^Only in $LIVE" || true; } | head -n 15 || true
   rm -rf "$tmp"
   stop "send Claude a screenshot of the file names above"
 }

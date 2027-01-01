@@ -205,6 +205,34 @@ EOF2
 expect "a hand change during the build stops the release" 1 "changed while" -- gate release "$LAST"
 check "the hand change survives" 'grep -q hotfix "$T/live/version"'
 
+# --- going back must work when backups do not ----------------------------------------
+cat >"$T/bin/npm" <<EOF3
+#!/bin/bash
+case "\$*" in "run build") mkdir -p dist; echo "assets/index-\$(cat version).js" >dist/index.html ;; esac
+EOF3
+git -C "$T/origin" show "$TIP:version" >"$T/live/version"
+expect "releases once the hand change is undone" 0 "RELEASED" -- gate release "$LAST"
+printf 'process.exit(1);\n' >"$T/lib/export-tables.cjs"
+expect "goes back although the database export fails" 0 "going back anyway" -- gate rollback
+check "the older version is live" '[[ $(cat "$T/state/current") == "$TIP" ]]'
+expect "a release still stops when the export fails" 1 "database export failed" -- gate release "$LAST"
+printf 'process.exit(0);\n' >"$T/lib/export-tables.cjs"
+
+# --- which commit is live ------------------------------------------------------------
+cd "$T/origin" || exit 1
+echo extra >only-added
+ADDED=$(commit added)
+rm only-added
+REMOVED=$(commit removed)
+git archive "$ADDED" | tar -x -C "$T/live"
+expect "finds the commit with the file, not a later one without it" 0 "${ADDED:0:12} recorded" -- gate mark auto
+
+# --- the pasted setup block installs exactly these files -------------------------------
+for f in firekaro-release export-tables.cjs setup-on-server.sh; do
+  check "the setup block's fingerprint is current: $f" \
+    "grep -qF \"'$(sha256sum "$HERE/../$f" | cut -d' ' -f1)  $f'\" \"\$ROOT/docs/RELEASE-FROM-GITHUB.md\""
+done
+
 # --- the workflow and the server must ask for the same checks that CI produces -------
 for name in "Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)"; do
   check "CI job, workflow and gate agree on: $name" \
