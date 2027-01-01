@@ -21,6 +21,7 @@
  * against ₹1.75 L actually invested — a 26% optimism error in the pace, which is precisely the
  * failure mode the honesty mandate exists to prevent.
  */
+import { previewEarnerTakeHome } from "@/lib/tax-deductions";
 import type { Assumptions } from "@/types/assumptions";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type {
@@ -280,6 +281,108 @@ export function quickPfFromPay(
     pfForTakeHome.set(key, pf);
   }
   return pf;
+}
+
+export interface PartnerPayCarve {
+  selfId: string;
+  selfName: string;
+  fromCTC: number;
+  toCTC: number;
+  /** The first person's salary as it would be saved; amounts inside it shrink with the total. */
+  toSalary: NonNullable<Member["salary"]>;
+  /** The quick investing line, restated so the two PFs and it still add to what was typed. */
+  line: { id: string; monthlyContribution: number } | null;
+  /** The take-home not accounted for, less what now goes to investing outside PF. */
+  leftover: { id: string; amount: number } | null;
+  /** The same restatement where the money is recorded as not invested instead. */
+  notInvestedMonthly: number | null;
+}
+
+/**
+ * The quick calculator books the household's take-home as the first person's salary, so a
+ * partner's salary typed later may already be in it. This is what the first person's salary
+ * becomes if it is; whether it is, only the user can say. Null when it cannot be: no such salary,
+ * the partner already has pay, or the partner's pay is too large to be inside it.
+ */
+export function partnerPayCarve(
+  household: Household,
+  partnerId: string,
+  partnerSalary: NonNullable<Member["salary"]>,
+): PartnerPayCarve | null {
+  const selfId = `${QUICK_ID_PREFIX}self`;
+  const self = household.members.find((m) => m.id === selfId);
+  const partner = household.members.find((m) => m.id === partnerId);
+  const fromCTC = n(self?.salary?.annualCTC);
+  if (!self || !partner || partnerId !== `${QUICK_ID_PREFIX}spouse` || !(fromCTC > 0)) return null;
+  if (n(partner.salary?.annualCTC) > 0 || !(n(partnerSalary.annualCTC) > 0)) return null;
+
+  const hasEpf = self.salary?.hasEpf ?? true;
+  // The payslip figure the salary card shows: cheap enough to work out as the user types.
+  // The card reads PF from the saved row, so the row is restated for the pay being tried.
+  const takeHome = (member: Member, salary: NonNullable<Member["salary"]>) => {
+    const row = autoEpfInvestment({ ...member, salary }, salary.hasEpf ?? true);
+    const investments = [
+      ...household.investments.filter((i) => !(i.type === "EPF_VPF" && i.ownerId === member.id)),
+      ...(row ? [row] : []),
+    ];
+    return (
+      previewEarnerTakeHome({ ...household, investments }, member, currentFinancialYearLabel(), salary)
+        ?.takeHome ?? 0
+    );
+  };
+  const own = self.salary!;
+  const at = (ctc: number): NonNullable<Member["salary"]> => ({
+    ...own,
+    annualCTC: ctc,
+    ...(own.basicAnnual ? { basicAnnual: Math.round((own.basicAnnual * ctc) / fromCTC) } : {}),
+    ...(own.employerNpsAnnual
+      ? { employerNpsAnnual: Math.round((own.employerNpsAnnual * ctc) / fromCTC) }
+      : {}),
+  });
+  const target = takeHome(self, own) - takeHome(partner, partnerSalary);
+  if (!(target > 0)) return null;
+  let lo = 0;
+  let hi = fromCTC;
+  while (hi - lo > SALARY_SOLVE_TOLERANCE) {
+    const mid = (lo + hi) / 2;
+    if (takeHome(self, at(mid)) >= target) hi = mid;
+    else lo = mid;
+  }
+  const toCTC = Math.floor(hi / 1000) * 1000;
+  if (!(toCTC > 0) || toCTC >= fromCTC) return null;
+  const partnerPf =
+    partnerSalary.hasEpf === false ? 0 : monthlyEpfContributionFor(partnerSalary);
+
+  const row = household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${selfId}`);
+  const pfBefore = hasEpf ? monthlyEpfContributionFor(self.salary) : 0;
+  const pfAfter = (hasEpf ? monthlyEpfContributionFor(at(toCTC)) : 0) + partnerPf;
+  const leak = household.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
+  const kept = n(household.expenses.notInvestedMonthly);
+  return {
+    selfId,
+    selfName: self.name,
+    fromCTC,
+    toCTC,
+    toSalary: at(toCTC),
+    line: row
+      ? {
+          id: row.id,
+          monthlyContribution: Math.max(0, Math.round(n(row.monthlyContribution) + pfBefore - pfAfter)),
+        }
+      : null,
+    leftover:
+      row && leak
+        ? { id: leak.id, amount: Math.max(0, Math.round(n(leak.amount) - (pfBefore - pfAfter))) }
+        : null,
+    notInvestedMonthly:
+      row && kept > 0 ? Math.max(0, Math.round(kept - (pfBefore - pfAfter))) : null,
+  };
+}
+
+/** Whether the partner has since been given pay of their own: one take-home can no longer hold it. */
+export function quickPlanHasPartnerPay(household: Household): boolean {
+  const spouse = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}spouse`);
+  return n(spouse?.salary?.annualCTC) > 0;
 }
 
 /** The part of "monthly investing, PF included" that is PF cut from pay. */
