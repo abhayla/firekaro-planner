@@ -19,4 +19,4 @@ export function hasEntries(h: Household): boolean {
 
 export const SAMPLE_QUESTION = "Load this sample? Everything entered so far will be erased.";
 export const REPLACE_PLAN_QUESTION =
-  "Replace your saved plan with these answers? The people, income, spending, savings and loans you entered will be erased. Your settings stay.";
+  "Replace your saved plan with these answers? Everything you entered about your household, including insurance and goals, will be erased. Your assumptions and feature choices stay.";
