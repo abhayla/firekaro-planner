@@ -13,14 +13,17 @@ import {
   ownHealthPremiums,
   unclearPremiumLines,
 } from "@/lib/health-after-job";
+import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
 const { typed, premium, fromOwn, effect } = useHealthEffect();
+const fire = useFireDerive();
 
-const year = new Date().getFullYear();
+// The same year the plan counts ages from.
+const year = computed(() => fire.datePlan.value.planYear);
 const covered = computed(() => {
-  const names = insuredPeople(household.data, year).map((p) =>
+  const names = insuredPeople(household.data, year.value).map((p) =>
     p.until ? `${p.name} (until ${p.until})` : p.name,
   );
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
@@ -38,8 +41,8 @@ async function change() {
   input?.focus();
   input?.select();
 }
-const own = computed(() => ownHealthPremiums(household.data));
-const chart = computed(() => chartFamilyPremium(household.data, year));
+const own = computed(() => ownHealthPremiums(household.data, year.value));
+const chart = computed(() => chartFamilyPremium(household.data, year.value));
 const risePercent = computed(
   () => Math.round((household.data.healthPremiumRise ?? DEFAULT_PREMIUM_RISE) * 1000) / 10,
 );

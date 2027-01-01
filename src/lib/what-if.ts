@@ -18,7 +18,7 @@ export interface WhatIfChanges {
   swr?: number;
   /**
    * One-time money today: received (positive) or paid out (negative). Money received is held like
-   * the household's funds, shares, gold and deposits. Either way the plan earns the same rate.
+   * the household's funds, shares, gold and deposits. Each part earns its own return.
    */
   lumpSum?: number;
   healthcareInflation?: number;
@@ -153,10 +153,9 @@ export function whatIf(input: WhatIfInput) {
   const extraSpend = moved(changes.annualExpenses, baseline.annualExpenses);
   const spent = extraSpend ? withSpending(household, extraSpend) : household;
   const saving = changes.monthlyContribution;
-  const solve = (h: Household, blendedReturnPinned?: number, taxedAs?: Investment[]) => {
+  const solve = (h: Household, taxedAs?: Investment[]) => {
     const plan = derive(h, next, lens, {
       currentYear,
-      blendedReturnPinned,
       taxedAs,
       targetRetirementAge,
       npsExitYears,
@@ -167,8 +166,7 @@ export function whatIf(input: WhatIfInput) {
       ? plan
       : derive(h, next, lens, {
           currentYear,
-          blendedReturnPinned,
-          taxedAs,
+              taxedAs,
           targetRetirementAge,
           npsExitYears,
           monthlySavingShiftReal: by,
@@ -177,8 +175,7 @@ export function whatIf(input: WhatIfInput) {
 
   const lump = changes.lumpSum ?? 0;
   if (!lump) return { ...solve(spent), unpaidBill: 0 };
-  // Money in or out changes how much there is, not what the plan earns on it.
-  const rate = solve(spent).blendedReturn;
+  // Each pot earns its own return, so money in or out changes nothing the rest earns.
   if (lump > 0) {
     const investments = withMoneyReceived(household.investments, lump);
     // With no savings yet there is no tax mix to copy, so the planner's cautious one stays.
@@ -186,10 +183,10 @@ export function whatIf(input: WhatIfInput) {
       (i) => i.value > 0 && !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
     );
     const taxedAs = nothingSaved ? household.investments : undefined;
-    return { ...solve({ ...spent, investments }, rate, taxedAs), unpaidBill: 0 };
+    return { ...solve({ ...spent, investments }, taxedAs), unpaidBill: 0 };
   }
   const paid = withMoneyPaidOut(household.investments, -lump);
-  const afterBill = solve({ ...spent, investments: paid.investments }, rate);
+  const afterBill = solve({ ...spent, investments: paid.investments });
   // Selling can free locked or taxed money on paper; a bill must never bring the date nearer.
   const result = {
     ...afterBill,

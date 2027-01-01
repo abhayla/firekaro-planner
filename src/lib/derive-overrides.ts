@@ -28,11 +28,6 @@ export interface DeriveOverrides {
    */
   monthlySavingShiftReal?: number;
   /**
-   * Earn this blended rate instead of the one worked out from the holdings. What-If uses it so
-   * that adding or spending money does not change the rate the whole plan earns.
-   */
-  blendedReturnPinned?: number;
-  /**
    * Tax withdrawals as if the money were held this way. What-If uses it when money is added to a
    * household with no savings, so the assumed tax mix does not change with it.
    */
