@@ -20,7 +20,10 @@ import { formatINRCompact } from "@/lib/formatters";
 const household = useHouseholdStore();
 const { movesOn, typed, premium, fromOwn, effect } = useHealthEffect();
 const fire = useFireDerive();
-const reserve = computed(() => fire.requiredContribution.value.needHealthPremiumReal);
+// Household view only: a member's run has its own stop age, and "Why" is hidden there too.
+const reserve = computed(() =>
+  fire.heroHeadline.value.isMember ? 0 : fire.requiredContribution.value.needHealthPremiumReal,
+);
 
 // The same year the plan counts ages from.
 const year = computed(() => fire.datePlan.value.planYear);
@@ -103,7 +106,7 @@ function saveRise(input: HTMLInputElement) {
         <template v-else-if="effect.ageWith == null">With it, the plan does not reach FIRE yet.</template>
         <template v-else-if="effect.ageWith === effect.ageWithout">Your age stays {{ effect.ageWith }}.</template>
         <template v-else>It moves your age from {{ effect.ageWithout }} to {{ effect.ageWith }}.</template>
-        <template v-if="movesOn">The ages are before the moves you switched on.</template>
+        <template v-if="movesOn && (effect.ageWith != null || effect.ageWithout != null)">The ages are before the moves you switched on.</template>
       </p>
       <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
         This is more than New India's chart for them ({{ formatINRCompact(chart) }}). If it includes

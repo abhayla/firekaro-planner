@@ -68,6 +68,9 @@ if (useRoute()?.query.add === "education") {
     kind: "education",
     inflationBucket: PLANNED_KIND_OPTIONS.find((k) => k.value === "education")!.defaultBucket,
     label: "Child's higher education",
+    // A degree runs for years; one year's fee must not pass for the whole.
+    isMultiYear: true,
+    durationYears: 4,
   });
 }
 
