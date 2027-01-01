@@ -4,7 +4,8 @@
     <p v-else-if="r.status === 'no-money'">{{ !saved ? "No savings were entered, so there is nothing to draw on." : trial.locked.value > 0 ? "None of the savings entered can be used today. Provident funds and pension are locked until about 60." : "None of the savings entered can be used today." }}</p>
     <template v-else-if="hasFigure">
       <p v-if="goalsDropped"><b>Keeping the goals, nothing is left.</b></p>
-      <p>{{ goalsDropped ? "Using goal money too: about" : "About" }} <b>{{ money(monthly) }}</b> a month after tax, until {{ whose }} {{ r.lastsToAge }}{{ fallShort ? ", if markets do not fall early" : "" }}.</p>
+      <p>{{ goalsDropped ? "Using goal money too: about" : "About" }} <b>{{ money(largest.badStart) }}</b> a month after tax, until {{ whose }} {{ r.lastsToAge }}, even if markets fall first.</p>
+      <p v-if="largest.steady > largest.badStart">Up to {{ money(largest.steady) }} a month if markets behave.</p>
       <p v-if="spend > 0">Spending {{ money(spend) }} a month lasts {{ lasting }}.</p>
     </template>
     <template v-else-if="afterLoans >= 1">
@@ -28,7 +29,7 @@ import Sheet from "./Sheet.vue";
 import Amount from "./Amount.vue";
 import { amount } from "./extras";
 import { money } from "./format";
-import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
+import { howLongItLasts, incomeIfYouStopToday, largestMonthlySpend } from "@/lib/income-today";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import type { Trial } from "./model";
@@ -55,7 +56,8 @@ const goalsDropped = computed(() => r.value.status === "all-set-aside" && r.valu
 const hasFigure = computed(() => r.value.status === "ok" || goalsDropped.value);
 const afterLoans = computed(() => r.value.basisAfterLoans.money);
 const showSpend = computed(() => hasFigure.value || (r.value.status === "all-set-aside" && afterLoans.value >= 1));
-const monthly = computed(() => (goalsDropped.value ? r.value.monthlyWithoutGoals : r.value.monthlyAfterTax));
+// The same two figures as the live card, so that typing one into the box gives what it promises.
+const largest = computed(() => largestMonthlySpend(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis));
 const text = ref("");
 const spend = computed(() => amount(text.value) ?? Math.round(r.value.monthlySpendToday));
 const unread = computed(() => !!text.value.trim() && amount(text.value) == null);
@@ -64,7 +66,6 @@ const next = computed(() => {
   return age == null ? "No age works yet. See \"What would change this\" on the plan." : `On the plan, ${own.value ? "you" : props.trial.household.data.members[0]?.name ?? "they"} could stop at ${age}.`;
 });
 const whose = computed(() => (r.value.ageOwner ? `${r.value.ageOwner} is` : "you are"));
-const fallShort = computed(() => howLongItLasts(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis, monthly.value).badStartUntil != null);
 const lasting = computed(() => {
   const basis = hasFigure.value ? (goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis) : r.value.basisAfterLoans;
   const { steadyUntil, badStartUntil } = howLongItLasts(basis, spend.value);

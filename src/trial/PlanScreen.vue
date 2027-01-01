@@ -20,6 +20,7 @@
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else-if="!blocked" class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Scene v-else class="full narrow-only" />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>At {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
@@ -31,6 +32,7 @@
     <div class="col only-wide">
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else-if="!blocked" class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Scene v-else class="pic" />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
     <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
@@ -50,6 +52,7 @@ import { computed, ref } from "vue";
 import Who from "./Who.vue";
 import Road from "./Road.vue";
 import Bars from "./Bars.vue";
+import Scene from "./Scene.vue";
 import Sheet from "./Sheet.vue";
 import { goalName, money, pct, printed } from "./format";
 import NeedSheet from "./NeedSheet.vue";

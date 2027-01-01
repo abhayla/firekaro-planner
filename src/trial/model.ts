@@ -205,7 +205,7 @@ export function useTrial() {
       if (pay && !extra) out.push(`Take home ${money(pay.amount)} more a month and invest it. You could stop at ${pay.age}.`);
       if (out.length) return out;
       const all = left >= 1000 ? await reach({ sip: sip + left }, 75) : null;
-      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Lower spending helps. Higher pay helps only if you invest it.${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
+      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Spending less or earning more helps only if you invest the difference.${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
     }
     const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {

@@ -14,6 +14,7 @@
       <p v-if="stuck">Enough in total, but too much is locked in provident funds and pension until about 60.</p>
       <p v-if="borrow">{{ x.ok ? `Only if you can borrow for ${goalName(borrow.label)} in ${borrow.year} and repay it.` : `Savings will not cover ${goalName(borrow.label)} in ${borrow.year}.` }}</p>
       <Bars v-if="!blocked" class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
+      <Scene v-else class="narrow-only" />
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
@@ -26,6 +27,7 @@
     </div>
     <div class="col only-wide">
       <Bars v-if="!blocked" class="full" :have="x.have" :need="x.need" :who="name" />
+      <Scene v-else class="pic" />
       <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <button class="row" @click="today = true"><span>If work stopped today</span><span class="link">See</span></button>
     </div>
@@ -37,6 +39,7 @@
 import { computed, ref } from "vue";
 import Who from "./Who.vue";
 import Bars from "./Bars.vue";
+import Scene from "./Scene.vue";
 import NeedSheet from "./NeedSheet.vue";
 import StopToday from "./StopToday.vue";
 import { goalName, money, pct, printed } from "./format";
