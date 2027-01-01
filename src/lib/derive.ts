@@ -1453,7 +1453,15 @@ function deriveWithNpsExit(
   // cfg / householdMarginalRate are computed earlier (NPS A2 offset); slabs now live in computeScope.
   const epfAfterTaxReturn = epfBucketAfterTaxReturn({
     annualContribution: annualEpfVpfContribution,
-    taxableContribution: epfExcessOverLimit(household.investments, household.members),
+    taxableContribution: epfExcessOverLimit(
+      household.investments,
+      household.members,
+      {
+        // The same years the projection saves for: to the stop, or until that person's pay ends.
+        years: (id) => Math.min(householdScope.salaryYearsLeft(id), targetRetirementAge - anchorAge),
+        growth: assumptions.inflation,
+      },
+    ),
     marginalSlabRate: householdMarginalRate,
     epfRate: assumptions.epfReturn,
   });
