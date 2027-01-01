@@ -76,7 +76,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
   {
     id: "earner-job-loss",
     name: "Primary earner job loss for 12 months",
-    description: "Modelled as no pay for the highest earner for the first 12 months. Spending goes on and the shortfall comes out of your money.",
+    description: "Modelled as no pay for the highest earner for the first 12 months. Spending goes on. The shortfall comes out of your money, or is borrowed and repaid (before interest) if that runs out, which fails the test.",
     apply: (b) => b,
     jobLoss: true,
     remediation: "Hold enough in savings and deposits to cover all 12 months, which is more than the usual 6.",
@@ -250,7 +250,7 @@ function yearsToFireFor(
     // This path is in today's rupees, so "no growth above prices" is a return of nothing.
     const returns = earlyFall ? fallingReturns(args, shifted.expectedReturn, 0) : shifted.expectedReturn;
     const saving = jobLoss
-      ? (year: number) => (year === 0 ? monthlyReal - lostPayMonthly(args) : monthlyReal)
+      ? withoutPay(args, () => monthlyReal)
       : earlyFall
         ? () => monthlyReal
         : monthlyReal;
@@ -291,10 +291,7 @@ function yearsToFireFor(
     target,
     // As a plain number, no saving reads as "never"; money that fell can still grow back.
     jobLoss
-      ? (year: number) => {
-          const usual = typeof inflow === "function" ? inflow(year) : inflow;
-          return year === 0 ? usual - lostPayMonthly(args) : usual;
-        }
+      ? withoutPay(args, (year) => (typeof inflow === "function" ? inflow(year) : inflow))
       : earlyFall && typeof inflow === "number"
         ? () => inflow
         : inflow,
@@ -308,6 +305,29 @@ function lostPayMonthly(args: StressRunArgs): number {
   if (!(income > 0)) return 0;
   const share = Math.min(1, Math.max(0, (args.primaryPayAnnual ?? income) / income));
   return (share * Math.max(0, income - (args.annualTaxTotal ?? 0))) / 12;
+}
+
+/** The monthly saving in the first year, as `yearsToFireFor` reads it. */
+function usualFirstMonth(args: StressRunArgs, shifted: StressBaseline): number {
+  const c = args.contributionSchedule;
+  if (c != null && args.fireNumberToday != null) return typeof c === "function" ? c(0) : c;
+  return Math.max(0, (args.annualIncomeTotal - (args.annualTaxTotal ?? 0) - shifted.annualExpenses) / 12);
+}
+
+/** What a year without pay needs beyond the money saved: it has to be borrowed. */
+function borrowedInJobLoss(args: StressRunArgs, usualFirstYear: number): number {
+  return Math.max(0, 12 * (lostPayMonthly(args) - usualFirstYear) - args.totalCorpus);
+}
+
+/** Monthly saving with no pay in the first year; anything borrowed is repaid before saving restarts. */
+function withoutPay(args: StressRunArgs, usual: (year: number) => number) {
+  const borrowed = borrowedInJobLoss(args, usual(0));
+  return (year: number) => {
+    if (year === 0) return usual(0) - lostPayMonthly(args);
+    let owed = borrowed;
+    for (let y = 1; y < year; y++) owed -= 12 * Math.max(0, usual(y));
+    return owed > 0 ? Math.min(usual(year), Math.max(0, usual(year) - owed / 12)) : usual(year);
+  };
 }
 
 /** The highest salary; all the income when nobody draws one. */
@@ -374,12 +394,13 @@ export function runStressScenarios(args: StressRunArgs): {
         ? shiftedTarget(args, shifted)
         : standaloneTarget(args, shifted);
     const delta = years - baselineYears;
+    const borrows = s.jobLoss === true && borrowedInJobLoss(args, usualFirstMonth(args, shifted)) > 0;
     return {
       scenario: s,
       yearsToFire: years,
       fireNumber: target,
       delta,
-      passed: isReached(years, planYears) && delta <= STRESS_TOLERANCE_YEARS,
+      passed: !borrows && isReached(years, planYears) && delta <= STRESS_TOLERANCE_YEARS,
     };
   });
 
