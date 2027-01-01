@@ -8,7 +8,6 @@ import { derive } from "@/lib/derive";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
 import { moneyAtStop, type MoneyAtStopInput } from "@/lib/money-at-stop";
 import { moneyLastsSentence, runOutCause } from "@/lib/money-lasts-line";
-import { formatINRCompact } from "@/lib/formatters";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
@@ -82,14 +81,7 @@ export function useMoneyLasts() {
           cause:
             lasts.value.steadyRunsOutAge == null
               ? ""
-              : runOutCause({
-                  anchorAge: money.value.anchorAge,
-                  runsOutAge: lasts.value.steadyRunsOutAge,
-                  stopYear: money.value.stopYear,
-                  goals: money.value.goals,
-                  pots: money.value.pots,
-                  money: formatINRCompact,
-                }),
+              : runOutCause(money.value, lasts.value.steadyRunsOutAge),
         }),
   );
 

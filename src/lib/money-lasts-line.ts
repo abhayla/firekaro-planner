@@ -1,4 +1,5 @@
 /** Whether the money lasts, in one sentence, for the screens that say it beside an age. PURE. */
+import { howLongMoneyLasts, type MoneyLastsInput } from "@/lib/money-lasts";
 export interface LastsLineInput {
   stopAge: number;
   planToAge: number;
@@ -10,33 +11,34 @@ export interface LastsLineInput {
   cause?: string;
 }
 
-/** A goal this many years before the run-out still counts as falling due around then. */
-const GOAL_NEAR_YEARS = 3;
-
 /**
- * What is going on when the money runs out: the largest goal due around then, and money that has
- * not yet opened. Said as facts beside the age, not as a proof of which one did it. Empty when
- * neither is there. Years count from today, as in the money-lasts run.
+ * What is behind the money running out, shown only when the run proves it: the goal whose removal
+ * moves the age most, and money not yet open, if being able to use it would move the age. Property
+ * waiting to be sold is not "locked money". Empty when neither changes the answer.
  */
-export function runOutCause(input: {
-  anchorAge: number;
-  runsOutAge: number;
-  stopYear: number;
-  goals: ReadonlyArray<{ year: number; amount: number; label?: string; todayAmount?: number }>;
-  pots: ReadonlyArray<{ opensYear: number; valueAtStop: number }>;
-  money: (rupees: number) => string;
-}): string {
-  const out = input.runsOutAge - input.anchorAge;
-  // A goal dated before work stops is paid in the stop year.
-  const due = input.goals
-    .map((g) => ({ ...g, paid: Math.max(g.year, input.stopYear) }))
-    .filter((g) => g.label && g.paid <= out && g.paid >= out - GOAL_NEAR_YEARS)
-    .sort((a, b) => b.amount - a.amount)[0];
-  const locked = input.pots.filter((p) => p.opensYear > out).reduce((s, p) => s + Math.max(0, p.valueAtStop), 0);
-  const goal = due ? `${due.label} (${input.money(due.todayAmount ?? due.amount)} at today's prices) falls due around then` : "";
-  const shut = locked >= 1e5 ? `${input.money(locked)} is still locked` : "";
-  const said = [goal, shut].filter(Boolean).join(", and ");
-  return said ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)}.` : "";
+export function runOutCause(input: MoneyLastsInput, runsOutAge: number): string {
+  const later = (changed: Partial<MoneyLastsInput>) => {
+    const age = howLongMoneyLasts({ ...input, ...changed }).steadyRunsOutAge;
+    return age === null ? Infinity : age;
+  };
+  const says = (age: number) => (age === Infinity ? "to the end of your plan" : `to ${age}`);
+  const said: string[] = [];
+
+  let named = "";
+  let best = runsOutAge;
+  input.goals.forEach((goal, i) => {
+    if (!goal.label) return;
+    const age = later({ goals: input.goals.filter((_, j) => j !== i) });
+    if (age > best) [best, named] = [age, goal.label];
+  });
+  if (named) said.push(`Without ${named}, it would last ${says(best)}.`);
+
+  const shut = (p: MoneyLastsInput["pots"][number]) => !p.property && p.opensYear > runsOutAge - input.anchorAge;
+  if (input.pots.some(shut)) {
+    const age = later({ pots: input.pots.map((p) => (shut(p) ? { ...p, opensYear: 0 } : p)) });
+    if (age > runsOutAge) said.push(`If savings still locked at ${runsOutAge} could be used, it would last ${says(age)}.`);
+  }
+  return said.length ? ` ${said.join(" ")}` : "";
 }
 
 export function moneyLastsSentence(input: LastsLineInput): string {
