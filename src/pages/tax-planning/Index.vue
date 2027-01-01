@@ -154,11 +154,11 @@ const incomeRows = computed<IncomeRow[]>(() => {
 // Home-loan interest is capped per person, so it is added up return by return: one person with two
 // loans still gets ₹2L.
 const section24ByPerson = computed(() =>
-  scopedHousehold.value.members
-    .filter((m) => m.role === "ADULT")
+  // Only people who file claim it: a non-earner's share of a joint loan is claimed by nobody.
+  perAssessee.value.perAssessee
     .map(
       (m) =>
-        deductionsForMember(household.data, m.id, assumptions.values.householdSplitPercent ?? 50, {
+        deductionsForMember(household.data, m.memberId, assumptions.values.householdSplitPercent ?? 50, {
           asOfDate: todayIsoLocal(),
         }).section24,
     )
