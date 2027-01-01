@@ -11,7 +11,7 @@
  * whether years-to-FIRE breaches a tolerance (default: +5 years over
  * baseline).
  */
-import { isAnswerYears } from "@/lib/latest-stop-age";
+import { latestStopAge } from "@/lib/latest-stop-age";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -31,7 +31,8 @@ const fire = useFireDerive();
 // The 10 audit scenarios + pass/fail math live in lib/stress-test so the
 // Dashboard red-flag chip (A27.3) computes the same "fails X of 10" with no
 // duplicated scenario list.
-const planYears = computed(() => fire.planToAge.value - fire.anchorAge.value);
+// Years left before the latest age quoted as an answer: a later date is not reached.
+const planYears = computed(() => Math.max(0, latestStopAge(fire.planToAge.value) - fire.anchorAge.value));
 const runArgs = computed(() => ({
   annualExpenses: fire.annualExpensesToday.value,
   swr: fire.datePlan.value.effectiveSWR,
@@ -61,7 +62,7 @@ const atStopAge = computed(() => {
   return Number.isFinite(factor) && factor > 0 ? factor : 1;
 });
 
-const reached = (years: number) => isAnswerYears(years, fire.anchorAge.value, fire.planToAge.value);
+const reached = (years: number) => isReached(years, planYears.value);
 const run = computed(() => runStressScenarios(runArgs.value));
 const baselineYears = computed(() => run.value.baselineYears);
 const results = computed(() => run.value.results);
@@ -126,7 +127,7 @@ const summary = computed(() => run.value.summary);
         <template #meta>
           {{ r.scenario.description }} ·
           New target to stop at {{ fire.stopAge.value }}, in today's money, {{ formatINRCompact(r.fireNumber * atStopAge) }} ·
-          {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : "FIRE not reached under this scenario" }}
+          {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${latestStopAge(fire.planToAge.value)} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}
           </div>

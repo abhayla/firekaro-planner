@@ -455,12 +455,12 @@ const guessLine = computed(() => {
 });
 
 // A later age than the limit is no date: say it is not reached, as Reports and What-If do.
-const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, fire.anchorAge.value) ? age : null);
+const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge) ? age : null);
 
 /** " by age 70", or nothing for someone already that old. */
 const byLatest = computed(() => {
   const latest = latestStopAge(fire.planToAge.value);
-  return fire.anchorAge.value < latest ? ` by age ${latest}` : "";
+  return hh.value.anchorAge < latest ? ` by age ${latest}` : "";
 });
 
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
@@ -470,6 +470,10 @@ const paceLine = computed(() => {
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
     const close = showsAmount ? ` — the "do this" amount is what closes it` : "";
+    const raw = req.value.paceFireAge;
+    // The slider goes past the limit: do not deny what the chosen age already covers.
+    if (!showsAmount && raw != null && raw <= targetAge.value)
+      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value)}, later than we count as a plan.`;
     return `At today's pace you would <b>not</b> reach this number${byLatest.value}${close}.`;
   }
   if (pace <= targetAge.value) {

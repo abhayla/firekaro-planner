@@ -3,7 +3,7 @@ import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { useUiStore, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
+import { useUiStore } from "@/stores/ui";
 import { derive, readNow } from "@/lib/derive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import {
@@ -83,6 +83,8 @@ export function deflateProjectionPoints(
  * individual FIRE when "Viewing as <member>", today's household values otherwise).
  */
 export interface HeroHeadline {
+  /** Their age today: the member\'s own under a member view. */
+  anchorAge: number;
   isMember: boolean;
   memberName: string | null;
   /** Rendered big age — null = the honest "—" path (unreachable / no DOB), never a sentinel. */
@@ -303,6 +305,7 @@ export function useFireDerive() {
       return {
         isMember: false,
         memberName: null,
+        anchorAge: k.anchorAge,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
         fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
@@ -328,7 +331,8 @@ export function useFireDerive() {
     return {
       isMember: true,
       memberName: r.name,
-      fireAge: reachable && isAnswerAge(r.individualFireAge, k.planToAge, r.yearsToIndividualFire <= 0 ? r.individualFireAge : 0) ? r.individualFireAge : null,
+      anchorAge: r.anchorAge,
+      fireAge: reachable && isAnswerAge(r.individualFireAge, k.planToAge, r.anchorAge) ? r.individualFireAge : null,
       yearsToFire: r.yearsToIndividualFire,
       fireNumber: r.individualFireNumber,
       corpusForProgress: r.attributableCorpus,

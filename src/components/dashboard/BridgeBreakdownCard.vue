@@ -142,7 +142,7 @@ function fixRoute(fixField?: string): RouteLocationRaw {
         :spendable="reachable"
         :locked="locked"
         :bridge-income-per-year="bc!.bridgeIncomeAnnual"
-        :fire-age="bc!.effectiveFireAge ?? null"
+        :fire-age="sustainableAge"
         :locked-until-age="lockedUntilAge"
         data-testid="bridge-unlock-viz"
       />

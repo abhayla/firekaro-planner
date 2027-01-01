@@ -45,7 +45,7 @@ const ui = useUiStore();
 
 onMounted(() => scenarios.hydrate());
 
-// The planner stops counting at 100 years, and a date after the age the plan runs to is no date:
+// The planner stops counting at 100 years, and a date past the latest stop age is no date:
 // both show as "the money does not get there", as on the Stress Test and Reports screens.
 const years = (n: number) =>
   isAnswerYears(n, fire.anchorAge.value, fire.planToAge.value) ? n : Infinity;
@@ -408,7 +408,7 @@ function resetTargetAge() {
             <v-chip :color="deltaColor" size="x-small" variant="tonal">{{ deltaText }}</v-chip>
           </div>
           <div v-else-if="unpaidBill === 0 && !Number.isFinite(whatIfYears)" class="text-caption text-warning mt-2">
-            No date: the money does not get there
+            No date at this pace: not by the latest age we count
           </div>
         </v-card>
       </v-col>
