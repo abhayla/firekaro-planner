@@ -5,7 +5,7 @@
  * OWN slice on BOTH sides of every ratio — never a member numerator over a household denominator
  * (the #23 / 281b994 trap). On the default "Whole household" view it equals the household figures.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -16,6 +16,10 @@ import { derive } from "@/lib/derive";
 import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 
 describe("memberFinancials — same-scope FH resolver", () => {
+  // Pinned wall clock: the kernel/seeds read `new Date()`; a live clock broke this on 2027-01-01.
+  beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-29T06:00:00Z")); });
+  afterAll(() => { vi.useRealTimers(); });
+
   beforeEach(() => setActivePinia(createPinia()));
 
   /**

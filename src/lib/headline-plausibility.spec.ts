@@ -18,7 +18,7 @@
  * RULE: any new headline/output field that a user reads MUST get a plausibility bound
  * here, asserted on the DEFAULT product lens. See `.claude/rules/output-plausibility-verification.md`.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -460,6 +460,10 @@ describe("headline plausibility — EMPTY state (gh #39: no 'achieved' on zero d
 // (Iyers) is 1–2yr MORE OPTIMISTIC than the honest bridge-adjusted FireHero headline. The action
 // surface must NEVER show a FIRE date sooner than the truth.
 describe("acceleration card plausibility — never more optimistic than the headline (gh-48, rule 31)", () => {
+  // Pinned wall clock: the kernel/seeds read `new Date()`; a live clock broke this on 2027-01-01.
+  beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-29T06:00:00Z")); });
+  afterAll(() => { vi.useRealTimers(); });
+
   beforeEach(() => setActivePinia(createPinia()));
 
   for (const persona of PERSONAS) {

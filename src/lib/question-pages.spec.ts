@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { emptyHousehold } from "@/stores/household";
 import { sequenceRiskWarning } from "@/lib/decumulation";
 import {
@@ -11,6 +11,9 @@ import {
 } from "./question-pages";
 
 const clock: Clock = { today: "2026-12-24", year: 2026, fy: "2026-27" };
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-24T06:00:00Z")); });
+afterAll(() => { vi.useRealTimers(); });
+
 const base = emptyHousehold();
 const liquid: Savings = { equity: 3e7, deposits: 1e7, locked: 0 };
 

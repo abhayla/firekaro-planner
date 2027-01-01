@@ -14,6 +14,7 @@
 
 ## Latest decision
 
+- **2026-01-01 — main CI red after the year rollover: three specs read the live clock (T-580).** `headline-plausibility`, `question-pages` and `useFireDerive.member-fh` ran the kernel/seeds against `new Date()`, so on 2027-01-01 ages and horizons shifted one year. Each now pins Date with fake timers (no assertion changed). Rule: a unit spec that reaches a `new Date()` reader pins the date.
 - **2026-12-29 — build the sign-in links to free tools, then the withdrawal tax line (Abhay).** Step A: `docs/goals/2026-12-29-signin-free-tools.md`. Step B will supersede ADR-0003 §1 on withdrawal tax with a new ADR.
 
 - **2026-12-24 — no CRM copy without consent (Abhay).** Sign-up no longer copies name and email to the company Zoho CRM; it stays off until users can clearly consent. Existing CRM entries are untouched. PR #249. TODO(5W): this replaces the "FireKaro contacts live in company CRM" funnel assumption (`docs/comms-go-live-handoff.md` B3).
