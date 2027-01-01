@@ -3,7 +3,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
+import { howLongItLasts, incomeIfYouStopToday, largestMonthlySpend } from "@/lib/income-today";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import { formatINRCompact, groupIndian, rupeeDigits } from "@/lib/formatters";
@@ -23,14 +23,22 @@ const result = computed(() =>
 const goalsDropped = computed(
   () => result.value.status === "all-set-aside" && result.value.monthlyWithoutGoals >= 1,
 );
-const hasFigure = computed(() => result.value.status === "ok" || goalsDropped.value);
+const figureBasis = computed(() =>
+  goalsDropped.value ? result.value.basisWithoutGoals : result.value.basis,
+);
+// The figure shown first is the one that survives a bad start.
+const largest = computed(() => largestMonthlySpend(figureBasis.value));
+const hasFigure = computed(
+  () => (result.value.status === "ok" || goalsDropped.value) && largest.value.badStart >= 1,
+);
 // No income for life either way: show what the money left after the loans would cover.
-const noIncome = computed(() => result.value.status === "all-set-aside" && !goalsDropped.value);
+const noIncome = computed(
+  () =>
+    (result.value.status === "all-set-aside" && !goalsDropped.value) ||
+    ((result.value.status === "ok" || goalsDropped.value) && largest.value.badStart < 1),
+);
 const afterLoans = computed(() => result.value.basisAfterLoans.money);
 const showSpend = computed(() => hasFigure.value || (noIncome.value && afterLoans.value >= 1));
-const monthly = computed(() =>
-  goalsDropped.value ? result.value.monthlyWithoutGoals : result.value.monthlyAfterTax,
-);
 
 // F2: starts at today's spending until the person types their own.
 const typed = ref<string | null>(null);
@@ -89,10 +97,12 @@ const nextStep = computed(() => {
   return result.value.status === "no-money" ? "Next: add your savings." : "";
 });
 
-// The monthly figure assumes steady markets; say so when an early fall would cut it short.
-const fallCutsShort = computed(() => {
-  const basis = goalsDropped.value ? result.value.basisWithoutGoals : result.value.basis;
-  return howLongItLasts(basis, monthly.value).badStartUntil != null;
+// What the figure does not draw on: loans, goals, six months of spending and health premiums.
+const keptBack = computed(() => result.value.reachable - figureBasis.value.money);
+// With nothing to draw on, what is needed against what can be reached.
+const needed = computed(() => {
+  const { loans, emergency, health } = result.value.setAside;
+  return loans + emergency + health;
 });
 const hasEsop = computed(() =>
   household.data.investments.some((i) => i.type === "ESOP" && (i.vestedValueINR ?? i.vestedPercent ?? 0) > 0),
@@ -139,8 +149,10 @@ const leftOut = computed(() =>
       </p>
       <p :class="goalsDropped ? 'text-body-1' : 'text-h6'" data-testid="income-today-amount">
         {{ goalsDropped ? "Using your goal money too: about" : "About" }}
-        {{ formatINRCompact(monthly) }} a month after tax, {{ until
-        }}{{ fallCutsShort ? ", if markets do not fall early" : "" }}.
+        {{ formatINRCompact(largest.badStart) }} a month after tax, {{ until }}, even if markets fall first.
+      </p>
+      <p v-if="largest.steady > largest.badStart" class="text-body-2" data-testid="income-today-steady">
+        Up to {{ formatINRCompact(largest.steady) }} a month if markets behave.
       </p>
       <p class="text-body-2" data-testid="runway-line">
         <template v-if="spend > 0">
@@ -149,11 +161,12 @@ const leftOut = computed(() =>
         <template v-else>Type your monthly spending to see how long it lasts.</template>
       </p>
       <p class="text-body-2" data-testid="income-today-used">
-        Uses {{ formatINRCompact(goalsDropped ? result.basisWithoutGoals.money : result.moneyUsed) }}
-        of the {{ formatINRCompact(result.reachable) }} you can reach.
-      </p>
-      <p v-if="!goalsDropped && result.setAside.goals >= 1" class="text-body-2" data-testid="income-today-goals">
-        Goals are kept aside.
+        Uses {{ formatINRCompact(figureBasis.money) }} of the {{ formatINRCompact(result.reachable) }} you
+        can reach.<template v-if="keptBack >= 1">
+          {{ formatINRCompact(keptBack) }} is kept for
+          {{ !goalsDropped && result.setAside.goals >= 1 ? "loans, goals" : "loans" }}, six months'
+          spending and health.</template
+        >
       </p>
     </template>
     <p v-else-if="result.status === 'past-plan'" class="text-body-2">
@@ -164,6 +177,10 @@ const leftOut = computed(() =>
     </p>
     <template v-else-if="afterLoans >= 1">
       <p class="text-h6" data-testid="income-today-amount">Not enough for an income for life.</p>
+      <p v-if="needed > result.reachable" class="text-body-2" data-testid="income-today-short">
+        You can reach {{ formatINRCompact(result.reachable) }}. Loans, later health premiums and six
+        months' spending need {{ formatINRCompact(needed) }}.
+      </p>
       <p class="text-body-2" data-testid="runway-line">
         <template v-if="spend > 0">
           {{ result.setAside.loans >= 1 ? "After paying your loans, " : ""

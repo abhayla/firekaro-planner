@@ -296,3 +296,28 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
   return { steadyUntil, badStartUntil };
 }
 
+
+/**
+ * The most that can be spent each month with the money still lasting to the plan-to age, in today's
+ * rupees: after a bad start, and if markets behave. Solved with `howLongItLasts`, so typing the
+ * figure into the spending box gives the promised answer.
+ */
+export function largestMonthlySpend(basis: RunwayBasis): { badStart: number; steady: number } {
+  const solve = (lasts: (monthly: number) => boolean) => {
+    let low = 0;
+    let high = Math.max(1, basis.money / 12);
+    for (let i = 0; i < 40 && lasts(high); i++) high *= 2;
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (lasts(mid)) low = mid;
+      else high = mid;
+    }
+    // Down to the hundred: a figure rounded up would not last.
+    return Math.floor(low / 100) * 100;
+  };
+  if (!(basis.money > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
+  return {
+    badStart: solve((m) => howLongItLasts(basis, m).badStartUntil == null),
+    steady: solve((m) => howLongItLasts(basis, m).steadyUntil == null),
+  };
+}

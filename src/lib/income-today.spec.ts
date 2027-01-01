@@ -10,7 +10,8 @@ import { loadIyersSeed } from "@/seeds/iyers";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
 import { monthlyWithdrawal } from "@/lib/question-pages";
-import { howLongItLasts, incomeIfYouStopToday } from "./income-today";
+import { howLongItLasts, incomeIfYouStopToday, largestMonthlySpend } from "./income-today";
+import { loadSeed } from "@/seeds";
 
 const CLOCK = { today: "2026-12-29", year: 2026, fy: "2026-27" };
 
@@ -261,4 +262,28 @@ describe("how long the money lasts (F2)", () => {
     ).basis;
     expect(creeping.realReturn(0)).toBeLessThan(plain.realReturn(0));
   });
+});
+
+describe("the monthly figure shown on the card", () => {
+  it.each(["sharmas", "mehtas", "iyers", "vermas", "ravi"] as const)(
+    "%s: the largest spend lasts, and a thousand more does not",
+    (seed) => {
+      setActivePinia(createPinia());
+      loadSeed(seed);
+      const result = incomeIfYouStopToday(useHouseholdStore().data, useAssumptionsStore().values, {
+        today: "2026-12-30",
+        year: 2026,
+        fy: "2026-27",
+      });
+      for (const basis of [result.basis, result.basisWithoutGoals]) {
+        const { badStart, steady } = largestMonthlySpend(basis);
+        expect(steady).toBeGreaterThanOrEqual(badStart);
+        if (badStart <= 0) continue;
+        expect(howLongItLasts(basis, badStart).badStartUntil).toBeNull();
+        expect(howLongItLasts(basis, badStart + 1000).badStartUntil).not.toBeNull();
+        expect(howLongItLasts(basis, steady).steadyUntil).toBeNull();
+        expect(howLongItLasts(basis, steady + 1000).steadyUntil).not.toBeNull();
+      }
+    },
+  );
 });
