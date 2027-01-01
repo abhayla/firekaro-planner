@@ -53,7 +53,7 @@ import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resol
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
-import { epfBucketAfterTaxReturn, epfExcessOverLimit, epfSavingYears } from "@/lib/epf-vpf";
+import { epfBucketAfterTaxReturn, epfExcessOverLimit } from "@/lib/epf-vpf";
 import { afterInterestTax, moneyPots } from "@/lib/money-pots";
 import {
   resolveEffectiveSWRByHorizon,
@@ -435,23 +435,26 @@ export function computeIndividualFire(
   const cfg = getTaxConfigForFY(currentFY);
   const slabs = recommended.recommended === "NEW" ? cfg.newRegime.slabs : cfg.oldRegime.slabs;
   const marginalRate = marginalSlabRate(fyTax.taxableIncome, slabs);
+  const salaryYears = (ownerId: string): number => {
+    const stopAge = conservation?.salaryStopAges?.get(ownerId);
+    const owner = household.members.find((m) => m.id === ownerId);
+    return stopAge === undefined || !owner ? Infinity : stopAge - ageFromDOB(owner.dateOfBirth, asOf);
+  };
   const epfAfterTaxReturn = epfBucketAfterTaxReturn({
     annualContribution: attributableEpfAnnualContribution,
     taxableContribution: epfExcessOverLimit(
       household.investments.filter((i) => i.ownerId === member.id),
       household.members,
-      epfSavingYears(household.members, asOf, assumptions.inflation),
+      {
+        years: (id) => Math.min(salaryYears(id), targetRetirementAge - anchorAge),
+        growth: assumptions.inflation,
+      },
     ),
     marginalSlabRate: marginalRate,
     epfRate: assumptions.epfReturn,
   });
   // The same rule for where money goes as the household path (release 22).
   const saving = afterInterestTax(assumptions, marginalRate);
-  const salaryYears = (ownerId: string): number => {
-    const stopAge = conservation?.salaryStopAges?.get(ownerId);
-    const owner = household.members.find((m) => m.id === ownerId);
-    return stopAge === undefined || !owner ? Infinity : stopAge - ageFromDOB(owner.dateOfBirth, asOf);
-  };
   const pots = moneyPots({
     saving,
     epfReturn: epfAfterTaxReturn,

@@ -18,7 +18,6 @@
  */
 
 import { ownPfAnnual } from "@/lib/salary-cash";
-import { ageFromDOB } from "@/lib/age";
 import type { Investment, Member } from "@/types/household";
 
 export const EPF_VPF_TAX_FREE_THRESHOLD = 250_000;
@@ -121,17 +120,6 @@ export function epfExcessOverLimit(
     }
     return sum + excess / weight;
   }, 0);
-}
-
-/** Years each person still saves, to their chosen stop age. */
-export function epfSavingYears(members: Member[], asOf: Date, growth: number) {
-  return {
-    growth,
-    years: (ownerId: string) => {
-      const m = members.find((x) => x.id === ownerId);
-      return m ? (m.targetRetirementAge ?? 50) - ageFromDOB(m.dateOfBirth, asOf) : 1;
-    },
-  };
 }
 
 /**

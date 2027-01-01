@@ -47,7 +47,7 @@ import {
   type RetirementHolding,
   type WithdrawalTaxProfile,
 } from "@/lib/withdrawal-tax";
-import { epfBucketAfterTaxReturn, epfExcessOverLimit, epfSavingYears } from "@/lib/epf-vpf";
+import { epfBucketAfterTaxReturn, epfExcessOverLimit } from "@/lib/epf-vpf";
 import { employerNpsOf, netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal } from "@/lib/as-of-date";
@@ -1401,7 +1401,11 @@ function deriveWithNpsExit(
     taxableContribution: epfExcessOverLimit(
       household.investments,
       household.members,
-      epfSavingYears(household.members, pinnedAsOf, assumptions.inflation),
+      {
+        // The same years the projection saves for: to the stop, or until that person's pay ends.
+        years: (id) => Math.min(householdScope.salaryYearsLeft(id), targetRetirementAge - anchorAge),
+        growth: assumptions.inflation,
+      },
     ),
     marginalSlabRate: householdMarginalRate,
     epfRate: assumptions.epfReturn,
