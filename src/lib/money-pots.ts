@@ -21,6 +21,12 @@ export function fundedShare(typedMonthly: number, savedMonthly: number): number 
   return typedMonthly > 0 ? Math.min(1, Math.max(0, savedMonthly) / typedMonthly) : 0;
 }
 
+/** A holding's typed monthly amount once prices are `grown` times today's; PPF stops at its yearly limit. */
+export function typedMonthly(investment: Investment, grown = 1): number {
+  const typed = (investment.monthlyContribution ?? 0) * grown;
+  return investment.type === "PPF" ? Math.min(typed, PPF_ANNUAL_CONTRIBUTION_CAP / 12) : typed;
+}
+
 export function emptyWeights(): PortfolioReturnWeights {
   return {
     equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
@@ -77,16 +83,13 @@ const yearOn = (held: number, saved: number, rate: number) => held * (1 + rate) 
 
 export function moneyPots(input: PotsInput): MoneyPots {
   const { saving, holdings, savedMonthly, owners, epfReturn } = input;
-  const typed = holdings.reduce((s, h) => s + (h.investment.monthlyContribution ?? 0) * h.share, 0);
+  const typed = holdings.reduce((s, h) => s + typedMonthly(h.investment) * h.share, 0);
   const funded = fundedShare(typed, savedMonthly);
   const unassigned = Math.max(0, savedMonthly - typed * funded);
   const priceGrowth = 1 + saving.inflation;
-  /** A holding's typed monthly amount in year `y`, in that year's rupees, up to the PPF limit. */
-  const rowMonthly = (h: PotsInput["holdings"][number], y: number) => {
-    const typedThen = (h.investment.monthlyContribution ?? 0) * priceGrowth ** y;
-    const limit = h.investment.type === "PPF" ? PPF_ANNUAL_CONTRIBUTION_CAP / 12 : Infinity;
-    return Math.min(typedThen, limit) * h.share;
-  };
+  /** The share of a holding's typed monthly amount in year `y` that belongs here. */
+  const rowMonthly = (h: PotsInput["holdings"][number], y: number) =>
+    typedMonthly(h.investment, priceGrowth ** y) * h.share;
   const buckets = Object.keys(emptyWeights()) as (keyof PortfolioReturnWeights)[];
   const bucketReturn = emptyWeights();
   for (const k of buckets) {

@@ -87,7 +87,7 @@ import {
   EPS_NORMAL_START_AGE,
 } from "@/lib/eps-pension";
 import { deriveGratuityForMember } from "@/lib/gratuity";
-import { afterInterestTax, fundedShare, moneyPots } from "@/lib/money-pots";
+import { afterInterestTax, fundedShare, moneyPots, typedMonthly } from "@/lib/money-pots";
 import type { ReturnSchedule, ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver, scalarToSegments } from "@/lib/contribution-schedule";
 import { stopAgeVariantPricer } from "@/lib/stop-age-variants";
@@ -1399,11 +1399,11 @@ function deriveWithNpsExit(
   const newReturn = (saving.equityReturn + saving.debtReturn) / 2;
   const priceGrowth = 1 + assumptions.inflation;
   const rowsFundedShare = (rows: Investment[]): number =>
-    fundedShare(rows.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0), monthlyContribution);
+    fundedShare(rows.reduce((s, i) => s + typedMonthly(i), 0), monthlyContribution);
   const unassigned = Math.max(
     0,
     monthlyContribution -
-      fireCorpusInvestments.reduce((s, i) => s + (i.monthlyContribution ?? 0), 0) *
+      fireCorpusInvestments.reduce((s, i) => s + typedMonthly(i), 0) *
         rowsFundedShare(fireCorpusInvestments),
   );
   const fallbackOwnerId = householdEarners[0]?.id ?? members.find((m) => isAdultRole(m.role))?.id ?? "self";
@@ -1552,10 +1552,10 @@ function deriveWithNpsExit(
       )
     : fireCorpusInvestments;
   const taxedFunded = rowsFundedShare(taxedHoldings);
-  const atStop = (start: number, annualReturn: number, monthly: number, years: number): number => {
+  const atStop = (start: number, annualReturn: number, monthlyAt: (y: number) => number, years: number): number => {
     let value = start;
     for (let y = 0; y < yearsToStop; y++) {
-      value = value * (1 + annualReturn) + (y < years ? monthly * 12 * priceGrowth ** y : 0);
+      value = value * (1 + annualReturn) + (y < years ? monthlyAt(y) * 12 : 0);
     }
     return value;
   };
@@ -1563,7 +1563,7 @@ function deriveWithNpsExit(
     let value = atStop(
       inv.value,
       expectedReturn(inv, saving),
-      (inv.monthlyContribution ?? 0) * taxedFunded,
+      (y) => typedMonthly(inv, priceGrowth ** y) * taxedFunded,
       salaryYearsLeft(inv.ownerId),
     );
     // Only the NPS lump stays in the corpus, and it is reinvested.
@@ -1594,14 +1594,30 @@ function deriveWithNpsExit(
     glide?.enabled && glide.startEquityPercent > 0
       ? Math.max(0, 1 - glide.endEquityPercent / glide.startEquityPercent)
       : 0;
-  const unassignedAtStop = newOwners.reduce(
-    (s, o) => s + atStop(0, newReturn, unassigned * o.share, salaryYearsLeft(o.id)),
+  // Saving at the stop that sits in no holding: what was never typed against one, and what a PPF
+  // account can no longer take once the typed amount, rising with prices, passes its yearly limit.
+  const overPpfLimit = taxedHoldings.reduce(
+    (s, inv) =>
+      s +
+      atStop(
+        0,
+        newReturn,
+        (y) => ((inv.monthlyContribution ?? 0) * priceGrowth ** y - typedMonthly(inv, priceGrowth ** y)) * taxedFunded,
+        salaryYearsLeft(inv.ownerId),
+      ),
     0,
   );
-  const newSaving: RetirementHolding[] = newOwners.flatMap((o) =>
+  const newAtStop = newOwners.map((o) => ({
+    id: o.id,
+    value:
+      atStop(0, newReturn, (y) => unassigned * o.share * priceGrowth ** y, salaryYearsLeft(o.id)) +
+      overPpfLimit * o.share,
+  }));
+  const unassignedAtStop = newAtStop.reduce((s, o) => s + o.value, 0);
+  const newSaving: RetirementHolding[] = newAtStop.flatMap((o) =>
     (["equity", "deposits"] as const).map((bucket) => ({
       bucket,
-      value: atStop(0, newReturn, unassigned * o.share, salaryYearsLeft(o.id)) / 2,
+      value: o.value / 2,
       lockedTo60: false,
       owners: [{ id: o.id, share: 1 }],
     })),
