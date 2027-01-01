@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatValueDate, oldestValueNote } from "@/lib/value-date";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useHouseholdStore } from "@/stores/household";
@@ -41,12 +42,13 @@ const assetRows = computed(() => {
     ownerId: i.ownerId,
     name: i.label || investmentTypeLabel(i.type),
     value: i.value,
+    updated: i.valueUpdatedOn,
   }));
   return rows
     .map((r) => {
       const owner = household.data.members.find((m) => m.id === r.ownerId)?.name;
       const shared = rows.some((o) => o.id !== r.id && o.name === r.name);
-      return { id: r.id, title: shared && owner ? `${r.name} · ${owner}` : r.name, value: r.value };
+      return { id: r.id, title: shared && owner ? `${r.name} · ${owner}` : r.name, value: r.value, updated: r.updated };
     })
     .sort((a, b) => b.value - a.value);
 });
@@ -72,11 +74,13 @@ const usableNote = computed(() => {
 
 const missingNote = computed(() => {
   const m = money.value;
-  const base = "Not included: savings-account balances and cash, which cannot be added yet.";
+  const base = "Cash and savings-account money counts once you add it under Holdings.";
   if (!m.isMemberView) return base;
   const child = m.dependantsOwn > 0 ? ` ${formatINRCompact(m.dependantsOwn)} in a child's name is only in the household view.` : "";
   return `${base} Joint items show this person's share.${child}`;
 });
+
+const oldestNote = computed(() => oldestValueNote(fh.value.scopedInvestments));
 
 const editLink = (path: string, id: string) => ({ path, query: { edit: id, from: "net-worth" } });
 </script>
@@ -108,6 +112,7 @@ const editLink = (path: string, id: string) => ({ path, query: { edit: id, from:
       </v-col>
     </v-row>
     <p class="text-caption text-medium-emphasis mt-2 mb-0" data-testid="nw-missing">{{ missingNote }}</p>
+    <p class="text-caption text-medium-emphasis mb-0" data-testid="nw-oldest">{{ oldestNote }}</p>
 
     <!-- The 36-month trend is HOUSEHOLD-level (snapshots have no per-member history), so it is hidden
          under a member lens to avoid showing a household series beneath a member headline. -->
@@ -128,6 +133,7 @@ const editLink = (path: string, id: string) => ({ path, query: { edit: id, from:
             :to="editLink('/investments/holdings', row.id)"
           >
             <EntityRow :title="row.title" :value="formatINRCompact(row.value)" accent="success">
+              <template #meta>{{ row.updated ? `Updated ${formatValueDate(row.updated)}` : "Date not recorded" }}</template>
               <template #trailing><v-icon icon="mdi-chevron-right" size="small" /></template>
             </EntityRow>
           </router-link>

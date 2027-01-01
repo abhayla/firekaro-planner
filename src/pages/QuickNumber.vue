@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stampValueDates } from "@/lib/value-date";
 /**
  * T-378 (QN-1) — `/quick`, the express front door: ten conversational cards, then one honest
  * number. Design SSOT: docs/design/2026-08-27-quick-number-gap-hero/option-c-merged.html.
@@ -215,7 +216,10 @@ function finish() {
     assumptions: assumptions.values,
     previousCreatedIds: ui.quick?.createdIds,
   });
-  household.replaceAll(result.household);
+  household.replaceAll({
+    ...result.household,
+    investments: stampValueDates(result.household.investments, household.data.investments),
+  });
   // The store owns these two effects; re-running them over rows we already wrote is a no-op
   // (same ids), and it keeps the express path on exactly one auto-flow implementation.
   household.autoFlowEMIToRecurring();
