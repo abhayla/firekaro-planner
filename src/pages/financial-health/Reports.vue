@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shortfallOf } from "@/lib/cashflow-steps";
 import { isAnswerAge, isAnswerYears } from "@/lib/latest-stop-age";
 import { ALL_YOU_OWN, USABLE } from "@/lib/useMoneyTotals";
 import DateCondition from "@/components/shared/DateCondition.vue";
@@ -25,6 +26,10 @@ const planPercent = computed(() => fire.householdPlanProgress.value.percent);
 // (byte-identical), and when an adult is selected a clearly-labelled member section is ADDED (their
 // standalone individual FIRE + same-scope income/expenses/net worth from the resolver). The household
 // FIRE number stays the decision-driving figure.
+// The household's own, whoever is being viewed, as the rows beside it are.
+const householdShortfall = computed(() =>
+  shortfallOf(fire.householdAnnualIncome.value, fire.householdAnnualTax.value, fire.annualExpensesToday.value),
+);
 const fh = computed(() => fire.memberFinancials.value);
 const selectedAdult = computed(
   () => fire.individualFireByMember.value.find((r) => r.memberId === ui.viewingMemberId) ?? null,
@@ -92,6 +97,7 @@ function printReport() {
       <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(ui.viewingMemberId && fire.householdAnnualIncome.value > 0 ? (fire.householdAnnualTax.value / fire.householdAnnualIncome.value) * 100 : fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
       <div class="report-row"><span>Annual expenses</span><span class="text-currency">{{ formatINRCompact(fire.annualExpensesToday.value) }}</span></div>
       <div class="report-row"><span>Savings rate</span><span class="font-mono">{{ Math.round(fire.savingsRate.value) }}%</span></div>
+      <div v-if="householdShortfall > 0" class="report-row"><span>Spent beyond take-home each month</span><span class="font-mono text-error">{{ formatINRCompact(Math.round(householdShortfall / 12)) }}</span></div>
     </PanelCard>
 
     <PanelCard title="Household investments &amp; loans" icon="mdi-scale-balance" icon-color="info" class="mb-4">

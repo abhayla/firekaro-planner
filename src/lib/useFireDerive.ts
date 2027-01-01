@@ -1,4 +1,5 @@
 import { dateConditionFor, type DateCondition } from "@/lib/date-condition";
+import { shortfallOf } from "@/lib/cashflow-steps";
 import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -222,6 +223,9 @@ export function useFireDerive() {
       annualExpenses,
       surplus,
       monthlySurplus: Math.round(surplus / 12),
+      // Spending beyond take-home, which `surplus` floors to nothing. A member's own is covered
+      // by the household.
+      annualShortfall: shortfallOf(annualIncome, annualTax, annualExpenses),
       // Split-scoped lists for the NetWorth/Banking breakdowns (one convention with the ratios).
       scopedInvestments,
       scopedLiabilities,
