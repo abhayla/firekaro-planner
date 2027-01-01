@@ -38,6 +38,7 @@ const run = (t: T, pf: boolean, premium?: number) => {
   return a != null && a <= d.planToAge && Number.isFinite(d.yearsToRegular) ? a : 999;
 };
 // [name, change, whether a later age is the sensible direction]
+const OUT = process.env.SENSE_OUT ?? "sense-results.json";
 const CHANGES: [string, (t: T) => T, "later" | "earlier"][] = [
   ["spend +10%", (t) => ({ ...t, spend: Math.round(t.spend! * 1.1) }), "later"],
   ["college +10L", (t) => (t.kids ? { ...t, education: t.education! + 1e6 } : t), "later"],
@@ -53,25 +54,32 @@ const CHANGES: [string, (t: T) => T, "later" | "earlier"][] = [
 describe.runIf(process.env.SENSE)("common sense", () => {
   it("never moves the age the wrong way", () => {
     const N = Number(process.env.SENSE_N ?? 300);
-    const bad: Record<string, { n: number; worst: number; example: string }> = {};
-    const note = (name: string, gap: number, example: string) => {
-      const b = (bad[name] ??= { n: 0, worst: 0, example });
+    const bad: Record<string, { n: number; examples: string[] }> = {};
+    const households: { t: T; pf: boolean; age: number }[] = [];
+    // Keeps three examples of each, those that end in a real age first: they are the easiest to follow.
+    const note = (name: string, example: string) => {
+      const b = (bad[name] ??= { n: 0, examples: [] });
       b.n++;
-      if (gap > b.worst) Object.assign(b, { worst: gap, example });
+      b.examples.push(example);
+      b.examples.sort((x, y) => Number(x.includes("never")) - Number(y.includes("never")));
+      b.examples.length = Math.min(3, b.examples.length);
     };
+    const save = (done: number) => writeFileSync(OUT, JSON.stringify({ households: done, wrong: bad, list: households }, null, 1));
     for (let i = 0; i < N; i++) {
       const { t, pf } = make();
-      if (i && i % 10 === 0) writeFileSync("/tmp/trial/sense.txt", `households ${i}\n` + Object.entries(bad).map(([k, v]) => `${k}: ${v.n} wrong, worst ${v.worst} years\n  ${v.example}`).join("\n"));
+      if (i && i % 10 === 0) save(i);
       const base = run(t, pf);
+      households.push({ t, pf, age: base });
+      const say = (v: number) => (v === 999 ? "never" : String(v));
       for (const [name, change, dir] of CHANGES) {
         const next = run(change(t), pf);
         const wrong = dir === "later" ? base - next : next - base;
-        if (wrong > 0) note(name, wrong, `pf=${pf} ${JSON.stringify(t)} ${base}->${next}`);
+        if (wrong > 0) note(name, `age ${say(base)} then ${say(next)}; PF ${pf ? "yes" : "no"}; before ${JSON.stringify(t)}`);
       }
       const a = run(t, pf, 20000);
       const b = run(t, pf, 60000);
-      if (b < a) note("premium 20k->60k", a - b, `pf=${pf} ${JSON.stringify(t)} ${a}->${b}`);
+      if (b < a) note("premium 20k->60k", `age ${say(a)} then ${say(b)}; PF ${pf ? "yes" : "no"}; ${JSON.stringify(t)}`);
     }
-    console.log(`households ${N}\n` + Object.entries(bad).map(([k, v]) => `${k}: ${v.n} wrong, worst ${v.worst} years\n  ${v.example}`).join("\n"));
+    save(N);
   }, 900000);
 });

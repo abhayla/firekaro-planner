@@ -17,7 +17,7 @@
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
     <p v-if="unread" class="err" role="alert">Use digits only, like 45000. The line above still uses {{ money(spend) }}.</p>
-    <details><summary>What is not used here</summary><p>The home, locked pension and provident funds, loans, goals, six months of spending and health cover.</p></details>
+    <details><summary>What is not used here</summary><p>The home you live in, and locked pension and provident funds.</p><p v-for="h in held" :key="h.name" class="row"><span>{{ h.name }}</span><b>{{ money(h.value) }}</b></p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
   </Sheet>
@@ -41,6 +41,16 @@ const r = computed(() =>
   incomeIfYouStopToday(props.trial.household.data, props.trial.assumptions.values, { today: todayIsoLocal(), year: new Date().getFullYear(), fy: getCurrentFinancialYear() }),
 );
 const saved = computed(() => props.trial.household.data.investments.reduce((s, i) => s + i.value, 0));
+// The amounts kept aside before a monthly figure is worked out.
+const held = computed(() => {
+  const s = r.value.setAside;
+  return [
+    { name: "Loans", value: s.loans },
+    { name: "Goals", value: s.goals },
+    { name: "Six months of spending", value: s.emergency },
+    { name: "Health cover", value: s.health },
+  ].filter((h) => h.value >= 1);
+});
 const goalsDropped = computed(() => r.value.status === "all-set-aside" && r.value.monthlyWithoutGoals >= 1);
 const hasFigure = computed(() => r.value.status === "ok" || goalsDropped.value);
 const afterLoans = computed(() => r.value.basisAfterLoans.money);

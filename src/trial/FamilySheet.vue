@@ -5,8 +5,7 @@
       <p>{{ head.age == null ? "No age works for the family yet." : `${rows[0]?.name ?? 'One earner'}'s age, for the whole family: ${head.age}.` }}</p>
       <p>Whole family, to stop at {{ head.goal }}: <b>{{ money(trial.at(head.goal).need) }}</b>. This decides when the family can stop.</p>
       <p v-for="r in rows" :key="r.name"><b>{{ r.name }} alone</b>, to stop at {{ r.stopAge }}: {{ money(r.need) }}. {{ r.age == null ? `On ${r.name}'s own costs, no age works yet.` : `On ${r.name}'s own costs, age ${r.age}.` }}</p>
-      <p>Alone leaves out children's costs and family goals. The two do not add up to the family figure.</p>
-      <p>Can {{ rows.length > 1 ? rows.map((r) => r.name).join(" or ") : "one of them" }} stop first? We cannot say yet.</p>
+      <p>"Alone" counts only that person's own costs, without children or family goals, so the figures do not add up to the family's.</p>
     </template>
     <template v-else-if="trial.state.saved.partner">
       <p>Both of you are counted, taken to be the same age.</p>
