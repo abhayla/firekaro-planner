@@ -5,6 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { useCoverNeed } from "@/composables/useCoverNeed";
 import { isEarningMember } from "@/lib/member-earning";
 import type { InsuranceType, InsurancePolicy } from "@/types/household";
 import EmptyState from "@/components/shared/EmptyState.vue";
@@ -90,13 +91,21 @@ function addPolicy() {
   resetAfterAdd();
 }
 
+const { needs, health } = useCoverNeed();
+
+// Judged on all of a person's policies together, not one at a time.
 function adequacyFor(policy: InsurancePolicy) {
   if (policy.type === "Life") {
-    const insured = household.members.find((m) => m.id === policy.insuredPersonId);
-    const annualIncome = insured?.salary?.annualCTC ?? 0;
-    return lifeCoverAdequacy(policy.sumAssured, annualIncome);
+    const need = needs.value.find((n) => n.memberId === policy.insuredPersonId);
+    if (!need) {
+      return { status: "advisory" as const, message: "No need estimated for this person: it takes their income and the family's spending." };
+    }
+    const total = household.data.insurance
+      .filter((p) => p.type === "Life" && p.insuredPersonId === policy.insuredPersonId)
+      .reduce((s, p) => s + p.sumAssured, 0);
+    return lifeCoverAdequacy(total, need.need);
   }
-  if (policy.type === "Health") return healthCoverAdequacy(policy.sumAssured, true);
+  if (policy.type === "Health") return healthCoverAdequacy(health.value.covered, health.value.target);
   return null;
 }
 

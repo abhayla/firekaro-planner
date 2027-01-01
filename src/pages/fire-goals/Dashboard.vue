@@ -7,7 +7,8 @@ import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact, formatPercent } from "@/lib/formatters";
-import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { householdLifeCover, healthCoverAdequacy } from "@/lib/adequacy";
+import { useCoverNeed } from "@/composables/useCoverNeed";
 import { useFreedomScore } from "@/composables/useFreedomScore";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
@@ -98,27 +99,20 @@ const liabilitiesSub = computed(() => {
 });
 
 // Insurance roll-up
+const { needs: coverNeeds, health: coverHealth } = useCoverNeed();
 const insuranceStatus = computed<"ok" | "warn">(() => {
   const policies = fire.lensedInsurance.value;
   if (policies.length === 0) return "warn";
-  let anyUnder = false;
-  for (const p of policies) {
-    if (p.type === "Life") {
-      const insured = household.members.find((m) => m.id === p.insuredPersonId);
-      const r = lifeCoverAdequacy(p.sumAssured, insured?.salary?.annualCTC ?? 0);
-      if (r.status === "under") anyUnder = true;
-    }
-    if (p.type === "Health") {
-      const r = healthCoverAdequacy(p.sumAssured, true);
-      if (r.status === "under") anyUnder = true;
-    }
-  }
+  const lensed = coverNeeds.value.filter((n) => fire.lensedEarners.value.some((e) => e.id === n.memberId));
+  const anyUnder =
+    !householdLifeCover(lensed, household.data.insurance).adequate ||
+    healthCoverAdequacy(coverHealth.value.covered, coverHealth.value.target).status === "under";
   return anyUnder ? "warn" : "ok";
 });
 
 const insuranceHeadline = computed(() => {
   if (fire.lensedInsurance.value.length === 0) return "No policies";
-  return insuranceStatus.value === "ok" ? "✓ Adequate" : "⚠ Under-insured";
+  return insuranceStatus.value === "ok" ? "✓ Adequate" : "⚠ Check cover";
 });
 const insuranceSub = computed(
   () => `${fire.lensedInsurance.value.length} polic${fire.lensedInsurance.value.length === 1 ? "y" : "ies"}`,
