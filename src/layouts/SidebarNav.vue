@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useFeaturesStore } from "@/stores/features";
 
 const route = useRoute();
 const router = useRouter();
+const features = useFeaturesStore();
 
 interface NavChild {
   title: string;
   path: string;
+  feature?: string;
 }
 interface NavSection {
   title: string;
@@ -69,7 +72,7 @@ const sections: NavSection[] = [
     children: [
       { title: "Overview", path: "/insurance/overview" },
       { title: "Policies", path: "/insurance/policies" },
-      { title: "Will & Nominees", path: "/estate-planning" },
+      { title: "Will & Nominees", path: "/estate-planning", feature: "estate.planning" },
     ],
   },
   {
@@ -106,7 +109,16 @@ const sections: NavSection[] = [
 ];
 
 function isSectionActive(section: NavSection): boolean {
-  return route.path === section.path || route.path.startsWith(section.path + "/");
+  return (
+    route.path === section.path ||
+    route.path.startsWith(section.path + "/") ||
+    // "Will & Nominees" sits under Insurance but its path does not.
+    section.children.some((child) => child.path === route.path)
+  );
+}
+
+function visibleChildren(section: NavSection) {
+  return section.children.filter((child) => !child.feature || features.isEnabled(child.feature));
 }
 
 function isChildActive(childPath: string): boolean {
@@ -180,7 +192,7 @@ function navigateTo(path: string) {
             />
           </template>
           <v-list-item
-            v-for="child in section.children"
+            v-for="child in visibleChildren(section)"
             :key="child.path"
             :title="child.title"
             :active="isChildActive(child.path)"

@@ -45,7 +45,7 @@ const CHECKLIST: ChecklistItem[] = [
   {
     key: "powerOfAttorney",
     title: "Power of Attorney",
-    description: "Financial + medical POA naming a trusted family member. Critical for incapacitation events; routes around weeks-of-paperwork.",
+    description: "Lets a trusted family member handle money matters for you, for example while you are away or in hospital. In India it ends if you lose mental capacity, so it does not replace a will or joint accounts.",
     terms: ["power-of-attorney"],
   },
   {
@@ -128,7 +128,7 @@ const completionPct = computed(
     <LeafPageHeader
       eyebrow="Protect your family"
       title="Will and nominees"
-      description="Seven things to set up so your family can get your money if something happens to you. Tick each one when it is done."
+      description="Up to seven things to set up so your family can get your money if something happens to you. Tick each one when it is done."
     />
 
     <!-- Progress summary -->

@@ -259,6 +259,7 @@ test.describe("sidebar navigation (accordion mechanism)", () => {
       ["Investments", "Overview", /\/investments\/overview/],
       ["Liabilities", "Loans", /\/liabilities\/loans/],
       ["Insurance", "Policies", /\/insurance\/policies/],
+      ["Insurance", "Will & Nominees", /\/estate-planning/],
       ["Financial Health", "Net Worth", /\/financial-health\/net-worth/],
       ["FIRE", "What-If", /\/fire-goals\/what-if/],
     ];
