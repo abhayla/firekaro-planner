@@ -12,7 +12,8 @@
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
-import { calculateEpfVpfYear, EPF_VPF_TAX_FREE_THRESHOLD } from "@/lib/epf-vpf";
+import { epfBucketAfterTaxReturn, epfExcessOverLimit } from "@/lib/epf-vpf";
+import { ownPfAnnual } from "@/lib/salary-cash";
 import { formatINRCompact, formatPercent } from "@/lib/formatters";
 
 const household = useHouseholdStore();
@@ -22,25 +23,26 @@ const epfHoldings = computed(() =>
   household.data.investments.filter((i) => i.type === "EPF_VPF"),
 );
 
-const annualContribution = computed(() =>
-  epfHoldings.value.reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0),
-);
+// The limit is per person, on their own PF and VPF; the employer's share does not count.
+const annualContribution = computed(() => ownPfAnnual(epfHoldings.value, household.data.members));
+const excess = computed(() => epfExcessOverLimit(epfHoldings.value, household.data.members));
 
-const breakdown = computed(() =>
-  calculateEpfVpfYear({
-    annualContribution: annualContribution.value,
-    // Conservative marginal slab; Stage J derives the real one.
-    marginalSlabRate: 0.30,
-  }),
-);
+const breakdown = computed(() => {
+  const own = annualContribution.value;
+  // A 30% slab is assumed, and the text below says so.
+  const rate = epfBucketAfterTaxReturn({
+    annualContribution: own,
+    taxableContribution: excess.value,
+    marginalSlabRate: 0.3,
+  });
+  return { taxFreeContribution: own - excess.value, taxableContribution: excess.value, effectiveYield: rate };
+});
 
 const showCard = computed(
   () => features.isEnabled("investments.epf") && annualContribution.value > 0,
 );
 
-const aboveThreshold = computed(
-  () => annualContribution.value > EPF_VPF_TAX_FREE_THRESHOLD,
-);
+const aboveThreshold = computed(() => excess.value > 0);
 </script>
 
 <template>
@@ -59,19 +61,18 @@ const aboveThreshold = computed(
     </v-card-title>
     <v-card-text>
       <div class="text-body-2 text-medium-emphasis mb-3">
-        EPF contributions up to ₹2.5L/yr are tax-free; interest on the
-        EXCESS is taxed at slab annually.
+        Your own PF and VPF up to ₹2.5L a year each earn tax-free interest; interest on anything
+        above that is taxed at your slab every year. The employer's share does not count.
       </div>
       <!-- A3 (#7): be explicit about the EPF boundary so users enter the right figure. -->
       <div class="text-caption text-medium-emphasis mb-3">
-        Enter your <strong>EPF balance only</strong> (the amount in your EPF passbook).
-        The employer's <strong>EPS pension share is excluded</strong> — FireKaro does
-        not split the 12% employer contribution into EPF (3.67%) and EPS (8.33%); the
-        balance you enter is taken as your EPF corpus as-is.
+        Enter your <strong>EPF balance only</strong> (the amount in your EPF passbook). The
+        pension (EPS) part of your employer's share does not go into this balance, and your plan
+        leaves it out of what you add each month.
       </div>
       <div class="epf-grid">
         <div>
-          <div class="epf-label">Annual contribution</div>
+          <div class="epf-label">Your own PF and VPF a year</div>
           <div class="epf-value">{{ formatINRCompact(annualContribution) }}</div>
         </div>
         <div>
@@ -97,9 +98,9 @@ const aboveThreshold = computed(
         class="mt-3"
       >
         At a 30% slab, the excess ₹{{ Math.round(breakdown.taxableContribution / 1000) }}k earns
-        ~{{ formatPercent(breakdown.taxableInterest / breakdown.taxableContribution * (1 - 0.30) * 100) }}
-        post-tax — lower than equity alternatives. Consider redirecting
-        new VPF top-ups to ELSS or equity MF.
+        ~{{ formatPercent(8.25 * (1 - 0.3)) }}
+        after tax, lower than equity alternatives. Consider putting new VPF top-ups into equity
+        mutual funds.
       </v-alert>
     </v-card-text>
   </v-card>

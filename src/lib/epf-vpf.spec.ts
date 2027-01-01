@@ -5,7 +5,9 @@ import {
   epfBucketAfterTaxReturn,
   EPF_VPF_TAX_FREE_THRESHOLD,
   EPF_VPF_TAX_FREE_THRESHOLD_NO_EMPLOYER,
+  epfExcessOverLimit,
 } from "./epf-vpf";
+import type { Investment, Member } from "@/types/household";
 
 // The ₹2.5L EPF+VPF threshold rule (Budget 2021): interest on contributions
 // ABOVE the threshold is taxed at slab. Tests pin the split, the post-tax
@@ -153,5 +155,25 @@ describe("epfBucketAfterTaxReturn (A15.3 — blended-return EPF bucket drag)", (
     const at30 = epfBucketAfterTaxReturn({ annualContribution: 800_000, marginalSlabRate: 0.3 });
     expect(at30).toBeLessThan(at20);
     expect(at20).toBeLessThan(EPF);
+  });
+});
+
+describe("epfExcessOverLimit: per person, own money only", () => {
+  const member = (id: string, basicAnnual: number) =>
+    ({ id, name: id, role: "ADULT", salary: { annualCTC: basicAnnual * 2, basicAnnual, hikePercent: 0 } }) as unknown as Member;
+  const row = (ownerId: string, basicAnnual: number) =>
+    ({ id: ownerId, type: "EPF_VPF", value: 0, ownerId, monthlyContribution: (basicAnnual * 0.24) / 12 }) as Investment;
+
+  it("ignores the employer's share: basic 12L puts in 1.44L of their own, under the limit", () => {
+    expect(epfExcessOverLimit([row("a", 1_200_000)], [member("a", 1_200_000)])).toBe(0);
+  });
+
+  it("does not add two people's money together", () => {
+    const members = [member("a", 2_000_000), member("b", 2_000_000)];
+    expect(epfExcessOverLimit([row("a", 2_000_000), row("b", 2_000_000)], members)).toBe(0);
+  });
+
+  it("taxes what one person puts in above 2.5L", () => {
+    expect(epfExcessOverLimit([row("a", 3_000_000)], [member("a", 3_000_000)])).toBeCloseTo(110_000, 0);
   });
 });

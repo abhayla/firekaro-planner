@@ -24,7 +24,7 @@ import { isInMarginalReliefBand, deriveDeductions, LIMIT_80C, LIMIT_80CCD_1B } f
 import { todayIsoLocal } from "./as-of-date";
 import { ageFromDOB } from "./age";
 import { suggestNpsCap } from "./nps-withdrawal";
-import { epfVpfOpportunityCostYears } from "./epf-vpf";
+import { epfVpfOpportunityCostYears, epfExcessOverLimit } from "./epf-vpf";
 import { isEmergencyFundEligible } from "./investment-traits";
 import { formatINRCompact } from "./formatters";
 
@@ -175,9 +175,8 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
 
   // 4. EPF/VPF opportunity cost (audit Entry #15) — fires when high-basic
   // earner's VPF excess yield-loss is small (<3 years to ₹1L gap).
-  const epfAnnual = sumMonthlyContribution(ctx.household.investments, "EPF_VPF") * 12;
-  if (epfAnnual > 250_000) {
-    const excess = epfAnnual - 250_000;
+  const excess = epfExcessOverLimit(ctx.household.investments, ctx.household.members);
+  if (excess > 0) {
     const years = epfVpfOpportunityCostYears(
       excess,
       ctx.marginalSlabRate,
@@ -190,7 +189,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
         kind: "epf-vpf-opportunity-cost",
         severity: "info",
         title: "VPF excess yield-drag",
-        body: `Your VPF contribution exceeds the ₹2.5L tax-free threshold by ₹${Math.round(excess / 1000)}k. After-tax yield gap vs equity sums to ₹1L of foregone returns in about ${years} years. Consider redirecting excess to ELSS or equity MF.`,
+        body: `Your own PF and VPF are above the ₹2.5L a person tax-free limit by ₹${Math.round(excess / 1000)}k. After-tax yield gap vs equity sums to ₹1L of foregone returns in about ${years} years. Consider redirecting the excess to equity mutual funds.`,
         routes: ["fire-dashboard", "investments-overview"],
         ctaTarget: "/preferences#returns",
       });

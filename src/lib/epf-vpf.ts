@@ -17,6 +17,9 @@
  * top-up may be earning less effective yield than expected.
  */
 
+import { ownPfAnnual } from "@/lib/salary-cash";
+import type { Investment, Member } from "@/types/household";
+
 export const EPF_VPF_TAX_FREE_THRESHOLD = 250_000;
 export const EPF_VPF_TAX_FREE_THRESHOLD_NO_EMPLOYER = 500_000;
 
@@ -92,6 +95,19 @@ export function calculateEpfVpfYear(input: EpfVpfYearInput): EpfVpfYearResult {
 }
 
 /**
+ * The limit is per person and covers only the employee's own PF and VPF, never the employer's
+ * share. Takes the saved rows as typed (before the pension share is taken out) and returns, added
+ * up over people, how much of their own money is above the limit.
+ */
+export function epfExcessOverLimit(rows: Investment[], members: Member[]): number {
+  const owners = new Set(rows.filter((r) => r.type === "EPF_VPF").map((r) => r.ownerId));
+  return [...owners].reduce((sum, owner) => {
+    const own = ownPfAnnual(rows.filter((r) => r.ownerId === owner), members);
+    return sum + Math.max(0, own - EPF_VPF_TAX_FREE_THRESHOLD);
+  }, 0);
+}
+
+/**
  * After-tax effective yield (decimal) for the EPF bucket in a blended-return
  * weighting (audit A15.3). Below the ₹2.5L threshold there is no interest tax,
  * so this returns the raw `epfRate` exactly (a no-op for small contributors) —
@@ -108,12 +124,19 @@ export function epfBucketAfterTaxReturn(input: {
   epfRate?: number;
   /** True when the employer contributes EPF (private sector). */
   employerContributes?: boolean;
+  /** What is above the limit, from {@link epfExcessOverLimit}. Absent ⇒ the whole bucket is one person's own money. */
+  taxableContribution?: number;
 }): number {
   const epfRate = input.epfRate ?? 0.0825;
   const employerContributes = input.employerContributes ?? true;
   const threshold = employerContributes
     ? EPF_VPF_TAX_FREE_THRESHOLD
     : EPF_VPF_TAX_FREE_THRESHOLD_NO_EMPLOYER;
+  if (input.taxableContribution != null) {
+    if (input.taxableContribution <= 0 || input.annualContribution <= 0) return epfRate;
+    const taxedShare = Math.min(1, input.taxableContribution / input.annualContribution);
+    return Math.round(epfRate * (1 - input.marginalSlabRate * taxedShare) * 10000) / 10000;
+  }
   // Exact no-op below the threshold (avoids 4-dp rounding drift in effectiveYield).
   if (input.annualContribution <= threshold) return epfRate;
   return calculateEpfVpfYear({

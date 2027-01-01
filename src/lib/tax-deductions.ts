@@ -34,7 +34,7 @@ import {
   basicForNpsCap,
 } from "@/lib/salary-cash";
 import { toAnnual } from "@/lib/cashflow";
-import { statutoryPfFor } from "@/lib/salary-cash";
+import { ownPfAnnual } from "@/lib/salary-cash";
 import { computeTax, singleEarnerNpsArgs } from "@/lib/tax";
 
 // ---------- Statutory limits (audit-grounded, FY 2025-26 onward) ----------
@@ -566,28 +566,6 @@ function sumAnnual(investments: Investment[], type: Investment["type"]): number 
   return investments
     .filter((i) => i.type === type)
     .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
-}
-
-/**
- * The part of each EPF row that the employee pays (PF plus VPF). The row carries the employer's
- * share too, which is not the employee's 80C. A row with no salary behind it is taken as half
- * each, the statutory split; a row labelled as VPF alone is all the employee's.
- */
-function ownPfAnnual(investments: Investment[], members: Member[]): number {
-  const total = investments
-    .filter((i) => i.type === "EPF_VPF")
-    .reduce((sum, i) => {
-      const label = i.label ?? "";
-      if (/vpf/i.test(label) && !/epf/i.test(label)) return sum + (i.monthlyContribution ?? 0) * 12;
-      const salary = members.find((m) => m.id === i.ownerId)?.salary;
-      // "No PF" switched on in a draft salary, before the saved row is removed.
-      if (salary?.hasEpf === false && i.autoFlowSource) return sum;
-      const pf = statutoryPfFor(salary);
-      const own = pf.employeePF + pf.vpf;
-      const share = own > 0 ? own / (own + pf.employerPF) : 0.5;
-      return sum + (i.monthlyContribution ?? 0) * 12 * share;
-    }, 0);
-  return Math.round(total);
 }
 
 /** Only a fund the user has named as tax-saving counts: most SIPs are not ELSS. */
