@@ -23,6 +23,7 @@ import { setAuthProvider, ServerAuthProvider, AnonymousAuthProvider } from "./li
 import { ServerAdapter } from "./lib/server-adapter";
 import { claimGuestPlan } from "./lib/guest-plan-claim";
 import { saveStatus } from "./lib/save-status";
+import { installSharedPreview } from "./lib/shared-preview";
 
 /**
  * v6 boot seam (the ONLY async point). When VITE_USE_SERVER_ADAPTER is on, resolve
@@ -102,6 +103,8 @@ async function installServerAdapter(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await installServerAdapter();
+  // Before any store is created: a shared result link must not touch the visitor's saved plan.
+  installSharedPreview(window.location, window.history.state);
 
   const app = createApp(App);
   app.use(createPinia());

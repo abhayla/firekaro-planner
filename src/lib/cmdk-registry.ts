@@ -2,6 +2,8 @@
 import type { Router } from "vue-router";
 import { TERM_GLOSSARY, glossaryCategory } from "@/lib/glossary";
 import { loadSeed, SEED_META, type SeedName } from "@/seeds";
+import { useHouseholdStore } from "@/stores/household";
+import { hasEntries, SAMPLE_QUESTION } from "@/lib/start-over";
 import { isServerMode } from "@/lib/runtime-mode";
 
 export type CmdCategory = "Navigate" | "Actions" | "Glossary";
@@ -130,6 +132,9 @@ export function buildCommands(): CmdItem[] {
           icon: SEED_META[s].icon,
           keywords: `seed switch persona ${s}`,
           run: ({ router }: CmdContext) => {
+            const household = useHouseholdStore();
+            household.hydrate();
+            if (hasEntries(household.data) && !window.confirm(SAMPLE_QUESTION)) return;
             loadSeed(s);
             const path = s === "empty" ? "/wizard" : "/fire-goals/dashboard";
             router.push(path).then(() => setTimeout(() => window.location.reload(), 50));
