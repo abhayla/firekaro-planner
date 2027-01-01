@@ -20,6 +20,7 @@
  * not exhibit. The earlier "Illustrative (assumes independent years)" copy described the
  * superseded IID model and is no longer accurate.
  */
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import { MAX_PROJECTION_YEARS, type MonteCarloFireResult } from "@/lib/monte-carlo";
 
 const DISCLOSURE =
@@ -55,14 +56,15 @@ export function describeFireConfidenceBand(
     if (p10 >= MAX_PROJECTION_YEARS) {
       return `Markets swing — at your current savings, most scenarios don't reach FIRE within a working lifetime.${neverNote} ${DISCLOSURE}`;
     }
-    const optAge = hasAge ? ` (≈ age ${anchorAge + p10})` : "";
+    const optAge =
+      hasAge && isAnswerAge(anchorAge + p10, planToAge ?? Infinity, anchorAge) ? ` (≈ age ${anchorAge + p10})` : "";
     return (
       `Markets swing — in lucky markets FIRE could arrive in ~${p10} years${optAge}, but in unlucky ones ` +
       `it may not come within your planning horizon.${neverNote} ${DISCLOSURE}`
     );
   }
 
-  const ageRange = hasAge ? ` (≈ age ${ageRangeText(anchorAge + p10, anchorAge + p90, planToAge)})` : "";
+  const ageRange = hasAge ? ` (≈ age ${ageRangeText(anchorAge + p10, anchorAge + p90, planToAge == null ? undefined : latestStopAge(planToAge))})` : "";
   return (
     `Markets swing — the age above is the midpoint. Allowing for that, FIRE most likely lands ` +
     `${p10}–${p90} years out${ageRange}.${neverNote} ${DISCLOSURE}`

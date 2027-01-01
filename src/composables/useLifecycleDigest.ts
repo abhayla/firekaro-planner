@@ -6,6 +6,7 @@
  * against the persisted baseline in the ui store; re-baseline is STATE-delta-driven
  * (acknowledge captures the live snapshot); the first-ever load captures silently.
  */
+import { isAnswerYears } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
@@ -110,7 +111,7 @@ export function useLifecycleDigest() {
 
   const nowFireAge = computed(() => {
     const age = inputs.value.anchorAge + inputs.value.yearsToRegular;
-    return Number.isFinite(age) && age > 0 ? Math.ceil(age) : null;
+    return age > 0 && isAnswerYears(inputs.value.yearsToRegular, inputs.value.anchorAge, fire.planToAge.value) ? Math.ceil(age) : null;
   });
 
   function formatDelta(years: number): string {

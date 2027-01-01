@@ -6,6 +6,7 @@
  * shortfall, and — rendered uniformly from bridgeCoverage.assumptions[] — every
  * transparency disclosure with a one-tap "fix this field" affordance (principle 1).
  */
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import { progressTowards } from "@/lib/progress-percent";
 import { computed, ref } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -54,6 +55,10 @@ const reachablePct = computed(() =>
 
 // The engine's own corpus-only age (the exact age the bridge was tested at),
 // so this never disagrees with the headline math by a rounding year.
+const sustainableAge = computed(() => {
+  const age = bc.value?.effectiveFireAge;
+  return isAnswerAge(age, fire.planToAge.value, fire.anchorAge.value) ? age : null;
+});
 const corpusOnlyAge = computed(() => bc.value?.corpusOnlyFireAge ?? null);
 
 // Option-D unlock-timeline viz inputs. The dominant "locked till" age = the earliest unlock
@@ -116,7 +121,8 @@ function fixRoute(fixField?: string): RouteLocationRaw {
       Your corpus is adequate<span v-if="corpusOnlyAge"> at age {{ corpusOnlyAge }}</span>, but
       <strong>{{ formatINRCompact(bc!.shortfallAmount) }}</strong> of spending is uncovered for
       <strong>{{ shortfallYears }}</strong> year{{ shortfallYears === 1 ? "" : "s" }} before locked
-      savings unlock — so sustainable FIRE is <strong>age {{ bc!.effectiveFireAge }}</strong>.
+      savings unlock — <template v-if="sustainableAge != null">so sustainable FIRE is <strong>age {{ bc!.effectiveFireAge }}</strong>.</template>
+      <template v-else>and that is not covered by age {{ latestStopAge(fire.planToAge.value) }}.</template>
     </v-alert>
     <v-alert
       v-else
@@ -136,7 +142,7 @@ function fixRoute(fixField?: string): RouteLocationRaw {
         :spendable="reachable"
         :locked="locked"
         :bridge-income-per-year="bc!.bridgeIncomeAnnual"
-        :fire-age="bc!.effectiveFireAge ?? null"
+        :fire-age="sustainableAge"
         :locked-until-age="lockedUntilAge"
         data-testid="bridge-unlock-viz"
       />

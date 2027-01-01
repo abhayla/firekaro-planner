@@ -1,4 +1,5 @@
 /** F10: what the after-job health premium does to the plan, against not counting it. */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -41,7 +42,7 @@ export function useHealthEffect() {
     const without = kernel(0);
     // The ages the dashboard prints, and none past the plan-to age.
     const age = (k: typeof withIt) =>
-      k.householdFireAge != null && k.householdFireAge <= k.planToAge ? k.householdFireAge : null;
+      isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null;
     const [ageWith, ageWithout] = [age(withIt), age(without)];
     return {
       planToAge: withIt.planToAge,
