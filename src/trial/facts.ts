@@ -26,3 +26,9 @@ export function countedNow(investNow: number, hasPf: boolean): string {
     ? `No monthly saving is counted${hasPf ? ", provident fund included" : ""}.`
     : `The age counts ${money(Math.round(investNow / 100) * 100)} a month as invested${hasPf ? ", employer's provident fund share included" : ""}.`;
 }
+
+/** The yearly pay rise as people know it from their job, price rises included; for showing only. */
+export function yearlyRise(a: { inflation: number; salaryGrowthRealPercent?: number; salaryGrowthTaperAge?: number }, age: number): number {
+  const above = age >= (a.salaryGrowthTaperAge ?? 50) ? 0 : (a.salaryGrowthRealPercent ?? 0);
+  return Math.round(((1 + a.inflation) * (1 + above / 100) - 1) * 100);
+}

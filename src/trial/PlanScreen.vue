@@ -11,7 +11,7 @@
         <div class="pair">
           <button v-if="head.canStopNow" class="link" @click="today = true">See how long the money lasts</button>
           <button v-else-if="own && head.age > head.goal" class="link" @click="openWays">How to reach {{ head.goal }}</button>
-          <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay {{ a.salaryGrowthRealPercent }}% above · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
+          <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay about {{ yearlyRise(a, head.now) }}% a year · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
         </div>
       </div>
       <div v-else class="group">
@@ -20,7 +20,7 @@
         <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
         <p v-if="blocked">No age can be shown while more goes out than comes home.</p>
         <p v-else>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
-        <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay {{ a.salaryGrowthRealPercent }}% above · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
+        <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay about {{ yearlyRise(a, head.now) }}% a year · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else-if="!blocked" class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
@@ -64,7 +64,7 @@ import NeedSheet from "./NeedSheet.vue";
 import StopToday from "./StopToday.vue";
 import FamilySheet from "./FamilySheet.vue";
 import Assumed from "./mockup/Assumed.vue";
-import { countedNow, useFacts } from "./facts";
+import { countedNow, useFacts, yearlyRise } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
 import type { Trial } from "./model";
 

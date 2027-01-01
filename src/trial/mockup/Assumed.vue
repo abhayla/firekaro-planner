@@ -11,7 +11,8 @@
       <h2 v-if="g.title">{{ g.title }}</h2>
       <summary v-else>More figures</summary>
       <label v-for="r in g.rows" :key="r.key" class="field">
-        <span>{{ r.name }}</span>
+        <span>{{ r.key === "salaryGrowthRealPercent" ? `Your pay: about ${rise} a year` : r.name }}</span>
+        <small v-if="r.key === 'salaryGrowthRealPercent'">Of which above prices:</small>
         <span class="box"><input inputmode="decimal" :name="r.key" :value="text[r.key] ?? shown(r)" @change="set(r, ($event.target as HTMLInputElement).value)" />%</span>
         <small v-if="bad[r.key]" class="err" role="alert">Type a number from 0 to {{ top(r) }}.</small>
         <small v-else>{{ over[r.key] == null ? "" : `Your figure, ours is ${ours(r)}%. ` }}{{ r.why }}</small>
@@ -27,6 +28,7 @@ import { computed, reactive } from "vue";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { DEFAULT_PREMIUM_RISE } from "@/lib/health-after-job";
 import type { Trial } from "../model";
+import { yearlyRise } from "../facts";
 
 const props = defineProps<{ trial: Trial }>();
 type Key = "premium" | "inflation" | "healthcareInflation" | "educationInflation" | "housingInflation" | "salaryGrowthRealPercent" | "equityReturn" | "debtReturn" | "epfReturn" | "realEstateReturn";
@@ -42,7 +44,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { key: "housingInflation", name: "Rent and housing", why: "Our estimate." },
     ],
   },
-  { title: "Your pay", rows: [{ key: "salaryGrowthRealPercent", name: "Pay rise above prices, a year", why: "Counted until age 50. Many people's pay does not rise this fast.", whole: true }] },
+  { title: "Your pay", rows: [{ key: "salaryGrowthRealPercent", name: "Pay rise above prices, a year", why: "On top of prices, until age 50. Many people's pay does not rise this fast.", whole: true }] },
   {
     title: "What your money earns",
     rows: [
@@ -94,6 +96,7 @@ const flat = computed(() => {
   const a = props.trial.ageWith({ salaryGrowthRealPercent: 0 });
   return a === head.value ? "" : `If pay only keeps up with prices: ${a ?? "no age by 70"}.`;
 });
+const rise = computed(() => `${yearlyRise({ ...props.trial.assumptions.values, ...over }, props.trial.head.value.now)}%`);
 const changed = computed(() => Object.keys(over).length > 0);
 const head = computed(() => props.trial.head.value.age);
 const age = computed(() => (changed.value ? ageNow() : head.value));
