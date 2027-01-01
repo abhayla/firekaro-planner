@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   monthsRemaining,
-  derivedEndYear,
+  derivedEndYear, endYearFromToday,
   amortize,
   annualInterestForYear,
   outstandingPrincipalFromEMI,
@@ -189,5 +189,16 @@ describe("annualInterestForYear", () => {
     const y0 = annualInterestForYear(3800000, 42000, 8.5, 0);
     const y10 = annualInterestForYear(3800000, 42000, 8.5, 10);
     expect(y10).toBeLessThan(y0);
+  });
+});
+
+describe("endYearFromToday", () => {
+  it("counts from the month the balance is typed, not from April", () => {
+    // 12 EMIs left, typed in January 2027: the last one falls in January 2028.
+    expect(endYearFromToday(1_20_000, 10_000, 0, "2027-01-15")).toBe(2028);
+    expect(derivedEndYear(1_20_000, 10_000, 0, 2026, 4)).toBe(2027);
+  });
+  it("has no end year when the EMI does not cover the interest", () => {
+    expect(endYearFromToday(10_00_000, 5_000, 12, "2027-01-15")).toBeNull();
   });
 });

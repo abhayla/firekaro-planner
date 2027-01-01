@@ -14,6 +14,20 @@ export function monthsRemaining(
   return Math.ceil(n);
 }
 
+/**
+ * The end year of a loan whose balance is what is owed on `todayIso`. A balance typed today is
+ * not April's: counting from April ended it up to a year early.
+ */
+export function endYearFromToday(
+  outstandingBalance: number,
+  monthlyEMI: number,
+  annualRatePercent: number,
+  todayIso: string,
+): number | null {
+  const [year, month] = todayIso.split("-").map(Number);
+  return derivedEndYear(outstandingBalance, monthlyEMI, annualRatePercent, year!, month!);
+}
+
 export function derivedEndYear(
   outstandingBalance: number,
   monthlyEMI: number,
