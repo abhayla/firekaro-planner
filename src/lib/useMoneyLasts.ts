@@ -7,6 +7,7 @@ import { todayIsoLocal } from "@/lib/as-of-date";
 import { derive } from "@/lib/derive";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
 import { moneyAtStop, type MoneyAtStopInput } from "@/lib/money-at-stop";
+import { moneyLastsSentence } from "@/lib/money-lasts-line";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useHouseholdStore } from "@/stores/household";
@@ -68,5 +69,17 @@ export function useMoneyLasts() {
   const money = computed(() => moneyAtStop(input.value));
   const lasts = computed(() => howLongMoneyLasts(money.value));
 
-  return { atFire, stopAge, planAge, home, planRun, planParts, datePlan, input, money, lasts };
+  const line = computed(() =>
+    lasts.value.status !== "ok"
+      ? ""
+      : moneyLastsSentence({
+          stopAge: stopAge.value,
+          planToAge: money.value.anchorAge + money.value.endYear,
+          stopNow: atFire.value,
+          steadyRunsOutAge: lasts.value.steadyRunsOutAge,
+          badStartRunsOutAge: lasts.value.badStartRunsOutAge,
+        }),
+  );
+
+  return { atFire, stopAge, planAge, home, planRun, planParts, datePlan, input, money, lasts, line };
 }

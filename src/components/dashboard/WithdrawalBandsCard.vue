@@ -51,6 +51,9 @@ const evalCorpus = computed(() =>
     : Math.max(0, Math.min(livingNumber.value, onCourse.value - setAside.value)),
 );
 
+// A household on course for more than the living part of its FIRE number draws on that part only.
+const capped = computed(() => !atFire.value && livingNumber.value < onCourse.value - setAside.value);
+
 const bands = computed(() =>
   safeWithdrawalBands({ corpus: evalCorpus.value, swr: swr.value, inflation: 0 }),
 );
@@ -128,17 +131,23 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         <div class="bands-card__headline">
           Withdraw
           <span class="bands-card__band">{{ formatINRCompact(bands.floor) }}–{{ formatINRCompact(bands.ceiling) }}</span>
-          {{ isPreview ? "a year" : "this year" }}
+          {{ isPreview ? "a year" : "this year" }} for living costs
         </div>
         <div class="text-body-2 mt-1">
           Suggested draw <strong>{{ formatINRCompact(bands.suggested) }}</strong> ·
-          {{ (swr * 100).toFixed(2) }}% of the money for living costs. These amounts are before tax.
-          <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
-            {{ formatINRCompact(setAside) }} kept for family goals, medical shocks and health insurance is not counted.
+          {{ (swr * 100).toFixed(2) }}% of {{ formatINRCompact(evalCorpus) }}, before tax.
+          <span v-if="capped" data-testid="withdrawal-bands-set-aside">
+            That is the part of your FIRE number that pays for living<template v-if="setAside >= 1000">; another
+            {{ formatINRCompact(setAside) }} of it is for family goals, medical shocks and health insurance</template>.
+          </span>
+          <span v-else-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
+            That is what is left after {{ formatINRCompact(setAside) }} is set aside for family goals, medical shocks and
+            health insurance.
           </span>
         </div>
         <div v-if="fallsShort" class="text-body-2 font-weight-medium mt-1" data-testid="withdrawal-bands-short">
-          This is less than the ~{{ formatINRCompact(yearlyNeed) }} a year your living costs would be from then, before health insurance.
+          The suggested draw is less than your living costs<template v-if="!atFire"> would be from then</template>, before
+          health insurance.
         </div>
       </v-alert>
 
