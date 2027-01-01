@@ -371,8 +371,10 @@ describe("isInMarginalReliefBand", () => {
 describe("marginalReliefMitigations", () => {
   it("returns suggestions when in band", () => {
     const m = marginalReliefMitigations(1_230_000, "2025-26");
-    expect(m.length).toBeGreaterThanOrEqual(3);
     expect(m[0]).toContain("marginal-relief band");
+    // Only what the new regime allows is suggested.
+    expect(m.slice(1)).toHaveLength(1);
+    expect(m[1]).toContain("80CCD(2)");
   });
 
   it("returns empty array when not in band", () => {

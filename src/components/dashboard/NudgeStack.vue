@@ -80,6 +80,7 @@ const nudges = computed(() => {
     family: derivedFamilyLayer(household.data),
     annualExpenses: fire.annualExpensesToday.value,
     taxableIncome,
+    assessees: wholeHousehold.perAssesseeTax.perAssessee,
     fy: ui.currentFY ?? "2025-26",
     marginalSlabRate: 0.30,
     currentMonth: new Date().getMonth(),
