@@ -159,6 +159,8 @@ describe("income if you stop today (F4)", () => {
     const reachable = (extra: Partial<Investment>) => run(household([{ ...esop, ...extra }])).reachable;
     expect(reachable({ vestedValueINR: 4_000_000 })).toBe(4_000_000);
     expect(reachable({ totalGrantValue: 10_000_000, vestedPercent: 60 })).toBe(6_000_000);
+    // Options count the gain over the exercise price after tax.
+    expect(reachable({ totalGrantValue: 5_000_000, vestedPercent: 100, exercisePrice: 40, fmvAtVest: 100 })).toBe(2_064_000);
     const blank = run(household([esop]));
     expect(blank.reachable).toBe(0);
     expect(blank.leftOut.unvestedEsop).toBe(10_000_000);
