@@ -77,7 +77,7 @@ function ownerNameFor(id: string): string {
       v-else
       icon="mdi-bank-outline"
       title="No liquid assets yet"
-      copy="Add FDs, savings, or money-market entries on Investments → Holdings. They feed your emergency-fund coverage and FIRE liquidity buffer."
+      copy="Add FDs, savings and cash (a liquid fund too, under Cash & savings) on Investments → Holdings. They feed your emergency-fund coverage and FIRE liquidity buffer."
       cta-label="Open Holdings"
       cta-route="/investments/holdings"
     />

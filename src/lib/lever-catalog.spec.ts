@@ -466,6 +466,17 @@ describe("QN-5 plan levers — buildPlanLevers / evaluatePlanLevers (Sharmas, re
     expect(lever.apply(base)).toBe(base);
   });
 
+  it("no-prepay: the line is the share return after 13% tax on the gain", () => {
+    const { snapshot, assumptions } = sharmas();
+    const a = { ...assumptions, equityReturn: 0.12 }; // after tax: 10.44%
+    const at = (interestRate: number) => {
+      const s = { ...snapshot, liabilities: snapshot.liabilities.map((l) => ({ ...l, interestRate })) };
+      return buildPlanLevers(s, a, ctxFor(s, a)).find((l) => l.key === "no-prepay-roll-emi")!.available;
+    };
+    expect(at(10)).toBe(true);
+    expect(at(11)).toBe(false);
+  });
+
   it("no-prepay: UNAVAILABLE ('no loan') without a loan; 'add the end year' when the end year is missing", () => {
     const { snapshot, assumptions } = sharmas();
     const none = { ...snapshot, liabilities: [] };

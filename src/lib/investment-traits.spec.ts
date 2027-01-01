@@ -194,8 +194,8 @@ describe("isEmergencyFundEligible", () => {
   it("FD eligible (v4-faithful)", () => {
     expect(isEmergencyFundEligible(makeInv("FD"))).toBe(true);
   });
-  it("Crypto eligible (v4-faithful — to be refined in Phase 4 Stage M)", () => {
-    expect(isEmergencyFundEligible(makeInv("Crypto"))).toBe(true);
+  it("Crypto is not emergency money: it swings", () => {
+    expect(isEmergencyFundEligible(makeInv("Crypto"))).toBe(false);
   });
   it("Other types not eligible", () => {
     expect(isEmergencyFundEligible(makeInv("Stocks"))).toBe(false);

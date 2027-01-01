@@ -76,7 +76,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
     name: "Primary earner job loss for 12 months",
     description: "Modelled as 5% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.05 }),
-    remediation: "12-month emergency fund (audit-grounded sandwich-gen minimum). Currently most households target only 6mo.",
+    remediation: "Hold enough in savings and deposits to cover all 12 months, which is more than the usual 6.",
   },
   {
     id: "child-education-overseas",

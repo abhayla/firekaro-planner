@@ -63,8 +63,8 @@ export const TERM_GLOSSARY = {
   "emergency-fund-coverage": {
     label: "Emergency Fund Coverage",
     explanation:
-      "How many months of essential expenses your liquid savings can cover. Personal-finance rule of thumb: 3-6 months for salaried, 6-12 months for self-employed.",
-    formula: "Coverage = Liquid corpus ÷ Monthly essential expenses",
+      "How many months of your spending, loan EMIs included, your savings and deposits can cover. Aim for at least 6 months, and more if parents or children depend on one income.",
+    formula: "Coverage = Cash, savings and FDs ÷ Monthly spending",
   },
   "savings-rate": {
     label: "Savings Rate",
