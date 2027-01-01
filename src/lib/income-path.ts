@@ -184,6 +184,8 @@ export interface SurplusPathInput {
   effectiveTaxRate0: number;
   /** Year-0 annual expenses of the scope. */
   annualExpenses0: number;
+  /** Take-home a year that is neither spent nor invested: kept out of what is saved, never drawn. */
+  annualNotInvested0?: number;
   /** REAL annual expense drift (creep-adjusted basket deflated at general CPI). */
   realExpenseDrift: number;
   /** PF paid out of salary that never reaches the corpus (the EPS pension share, gh #244). */
@@ -214,6 +216,8 @@ export function realAnnualSurplusAt(input: SurplusPathInput, yearIndex: number):
   }
   const expense = input.annualExpenses0 * Math.pow(1 + input.realExpenseDrift, t);
   const endedPf = input.paths.reduce((s, p) => s + (anySalaryStopped([p], t) ? p.nonCorpusPf ?? 0 : 0), 0);
-  const surplus = income - tax - expense - Math.max(0, (input.annualNonCorpusPf ?? 0) - endedPf);
+  const left = income - tax - expense - Math.max(0, (input.annualNonCorpusPf ?? 0) - endedPf);
+  const notInvested = (input.annualNotInvested0 ?? 0) * Math.pow(1 + input.realExpenseDrift, t);
+  const surplus = left > 0 ? Math.max(0, left - notInvested) : left;
   return Number.isFinite(surplus) ? surplus : 0;
 }

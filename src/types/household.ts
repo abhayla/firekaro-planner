@@ -519,6 +519,11 @@ export type PlannedFutureLine = z.infer<typeof plannedFutureLineSchema>;
 
 export const expensesSchema = z.object({
   avgMonthly: z.number().min(0),
+  /**
+   * Monthly take-home that is neither spent nor invested. It is not spending (it adds nothing to the
+   * FIRE number) and it is not saved: without it the kernel saves whatever a salary leaves over.
+   */
+  notInvestedMonthly: z.number().min(0).optional(),
   recurring: z.array(recurringExpenseLineSchema),
   plannedFuture: z.array(plannedFutureLineSchema),
 });

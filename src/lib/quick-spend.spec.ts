@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, keepsInvestChoice, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
 import { derive } from "./derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -100,18 +100,6 @@ describe("the confirmed spending line on /quick", () => {
     expect(withLoan.leftover).toBe(plain.leftover - 25_000);
   });
 
-  it.each([0, 5_000, 20_000, 30_000, 60_000])(
-    "saves what was typed or the take-home's PF, never the left-over (typed investing %i)",
-    (sip) => {
-      const a = { ...base, spend: 80_000, sip, spendFixed: true };
-      const saved = deriveFor(run(a).household).monthlyContribution;
-      const expected = Math.max(sip, quickPfFromPay(a, DEFAULT_ASSUMPTIONS, emptyHousehold()));
-      // The pension share of PF is not invested, so it may sit a little under.
-      expect(saved).toBeGreaterThan(expected * 0.92);
-      expect(saved).toBeLessThan(expected * 1.02);
-    },
-  );
-
   it.each([
     { spend: 230_000, sip: 0 },
     { spend: 150_000, sip: 0, hasLoan: true, emi: 70_000, loanRate: 0.08, loanYearsLeft: 10 },
@@ -123,6 +111,78 @@ describe("the confirmed spending line on /quick", () => {
     expect(deriveFor(after.household).monthlyContribution).toBeLessThanOrEqual(
       deriveFor(before.household).monthlyContribution + 100,
     );
+  });
+
+  it("a lower figure leaves the salary, PF and saving as they were", () => {
+    for (const sip of [0, 5_000, 30_000, 60_000]) {
+      const a = { ...base, sip };
+      const before = run(a);
+      const after = run({ ...a, spend: 80_000, spendFixed: true });
+      expect(Math.abs(after.salaryAnnualCTC - before.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+      expect(after.household.expenses.notInvestedMonthly).toBeGreaterThan(0);
+      expect(
+        Math.abs(deriveFor(after.household).monthlyContribution - deriveFor(before.household).monthlyContribution),
+      ).toBeLessThanOrEqual(200);
+      expect(deriveFor(after.household).fireNumber).toBeLessThan(deriveFor(before.household).fireNumber);
+    }
+  });
+
+  it.each([80_000, 120_000, 50_000])(
+    "saving again after planner edits keeps the typed take-home (spending %i)",
+    (spend) => {
+      let r = run({ ...base, spend: 80_000, spendFixed: true });
+      r.household.expenses.avgMonthly = spend;
+      r.household.expenses.recurring.push({
+        id: "fees", label: "School fees", amount: 20_000, frequency: "M", source: "manual", ownerId: "Household",
+      });
+      for (let i = 0; i < 2; i += 1) {
+        const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, {
+          spendFixed: true, takeHome: base.income,
+        })!;
+        expect(back.income).toBe(base.income);
+        r = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+      }
+    },
+  );
+
+  it("without the saved preferences the money not invested is not turned into spending", () => {
+    const r = run({ ...base, spend: 80_000, spendFixed: true });
+    r.household.expenses.recurring.push({
+      id: "fees", label: "School fees", amount: 20_000, frequency: "M", source: "manual", ownerId: "Household",
+    });
+    const back = quickAnswersFromHousehold(r.household, undefined, NOW)!;
+    expect(back.spendFixed).toBe(true);
+    expect(back.spend).toBe(80_000);
+    // Never more than what was typed (a bill added since is not added to it).
+    expect(back.income!).toBeLessThanOrEqual(base.income + 4_000);
+  });
+
+  it.each([0, 60_000])('"I invest it" survives re-saving (typed investing %i)', (sip) => {
+    let r = run({ ...base, sip, spend: 80_000, spendFixed: true });
+    r.household.expenses.notInvestedMonthly = 0;
+    const chosen = deriveFor(r.household);
+    for (let i = 0; i < 2; i += 1) {
+      const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, {
+        spendFixed: true, takeHome: base.income,
+      })!;
+      r = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+      expect(r.household.expenses.notInvestedMonthly).toBe(0);
+      expect(r.household.expenses.recurring.find((x) => x.id === QUICK_UNACCOUNTED_ID)).toBeUndefined();
+      const now = deriveFor(r.household);
+      expect(Math.abs(now.monthlyContribution - chosen.monthlyContribution)).toBeLessThanOrEqual(
+        chosen.monthlyContribution * 0.02,
+      );
+    }
+    expect(quickSpending(r.household, { ...base, sip, spend: 80_000, spendFixed: true }).leftover).toBe(0);
+  });
+
+  it('"I invest it" holds only for the money it was said about', () => {
+    const opened = { ...base, spend: 80_000 };
+    expect(keepsInvestChoice(opened, { ...opened }, false)).toBe(true);
+    for (const change of [{ income: 300_000 }, { spend: 40_000 }, { sip: 20_000 }, { hasLoan: true, emi: 25_000 }]) {
+      expect(keepsInvestChoice(opened, { ...opened, ...change }, false)).toBe(false);
+    }
+    expect(keepsInvestChoice(opened, { ...opened }, true)).toBe(false);
   });
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {

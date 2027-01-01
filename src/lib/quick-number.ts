@@ -331,6 +331,11 @@ export function applyQuickAnswers(
     (r) => !isOurs(r.id) && !(r.sourceRefId != null && removedLoanIds.has(r.sourceRefId)),
   );
 
+  // Zero is the user's "I invest it" on the Expenses page: re-saving keeps that choice.
+  const investsRest = answers.spendFixed === true && hh.expenses.notInvestedMonthly === 0;
+  delete hh.expenses.notInvestedMonthly;
+  if (investsRest) hh.expenses.notInvestedMonthly = 0;
+
   const createdIds: string[] = [];
   const track = <T extends { id: string }>(row: T): T => {
     createdIds.push(row.id);
@@ -577,7 +582,15 @@ export function applyQuickAnswers(
   const unaccountedWith = (pf: number) =>
     Math.round(n(answers.income) - n(answers.spend) - emiMonthly - (sip - Math.min(sip, pf)));
   let leakMonthly = unaccountedWith(pfFromPay);
-  if (leakMonthly > 0 && !answers.spendFixed) {
+  // With the spending fixed, what is left is kept out of savings without being called spending.
+  // Bills added in the planner are already spending, so they are not left over.
+  const plannerBills = hh.expenses.recurring
+    .filter((r) => r.sourceRefId !== `${QUICK_ID_PREFIX}home-loan`)
+    .reduce((sum, r) => sum + monthlyOf(r), 0);
+  const notInvested = (leak: number) => Math.max(0, Math.round(leak - plannerBills));
+  if (answers.spendFixed && !investsRest) {
+    if (notInvested(leakMonthly) > 0) hh.expenses.notInvestedMonthly = notInvested(leakMonthly);
+  } else if (leakMonthly > 0 && !investsRest) {
     const unaccounted: RecurringExpenseLine = {
       id: QUICK_UNACCOUNTED_ID,
       label: "Unaccounted spending (from your take-home)",
@@ -609,30 +622,21 @@ export function applyQuickAnswers(
   }
   // PF is invested whatever was typed. An investing figure below the PF cut from this take-home
   // cannot set the salary, so the take-home does.
-  // With spending fixed and take-home left over, what is saved is the investing typed, or the PF of
-  // their take-home where that is more: never the left-over. The salary is then the one that explains
-  // spending plus that. With nothing left over, fixing the figure changes nothing.
-  const goingOut = hh.expenses.recurring.reduce((sum, r) => sum + monthlyOf(r), n(hh.expenses.avgMonthly));
-  const hasLeftOver =
-    answers.spendFixed === true && n(answers.income) - goingOut - (sip - Math.min(sip, pfFromPay)) > 0;
-  const saving = hasLeftOver ? Math.max(sip, pfFromPay) : sip;
-  if (saving > 0 && saving >= pfFromPay) {
+  // Where the rest is invested, the typed investing is not all that is saved: match the take-home.
+  if (sip > 0 && sip >= pfFromPay && !(investsRest && n(answers.income) > 0)) {
     // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
     // then stays out of the corpus (gh #244).
-    const solved = solveSalary(hh, self.id, assumptions, saving, (k) => k.annualSavings / 12, hasEpf);
+    const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.annualSavings / 12, hasEpf);
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = solved.value;
   } else if (n(answers.income) > 0) {
     // Nothing invested to anchor on — fall back to matching the take-home they DID give us. With
     // no EPF row, take-home collapses to gross − tax (salary-cash.ts), so this invents nothing.
-    // With spending fixed, only what goes out is matched: the kernel saves whatever a salary
-    // leaves over, and the left-over is shown to them as not counted as invested.
-    const takeHome = answers.spendFixed && goingOut > 0 ? Math.min(n(answers.income), goingOut) : n(answers.income);
     const solved = solveSalary(
       hh,
       self.id,
       assumptions,
-      takeHome,
+      n(answers.income),
       (k) => k.monthlyTakeHome,
       hasEpf,
     );
@@ -647,9 +651,9 @@ export function applyQuickAnswers(
     !(n(answers.income) > 0) &&
     monthlyEpfContributionFor({ annualCTC: salaryAnnualCTC }) > sip * 1.02
   ) {
-    const typedOut = n(answers.spend) + emiMonthly;
-    const byPay = solveSalary(hh, self.id, assumptions, typedOut, (k) => k.monthlyTakeHome, true);
-    if (typedOut > 0 && byPay.reachable) {
+    const goingOut = n(answers.spend) + emiMonthly;
+    const byPay = solveSalary(hh, self.id, assumptions, goingOut, (k) => k.monthlyTakeHome, true);
+    if (goingOut > 0 && byPay.reachable) {
       // Then match savings to that PF, so re-opening and saving again lands on the same salary.
       const pf = monthlyEpfContributionFor({ annualCTC: byPay.ctc });
       const settled = solveSalary(hh, self.id, assumptions, pf, (k) => k.annualSavings / 12, true);
@@ -676,6 +680,7 @@ export function applyQuickAnswers(
         const line = hh.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
         leakMonthly = unaccountedWith(n(epf.monthlyContribution));
         if (line) line.amount = Math.max(0, leakMonthly);
+        if (answers.spendFixed && !investsRest) hh.expenses.notInvestedMonthly = notInvested(leakMonthly) || undefined;
       }
       // The stated monthly investing ALREADY includes PF (card 5 says so). The EPF line the
       // salary auto-flow adds is therefore part of that same total, not extra — so the quick
@@ -704,6 +709,23 @@ export function applyQuickAnswers(
     solvedContributionMonthly:
       solvedContributionMonthly || deriveOnce(hh, assumptions).monthlyContribution,
   };
+}
+
+type QuickMoney = Pick<QuickAnswersDraft, "income" | "spend" | "sip" | "emi" | "hasLoan">;
+
+/**
+ * Whether "I invest it" still holds. It was said about the money left over then, so a changed
+ * money answer, or someone else's shared answers, asks again.
+ */
+export function keepsInvestChoice(opened: QuickMoney, now: QuickMoney, fromShare: boolean): boolean {
+  const emi = (a: QuickMoney) => (a.hasLoan ? a.emi ?? 0 : 0);
+  return (
+    !fromShare &&
+    (opened.income ?? 0) === (now.income ?? 0) &&
+    (opened.spend ?? 0) === (now.spend ?? 0) &&
+    (opened.sip ?? 0) === (now.sip ?? 0) &&
+    emi(opened) === emi(now)
+  );
 }
 
 /**
@@ -738,7 +760,8 @@ export function quickSpending(
     .reduce((sum, r) => sum + monthlyOf(r), 0);
   const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
   // Under ₹1,000 is rounding, not money to point at.
-  return { monthly, extra, added, addedEmi, leftover: left >= 1000 ? left : 0 };
+  const invested = household.expenses.notInvestedMonthly === 0;
+  return { monthly, extra, added, addedEmi, leftover: left >= 1000 && !invested ? left : 0 };
 }
 
 /**
@@ -785,10 +808,13 @@ export function quickAnswersFromHousehold(
   const outsidePf = n(selfInv?.monthlyContribution) + n(spouseInv?.monthlyContribution);
   const pf = n(epf?.monthlyContribution);
   const beforePfFix = selfInv?.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX;
-  const leakLine = beforePfFix ? before : unaccounted;
+  const kept = household.expenses.notInvestedMonthly;
+  const leakLine = beforePfFix ? before : (unaccounted ?? (kept ? { amount: kept } : undefined));
   // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
-  const spendFixed = saved?.spendFixed === true;
-  const takeHomeKnown = spendFixed ? n(saved?.takeHome) > 0 : Boolean(leakLine);
+  // Money recorded as not invested is only ever written with the spending fixed, so it says so
+  // even where the saved preferences were lost.
+  const spendFixed = saved?.spendFixed === true || household.expenses.notInvestedMonthly !== undefined;
+  const takeHomeKnown = Boolean(leakLine) || (spendFixed && n(saved?.takeHome) > 0);
   const sip = outsidePf > 0 || !epf || !takeHomeKnown ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
@@ -803,8 +829,10 @@ export function quickAnswersFromHousehold(
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
+  // With the spending fixed, the take-home typed is kept as typed: rebuilt from a plan edited since,
+  // it would change the salary on re-saving.
   let income = spendFixed ? n(saved?.takeHome) : 0;
-  if (leakLine && !spendFixed) {
+  if (leakLine && !(spendFixed && income > 0)) {
     const beforePf = spend + emi + n(leakLine.amount);
     income = beforePf + (beforePfFix ? sip : outsidePf);
     // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses

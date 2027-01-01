@@ -162,6 +162,16 @@ function memberCashflow(
     salary + ownTaxableOther + ownBusiness + jointShare * (jointTaxableOther + jointBusiness);
   const attrExemptIncome = ownExemptOther + jointShare * jointExemptOther;
   const attributableAnnualIncome = Math.round(attrTaxableIncome + attrExemptIncome);
+  const householdIncome =
+    household.members.reduce(
+      (sum, m) => sum + (isEarningMember(m, household.businesses) ? m.salary?.annualCTC ?? 0 : 0),
+      0,
+    ) +
+    household.otherIncome.reduce((sum, o) => sum + toAnnual({ amount: o.amount, period: o.frequency }), 0) +
+    household.businesses.reduce(
+      (sum, b) => sum + toAnnual({ amount: b.annualProfit, period: b.frequency }) * (b.sharePercent / 100),
+      0,
+    );
 
   // ---- attributable tax: per-individual, on the adult's OWN + Joint-split deductions (#204) ----
   // #204: own-owned sources at 100% + "Joint"/isSharedWithSpouse sources × the SAME split used for
@@ -221,6 +231,10 @@ function memberCashflow(
       nonSalaryIncome0: Math.max(0, attributableAnnualIncome - salary),
       effectiveTaxRate0: attributableAnnualIncome > 0 ? attributableAnnualTax / attributableAnnualIncome : 0,
       annualExpenses0: attributableAnnualExpenses,
+      // This adult's share of the money not invested, by what comes in.
+      annualNotInvested0:
+        (household.expenses.notInvestedMonthly ?? 0) * 12 *
+        (householdIncome > 0 ? Math.min(1, attributableAnnualIncome / householdIncome) : 0),
       realExpenseDrift,
       annualNonCorpusPf: epsShareAnnualFor(member),
     },

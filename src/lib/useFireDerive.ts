@@ -206,7 +206,9 @@ export function useFireDerive() {
     const annualTakeHome = annualIncome - annualTax;
     // #232: a member's surplus is their CONSERVED attributable savings (a non-earner's shortfall is
     // carried by the earner, Σ members == household), never their own leftover floored at 0.
-    const surplus = adult ? adult.attributableAnnualSavings : Math.max(0, annualTakeHome - annualExpenses);
+    // Money neither spent nor invested is not a surplus the plan saves.
+    const notInvested = (h.data.expenses.notInvestedMonthly ?? 0) * 12;
+    const surplus = adult ? adult.attributableAnnualSavings : Math.max(0, annualTakeHome - annualExpenses - notInvested);
     const adultMember = adult ? h.data.members.find((m) => m.id === adult.memberId) ?? null : null;
     return {
       isMemberView: adult != null,
