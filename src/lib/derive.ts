@@ -2296,7 +2296,12 @@ function deriveWithNpsExit(
     // Uses HOUSEHOLD-scope other-income (adequacy, not the lensed display) — #23.
     const rentalAnnualPostTax = holdsProperty
       ? 0
-      : bridgeRentalPostTaxAnnual(householdOtherIncome, householdMarginalRate) * (1 - RENT_UPKEEP_ALLOWANCE);
+      : Math.max(
+          0,
+          bridgeRentalPostTaxAnnual(householdOtherIncome, householdMarginalRate) -
+            householdOtherIncome.filter((o) => o.type === "Rental").reduce((s, o) => s + (o.municipalTaxes ?? 0), 0),
+        ) *
+        (1 - RENT_UPKEEP_ALLOWANCE);
     const postTax = (gross: number) => gross * (1 - householdMarginalRate);
 
     // EPS pension + gratuity aggregated over the HOUSEHOLD earners (Phases D, E) — adequacy stays

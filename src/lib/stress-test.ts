@@ -205,6 +205,23 @@ function targetScale(args: StressRunArgs, shifted: StressBaseline): number {
 }
 
 /**
+ * The headline target under a scenario. With rent, what is left to draw swings far more than
+ * spending does, so the change in that part is added: multiplying the goals and the rest of the
+ * target by it would overstate them.
+ */
+function shiftedTarget(args: StressRunArgs, shifted: StressBaseline): number {
+  const headline = args.fireNumberToday as number;
+  if (!((args.taxProfile?.rentNetAnnual ?? 0) > 0)) return headline * targetScale(args, shifted);
+  const base = standaloneTarget(args, {
+    annualExpenses: args.annualExpenses,
+    swr: args.swr,
+    expectedReturn: args.expectedReturn,
+  });
+  const change = standaloneTarget(args, shifted) - base;
+  return Number.isFinite(change) ? Math.max(0, headline + change) : headline;
+}
+
+/**
  * Years-to-FIRE for one (possibly shifted) baseline. Uses the kernel triple when the caller
  * supplies it, else the legacy scalar model.
  *
@@ -232,7 +249,7 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall 
   // Proportional expense/SWR shock on the headline target, then grown at the rate the headline
   // itself was solved at (`effectiveTargetGrowthNominal`) — not at the raw spending basket, which
   // is only one of the target's three legs.
-  const targetToday = (args.fireNumberToday as number) * targetScale(args, shifted);
+  const targetToday = shiftedTarget(args, shifted);
   const growth = Number.isFinite(args.targetGrowthNominal) ? (args.targetGrowthNominal as number) : 0;
   const target = (yearIndex: number) => targetToday * Math.pow(1 + growth, yearIndex);
 
@@ -319,7 +336,7 @@ export function runStressScenarios(args: StressRunArgs): {
     const years = outOfReach ? headline : isReached(raw) ? Math.max(0, raw + close) : raw;
     const target =
       args.fireNumberToday != null && Number.isFinite(args.fireNumberToday)
-        ? (args.fireNumberToday as number) * targetScale(args, shifted)
+        ? shiftedTarget(args, shifted)
         : standaloneTarget(args, shifted);
     const delta = years - baselineYears;
     return {

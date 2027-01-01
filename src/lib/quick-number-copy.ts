@@ -278,6 +278,12 @@ function spendingSentence(input: ExplainerInput, tax: number): string {
           unaccounted,
         )} of take-home you did not account for, which we count as spending.`
       : "";
+  const rent = input.rentAnnual ?? 0;
+  if (rent > 0 && rent >= today) {
+    return `You spend ${formatINRCompact(today)} a year today.${parts} Rent that goes on, about ${formatINRCompact(
+      rent,
+    )} a year, covers that. We still hold six months' spending in case a tenant leaves.`;
+  }
   const later =
     Math.abs(atStop - today) >= 1000
       ? ` At age ${input.targetAge} we count ${formatINRCompact(

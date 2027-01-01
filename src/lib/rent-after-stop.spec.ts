@@ -1,3 +1,4 @@
+import { runStressScenarios } from "@/lib/stress-test";
 import { stopAgeVariants } from "@/lib/stop-age-variants";
 import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
@@ -103,5 +104,23 @@ describe("rent that goes on after work stops", () => {
     const income = (r: number) =>
       derive(household(r, [shop]), DEFAULT_ASSUMPTIONS, lens, clock).bridgeCoverage?.bridgeIncomeAnnual;
     expect(income(70_000)).toBe(income(0));
+  });
+  it("moves a stress target by what the scenario changes, without inflating the goals", () => {
+    const h = household(90_000);
+    h.expenses.plannedFuture = [{ id: "g", label: "Goal", todayAmount: 10_000_000, targetYear: 2038, isMultiYear: false }] as Household["expenses"]["plannedFuture"];
+    const k = derive(h, DEFAULT_ASSUMPTIONS, lens, clock);
+    const result = runStressScenarios({
+      annualExpenses: k.retirementAnnualExpensesToday,
+      swr: k.effectiveSWR,
+      expectedReturn: 0.1,
+      totalCorpus: k.totalCorpus,
+      annualIncomeTotal: 3_000_000,
+      taxProfile: k.taxProfile,
+      fireNumberToday: k.fireNumber,
+    });
+    // +50% spending: the planner's own figure for that household is the cap.
+    const planner = derive({ ...h, expenses: { ...h.expenses, avgMonthly: 120_000 } }, DEFAULT_ASSUMPTIONS, lens, clock);
+    const worst = Math.max(...result.results.map((r) => r.fireNumber));
+    expect(worst).toBeLessThan(planner.fireNumber * 1.15);
   });
 });
