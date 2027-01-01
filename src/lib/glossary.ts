@@ -111,7 +111,7 @@ export const TERM_GLOSSARY = {
   surcharge: {
     label: "Surcharge",
     explanation:
-      "An additional levy on top of income tax for higher earners. Slabs (FY 2025-26): 10% above ₹50L, 15% above ₹1Cr, 25% above ₹2Cr, 37% above ₹5Cr (old regime; new regime caps at 25%).",
+      "An additional levy on top of income tax for higher earners. Slabs (FY 2025-26): 10% above ₹50L, 15% above ₹1Cr, 25% above ₹2Cr, 37% above ₹5Cr (old regime; new regime caps at 25%). On dividends and most capital gains, including those from shares and share funds, it is capped at 15%.",
   },
   cess: {
     label: "Health & Education Cess",
@@ -265,7 +265,7 @@ export const TERM_GLOSSARY = {
   "80ccd-2": {
     label: "Section 80CCD(2)",
     explanation:
-      "Employer's NPS contribution (up to 10% of basic + DA, or 14% for govt employees) is deductible. NEW REGIME compatible — one of the only deductions that survives in new regime.",
+      "What your employer puts into your NPS is deductible, up to 14% of basic + DA in the new regime. In the old regime the limit is 10%, or 14% for government employees. It is one of the few deductions left in the new regime.",
   },
   "ltcg-equity-12-5": {
     label: "LTCG (Equity 12.5%)",
@@ -300,7 +300,7 @@ export const TERM_GLOSSARY = {
   "sgb": {
     label: "Sovereign Gold Bond (SGB)",
     explanation:
-      "Government-issued bonds tracking gold price + paying 2.5% annual interest. Tax-free at maturity (8 years). The audit-preferred gold form vs physical (storage + assay) or ETF (no interest).",
+      "Government-issued bonds tracking gold price + paying 2.5% annual interest. The interest is taxable. The gain is tax-free only if an individual holds the bond from its original issue until maturity (8 years), so a bond bought later on the stock market does not get this.",
   },
   "scss": {
     label: "SCSS (Senior Citizens Savings Scheme)",
