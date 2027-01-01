@@ -12,6 +12,7 @@ import type { Household, Investment } from "@/types/household";
 import { monthlyWithdrawal } from "@/lib/question-pages";
 import { howLongItLasts, incomeIfYouStopToday, largestMonthlySpend } from "./income-today";
 import { loadSeed } from "@/seeds";
+import { formatINRCompact } from "@/lib/formatters";
 
 const CLOCK = { today: "2026-12-29", year: 2026, fy: "2026-27" };
 
@@ -279,6 +280,12 @@ describe("the monthly figure shown on the card", () => {
         const { badStart, steady } = largestMonthlySpend(basis);
         expect(steady).toBeGreaterThanOrEqual(badStart);
         if (badStart <= 0) continue;
+        // Sane bound: an income for life is a few percent of the money a year.
+        expect(badStart * 12).toBeLessThan(basis.money * 0.07);
+        // The figure as the card prints it must itself last.
+        const shown = formatINRCompact(badStart);
+        const unit = shown.endsWith("Cr") ? 1e7 : shown.endsWith("L") ? 1e5 : 1e3;
+        expect(howLongItLasts(basis, Math.round(Number(shown.replace(/[^0-9.]/g, "")) * unit)).badStartUntil).toBeNull();
         expect(howLongItLasts(basis, badStart).badStartUntil).toBeNull();
         expect(howLongItLasts(basis, badStart + 1000).badStartUntil).not.toBeNull();
         expect(howLongItLasts(basis, steady).steadyUntil).toBeNull();

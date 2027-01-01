@@ -97,12 +97,44 @@ const nextStep = computed(() => {
   return result.value.status === "no-money" ? "Next: add your savings." : "";
 });
 
-// What the figure does not draw on: loans, goals, six months of spending and health premiums.
+// Only what is really set aside is named.
+const sentenceList = (names: [string, boolean][]) => {
+  const on = names.filter(([, here]) => here).map(([name]) => name);
+  return on.length > 1 ? `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}` : (on[0] ?? "");
+};
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const keptBack = computed(() => result.value.reachable - figureBasis.value.money);
+const keptFor = computed(() => {
+  const { loans, goals, emergency, health } = result.value.setAside;
+  return sentenceList([
+    ["loans", loans >= 1],
+    ["goals", !goalsDropped.value && goals >= 1],
+    ["six months' spending", emergency >= 1],
+    ["health premiums", health >= 1],
+  ]);
+});
 // With nothing to draw on, what is needed against what can be reached.
 const needed = computed(() => {
   const { loans, emergency, health } = result.value.setAside;
   return loans + emergency + health;
+});
+const neededFor = computed(() => {
+  const { loans, emergency, health } = result.value.setAside;
+  return capitalised(
+    sentenceList([
+      ["loans", loans >= 1],
+      ["later health premiums", health >= 1],
+      ["six months' spending", emergency >= 1],
+    ]),
+  );
+});
+// The years shown below spend everything left after the loans, these included.
+const alsoSpent = computed(() => {
+  const { goals, health } = result.value.setAside;
+  return sentenceList([
+    ["goals", goals >= 1],
+    ["later health cover", health >= 1],
+  ]);
 });
 const hasEsop = computed(() =>
   household.data.investments.some((i) => i.type === "ESOP" && (i.vestedValueINR ?? i.vestedPercent ?? 0) > 0),
@@ -163,9 +195,7 @@ const leftOut = computed(() =>
       <p class="text-body-2" data-testid="income-today-used">
         Uses {{ formatINRCompact(figureBasis.money) }} of the {{ formatINRCompact(result.reachable) }} you
         can reach.<template v-if="keptBack >= 1">
-          {{ formatINRCompact(keptBack) }} is kept for
-          {{ !goalsDropped && result.setAside.goals >= 1 ? "loans, goals" : "loans" }}, six months'
-          spending and health.</template
+          {{ formatINRCompact(keptBack) }} is kept for {{ keptFor }}.</template
         >
       </p>
     </template>
@@ -178,8 +208,8 @@ const leftOut = computed(() =>
     <template v-else-if="afterLoans >= 1">
       <p class="text-h6" data-testid="income-today-amount">Not enough for an income for life.</p>
       <p v-if="needed > result.reachable" class="text-body-2" data-testid="income-today-short">
-        You can reach {{ formatINRCompact(result.reachable) }}. Loans, later health premiums and six
-        months' spending need {{ formatINRCompact(needed) }}.
+        You can reach {{ formatINRCompact(result.reachable) }}. {{ neededFor }} need
+        {{ formatINRCompact(needed) }}.
       </p>
       <p class="text-body-2" data-testid="runway-line">
         <template v-if="spend > 0">
@@ -189,12 +219,8 @@ const leftOut = computed(() =>
         </template>
         <template v-else>Type your monthly spending to see how long it lasts.</template>
       </p>
-      <p class="text-body-2 income-warning" data-testid="income-today-unfunded">
-        {{
-          result.setAside.goals >= 1
-            ? "Goals and later health cover are not funded."
-            : "Later health cover is not funded."
-        }}
+      <p v-if="alsoSpent" class="text-body-2 income-warning" data-testid="income-today-unfunded">
+        This spends the money for {{ alsoSpent }} too.
       </p>
     </template>
     <p v-else class="text-body-2" data-testid="income-today-nothing">

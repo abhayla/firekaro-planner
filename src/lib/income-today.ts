@@ -3,8 +3,9 @@
  *
  * Only money that can be drawn today is counted: no property, no NPS, no ESOP without an entered
  * vested value, and no PPF or EPF while its owner is under 60.
- * Loans, planned goals and six months of spending are set aside first. What is left goes through the
- * same method as the public withdrawal page. PURE.
+ * Loans, planned goals and six months of spending are set aside first. The card's monthly figure is
+ * the most that `howLongItLasts` carries to the plan-to age; `monthlyAfterTax` is the rate-based
+ * figure that decides the status. PURE.
  */
 import type { Assumptions } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
@@ -312,8 +313,9 @@ export function largestMonthlySpend(basis: RunwayBasis): { badStart: number; ste
       if (lasts(mid)) low = mid;
       else high = mid;
     }
-    // Down to the hundred: a figure rounded up would not last.
-    return Math.floor(low / 100) * 100;
+    // Down to the step the screens show (₹1.70 L, ₹1.01 Cr): a figure rounded up would not last.
+    const step = low >= 10_000_000 ? 100_000 : low >= 100_000 ? 1_000 : 100;
+    return Math.floor(low / step) * step;
   };
   if (!(basis.money > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
   return {
