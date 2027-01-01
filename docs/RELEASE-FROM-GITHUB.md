@@ -30,7 +30,50 @@ Checks the same things, takes a fresh backup (if a backup fails it says so and g
 
 ### Backups
 
-Code archives include the server's settings files and the exports contain user data, so both stay on the server, readable by root only. Each time the script releases or rolls back (successfully or not) it keeps at most ten of each and, beyond the newest three, removes those older than 30 days. The export holds **data only** (no structure, no sequences) and **there is no restore script; a restore has never been tested.**
+Code archives include the server's settings files and the exports contain user data, so both stay on the server, readable by root only. Each time the script releases or rolls back (successfully or not) it keeps at most ten of each and, beyond the newest three, removes those older than 30 days. The export holds **data only** (no structure). To put it back, see "Restoring the data".
+
+## Restoring the data
+
+Only when data was damaged, for example by a bad database change. **Everything users saved after the backup is lost**, so do not use it just to undo a release (`rollback` does that). All steps are typed in the server's web console.
+
+**1. Fetch the restore step** (installs nothing, changes nothing):
+
+```bash
+( set -e
+mkdir -p /root/firekaro-restore && cd /root/firekaro-restore
+curl -fsSLO https://raw.githubusercontent.com/abhayla/firekaro-planner/31b6c01ebf5028f1fd12998b0e43188bae550dd4/deploy/release/restore-tables.cjs
+echo '5238b1924dcffd07a6812e65eef5d14e6895e7a16ba33a840f79a40c9d5cde4b  restore-tables.cjs' | sha256sum -c )
+```
+
+Go on only if it says `restore-tables.cjs: OK`.
+
+**2. Pick the backup** from before the damage. The name holds the date and time:
+
+```bash
+ls -t /root/backups/firekaro/gh-db-*.jsonl.gz | head -5
+```
+
+**3. Rehearse.** Put the chosen file's name in place of the example. This changes nothing:
+
+```bash
+F=/root/backups/firekaro/gh-db-YYYYMMDD-HHMMSS.jsonl.gz
+node /root/firekaro-restore/restore-tables.cjs /var/www/firekaro/server $F
+```
+
+Go on only if it ends with `REHEARSAL OK`.
+
+**4. Restore.** The site is offline for the moment this takes. The app starts again whether it worked or not:
+
+```bash
+pm2 stop firekaro-api
+flock /var/lib/firekaro-release/lock node /root/firekaro-restore/restore-tables.cjs /var/www/firekaro/server $F --replace
+pm2 start firekaro-api
+```
+
+It ends with `RESTORED` and a row count for each table, or `NOT RESTORED, nothing was changed`. It first saves the data as it was, as `before-restore-*.jsonl.gz`, so this can itself be undone with the same steps. Those files hold user data and are not removed automatically: delete them once all is well.
+
+- The database structure must be the one the backup was made on, or a newer one that only added things. Columns added since get their default. A removed column, or a newer table that already holds data, stops the restore.
+- If the database itself is lost: point `server/.env` at the new one, run `npm run prisma:migrate:deploy` in `/var/www/firekaro/server`, then steps 1 to 4.
 
 ## Who can release, and what a stolen key can do
 
@@ -109,4 +152,4 @@ Running step 1 again is safe: it replaces the script and the key. The old value 
 
 ## Not yet proven
 
-Tested on a throwaway Linux server (real build, database, PM2, nginx and SSH, driven by the workflow's own commands): setup, status, releases, rollback, refusals, a failed build, a failed migration, return after a failed health check and a dropped connection. **Not** tested: the real server (tool paths, disk space, whether its firewall lets GitHub's machines in), the Hostinger web console on a phone, the export through the Supabase pooler, and the workflow on GitHub itself, which can run only after it is on `main`.
+Tested on a throwaway Linux server (real build, database, PM2, nginx and SSH, driven by the workflow's own commands): setup, status, releases, rollback, refusals, a failed build, a failed migration, return after a failed health check and a dropped connection, and a data restore (made-up data, a non-superuser database role: every table and the app's answers identical; also into a new empty database). **Not** tested: a restore on Supabase, the real server (tool paths, disk space, whether its firewall lets GitHub's machines in), the Hostinger web console on a phone, the export through the Supabase pooler, and the workflow on GitHub itself, which can run only after it is on `main`.

@@ -233,6 +233,9 @@ for f in firekaro-release export-tables.cjs setup-on-server.sh; do
     "grep -qF \"'$(sha256sum "$HERE/../$f" | cut -d' ' -f1)  $f'\" \"\$ROOT/docs/RELEASE-FROM-GITHUB.md\""
 done
 
+check "the restore block's fingerprint is current" \
+  "grep -qF \"$(sha256sum "$HERE/../restore-tables.cjs" | cut -d' ' -f1)  restore-tables.cjs\" \"\$ROOT/docs/RELEASE-FROM-GITHUB.md\""
+
 # --- the workflow and the server must ask for the same checks that CI produces -------
 for name in "Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)"; do
   check "CI job, workflow and gate agree on: $name" \
