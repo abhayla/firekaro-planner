@@ -17,6 +17,7 @@ import type {
 } from "@/types/household";
 import { todayIso } from "@/lib/value-date";
 import { genId } from "@/lib/id";
+import { esopCountedValue } from "@/lib/esop-tax";
 import { dobFromAge } from "@/lib/age";
 import { monthlyEpfContributionFor, reDeriveRetiredAutoEpfRows } from "@/lib/salary-cash";
 import { isEarningMember } from "@/lib/member-earning";
@@ -298,6 +299,15 @@ export const useHouseholdStore = defineStore("household", () => {
         const beforeRederive = JSON.stringify(data.value.investments);
         reDeriveRetiredAutoEpfRows(data.value.members, data.value.investments);
         migrated ||= JSON.stringify(data.value.investments) !== beforeRederive;
+        // Option rows saved at their full value are counted at what they are worth.
+        for (const row of data.value.investments) {
+          if (row.type !== "ESOP" || !row.totalGrantValue) continue;
+          const value = esopCountedValue(row);
+          if (value !== row.value) {
+            row.value = value;
+            migrated = true;
+          }
+        }
       }
     } catch {
       // ignore — start fresh
@@ -455,12 +465,15 @@ export const useHouseholdStore = defineStore("household", () => {
   // ---------- Investments ----------
   function addInvestment(inv: Omit<Investment, "id">): Investment {
     const i: Investment = { ...inv, id: genId("inv"), valueUpdatedOn: todayIso() };
+    if (i.type === "ESOP" && i.totalGrantValue) i.value = esopCountedValue(i);
     data.value.investments.push(i);
     return i;
   }
   function updateInvestment(id: string, patch: Partial<Investment>) {
     const i = data.value.investments.find((x) => x.id === id);
     if (!i) return;
+    const next = { ...i, ...patch };
+    if (next.type === "ESOP" && next.totalGrantValue) patch = { ...patch, value: esopCountedValue(next) };
     const changed = patch.value !== undefined && patch.value !== i.value;
     Object.assign(i, patch, changed ? { valueUpdatedOn: todayIso() } : {});
   }

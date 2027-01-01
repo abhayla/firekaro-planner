@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { esopCountedValue } from "@/lib/esop-tax";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -202,6 +203,14 @@ const esopVestedValue = computed(() => {
   if (!draft.value.totalGrantValue) return 0;
   return Math.round((draft.value.totalGrantValue * draft.value.vestedPercent) / 100);
 });
+const esopCounted = computed(() =>
+  esopCountedValue({
+    totalGrantValue: draft.value.totalGrantValue ?? 0,
+    vestedPercent: draft.value.vestedPercent,
+    exercisePrice: Number(draft.value.exercisePrice) || 0,
+    fmvAtVest: Number(draft.value.fmvAtVest) || 0,
+  }),
+);
 const esopUnvestedValue = computed(() => {
   if (!draft.value.totalGrantValue) return 0;
   return draft.value.totalGrantValue - esopVestedValue.value;
@@ -241,7 +250,7 @@ function addInvestment() {
     household.addInvestment({
       type: "ESOP",
       label: draft.value.label || undefined,
-      value: esopVestedValue.value,
+      value: esopCounted.value,
       ownerId: draft.value.ownerId,
       totalGrantValue: Number(draft.value.totalGrantValue),
       vestedPercent: Number(draft.value.vestedPercent),
@@ -442,6 +451,14 @@ const editingEsopVested = computed(() => {
   if (!editing.value || editing.value.type !== "ESOP") return 0;
   return Math.round(((editing.value.totalGrantValue ?? 0) * (editing.value.vestedPercent ?? 0)) / 100);
 });
+const editingEsopCounted = computed(() =>
+  esopCountedValue({
+    totalGrantValue: Number(editing.value?.totalGrantValue) || 0,
+    vestedPercent: Number(editing.value?.vestedPercent) || 0,
+    exercisePrice: Number(editing.value?.exercisePrice) || 0,
+    fmvAtVest: Number(editing.value?.fmvAtVest) || 0,
+  }),
+);
 // A row tapped elsewhere (Net worth) arrives as `editId`.
 watch(
   () => props.editId,
@@ -644,6 +661,8 @@ function saveEdit() {
             type="number"
             label="Exercise price / share"
             prefix="₹"
+            hint="For options not yet exercised. Leave blank for RSUs or shares you own."
+            persistent-hint
             density="compact"
             data-testid="esop-exercise-price"
           />
@@ -816,7 +835,9 @@ function saveEdit() {
         </v-expansion-panel>
       </v-expansion-panels>
       <div v-if="draft.type === 'ESOP' && draft.totalGrantValue" class="text-caption text-medium-emphasis mt-1">
-        Vested value (counted in corpus): <strong>{{ formatINRCompact(esopVestedValue) }}</strong>
+        Vested value: <strong>{{ formatINRCompact(esopVestedValue) }}</strong>
+        · Counted in your savings: <strong>{{ formatINRCompact(esopCounted) }}</strong>
+        <template v-if="esopCounted !== esopVestedValue">(the gain over the exercise price, less about 31% tax)</template>
         · Unvested (informational, excluded from projection): {{ formatINRCompact(esopUnvestedValue) }}
       </div>
       <div class="text-right mt-2">
@@ -915,14 +936,16 @@ function saveEdit() {
                 <v-select v-model="editing.grantorCountry" :items="GRANTOR_COUNTRY_OPTIONS" label="Grant country" density="comfortable" />
               </v-col>
               <v-col cols="6" md="4">
-                <v-text-field v-model.number="editing.exercisePrice" type="number" label="Exercise price / share" prefix="₹" density="comfortable" />
+                <v-text-field v-model.number="editing.exercisePrice" type="number" label="Exercise price / share" prefix="₹" density="comfortable" hint="For options not yet exercised. Leave blank for RSUs or shares you own." persistent-hint />
               </v-col>
               <v-col cols="6" md="4">
                 <v-text-field v-model.number="editing.fmvAtVest" type="number" label="FMV at vest / share" prefix="₹" density="comfortable" />
               </v-col>
               <v-col cols="12">
                 <div class="text-caption text-medium-emphasis">
-                  Vested value (counted in corpus): <strong>{{ formatINRCompact(editingEsopVested) }}</strong>
+                  Vested value: <strong>{{ formatINRCompact(editingEsopVested) }}</strong>
+                  · Counted in your savings: <strong>{{ formatINRCompact(editingEsopCounted) }}</strong>
+                  <template v-if="editingEsopCounted !== editingEsopVested">(the gain over the exercise price, less about 31% tax)</template>
                 </div>
               </v-col>
             </template>
