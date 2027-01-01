@@ -432,7 +432,7 @@ const typeHint = (t: string) =>
   t === "Cash"
     ? "Counted as earning 3% a year, and taxed like deposit interest."
     : t === "MutualFunds"
-      ? "Counted as a share fund. Enter a debt or liquid fund as FD instead."
+      ? "Counted as a share fund. Enter a debt fund as FD / Bonds, and a liquid fund under Cash & savings."
       : undefined;
 
 const showEdit = computed({
@@ -961,7 +961,7 @@ function saveEdit() {
             </template>
             <template v-else>
               <v-col cols="6" md="6">
-                <v-text-field v-model.number="editing.value" type="number" label="Current value *" prefix="₹" density="comfortable" :rules="positiveRules" />
+                <v-text-field v-model.number="editing.value" type="number" label="Current value *" prefix="₹" density="comfortable" :rules="positiveRules" :hint="editing.type === 'MutualFunds' ? 'Counted as a share fund. For a debt fund, remove this and add it as FD / Bonds; for a liquid fund, as Cash & savings.' : typeHint(editing.type)" :persistent-hint="!!typeHint(editing.type)" />
               </v-col>
               <v-col cols="6" md="6">
                 <v-text-field v-model.number="editing.monthlyContribution" type="number" :label="editing.type === 'NPS' ? 'Your own monthly payment (optional)' : 'Monthly contribution (optional)'" prefix="₹" density="comfortable" />
