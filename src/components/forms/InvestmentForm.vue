@@ -564,7 +564,7 @@ function saveEdit() {
             v-if="draft.type !== 'EPF_VPF' && draft.type !== 'ESOP'"
             v-model.number="draft.monthlyContribution"
             type="number"
-            label="Monthly contribution"
+            :label="draft.type === 'NPS' ? 'Your own monthly payment' : 'Monthly contribution'"
             prefix="₹"
             density="compact"
           />
@@ -931,7 +931,7 @@ function saveEdit() {
                 <v-text-field v-model.number="editing.value" type="number" label="Current value *" prefix="₹" density="comfortable" :rules="positiveRules" />
               </v-col>
               <v-col cols="6" md="6">
-                <v-text-field v-model.number="editing.monthlyContribution" type="number" label="Monthly contribution (optional)" prefix="₹" density="comfortable" />
+                <v-text-field v-model.number="editing.monthlyContribution" type="number" :label="editing.type === 'NPS' ? 'Your own monthly payment (optional)' : 'Monthly contribution (optional)'" prefix="₹" density="comfortable" />
               </v-col>
               <v-col v-if="editing.type === 'Stocks'" cols="6" md="6">
                 <v-text-field v-model.number="editing.holdingsCount" type="number" label="# holdings (optional)" density="comfortable" />

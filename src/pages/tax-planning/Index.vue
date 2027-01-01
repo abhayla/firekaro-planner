@@ -9,6 +9,7 @@ import { npsCeilingFor, AVAILABLE_FYS, getTaxConfigForFY } from "@/lib/tax";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import { toAnnual } from "@/lib/cashflow";
 import {
+  employerNpsOf,
   netCashSalary,
   pfFromInvestmentRows,
   PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
@@ -151,9 +152,25 @@ const incomeRows = computed<IncomeRow[]>(() => {
 // gh #86 — deductions over the SAME member scope as the income above (FinTech B'-fallback; deriveDeductions
 // is scope-agnostic, so a member-scoped household yields member-scoped 80C/80CCD/80D/§24/80CCD(2)). This is
 // the load-bearing same-scope fix: lensing income but keeping household deductions would be the #23 leak.
-const derivedDeductions = computed(() =>
-  deriveDeductions(scopedHousehold.value, { asOfDate: todayIsoLocal() }),
+// Home-loan interest is capped per person, so it is added up return by return: one person with two
+// loans still gets ₹2L.
+const section24ByPerson = computed(() =>
+  // Only people who file claim it: a non-earner's share of a joint loan is claimed by nobody.
+  perAssessee.value.perAssessee
+    .map(
+      (m) =>
+        deductionsForMember(household.data, m.memberId, assumptions.values.householdSplitPercent ?? 50, {
+          asOfDate: todayIsoLocal(),
+        }).section24,
+    )
+    .filter((s) => s > 0),
 );
+const section24Limit = computed(() => LIMIT_SECTION_24 * Math.max(1, section24ByPerson.value.length));
+const derivedDeductions = computed(() => {
+  const pooled = deriveDeductions(scopedHousehold.value, { asOfDate: todayIsoLocal() });
+  const section24 = section24ByPerson.value.reduce((s, v) => s + v, 0);
+  return { ...pooled, section24, totalDeductions: pooled.totalDeductions - pooled.section24 + section24 };
+});
 
 // 80CCD(2) employer-NPS is the one deduction allowed in BOTH regimes — show the CAPPED value
 // at the displayed regime's ceiling (per-member), so the tax-reducing figure is visible (gh-issue #4).
@@ -182,15 +199,22 @@ const totalTaxable = computed(() =>
 // below, the same helper derive.ts uses (gh-issue #65, #87).
 
 // Phase 4 Stage J — marginal-relief band detection (audit Entry #13 A13.2-4).
-// The MR band is a NEW-regime 87A rebate-cliff construct, so test it against the actual
-// new-regime taxable income (gross − standard deduction − 80CCD(2) employer NPS), which
-// newResult already computes — not an old-regime totalDeductions proxy (gh-issue #2 review).
-const marginalReliefActive = computed(() =>
-  isInMarginalReliefBand(newResult.value.taxableIncome, selectedFY.value),
+// Judged return by return, as tax is filed: only an adult on the new regime whose own taxable
+// income is in the band. Two salaries added together say nothing about either.
+const marginalReliefFilers = computed(() =>
+  perAssessee.value.perAssessee.filter(
+    (a) => a.regime === "NEW" && isInMarginalReliefBand(a.taxableIncome, selectedFY.value),
+  ),
 );
-const marginalReliefSuggestions = computed(() =>
-  marginalReliefMitigations(newResult.value.taxableIncome, selectedFY.value),
-);
+const marginalReliefActive = computed(() => marginalReliefFilers.value.length > 0);
+const marginalReliefSuggestions = computed(() => {
+  const several = perAssessee.value.perAssessee.length > 1;
+  return marginalReliefFilers.value.flatMap((a) =>
+    marginalReliefMitigations(a.taxableIncome, selectedFY.value).map((line) =>
+      several ? `${a.name}: ${line}` : line,
+    ),
+  );
+});
 
 // Decision rule-of-thumb (audit Entry #12 A12.5), corrected to the research rule:
 //   deductions ≥ ₹5L  → OLD regime usually wins (deduction value beats the
@@ -295,9 +319,11 @@ const monthlyTakeHome = computed(() => {
   const earnerCount = scopedHousehold.value.members.filter(
     (m) => (m.salary?.annualCTC ?? 0) > 0,
   ).length;
+  const annualEmployerNps = employerNpsOf(scopedHousehold.value.members);
   const annualTake = netCashSalary({
     annualCTC: annualCash,
     annualPf,
+    annualEmployerNps,
     annualTax: activeResult.value.totalTax,
     professionalTax: earnerCount * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
   }).annual;
@@ -306,6 +332,7 @@ const monthlyTakeHome = computed(() => {
     annualTax: activeResult.value.totalTax,
     annualGrossPostTax,
     annualNonPfInvesting,
+    annualEmployerNps,
     annualTake,
     monthlyTake: Math.round(annualTake / 12),
     // Cash left after ALL PLANNED (non-PF) investing — a different concept from take-home.
@@ -415,6 +442,7 @@ const perEarner = computed(() =>
       takeHome: netCashSalary({
         annualCTC: ctc + otherCashFor(m.id),
         annualPf: pf,
+        annualEmployerNps: employerNpsOf([m]),
         annualTax: tax,
         professionalTax: ctc > 0 ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,
       }).annual,
@@ -473,7 +501,7 @@ const donutSegments = computed(() =>
     monthlyTakeHome.value.annualGross,
   ),
 );
-// The same take-home as the tile beside it (net of PF and professional tax), as a share of gross.
+// The same take-home as the tile beside it (net of PF, employer NPS and professional tax), as a share of gross.
 const takeHomePctLabel = computed(() => {
   const { annualTake, annualGross } = monthlyTakeHome.value;
   return formatPercent(annualGross > 0 ? Math.max(0, (annualTake / annualGross) * 100) : 0, 0);
@@ -533,11 +561,12 @@ const takeHomeSegments = computed<ProportionSegment[]>(() => {
   // gh #218 — the invested slice is the NON-PF investing only; PF gets its own segment, because
   // `annualTake` is already net of it (double-subtracting it made "in hand" too small).
   const inHand = Math.max(0, mt.annualTake - mt.annualNonPfInvesting);
-  const pfSlice = Math.max(0, mt.annualGrossPostTax - mt.annualTake);
+  const pfSlice = Math.max(0, mt.annualGrossPostTax - mt.annualTake - mt.annualEmployerNps);
   return [
     { key: "inhand", label: "In hand", value: inHand, color: "success" },
     { key: "invested", label: "Auto-invested", value: mt.annualNonPfInvesting, color: "info" },
     { key: "pf", label: "PF + prof. tax", value: pfSlice, color: "secondary" },
+    { key: "nps", label: "Employer NPS", value: mt.annualEmployerNps, color: "primary" },
     { key: "tax", label: "Tax", value: mt.annualTax, color: "error" },
   ].filter((s) => s.value > 0);
 });
@@ -732,11 +761,14 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
       <v-col cols="12" md="6">
         <PanelCard title="Deductions &amp; regime tip" icon="mdi-tag-multiple-outline" icon-color="info" class="h-100">
           <p class="text-body-2 mb-3">{{ decisionRuleMessage }}</p>
+          <p v-if="effectiveRegime === 'NEW'" class="text-body-2 mb-3" data-testid="new-regime-deduction-note">
+            Under the new regime, of the limits below only employer NPS lowers your tax. The others count in the old regime only.
+          </p>
           <div class="meters">
             <LimitMeter label="80C" :used="derivedDeductions.section80C" :limit="LIMIT_80C" color="primary" :format-value="formatINRCompact" />
             <LimitMeter label="80CCD(1B) · NPS" :used="derivedDeductions.section80CCD1B" :limit="LIMIT_80CCD_1B" color="info" :format-value="formatINRCompact" />
             <LimitMeter label="80D · Health" :used="derivedDeductions.section80D" :limit="LIMIT_80D_SELF + LIMIT_80D_PARENTS" color="success" :format-value="formatINRCompact" />
-            <LimitMeter label="Sec 24 · Home-loan interest" :used="derivedDeductions.section24" :limit="LIMIT_SECTION_24" color="warning" :format-value="formatINRCompact" />
+            <LimitMeter label="Sec 24 · Home-loan interest" :used="derivedDeductions.section24" :limit="section24Limit" color="warning" :format-value="formatINRCompact" />
             <LimitMeter v-if="employerNps80CCD2.used > 0" label="80CCD(2) · Employer NPS (both regimes)" :used="employerNps80CCD2.used" :limit="employerNps80CCD2.limit" color="info" :format-value="formatINRCompact" />
           </div>
           <v-divider class="my-3" />
@@ -792,7 +824,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
         <PanelCard title="Take-home" icon="mdi-wallet-outline" icon-color="success" class="h-100">
           <ProportionBar :segments="takeHomeSegments" :format-value="formatINRCompact" class="mb-3" />
           <div class="row-line mb-1">
-            <span>Annual (after tax + PF)</span>
+            <span>Annual take-home</span>
             <span class="text-currency font-weight-bold">{{ formatINRCompact(monthlyTakeHome.annualTake) }}</span>
           </div>
           <div class="row-line">

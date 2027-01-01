@@ -259,12 +259,12 @@ const columns = computed(() => {
             Your plan saves nothing today, so these payments have nothing to come from.
           </span>
           <span v-else-if="monthly.after > 0">
-            Money left to save each month{{ monthly.pf > 0 ? ", outside PF," : "" }} goes from
+            Money left to save each month{{ monthly.pf > 0 ? ", besides what your pay already saves," : "" }} goes from
             {{ formatINRCompact(Math.max(0, monthly.before)) }} to {{ formatINRCompact(monthly.after) }}.
           </span>
           <span v-else class="text-warning">
             After buying you would be {{ formatINRCompact(-monthly.after) }} a month short{{
-              monthly.pf > 0 ? ", not counting PF, which cannot pay a loan" : ""
+              monthly.pf > 0 ? ", not counting what is saved from your pay, which cannot pay a loan" : ""
             }}.
           </span>
           <span v-if="monthly.share > 0.5" class="text-warning">

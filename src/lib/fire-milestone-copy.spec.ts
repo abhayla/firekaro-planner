@@ -168,7 +168,7 @@ describe("gh #218 — feasibilityNoteCopy tests affordability on the SOLVER ceil
       /more than you take home/,
     );
     expect(note, "it should name the squeeze honestly instead").toMatch(/within reach/);
-    expect(note).toMatch(/already going to PF/);
+    expect(note).toMatch(/already goes to PF or NPS/);
   });
 
   it("DOES say 'more than you take home' once the amount clears the solver ceiling", () => {

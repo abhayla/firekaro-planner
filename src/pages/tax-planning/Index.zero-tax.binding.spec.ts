@@ -170,3 +170,10 @@ describe("tax-planning Index.vue — zero-tax collapse (gh #185 step 7)", () => 
     expect(template).toMatch(/<StatDashboard\s+v-if="zeroTaxSectionVisible"/);
   });
 });
+
+describe("tax-planning Index.vue: rebate band card", () => {
+  it("is judged on each new-regime return, never on the household's incomes added together", () => {
+    expect(script).toMatch(/a\.regime === "NEW" && isInMarginalReliefBand\(a\.taxableIncome/);
+    expect(script).not.toMatch(/isInMarginalReliefBand\(newResult/);
+  });
+});

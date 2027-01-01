@@ -8,6 +8,7 @@ import { useUiStore } from "@/stores/ui";
 import { derive, readNow } from "@/lib/derive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import {
+  employerNpsOf,
   netCashSalary,
   pfFromInvestmentRows,
   PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
@@ -242,6 +243,7 @@ export function useFireDerive() {
             annualCTC: annualIncome,
             // That member's OWN EPF rows — EPF is never "Joint", so no split applies.
             annualPf: pfFromInvestmentRows(h.data, adult.memberId),
+            annualEmployerNps: employerNpsOf(adultMember ? [adultMember] : []),
             annualTax,
             professionalTax: adultMember?.salary?.annualCTC
               ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER

@@ -9,7 +9,7 @@
 import { ageFromDOB } from "@/lib/age";
 import { toMonthly } from "@/lib/cashflow";
 import { isEarningMember } from "@/lib/member-earning";
-import { netCashSalary, pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
+import { employerNpsOf, netCashSalary, pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { computeTax } from "@/lib/tax";
 import type { Household, Investment, Member } from "@/types/household";
 
@@ -57,6 +57,7 @@ export function lifeCoverNeeds(household: Household, today: Date, fy: string): C
     return netCashSalary({
       annualCTC: pay,
       annualPf: pfFromInvestmentRows(household, m.id),
+      annualEmployerNps: employerNpsOf([m]),
       annualTax: computeTax({ grossIncome: pay, regime: "NEW", fy }).totalTax,
       professionalTax: PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
     }).annual;

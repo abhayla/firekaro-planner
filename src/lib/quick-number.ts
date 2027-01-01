@@ -263,6 +263,8 @@ export function quickPfFromPay(
     // Before the answers are saved there is no one to pay yet: solve on a stand-in.
     const memberId = `${QUICK_ID_PREFIX}self`;
     const base = clone(household);
+    // Saving the answers writes this salary afresh, so solve without anything added to it since.
+    delete base.members.find((m) => m.id === memberId)?.salary;
     if (!base.members.some((m) => m.id === memberId)) {
       base.members.push({
         id: memberId,

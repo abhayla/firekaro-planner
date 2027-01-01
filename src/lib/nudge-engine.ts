@@ -77,6 +77,8 @@ export interface NudgeContext {
   annualExpenses: number;
   /** Pre-deduction taxable income for the current FY. */
   taxableIncome: number;
+  /** Each adult's own return: who files which regime, and their taxable income under it. */
+  assessees?: ReadonlyArray<{ regime: "OLD" | "NEW"; taxableIncome: number; oldTax: number; newTax: number }>;
   /** Current FY (e.g. '2025-26'). */
   fy: string;
   /** Marginal slab rate as decimal for tax-related nudges. */
@@ -114,14 +116,20 @@ export interface NudgeContext {
 export function evaluateNudges(ctx: NudgeContext): Nudge[] {
   const out: Nudge[] = [];
 
-  // 1. Marginal-relief band (audit Entry #13).
-  if (isInMarginalReliefBand(ctx.taxableIncome, ctx.fy)) {
+  // Deductions such as 80C, 80D and home-loan interest help only someone filing the old regime.
+  const anyOldRegime = ctx.assessees?.some((a) => a.oldTax < a.newTax) ?? true;
+
+  // 1. Marginal-relief band (audit Entry #13): a new-regime matter, judged per person.
+  const inBand = ctx.assessees
+    ? ctx.assessees.some((a) => a.regime === "NEW" && isInMarginalReliefBand(a.taxableIncome, ctx.fy))
+    : isInMarginalReliefBand(ctx.taxableIncome, ctx.fy);
+  if (inBand) {
     out.push({
       id: "marginal-relief",
       kind: "marginal-relief",
       severity: "warning",
       title: "You're in the rebate-cliff band",
-      body: `Your taxable income is in the ₹12L-₹12.75L band where the new-regime rebate is being phased out. A small deduction increase can drop you under ₹12L for a clean tax-free outcome.`,
+      body: `Your taxable income is between ₹12L and ₹12.71L, the band where the new-regime rebate is being phased out. In the new regime, taking part of your pay as employer NPS is the deduction left that can bring you under ₹12L.`,
       routes: ["fire-dashboard", "tax-planning"],
       ctaTarget: "/preferences#tax",
       ctaLabel: "Review deductions",
@@ -134,7 +142,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
   const hasParents = ctx.household.members.some((m) =>
     /parent|father|mother/i.test(m.relation ?? "") || /parent|father|mother/i.test(m.name),
   );
-  if (hasParents) {
+  if (hasParents && anyOldRegime) {
     out.push({
       id: "sandwich-gen-tax",
       kind: "sandwich-gen-tax",
@@ -194,7 +202,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
   for (const l of ctx.household.liabilities) {
     if (l.type !== "HomeLoan") continue;
     const cobs = l.coBorrowers ?? [];
-    if (cobs.length < 2 && ctx.household.members.length > 1) {
+    if (anyOldRegime && cobs.length < 2 && ctx.household.members.length > 1) {
       out.push({
         id: `joint-loan-${l.id}`,
         kind: "joint-loan-deduction",
@@ -471,7 +479,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
   // and/or 80CCD(1B) headroom is materially unused, for a household with
   // taxable income above the basic exemption (where deductions actually save
   // tax). Body names the specific unused headroom(s). deriveDeductions is pure.
-  if (ctx.taxableIncome > 500_000) {
+  if (anyOldRegime && ctx.taxableIncome > 500_000) {
     const ded = deriveDeductions(ctx.household, { asOfDate: todayIsoLocal() });
     const headroom80C = Math.max(0, LIMIT_80C - ded.section80C);
     const headroom80CCD1B = Math.max(0, LIMIT_80CCD_1B - ded.section80CCD1B);
