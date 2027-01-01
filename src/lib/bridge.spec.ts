@@ -780,7 +780,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // Gratuity from today to the stop only, capped at ₹20L: 82,05,187 -> 66,97,495.
     expect(b.reachableCorpus).toBe(6_697_495);
     expect(b.lockedCorpus).toBeCloseTo(18_783_089, -1);
-    expect(b.bridgeIncomeAnnual).toBe(221_043); // NPS annuity only (hasEpf: false), in the money of that year
+    expect(b.bridgeIncomeAnnual).toBe(217_253); // NPS annuity only (hasEpf: false), in the money of that year
 
     // THE HONEST RESULT: covered, not false. Recording the margin rather than forcing a fail.
     expect(b.covered).toBe(true);
@@ -801,7 +801,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(6111264.0368468305, 0); // separate pots: was 23,22,283.04; ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
+    expect(margin).toBeCloseTo(6107474.0368468305, 0); // separate pots: was 23,22,283.04; ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
   });
 });
 

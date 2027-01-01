@@ -1521,8 +1521,8 @@ function deriveWithNpsExit(
       0,
     ) * npsFunded * npsShare(npsSplit.annuityCorpus + npsTax);
   // A2 (#7): the NPS annuity is slab-taxable — offset expenses with the POST-TAX pension.
-  // The current marginal rate is a conservative proxy for the retiree's slab (bare slab rate,
-  // no cess, by design).
+  // The current marginal rate is a conservative proxy for the retiree's slab (slab rate plus
+  // cess).
   //
   // The annuity is a LEVEL rupee payment from the exit year, while expenses rise with prices. It is
   // credited at its average purchasing power over the retirement years (`levelPensionRealFactor`),
