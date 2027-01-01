@@ -205,7 +205,7 @@ const leftOut = computed(() =>
       <p class="text-body-2" data-testid="income-today-used">
         Uses {{ formatINRCompact(figureBasis.money) }} of the {{ formatINRCompact(result.reachable) }} you
         can reach.<template v-if="keptBack >= 1">
-          {{ formatINRCompact(keptBack) }} is kept for {{ keptFor }}.</template
+          {{ " " }}{{ formatINRCompact(keptBack) }} is kept for {{ keptFor }}.</template
         >
       </p>
     </template>
