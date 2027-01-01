@@ -45,6 +45,15 @@ export interface WithdrawalTaxProfile {
   ownerShares: number[];
   /** Taxable pension that is netted from spending, today's ₹ a year. */
   pensionAnnual: number;
+  /**
+   * Rent kept after its own tax that goes on once work stops, over what selling the let property
+   * would give. It pays spending, like the pension.
+   */
+  rentNetAnnual?: number;
+  /** The part of `otherTaxableAnnual` that is that rent. */
+  rentTaxableAnnual?: number;
+  /** The household's medical buffer, for a scenario that has to size it apart. */
+  medicalBufferShare?: number;
   /** Rent after the 30% deduction and EPS pension: they only fill slabs. */
   otherTaxableAnnual: number;
   depositReturn: number;
@@ -82,6 +91,11 @@ interface OwnerIncome {
   equityGain: number;
   otherGain: number;
   cryptoGain: number;
+}
+
+/** Tax on income that is the only income of one person. */
+export function taxOnIncomeAlone(slab: number, fy: string): number {
+  return ownerTax({ slab: Math.max(0, slab), equityGain: 0, otherGain: 0, cryptoGain: 0 }, fy);
 }
 
 function ownerTax(i: OwnerIncome, fy: string): number {
@@ -231,7 +245,7 @@ export function drawFor(spending: number, rate: number, profile: WithdrawalTaxPr
   const depositReturn = Math.min(clean(profile.depositReturn), MAX_INTEREST_PER_DRAW * rate);
   const limited = { ...profile, depositReturn };
   // Below zero when the pension is larger than the spending: the surplus pays its own tax first.
-  const need = clean(spending) - clean(profile.pensionAnnual);
+  const need = clean(spending) - clean(profile.pensionAnnual) - clean(profile.rentNetAnnual ?? 0);
   if (!(rate > 0)) return { draw: Infinity, tax: Infinity };
   return limited.mixes
     .map((mix) => solve(need, rate, mix, limited))
@@ -241,6 +255,25 @@ export function drawFor(spending: number, rate: number, profile: WithdrawalTaxPr
 export function corpusFor(spending: number, rate: number, profile: WithdrawalTaxProfile): number {
   const { draw } = drawFor(spending, rate, profile);
   return Number.isFinite(draw) ? draw / rate : Infinity;
+}
+
+export function withoutRent(profile: WithdrawalTaxProfile): WithdrawalTaxProfile {
+  return {
+    ...profile,
+    rentNetAnnual: 0,
+    rentTaxableAnnual: 0,
+    otherTaxableAnnual: Math.max(0, profile.otherTaxableAnnual - (profile.rentTaxableAnnual ?? 0)),
+  };
+}
+
+/**
+ * The corpus behind a year's spending. Where rent pays part of it, six months' spending is still
+ * held even if the rent covers all of it: a tenant can leave.
+ */
+export function baseCorpusFor(spending: number, rate: number, profile: WithdrawalTaxProfile): number {
+  const need = corpusFor(spending, rate, profile);
+  if (!((profile.rentNetAnnual ?? 0) > 0)) return need;
+  return Math.max(need, Math.min(corpusFor(spending, rate, withoutRent(profile)), clean(spending) / 2));
 }
 
 /**
@@ -259,12 +292,18 @@ export function spendSupportedBy(
     healthcarePercent: number;
   },
 ): number {
-  if (!(total > 0) || !(plan.rate > 0)) return 0;
+  if (!(total > 0 || clean(plan.profile.rentNetAnnual ?? 0) > 0) || !(plan.rate > 0)) return 0;
   const corpusAt = (yearly: number) => corpusFor(yearly, plan.rate, plan.profile);
+  // The medical buffer is sized without rent, as the planner's target sizes it.
+  const noRent = withoutRent(plan.profile);
   const needFor = (yearly: number) =>
-    corpusAt(yearly * (1 + plan.contingency)) + plan.healthcarePercent * corpusAt(yearly);
+    corpusAt(yearly * (1 + plan.contingency)) +
+    Math.min(
+      plan.healthcarePercent * corpusFor(yearly, plan.rate, noRent),
+      (total * plan.healthcarePercent) / (1 + plan.healthcarePercent),
+    );
   let low = 0;
-  let high = total * plan.rate;
+  let high = total * plan.rate + clean(plan.profile.rentNetAnnual ?? 0);
   for (let i = 0; i < 60; i++) {
     const mid = (low + high) / 2;
     if (needFor(mid) > total) high = mid;

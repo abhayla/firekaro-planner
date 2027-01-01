@@ -162,7 +162,7 @@ describe("looking at a later plan age does not move the sample family's date ear
     loadSeedPersona(h, a, "2026-27");
     const lens = { ...LENS, currentFY: "2026-27", asOfDate: "2026-12-31" };
     const date = derive(h.data, a.values, lens, { currentYear: YEAR }).householdFireAge;
-    expect(date).toBe(54); // 56 before release 22
+    expect(date).toBe(53); // 54 before rent after stopping was counted
     for (const targetAge of [56, 57, 58, 60]) {
       const look = requiredMonthlyContributionFor({
         snapshot: h.data, assumptions: a.values, lens, targetAge, currentYear: YEAR, solve: false,
