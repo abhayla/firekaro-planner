@@ -8,5 +8,5 @@ export function memberDifferenceLine(input: {
 }): string {
   const { name, share, stopAge, householdStopAge } = input;
   const stop = stopAge === householdStopAge ? "" : ` It stops at ${stopAge}, not ${householdStopAge}.`;
-  return `Differs from the household: only ${name}'s own money and costs plus ${Math.round(share * 100)}% of shared; no dependents' costs, family goals or locked-savings check.${stop}`;
+  return `Differs from the household: only ${name}'s own money and costs plus ${Math.round(share * 100)}% of shared; no dependents' costs, family goals or locked-savings check. It assumes others pay the rest, children and family goals included.${stop}`;
 }

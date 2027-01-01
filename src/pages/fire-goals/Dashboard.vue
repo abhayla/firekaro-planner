@@ -337,6 +337,16 @@ onMounted(() => {
         >
           Back to household
         </v-btn>
+        <v-btn
+          v-if="memberLensActive"
+          size="small"
+          variant="text"
+          color="primary"
+          data-testid="compare-with-household"
+          @click="showCard('[data-testid=individual-fire-card]')"
+        >
+          Compare with household
+        </v-btn>
       </div>
 
       <!-- P5 (A5.x / A36) — horizon + estate-readiness chips beside the hero. -->
@@ -417,7 +427,7 @@ onMounted(() => {
       <OwnOrRentCard class="mb-4" />
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
+      <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card', '[data-testid=individual-fire-card]']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).
            Whole-household-only — hidden under a member lens (D-2026-06-13-02 option B). -->
       <v-row v-if="!memberLensActive" dense>
