@@ -538,7 +538,8 @@ export function requiredMonthlyContributionFor(
     rentAnnualReal: atTarget.taxProfile.rentNetAnnual ?? 0,
     rentCoversSpending:
       (atTarget.taxProfile.rentNetAnnual ?? 0) > 0 &&
-      (atTarget.taxProfile.rentNetAnnual ?? 0) >= atTarget.retirementAnnualExpensesToday,
+      (atTarget.taxProfile.rentNetAnnual ?? 0) + atTarget.taxProfile.pensionAnnual >=
+        atTarget.retirementAnnualExpensesToday,
     // The draw the base corpus pays for: spending after pension, PLUS the tax on drawing it.
     netAnnualExpensesReal: Math.max(
       0,

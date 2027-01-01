@@ -310,7 +310,7 @@ export function howWeGotThis(input: ExplainerInput): string[] {
   const spendingStep = input.rentCoversSpending
     ? `You spend ${formatINRCompact(input.spendTodayAnnual ?? input.annualExpensesToday)} a year today. From age ${
         input.targetAge
-      }, rent that goes on, about ${formatINRCompact(input.rentAnnual ?? 0)} a year, covers what you would still spend. We still hold ${formatINRCompact(
+      }, rent that goes on, about ${formatINRCompact(input.rentAnnual ?? 0)} a year, covers what you would still spend, together with any pension. We still hold ${formatINRCompact(
         input.baseCorpus,
       )} for it, about six months' spending, in case a tenant leaves.`
     : `${spendingSentence(input, tax)} To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
