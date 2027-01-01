@@ -89,6 +89,7 @@ export interface ApplyQuickAnswersResult {
   /**
    * Take-home minus (spend + EMI + investing), Rs/month. Positive = spending the user did not
    * itemise, recorded as a visible expense line. Negative = the three answers cannot all be true.
+   * With `spendFixed` it is money neither spent nor invested, and no line is written.
    */
   unaccountedMonthly: number;
 }
@@ -573,7 +574,7 @@ export function applyQuickAnswers(
   const unaccountedWith = (pf: number) =>
     Math.round(n(answers.income) - n(answers.spend) - emiMonthly - (sip - Math.min(sip, pf)));
   let leakMonthly = unaccountedWith(pfFromPay);
-  if (leakMonthly > 0) {
+  if (leakMonthly > 0 && !answers.spendFixed) {
     const unaccounted: RecurringExpenseLine = {
       id: QUICK_UNACCOUNTED_ID,
       label: "Unaccounted spending (from your take-home)",
@@ -708,6 +709,7 @@ export function quickAnswersFromHousehold(
   quickGuess?: number,
   now: Date = new Date(),
   assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
+  saved?: { spendFixed?: boolean; takeHome?: number } | null,
 ): QuickAnswersDraft | null {
   const self = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}self`);
   if (!self) return null;
@@ -737,7 +739,8 @@ export function quickAnswersFromHousehold(
   const beforePfFix = selfInv?.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX;
   const leakLine = beforePfFix ? before : unaccounted;
   // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
-  const sip = outsidePf > 0 || !epf || !leakLine ? outsidePf + pf : 0;
+  const spendFixed = saved?.spendFixed === true;
+  const sip = outsidePf > 0 || !epf || !(leakLine || spendFixed) ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
@@ -751,8 +754,8 @@ export function quickAnswersFromHousehold(
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
-  let income = 0;
-  if (leakLine) {
+  let income = spendFixed ? n(saved?.takeHome) : 0;
+  if (leakLine && !spendFixed) {
     const beforePf = spend + emi + n(leakLine.amount);
     income = beforePf + (beforePfFix ? sip : outsidePf);
     // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses
@@ -771,6 +774,7 @@ export function quickAnswersFromHousehold(
     age: ageOf(self),
     targetAge: self.targetRetirementAge ?? 50,
     spend,
+    ...(spendFixed ? { spendFixed } : {}),
     income: Math.round(income),
     // #223 round 2 — `salary.hasEpf` is now household state (round-1 fix only lived in `/quick`
     // answers, so a Profile/Salary save could silently rebuild the row and this read would then

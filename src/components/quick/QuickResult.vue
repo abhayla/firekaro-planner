@@ -16,6 +16,7 @@ import { RouterLink } from "vue-router";
 import FireHero from "@/components/dashboard/FireHero.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
 import LeverPicker from "@/components/quick/LeverPicker.vue";
+import QuickSpendLine from "@/components/quick/QuickSpendLine.vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -35,11 +36,11 @@ import {
   shareOgTitle,
   SHARE_OG_DESCRIPTION,
 } from "@/lib/quick-share";
-import { quickShares } from "@/lib/quick-number";
+import { quickShares, QUICK_UNACCOUNTED_ID } from "@/lib/quick-number";
 import { getAuthProvider } from "@/lib/auth-provider";
 
 const props = defineProps<{ answers: QuickAnswers }>();
-defineEmits<{ (e: "edit"): void }>();
+defineEmits<{ (e: "edit"): void; (e: "spend", monthly: number): void }>();
 
 const fire = useFireDerive();
 const h = useHouseholdStore();
@@ -54,6 +55,17 @@ const bookedPf = computed(
       ?.monthlyContribution ?? 0,
 );
 const pfAboveSip = computed(() => pfAboveSipNote(props.answers.sip ?? 0, bookedPf.value));
+
+/** What the plan counts as spending, without the EMI, and what is left of the take-home beside it. */
+const spending = computed(() => {
+  const q = props.answers;
+  const extra = h.data.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID)?.amount ?? 0;
+  const monthly = h.data.expenses.avgMonthly + extra;
+  const outsidePf = Math.max(0, (q.sip ?? 0) - bookedPf.value);
+  const emi = q.hasLoan ? (q.emi ?? 0) : 0;
+  const leftover = q.income ? Math.round(q.income - monthly - emi - outsidePf) : 0;
+  return { monthly, extra, leftover: Math.max(0, leftover) };
+});
 
 // T-378C F3 — the over-commitment guard was architecturally dead in the forward flow (it only
 // rendered on card 3, before the SIP and EMI were known). By the result screen all three answers
@@ -246,6 +258,14 @@ watch(fireAge, applyOgTags);
     >
       {{ pfAboveSip }}
     </v-alert>
+
+    <QuickSpendLine
+      :monthly="spending.monthly"
+      :extra="spending.extra"
+      :leftover="spending.leftover"
+      :fixed="answers.spendFixed === true"
+      @change="$emit('spend', $event)"
+    />
 
     <div class="result-grid">
       <div class="hero">

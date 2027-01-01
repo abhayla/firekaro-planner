@@ -19,6 +19,11 @@ export const quickAnswersSchema = z.object({
 
   /** Card 3 — required. Monthly household spend EXCLUDING the home-loan EMI (card 10 adds it). */
   spend: z.number().min(0),
+  /**
+   * Set once the user confirms or changes the spending line on the result. `spend` is then all they
+   * spend, so take-home left after EMI and investing is no longer counted as spending.
+   */
+  spendFixed: z.boolean().optional(),
   /** Card 3 — monthly household take-home. Sanity check only; the plan is anchored on `sip`. */
   income: z.number().min(0).optional(),
   /**

@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { applyQuickAnswers, quickAnswersFromHousehold, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
+import { emptyQuickAnswers } from "@/types/quick-number";
+import { createPinia, setActivePinia } from "pinia";
+import { useHouseholdStore } from "@/stores/household";
+import type { Household } from "@/types/household";
+
+const NOW = new Date("2026-06-01T00:00:00Z");
+function emptyHousehold(): Household {
+  setActivePinia(createPinia());
+  return JSON.parse(JSON.stringify(useHouseholdStore().data)) as Household;
+}
+const base = { ...emptyQuickAnswers(), age: 35, targetAge: 50, spend: 60_000, income: 200_000, sip: 60_000, corpus: 3_000_000 };
+const run = (a: typeof base & { spendFixed?: boolean }) => applyQuickAnswers(emptyHousehold(), a, { now: NOW });
+const planned = (r: ReturnType<typeof run>) =>
+  r.household.expenses.avgMonthly +
+  (r.household.expenses.recurring.find((x) => x.id === QUICK_UNACCOUNTED_ID)?.amount ?? 0);
+
+describe("the confirmed spending line on /quick", () => {
+  it("until confirmed, take-home not invested is counted as spending", () => {
+    const r = run(base);
+    expect(planned(r)).toBeGreaterThan(base.spend);
+    expect(planned(r)).toBe(base.spend + r.unaccountedMonthly);
+  });
+
+  it("confirming the figure shown changes neither spending nor salary", () => {
+    const before = run(base);
+    const after = run({ ...base, spend: planned(before), spendFixed: true });
+    expect(planned(after)).toBe(planned(before));
+    expect(Math.abs(after.salaryAnnualCTC - before.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+  });
+
+  it("once confirmed, higher pay or a higher EMI does not move the spending", () => {
+    const fixed = { ...base, spend: 80_000, spendFixed: true };
+    for (const more of [{ income: 300_000 }, { hasLoan: true, emi: 30_000, loanRate: 0.08, loanYearsLeft: 10 }]) {
+      const r = run({ ...fixed, ...more });
+      expect(r.household.expenses.avgMonthly).toBe(80_000);
+      expect(r.household.expenses.recurring.find((x) => x.id === QUICK_UNACCOUNTED_ID)).toBeUndefined();
+    }
+    expect(run({ ...fixed, income: 300_000 }).unaccountedMonthly).toBeGreaterThan(
+      run(fixed).unaccountedMonthly,
+    );
+  });
+
+  it("re-opening the calculator gives back the fixed spending and the take-home", () => {
+    const fixed = { ...base, spend: 80_000, spendFixed: true };
+    const r = run(fixed);
+    const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, {
+      spendFixed: true,
+      takeHome: fixed.income,
+    })!;
+    expect(back.spendFixed).toBe(true);
+    expect(back.spend).toBe(80_000);
+    expect(back.income).toBe(fixed.income);
+    const again = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+    expect(Math.abs(again.salaryAnnualCTC - r.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+  });
+
+  it("a shared link keeps the confirmation, so it shows the same number", () => {
+    expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);
+    expect(decodeQuickAnswers(encodeQuickAnswers(base))?.spendFixed).toBeUndefined();
+  });
+});
