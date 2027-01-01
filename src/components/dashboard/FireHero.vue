@@ -26,6 +26,7 @@ import { createReusableTemplate } from "@vueuse/core";
 import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
+import { planYearOf } from "@/lib/derive";
 import { billsStillRunning } from "@/lib/running-bills";
 import { useHouseholdStore } from "@/stores/household";
 import { quickPlanMayCountPfTwice, quickPlanMayHoldDepositsAsPpf } from "@/lib/quick-number";
@@ -316,7 +317,8 @@ const runningBill = computed(() =>
     ? null
     : billsStillRunning(
         h.data.expenses.recurring,
-        new Date().getFullYear(),
+        // The kernel's year frame, not the calendar's: before a birthday they differ by one.
+        planYearOf(h.data, todayIsoLocal(), new Date().getFullYear()),
         targetAge.value - fire.anchorAge.value,
       ),
 );

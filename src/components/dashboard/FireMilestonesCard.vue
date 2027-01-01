@@ -225,8 +225,10 @@ const baristaProgress = computed(() => {
           {{ formatINRCompact(variants.regular) }}, your FIRE number · Fat {{ formatINRCompact(variants.fat) }}
           ({{ fatPctLabel }}). All three are for stopping at {{ fire.stopAge.value }}, in today's rupees.
           <template v-if="goalsOnTheWay > 0">
-            Your savings also pay {{ formatINRCompact(goalsOnTheWay) }} of goals due before
-            {{ fire.stopAge.value }}, so the pins above add it to each.
+            {{ formatINRCompact(goalsOnTheWay) }} of goals fall due before {{ fire.stopAge.value }}, so the
+            pins above add it to each.{{
+              fire.goalShortfalls.value.length ? " Your savings do not fully cover them; the plan assumes you borrow." : ""
+            }}
           </template>
         </div>
       </template>

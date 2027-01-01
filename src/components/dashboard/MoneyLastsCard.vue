@@ -6,12 +6,14 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatINRCompact } from "@/lib/formatters";
+import { useFireDerive } from "@/lib/useFireDerive";
 import { moneyFixes, previewFix, type MoneyFix } from "@/lib/money-fix";
 import { moneyLastsSentence } from "@/lib/money-lasts-line";
 import { rateTable } from "@/lib/rate-table";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 
 const { atFire, stopAge, input, money, lasts, home } = useMoneyLasts();
+const fire = useFireDerive();
 
 
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
@@ -148,7 +150,9 @@ const bigGoals = computed(() =>
       cost: g.todayAmount ?? 0,
       // One due while still working is counted against this money at the stop.
       when: g.paid
-        ? `due ${thisYear + g.year}, before you stop, and taken from your savings then`
+        ? fire.goalShortfalls.value.some((s) => s.year === thisYear + g.year)
+          ? `due ${thisYear + g.year}, before you stop; your savings do not fully cover it, so the plan assumes you borrow`
+          : `due ${thisYear + g.year}, before you stop, and taken from your savings then`
         : g.year < money.value.workStopsYear
           ? `due ${thisYear + g.year}, before you stop, and counted against this money`
           : `due ${thisYear + g.year}, at ${ageIn(g.year)}`,
