@@ -13,7 +13,7 @@
       <p v-if="fromPay" class="mute">What you would have comes from investing future pay rises (assumed).</p>
       <p v-if="stuck">Enough in total, but too much is locked in provident funds and pension until about 60.</p>
       <p v-if="borrow">{{ x.ok ? `Only if you can borrow for ${goalName(borrow.label)} in ${borrow.year} and repay it.` : `Savings will not cover ${goalName(borrow.label)} in ${borrow.year}.` }}</p>
-      <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
+      <Bars v-if="!blocked" class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
       <button class="row narrow-only" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <div class="btnrow">
         <button v-if="head.age != null && age !== head.age" class="btn" @click="pick = head.age">Show the earliest age, {{ head.age }}</button>
@@ -25,7 +25,7 @@
       <p v-if="why" class="mute">{{ why }}</p>
     </div>
     <div class="col only-wide">
-      <Bars class="full" :have="x.have" :need="x.need" :who="name" />
+      <Bars v-if="!blocked" class="full" :have="x.have" :need="x.need" :who="name" />
       <button class="row" @click="sheet = true"><span>What makes up the need</span><span class="link">Why</span></button>
       <button class="row" @click="today = true"><span>If work stopped today</span><span class="link">See</span></button>
     </div>
@@ -89,7 +89,7 @@ const why = computed(() => {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
   return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
-const todo = computed(() => (stuck.value ? "A later age helps, or more savings outside provident funds." : x.value.ok ? "Change the age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
+const todo = computed(() => (blocked.value ? "Check your spending and investing figures first." : stuck.value ? "A later age helps, or more savings outside provident funds." : x.value.ok ? "Change the age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
 const fromPay = computed(() => own.value && money_.value.sip === 0 && x.value.have > 0 && !props.trial.household.data.investments.some((i) => i.value > 0 || (i.monthlyContribution ?? 0) > 0));
 // A goal due before this age that savings cannot pay.
 const borrow = computed(() => {
@@ -98,7 +98,9 @@ const borrow = computed(() => {
 });
 const stuck = computed(() => !x.value.ok && age.value < 60 && props.trial.locked.value > 0 && printed(x.value.have) >= printed(x.value.need));
 const conditional = computed(() => !!head.value.condition);
+const blocked = computed(() => head.value.age == null && own.value && money_.value.left < 0 && printed(x.value.have) >= printed(x.value.need));
 const line = computed(() => {
+  if (blocked.value) return "No age can be shown while more goes out than comes home.";
   const { ok } = x.value;
   const c = head.value.condition;
   const diff = printed(x.value.have) - printed(x.value.need);

@@ -192,7 +192,7 @@ export function useTrial() {
     const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
     const sip = Math.max(typed, pf);
     const left = income - base.spend - (base.emi ?? 0) - (typed - quickPfInSip(base, a.values, h.data));
-    if (left < 0) return [`You spend and invest ${money(-left)} a month more than comes home. Close that gap first, then we can show what else would help.`];
+    if (left < 0) return [`You spend${typed > 0 && base.spend + (base.emi ?? 0) <= income ? " and invest" : ""} ${money(-left)} a month more than comes home. Close that gap first, then we can show what else would help.`];
     const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
     // With an age already, the question is what brings it down to the goal.
     if (goal != null) {
@@ -205,7 +205,7 @@ export function useTrial() {
       if (pay && !extra) out.push(`Take home ${money(pay.amount)} more a month and invest it. You could stop at ${pay.age}.`);
       if (out.length) return out;
       const all = left >= 1000 ? await reach({ sip: sip + left }, 75) : null;
-      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Try lower spending, higher pay or smaller goals in your answers.`];
+      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Lower spending helps. Higher pay helps only if you invest it.${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
     }
     const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {

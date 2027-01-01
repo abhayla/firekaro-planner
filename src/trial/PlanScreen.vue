@@ -15,10 +15,11 @@
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
         <p class="big no">Not yet</p>
         <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
-        <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
+        <p v-if="blocked">No age can be shown while more goes out than comes home.</p>
+        <p v-else>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Bars v-else-if="!blocked" class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>At {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
@@ -29,7 +30,7 @@
     </div>
     <div class="col only-wide">
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Bars v-else-if="!blocked" class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
     <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
@@ -87,6 +88,7 @@ const condition = computed(() => {
   if (couple.value) return `Both of you, ${if_}.`;
   return `Only you, ${if_}. Details`;
 });
+const blocked = computed(() => head.value.age == null && own.value && money_.value.left < 0 && short.value === 0);
 const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
   const whose = own.value ? "your" : "the";
@@ -118,7 +120,7 @@ const warning = computed(() => {
     const alone = sip === 0 || money_.value.overspends;
     add(
       alone ? "You spend more than comes home." : "You spend and invest more than comes home.",
-      `${inSip <= 0 ? "" : inSip >= sip ? `All ${money(sip)} you invest is your own provident fund share, already taken from pay. ` : `Your own provident fund share, ${money(inSip)} of the ${money(sip)} you invest, is already taken from pay. `}${inSip > 0 && inSip >= sip ? "Spending and EMI" : "Spending, EMI and investing"} come to ${money(-left)} a month more than your take-home. ${countedNow(need.value?.investNow ?? goalAt.value.investNow, pf.value > 0)} Check the figures before you trust the age.`,
+      `${inSip <= 0 ? "" : inSip >= sip ? `All ${money(sip)} you invest is your own provident fund share, already taken from pay. ` : `Your own provident fund share, ${money(inSip)} of the ${money(sip)} you invest, is already taken from pay. `}${sip === 0 || (inSip > 0 && inSip >= sip) ? "Spending and EMI" : "Spending, EMI and investing"} come to ${money(-left)} a month more than your take-home. ${countedNow(need.value?.investNow ?? goalAt.value.investNow, pf.value > 0)} Check the figures before you trust the age.`,
     );
   }
   const c = head.value.condition;
@@ -127,7 +129,7 @@ const warning = computed(() => {
     add(`Only if money earns ${pct(c.needs)} a year after stopping.`, `${t.headline} ${t.detail} Today's mix means where the savings sit now.`);
   }
   const lower = w ? `If shares fell 30% today and only kept pace with prices for two years, ${risk}.` : "";
-  if (own.value && sip === 0)
+  if (own.value && sip === 0 && left >= 0)
     add(
       "You invest nothing of your own.",
       `${left > 999 ? `${money(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
