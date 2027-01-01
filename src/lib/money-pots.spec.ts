@@ -50,3 +50,28 @@ describe("derive — a PPF amount typed above the limit is not counted twice", (
     expect(plan(100_000)).toEqual(plan(12_500));
   });
 });
+
+describe("derive — a number already met today, with the money locked", () => {
+  it("never gives a later date for money added that is free to spend", () => {
+    const years = (funds: number) => {
+      const h = emptyHousehold();
+      h.members = [
+        {
+          id: "a", name: "A", dateOfBirth: "1995-03-01", role: "ADULT", targetRetirementAge: 43, city: "Metro",
+          health: "Healthy", riskAppetite: "Moderate", marital: "Single",
+          salary: { annualCTC: 7.5e5, hikePercent: 0 },
+        },
+      ];
+      h.investments = [
+        { id: "epf", type: "EPF_VPF", label: "EPF", value: 3_694_228, monthlyContribution: 12_500, ownerId: "a" },
+        { id: "p", type: "PPF", label: "PPF", value: 7_055_377, ownerId: "a" },
+        ...(funds ? [{ id: "f", type: "MutualFunds" as const, label: "Funds", value: funds, ownerId: "a" }] : []),
+      ];
+      h.expenses.avgMonthly = 18_750;
+      const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-31" };
+      return derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026 }).yearsToRegular;
+    };
+    const base = years(0);
+    for (const funds of [1e5, 5e5, 1e6, 5e6]) expect(years(funds)).toBeLessThanOrEqual(base);
+  });
+});

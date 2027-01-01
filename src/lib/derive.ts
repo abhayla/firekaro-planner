@@ -2306,10 +2306,6 @@ function deriveWithNpsExit(
     // The liquid pool absorbs `driftedTargetReal − Σ(bounded projections)` so the household total
     // still equals the target the adequacy solve found (the reconciliation identity — see
     // `computeBridgeCoverage`).
-    // Already there: what the household holds today IS the retirement corpus. Re-sizing it to
-    // the target would throw away spare liquid money and report a lock that does not exist.
-    const alreadyThere = corpusOnlyYearsToRegular === 0;
-
     const perAssetContributionResolvers = new Map<string, (yearIndex: number) => number>();
     for (const inv of fireCorpusInvestments) {
       // NPS: the same funded flat figure the exit split above uses.
@@ -2362,8 +2358,9 @@ function deriveWithNpsExit(
       exitLumpNet: Math.round(gratuityNet),
       marginalRate: householdMarginalRate,
       asOf: pinnedAsOf,
-      corpusScale: alreadyThere ? 1 : corpusScale,
-      projection: alreadyThere ? undefined : {
+      corpusScale,
+      // Also when the number is already met today: a later stop still has more saving behind it.
+      projection: {
         targetReal: driftedTargetReal,
         // What each pot really holds then. Goals come out of money that is open before 60 first.
         heldAt: (years: number) => {
