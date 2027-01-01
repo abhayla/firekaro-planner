@@ -12,6 +12,7 @@ import { computeIndividualFire } from "@/lib/individual-fire";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
 import { deductionsForMember, LIMIT_SECTION_24 } from "@/lib/tax-deductions";
 import { todayIsoLocal } from "@/lib/as-of-date";
+import { pinClock } from "@/test-clock";
 
 describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", () => {
   // Seed ages come from fixed birth dates and the bounds below were measured before
@@ -21,7 +22,7 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
     vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
     setActivePinia(createPinia());
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => pinClock());
 
   function setup() {
     const h = useHouseholdStore();
