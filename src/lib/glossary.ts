@@ -111,7 +111,7 @@ export const TERM_GLOSSARY = {
   surcharge: {
     label: "Surcharge",
     explanation:
-      "An additional levy on top of income tax for higher earners. Slabs (FY 2025-26): 10% above ₹50L, 15% above ₹1Cr, 25% above ₹2Cr, 37% above ₹5Cr (old regime; new regime caps at 25%).",
+      "An additional levy on top of income tax for higher earners. Slabs (FY 2025-26): 10% above ₹50L, 15% above ₹1Cr, 25% above ₹2Cr, 37% above ₹5Cr (old regime; new regime caps at 25%). On dividends, long-term gains, and short-term gains on Indian listed shares and equity funds, it is capped at 15%.",
   },
   cess: {
     label: "Health & Education Cess",
@@ -193,7 +193,7 @@ export const TERM_GLOSSARY = {
   "inflation-bucket": {
     label: "4-bucket Inflation",
     explanation:
-      "Different expense classes grow at different rates: general CPI 6%, healthcare 9%, education 9%, housing 6%. Each expense line routes to its bucket, and the weighted blend is your spending basket. Education carries 0% weight in the perpetual retirement basket because education spending ends — its 9% rate still applies to your dated education goals.",
+      "Different expense classes grow at different rates: general CPI 6%, healthcare 9%, education 9%, housing 6%. Your spending basket blends these by the shares set in Preferences → Inflation, not by how individual expense lines are tagged. Education carries 0% weight in the perpetual retirement basket because education spending ends — its 9% rate still applies to your dated education goals.",
     formula: "Basket = (6%×74 + 9%×8 + 9%×0 + 6%×18) ÷ 100 ≈ 6.24%",
   },
   "spending-basket": {
@@ -210,12 +210,12 @@ export const TERM_GLOSSARY = {
   "family-layer": {
     label: "Family Layer",
     explanation:
-      "Sandwich-gen-specific commitments — parents bucket, kids' education target, marriage event, extended-family contingency. Each routes to the correct inflation bucket.",
+      "Sandwich-gen-specific commitments — parents bucket, kids' education target, marriage event, extended-family contingency. Dated goals grow at their own rate.",
   },
   "parents-bucket": {
     label: "Parents Bucket",
     explanation:
-      "Dedicated expense line for aging-parent costs (medical, support, in-home care). Routes to healthcare inflation (9%). A 4-5% buffer of annual expenses is the audit-grounded floor.",
+      "Dedicated expense line for aging-parent costs (medical, support, in-home care). Everyday costs grow at your spending basket rate; the share counted as healthcare is set in Preferences → Inflation. A 4-5% buffer of annual expenses is the audit-grounded floor.",
   },
   "extended-contingency": {
     label: "Extended-family Contingency",
@@ -265,7 +265,7 @@ export const TERM_GLOSSARY = {
   "80ccd-2": {
     label: "Section 80CCD(2)",
     explanation:
-      "Employer's NPS contribution (up to 10% of basic + DA, or 14% for govt employees) is deductible. NEW REGIME compatible — one of the only deductions that survives in new regime.",
+      "What your employer puts into your NPS is deductible, up to 14% of basic + DA in the new regime. In the old regime the limit is 10%, or 14% for government employees. It is one of the few deductions left in the new regime.",
   },
   "ltcg-equity-12-5": {
     label: "LTCG (Equity 12.5%)",
@@ -300,7 +300,7 @@ export const TERM_GLOSSARY = {
   "sgb": {
     label: "Sovereign Gold Bond (SGB)",
     explanation:
-      "Government-issued bonds tracking gold price + paying 2.5% annual interest. Tax-free at maturity (8 years). The audit-preferred gold form vs physical (storage + assay) or ETF (no interest).",
+      "Government-issued bonds tracking gold price + paying 2.5% annual interest. The interest is taxable. The gain is tax-free only if an individual holds the bond from its original issue until maturity (8 years), so a bond bought later on the stock market does not get this.",
   },
   "scss": {
     label: "SCSS (Senior Citizens Savings Scheme)",

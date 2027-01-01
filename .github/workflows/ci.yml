@@ -42,6 +42,21 @@ jobs:
     defaults:
       run:
         working-directory: server
+    # A throwaway database for this run only, holding nothing but the tests' made-up rows. It is on
+    # the runner's own machine with no password, and is gone when the job ends.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: "postgresql://postgres@localhost:5432/ci"
+      DIRECT_URL: "postgresql://postgres@localhost:5432/ci"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -66,19 +81,25 @@ jobs:
       # no console.* (pino-logger discipline) over server/src/**. See
       # .claude/rules/api-envelope-pattern.md + structured-logging.md.
       - run: npm run lint
-      # No DATABASE_URL in CI → the live integration specs self-skip; the
-      # diff-engine + validate-env + rate-limit units (no DB) run and gate.
-      - run: npm run test:unit
+      # Every migration, in order, on an empty database; then the result must match the schema.
+      - run: npm run prisma:migrate:deploy
+      - name: Schema and migrations agree
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: npm run test:unit -- --reporter=default --reporter=json --outputFile=test-results.json
         env:
           NODE_ENV: test
-          # index.ts runs validateEnv() as an import side-effect (fail-fast boot
-          # guard), and planner.integration.spec.ts imports index — so CI must
-          # supply these or the spec crashes on load. The "placeholder" in
-          # DATABASE_URL satisfies validateEnv WHILE keeping the spec's RUN_LIVE
-          # gate false (it excludes /placeholder/), so the live-DB specs self-skip.
-          # BETTER_AUTH_SECRET is a short dummy — validateEnv only checks presence
-          # (not length), and the placeholder-secret guard only fires under
-          # NODE_ENV=production. Kept under 16 chars so the repo secret-scan
-          # pre-commit hook doesn't flag it as a real credential.
-          DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+          # The route tests sign in through the dev bypass, which the boot guard allows only under
+          # NODE_ENV=development or test. The secret is a short dummy: only its presence is checked,
+          # and under 16 characters the repo's secret scan does not take it for a real one.
+          DEV_BYPASS_AUTH: "true"
           BETTER_AUTH_SECRET: "ci-test-dummy"
+      # The database tests skip themselves where there is no database. Here there is one, so a
+      # skipped test means something is wrong and must not pass.
+      - name: No test was skipped
+        run: |
+          node -e '
+            const r = require("./test-results.json");
+            const skipped = r.numPendingTests + r.numTodoTests;
+            console.log(`${r.numPassedTests} passed, ${skipped} skipped, of ${r.numTotalTests}`);
+            if (skipped > 0 || !(r.numTotalTests > 0)) process.exit(1);
+          '

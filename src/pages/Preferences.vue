@@ -455,8 +455,8 @@ const featuresBySection = computed(() => {
         <section id="pref-section-inflation" class="pref-section">
           <SectionHeader title="Inflation (4-bucket model)" :on-reset="() => resetSection('inflation')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Four rates, one blend. Recurring expense lines route to a bucket via the
-            <code>inflationBucket</code> field, and the weighted blend below is
+            Four rates, one blend, by the shares set below (not by how each expense is
+            tagged). The weighted blend is
             <strong>the rate your FIRE target grows at</strong> — the single most important
             assumption on this page after your returns. Defaults:
             general CPI <strong>6%</strong> · healthcare <strong>9%</strong> ·

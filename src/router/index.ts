@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
+import { isSharedPreview } from "@/lib/shared-preview";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { featuresGuardingRoute } from "@/lib/features";
@@ -145,6 +146,14 @@ const router = createRouter({
 // guard is a no-op and the demo flow is UNCHANGED (the non-negotiable spine).
 // #187 — the PUBLIC route carve-out lives in ./public-routes.ts (see router-auth-gate.spec.ts,
 // which asserts /fire-goals/dashboard STILL redirects an unauthenticated visitor to /login).
+// Leaving a shared result does a full page load, which puts the visitor's own plan back.
+router.beforeEach((to, from) => {
+  if (!isSharedPreview() || to.name === "quick") return true;
+  if (from.name !== "quick") return true;
+  window.location.assign(router.resolve(to).href);
+  return false;
+});
+
 router.beforeEach((to) => {
   const authed = getAuthProvider().isAuthenticated();
   if (!authed && !isPublicRouteName(to.name)) return { name: "login" };
