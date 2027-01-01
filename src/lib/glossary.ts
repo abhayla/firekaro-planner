@@ -27,6 +27,16 @@ export interface GlossaryEntry {
 }
 
 export const TERM_GLOSSARY = {
+  sip: {
+    label: "SIP (Systematic Investment Plan)",
+    explanation:
+      "Putting a fixed amount into a mutual fund at regular intervals, usually every month. It is a way of buying, not a kind of fund, and it does not guarantee a return.",
+  },
+  xirr: {
+    label: "XIRR",
+    explanation:
+      "The yearly return on money put in and taken out on different dates, such as a SIP. It lets you compare such investments with a deposit rate.",
+  },
   "fire-number": {
     label: "FIRE Number",
     explanation:
@@ -438,6 +448,8 @@ export const GLOSSARY_CATEGORY: Record<TermKey, GlossaryCategory> = {
   "fat-fire": "Strategy",
   "coast-fire": "Strategy",
   "inflated-rupees": "Strategy",
+  sip: "Instruments",
+  xirr: "Strategy",
   "asset-allocation": "Strategy",
   "barista-fire": "Strategy",
   "swr-horizon": "Strategy",

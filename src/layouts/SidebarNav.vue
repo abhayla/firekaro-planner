@@ -107,6 +107,12 @@ const sections: NavSection[] = [
     path: "/profile",
     children: [],
   },
+  {
+    title: "Glossary",
+    icon: "mdi-book-open-page-variant",
+    path: "/glossary",
+    children: [],
+  },
 ];
 
 function isSectionActive(section: NavSection): boolean {
