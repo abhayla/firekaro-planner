@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { isAnswerYears } from "@/lib/latest-stop-age";
 import { stopAgeVariants } from "@/lib/stop-age-variants";
 import { ageAsOf } from "@/lib/as-of-date";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { whatIf } from "@/lib/what-if";
-import { isReached } from "@/lib/stress-test";
 /**
  * Q8/Q8.1/Q8.2/Q8.3 (v3) — What-If sandbox replacing the old Calculators page.
  *
@@ -48,7 +48,7 @@ onMounted(() => scenarios.hydrate());
 // The planner stops counting at 100 years, and a date after the age the plan runs to is no date:
 // both show as "the money does not get there", as on the Stress Test and Reports screens.
 const years = (n: number) =>
-  isReached(n, fire.planToAge.value - fire.anchorAge.value) ? n : Infinity;
+  isAnswerYears(n, fire.anchorAge.value, fire.planToAge.value) ? n : Infinity;
 
 // The plan's own figures. Every lever starts here and the sandbox re-runs the planner itself.
 const baselineExpenses = computed(() => fire.annualExpensesToday.value);

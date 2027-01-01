@@ -5,6 +5,7 @@
 // "Viewing as" filter their personal FIRE is highlighted and the caveat (decision 4) is shown
 // prominently so it is never misread as "the family can stop". Self-hides when the comparison adds
 // nothing (a solo adult with no dependents/unsplit gap).
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useUiStore } from "@/stores/ui";
@@ -51,7 +52,7 @@ const selected = computed(
 );
 
 function ageLabel(age: number | null): string {
-  return age == null || !Number.isFinite(age) ? "not within horizon" : `age ${age}`;
+  return isAnswerAge(age, fire.planToAge.value, fire.anchorAge.value) ? `age ${age}` : "not within horizon";
 }
 </script>
 

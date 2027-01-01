@@ -304,7 +304,7 @@ export function useFireDerive() {
         isMember: false,
         memberName: null,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
-        fireAge: isAnswerAge(k.householdFireAge, k.planToAge) ? k.householdFireAge : null,
+        fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
         // The same money the percentage beside it counts (NPS pension share left out).
@@ -328,7 +328,7 @@ export function useFireDerive() {
     return {
       isMember: true,
       memberName: r.name,
-      fireAge: reachable && Number.isFinite(r.individualFireAge) ? r.individualFireAge : null,
+      fireAge: reachable && isAnswerAge(r.individualFireAge, k.planToAge, r.yearsToIndividualFire <= 0 ? r.individualFireAge : 0) ? r.individualFireAge : null,
       yearsToFire: r.yearsToIndividualFire,
       fireNumber: r.individualFireNumber,
       corpusForProgress: r.attributableCorpus,
@@ -521,7 +521,7 @@ export function useFireDerive() {
    */
   const reachableTargetAge = computed<number | null>(() => {
     const pace = requiredContribution.value.paceFireAge;
-    if (!isAnswerAge(pace, d.value.planToAge) || pace <= activePlan.value.targetAge) return null;
+    if (!isAnswerAge(pace, d.value.planToAge, d.value.anchorAge) || pace <= activePlan.value.targetAge) return null;
     if (ui.whatIfLevers.length > 0) return null;
     const at = requiredMonthlyContributionFor({
       snapshot: activePlan.value.snapshot,
@@ -584,7 +584,7 @@ export function useFireDerive() {
     individualFireExpenseGapAnnual: computed(() => d.value.individualFireExpenseGapAnnual),
     householdFireAge: computed(() => {
       const age = d.value.householdFireAge;
-      return isAnswerAge(age, d.value.planToAge) ? age : null;
+      return isAnswerAge(age, d.value.planToAge, d.value.anchorAge) ? age : null;
     }),
     anchorAge: computed(() => d.value.anchorAge),
     targetRetirementAge: computed(() => d.value.targetRetirementAge),

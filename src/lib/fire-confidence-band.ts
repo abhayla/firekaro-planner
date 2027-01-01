@@ -20,6 +20,7 @@
  * not exhibit. The earlier "Illustrative (assumes independent years)" copy described the
  * superseded IID model and is no longer accurate.
  */
+import { latestStopAge } from "@/lib/latest-stop-age";
 import { MAX_PROJECTION_YEARS, type MonteCarloFireResult } from "@/lib/monte-carlo";
 
 const DISCLOSURE =
@@ -62,7 +63,7 @@ export function describeFireConfidenceBand(
     );
   }
 
-  const ageRange = hasAge ? ` (≈ age ${ageRangeText(anchorAge + p10, anchorAge + p90, planToAge)})` : "";
+  const ageRange = hasAge ? ` (≈ age ${ageRangeText(anchorAge + p10, anchorAge + p90, planToAge == null ? undefined : latestStopAge(planToAge))})` : "";
   return (
     `Markets swing — the age above is the midpoint. Allowing for that, FIRE most likely lands ` +
     `${p10}–${p90} years out${ageRange}.${neverNote} ${DISCLOSURE}`

@@ -2,11 +2,21 @@
 const LATEST_ANSWER_AGE = 70;
 const MIN_YEARS_LEFT = 10;
 
-/** The latest age the app quotes as "you can stop at". A later one reads as not reached. PURE. */
+/** The latest future age the app quotes as "you can stop at". A later one reads as not reached. PURE. */
 export function latestStopAge(planToAge: number): number {
   return Math.min(LATEST_ANSWER_AGE, planToAge - MIN_YEARS_LEFT);
 }
 
-export function isAnswerAge(age: number | null | undefined, planToAge: number): age is number {
-  return age != null && Number.isFinite(age) && age <= latestStopAge(planToAge);
+/** Today is always an answer: someone who can already stop is never told they cannot. */
+export function isAnswerAge(
+  age: number | null | undefined,
+  planToAge: number,
+  todayAge = 0,
+): age is number {
+  return age != null && Number.isFinite(age) && age <= Math.max(latestStopAge(planToAge), Math.ceil(todayAge));
+}
+
+/** The same limit for a figure held as years from today. */
+export function isAnswerYears(years: number, todayAge: number, planToAge: number): boolean {
+  return Number.isFinite(years) && (years <= 0 || todayAge + years <= latestStopAge(planToAge));
 }

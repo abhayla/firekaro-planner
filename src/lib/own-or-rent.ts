@@ -281,7 +281,7 @@ export function ownOrRent(
       if (corpus < 0) break;
       const stopAge = base.anchorAge + Math.ceil(month / 12);
       if (corpus >= target(month / 12) * earlyStopFactor(stopAge, month / 12))
-        return { fireNumber, fireAge: stopAge };
+        return { fireNumber, fireAge: isAnswerAge(stopAge, actual.planToAge, actual.anchorAge) ? stopAge : null };
       const annual = typeof returns === "function" ? returns(year) : returns;
       // The planner reads a flat nothing-left-over as never reached (the overspend is not drawn
       // anywhere), so no age is given here either.
@@ -311,7 +311,7 @@ export function ownOrRent(
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
   const mainAge =
-    isAnswerAge(actual.householdFireAge, actual.planToAge)
+    isAnswerAge(actual.householdFireAge, actual.planToAge, actual.anchorAge)
       ? actual.householdFireAge
       : null;
   // With no rent to lay on top, that column IS today's plan: it takes the main screen's age, and
@@ -335,6 +335,7 @@ export function ownOrRent(
           : null;
     }
     rent.fireAge = mainAge;
+    if (buy && !isAnswerAge(buy.fireAge, actual.planToAge, actual.anchorAge)) buy.fireAge = null;
   }
 
   return {

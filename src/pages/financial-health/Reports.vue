@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAnswerAge, isAnswerYears } from "@/lib/latest-stop-age";
 import { ALL_YOU_OWN, USABLE } from "@/lib/useMoneyTotals";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
@@ -6,7 +7,6 @@ import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact, formatPercent, formatYearsMonths } from "@/lib/formatters";
-import { isReached } from "@/lib/stress-test";
 import PanelCard from "@/components/shared/PanelCard.vue";
 import MemberLensBadge from "@/components/shared/MemberLensBadge.vue";
 import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
@@ -63,7 +63,7 @@ function printReport() {
       data-testid="report-member-section"
     >
       <div class="report-row"><span>Personal FIRE number{{ Number.isFinite(selectedAdult.individualFireAge) ? ` to stop at ${selectedAdult.individualFireAge}` : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(selectedAdult.individualFireAge, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
-      <div class="report-row"><span>Personal FIRE age</span><span class="font-mono">{{ Number.isFinite(selectedAdult.individualFireAge) ? selectedAdult.individualFireAge : "not within horizon" }}</span></div>
+      <div class="report-row"><span>Personal FIRE age</span><span class="font-mono">{{ isAnswerAge(selectedAdult.individualFireAge, fire.planToAge.value, selectedAdult.yearsToIndividualFire <= 0 ? selectedAdult.individualFireAge : 0) ? selectedAdult.individualFireAge : "not within horizon" }}</span></div>
       <div class="report-row"><span>Their income (incl. their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualIncome) }}</span></div>
       <div class="report-row"><span>Their expenses (own + their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualExpenses) }}</span></div>
       <div class="report-row"><span>Their net worth (own + Joint)</span><span class="text-currency">{{ formatINRCompact(fh.netWorth) }}</span></div>
@@ -84,7 +84,7 @@ function printReport() {
       <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
       <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
       <div class="report-row"><span>Progress to the amount needed when you plan to stop{{ fire.householdPlanProgress.value.countsGoals ? ", plus goals paid on the way" : "" }}</span><span class="font-mono">{{ planPercent }}%</span></div>
-      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : `Not by age ${fire.planToAge.value}` }}</span></div>
+      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isAnswerYears(fire.yearsToRegular.value, fire.anchorAge.value, fire.planToAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : "Not reached at this pace" }}</span></div>
     </PanelCard>
 
     <PanelCard title="Income &amp; Expenses" icon="mdi-swap-vertical" icon-color="success" class="mb-4">

@@ -42,7 +42,7 @@ export function useHealthEffect() {
     const without = kernel(0);
     // The ages the dashboard prints, and none past the plan-to age.
     const age = (k: typeof withIt) =>
-      isAnswerAge(k.householdFireAge, k.planToAge) ? k.householdFireAge : null;
+      isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null;
     const [ageWith, ageWithout] = [age(withIt), age(without)];
     return {
       planToAge: withIt.planToAge,

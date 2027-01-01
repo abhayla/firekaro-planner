@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAnswerYears } from "@/lib/latest-stop-age";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { isReached } from "@/lib/stress-test";
 /**
@@ -51,7 +52,7 @@ const checkInLine = computed(() => {
   if (fireNumber.value > 0 && !planReaches.value) {
     return "At your current pace you do not reach your FIRE number. Try changes on the What-If page.";
   }
-  if (fireNumber.value > 0 && yearsToFire.value > 0) {
+  if (fireNumber.value > 0 && yearsToFire.value > 0 && isAnswerYears(home.value.yearsToRegular, home.value.anchorAge, home.value.planToAge)) {
     if (corpus.value >= fireNumber.value) {
       return `On your current pace you can stop in about ${yearsToFire.value} ${yearsToFire.value === 1 ? "year" : "years"}. What you have today would not yet cover stopping now.`;
     }

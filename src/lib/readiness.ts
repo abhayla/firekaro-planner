@@ -21,6 +21,7 @@
  * store/DOM access) per `.claude/rules/calculation-modules.md`; the component
  * phrases the copy (this returns data, not strings).
  */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import type { BridgeCoverage } from "@/lib/bridge";
 
 /** The five honest, exhaustive readiness states. */
@@ -51,6 +52,7 @@ export interface ReadinessInput {
   currentAge: number;
   /** The household's chosen target retirement age. */
   targetRetirementAge: number;
+  planToAge?: number;
 }
 
 const UNPLANNABLE: ReadinessVerdict = {
@@ -65,7 +67,7 @@ const UNPLANNABLE: ReadinessVerdict = {
  * outputs. Pure: same inputs → same verdict, no side effects.
  */
 export function computeReadiness(input: ReadinessInput): ReadinessVerdict {
-  const { bridge, currentAge, targetRetirementAge } = input;
+  const { bridge, currentAge, targetRetirementAge, planToAge = Infinity } = input;
 
   // Unplannable guard — never a false "ready" on zero / absurd data (#39 class).
   // A null bridge means the corpus never reaches the FIRE number at a plannable
@@ -75,7 +77,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessVerdict {
     !Number.isFinite(currentAge) ||
     !Number.isFinite(bridge.effectiveFireAge) ||
     bridge.effectiveFireAge <= 0 ||
-    bridge.effectiveFireAge > 120
+    !isAnswerAge(bridge.effectiveFireAge, planToAge, currentAge)
   ) {
     return UNPLANNABLE;
   }

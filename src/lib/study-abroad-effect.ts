@@ -35,7 +35,7 @@ export function studyGoalEffect(
       { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
       { currentYear: clock.year },
     );
-    return isAnswerAge(k.householdFireAge, k.planToAge) ? k.householdFireAge : null;
+    return isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null;
   };
   const current = household.expenses.plannedFuture;
   return {
