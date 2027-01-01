@@ -6,6 +6,7 @@ import { useFeaturesStore } from "@/stores/features";
 const route = useRoute();
 const router = useRouter();
 const features = useFeaturesStore();
+features.hydrate();
 
 interface NavChild {
   title: string;
