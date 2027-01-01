@@ -70,13 +70,12 @@ describe("what keeps the age, and what the goal does to the money", () => {
       expenses: { ...household.expenses, plannedFuture: [...household.expenses.plannedFuture, { ...goal(2e7), id: "x" }] },
     };
     const startAtAge = Math.floor(derive(changed, DEFAULT_ASSUMPTIONS, lens, { currentYear: clock.year }).anchorAge);
-    const ageWith = (amount: number) =>
-      derive(changed, DEFAULT_ASSUMPTIONS, lens, {
-        currentYear: clock.year,
-        extraContributionSegments: [{ amount, startAtAge }],
-      }).householdFireAge!;
-    expect(ageWith(c.extraMonthly!)).toBeLessThanOrEqual(effect.before!);
-    expect(ageWith(c.extraMonthly! - 500)).toBeGreaterThan(effect.before!);
+    const ages = (amount: number) =>
+      [{ extraContributionSegments: [{ amount, startAtAge }] }, { monthlySavingShiftReal: amount }].map(
+        (o) => derive(changed, DEFAULT_ASSUMPTIONS, lens, { currentYear: clock.year, ...o }).householdFireAge!,
+      );
+    expect(Math.max(...ages(c.extraMonthly!))).toBeLessThanOrEqual(effect.before!);
+    expect(Math.max(...ages(c.extraMonthly! - 500))).toBeGreaterThan(effect.before!);
   });
 
   it("asks for nothing more when the age does not move", () => {
@@ -87,8 +86,8 @@ describe("what keeps the age, and what the goal does to the money", () => {
   const base = { extraMonthly: null, beyondPay: false };
 
   it("says a goal paid before the stop leaves the number alone", () => {
-    const text = goalMoneyText({ ...base, need: { before: 100, after: 100 }, total: { before: 100, after: 150 } }, 50, rupees);
-    expect(text).toBe("Paid before you stop, so the number at 50 stays; the total to save goes from 100 to 150.");
+    const text = goalMoneyText({ ...base, need: { before: 100000, after: 100000 }, total: { before: 100000, after: 150000 } }, 50, rupees);
+    expect(text).toBe("Paid before you stop, so the number at 50 stays; the total to save goes from 100000 to 150000.");
   });
 
   it("says what a later goal adds to the number", () => {
@@ -99,5 +98,11 @@ describe("what keeps the age, and what the goal does to the money", () => {
   it("gives both when a course runs across the stop", () => {
     const text = goalMoneyText({ ...base, need: { before: 100000, after: 150000 }, total: { before: 100000, after: 190000 } }, 50, rupees);
     expect(text).toBe("Adds 50000 to the number at 50, and the total to save goes from 100000 to 190000.");
+  });
+
+  it("does not call a small rise in the number paid-before-you-stop because both print alike", () => {
+    const short = (n: number) => (n > 1e6 ? `${(n / 1e7).toFixed(2)}Cr` : String(n));
+    const both = { before: 122_500_000, after: 122_545_904 };
+    expect(goalMoneyText({ ...base, need: both, total: both }, 47, short)).toBe("Adds 45904 to the number at 47.");
   });
 });

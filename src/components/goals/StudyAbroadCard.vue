@@ -176,7 +176,7 @@ const costNow = () =>
 const keepCost = ref<GoalCost | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(
-  () => (effect.value ? JSON.stringify([household.data, assumptions.values, line.value, replaceId.value]) : null),
+  () => (effect.value ? JSON.stringify([household.data, assumptions.values, line.value, replaceId.value, fire.householdPlanAge.value]) : null),
   (key) => {
     clearTimeout(timer);
     keepCost.value = null;
@@ -190,7 +190,8 @@ function keepText(c: GoalCost | null): string {
   if (!c || !e || e.before == null || (e.after != null && e.after - e.before < 1)) return "";
   if (c.extraMonthly == null) return `No monthly amount keeps it at ${e.before}.`;
   const beyond = c.beyondPay ? " That is more than your pay allows." : "";
-  return `Or save ${formatINRCompact(c.extraMonthly)} more a month to stay at ${e.before}.${beyond}`;
+  const amount = formatINRCompact(c.extraMonthly);
+  return `Or save ${amount} more a month, in today's money and raised with prices each year, to stay at ${e.before}.${beyond}`;
 }
 const moneyText = (c: GoalCost | null) => (c ? goalMoneyText(c, fire.householdPlanAge.value, formatINRCompact) : "");
 const costText = (c: GoalCost | null) => [keepText(c), moneyText(c)].filter(Boolean).join(" ");
@@ -205,8 +206,8 @@ const effectText = computed(() => {
 });
 
 function add() {
-  if (!ready.value) return;
-  const said = costText(keepCost.value ?? costNow());
+  if (!ready.value || !keepCost.value) return;
+  const said = costText(keepCost.value);
   added.value = `${editingId.value ? "Saved" : "Added"} “${line.value.label}”. ${effectText.value} ${said}`.trim();
   if (editingId.value) {
     household.updatePlannedFuture(editingId.value, line.value);
@@ -290,7 +291,8 @@ const assumed = computed<Array<[Key, string]>>(() => [
       />
       <div v-if="ready" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
-        <p v-if="costText(keepCost)" class="text-body-2" data-testid="abroad-cost">{{ costText(keepCost) }}</p>
+        <p v-if="!keepCost" class="text-body-2 text-medium-emphasis">Working out what this costs you…</p>
+        <p v-else-if="costText(keepCost)" class="text-body-2" data-testid="abroad-cost">{{ costText(keepCost) }}</p>
         <p class="text-body-2">
           Whole course: about {{ formatINRCompact(foreignTodayAmount(cost, year)) }} if it started today,
           {{ formatINRCompact(inStartYear(cost, num(form.startYear))) }} starting in {{ form.startYear }}.
@@ -301,7 +303,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
           falling rupee {{ pct(cost.rupeeFall) }}%.
         </p>
       </div>
-      <v-btn class="mt-2" color="primary" :disabled="!ready" data-testid="abroad-add" @click="add">
+      <v-btn class="mt-2" color="primary" :disabled="!ready || !keepCost" data-testid="abroad-add" @click="add">
         {{ editingId ? "Save changes" : "Add to my goals" }}
       </v-btn>
       <v-btn v-if="editingId" class="mt-2 ml-2" variant="text" data-testid="abroad-cancel" @click="cancel">

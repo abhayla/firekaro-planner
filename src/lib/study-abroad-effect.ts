@@ -2,6 +2,7 @@
 import type { Household, PlannedFutureLine } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
+import type { DeriveOverrides } from "@/lib/derive-overrides";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 
 export interface GoalEffect {
@@ -89,15 +90,16 @@ export function studyGoalCost(
 
   const target = effect.before;
   if (target == null || (effect.after != null && effect.after - target < 1)) return cost;
-  // Added on top of the plan as it stands, as a new monthly investment would be.
+  // The extra must work both as a new investment on top of the plan and as a higher level of
+  // saving (What-If's control), which also changes how withdrawals are taxed.
   const startAtAge = Math.floor(derive(changed, assumptions, lens, { currentYear: clock.year }).anchorAge);
-  const keeps = (more: number) => {
-    const k = derive(changed, assumptions, lens, {
-      currentYear: clock.year,
-      extraContributionSegments: more > 0 ? [{ amount: more, startAtAge }] : [],
-    });
+  const reaches = (overrides: DeriveOverrides) => {
+    const k = derive(changed, assumptions, lens, { currentYear: clock.year, ...overrides });
     return k.householdFireAge != null && k.householdFireAge <= target;
   };
+  const keeps = (more: number) =>
+    reaches({ extraContributionSegments: [{ amount: more, startAtAge }] }) &&
+    reaches({ monthlySavingShiftReal: more });
   let high = Math.max(20, Math.ceil(now.currentMonthlyReal / STEP));
   while (!keeps(high * STEP)) {
     if (high * STEP > MOST) return cost;
@@ -116,17 +118,21 @@ export function studyGoalCost(
 
 /** What the goal does to the money asked for at the planned stop age, in one or two sentences. */
 export function goalMoneyText(cost: GoalCost, stopAge: number, money: (rupees: number) => string): string {
-  const [need, needAfter] = [money(cost.need.before), money(cost.need.after)];
-  const [total, totalAfter] = [money(cost.total.before), money(cost.total.after)];
-  if (need === needAfter) {
-    if (total === totalAfter) return "";
-    return `Paid before you stop, so the number at ${stopAge} stays; the total to save goes from ${total} to ${totalAfter}.`;
-  }
   const change = cost.need.after - cost.need.before;
+  const totalChange = cost.total.after - cost.total.before;
+  // Compared in rupees: two different amounts can print alike.
+  const moved = (rupees: number) => Math.abs(rupees) >= 1000;
+  const [total, totalAfter] = [money(cost.total.before), money(cost.total.after)];
+  const totalSays =
+    total === totalAfter
+      ? `the total to save goes ${totalChange > 0 ? "up" : "down"} by ${money(Math.abs(totalChange))}`
+      : `the total to save goes from ${total} to ${totalAfter}`;
+  if (!moved(change)) {
+    return moved(totalChange) ? `Paid before you stop, so the number at ${stopAge} stays; ${totalSays}.` : "";
+  }
   const number = change > 0 ? `Adds ${money(change)} to` : `Takes ${money(-change)} off`;
   // A course that runs across the stop also changes what is paid on the way.
-  const onWay = cost.total.after - cost.total.before - change;
-  return Math.abs(onWay) >= 1000
-    ? `${number} the number at ${stopAge}, and the total to save goes from ${total} to ${totalAfter}.`
+  return moved(totalChange - change)
+    ? `${number} the number at ${stopAge}, and ${totalSays}.`
     : `${number} the number at ${stopAge}.`;
 }
