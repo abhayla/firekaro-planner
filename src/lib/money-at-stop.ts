@@ -184,7 +184,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   // A goal paid before work stops is already out of what will be had then (ADR-0010). Drawing from
   // today's holdings, every goal still has to be paid.
   const goals = k.familyLayer.allPlannedGoals.flatMap((g) => {
-    const due = Math.max(0, g.targetYear - currentYear);
+    const due = Math.max(0, g.targetYear - k.planYear);
     if (due < fromYear) return [];
     const rise = (1 + plannedGoalRise(g, assumptions)) / (1 + assumptions.inflation);
     const amount = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
@@ -201,7 +201,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     stopYear: fromYear,
     workStopsYear: stopYear,
     paidGoals: k.familyLayer.allPlannedGoals
-      .map((g) => ({ year: Math.max(0, g.targetYear - currentYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
+      .map((g) => ({ year: Math.max(0, g.targetYear - k.planYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
       .filter((g) => g.year < fromYear),
     haveAtStop: solved.haveAtTargetReal,
     endYear: k.planToAge - anchorAge,

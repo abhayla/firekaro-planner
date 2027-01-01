@@ -235,6 +235,8 @@ export interface DatePlanFields {
   realReturnSchedule: ReturnSchedule;
   /** The same for years in which money is drawn: before the tax on deposit interest. */
   realDrawdownSchedule: ReturnSchedule;
+  /** The year goal dates are counted from (see `planYearOf`). */
+  planYear: number;
   realBlendedReturn: number;
   /** Today's mix after stopping: nominal, and above the household's own price rise. */
   retirementReturn: number;
@@ -405,6 +407,23 @@ function stopAgeSolver(
   return (stopAge: number, anchorAge: number) => (found ??= open())(stopAge, anchorAge);
 }
 
+/**
+ * The year that years-to-a-goal are counted from. It moves on the main earner's birthday, together
+ * with their age, so nothing jumps on 1 January: a goal stays at the same age of theirs all year.
+ * Without a date, or a date of birth, it is the year asked for.
+ */
+export function planYearOf(household: Household, asOfDate: string | undefined, fallback: number): number {
+  if (!asOfDate) return fallback;
+  const anchor =
+    household.members.find((m) => isEarningMember(m, household.businesses)) ??
+    household.members
+      .filter((m) => isAdultRole(m.role))
+      .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
+  const born = Number(anchor?.dateOfBirth.slice(0, 4));
+  const age = anchor ? ageFromDOB(anchor.dateOfBirth, new Date(asOfDate)) : 0;
+  return born > 1900 && age > 0 ? born + age : fallback;
+}
+
 function heldToStopAge(
   planned: PlannedDerive,
   entered: Household,
@@ -415,7 +434,7 @@ function heldToStopAge(
   const at = stopAgeSolver(entered, assumptions, lens, overrides);
   const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
-  const currentYear = overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4));
+  const currentYear = planYearOf(entered, lens.asOfDate, overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)));
   const sameNeed = (age: number, plannedAge: number, anchorAge: number) =>
     rate(age) >= rate(plannedAge) &&
     !entered.expenses.recurring.some(
@@ -793,7 +812,11 @@ function deriveWithNpsExit(
   const currentCalendarYear =
     // Last resort (an unparseable FY): year 0, which puts every dated goal beyond the horizon so
     // it inflates throughout — the conservative reading, never a goal treated as already paid.
-    usableOverride(overrides?.currentYear, 1900) ?? financialYearStartYear(lens.currentFY) ?? 0;
+    planYearOf(
+      household,
+      lens.asOfDate,
+      usableOverride(overrides?.currentYear, 1900) ?? financialYearStartYear(lens.currentFY) ?? 0,
+    );
 
   // #176 round 3: `anchorAgeFor` used to call `ageFromDOB(dob)` with NO reference date, so it
   // defaulted to the real wall clock — a member's derived age (hence the whole headline) could
@@ -1688,7 +1711,7 @@ function deriveWithNpsExit(
   const premiumInput: PremiumInput = {
     // Blank means "estimate it for us"; a typed 0 means "do not count it".
     premiumToday: household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, currentCalendarYear),
-    ownPremiums: ownHealthPremiums(household, currentYear),
+    ownPremiums: ownHealthPremiums(household, currentCalendarYear),
     insured: insuredPeople(household, currentCalendarYear),
     premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
     generalInflation: assumptions.inflation,
@@ -2666,6 +2689,7 @@ function deriveWithNpsExit(
     // and the MC p50 converges to the headline for glide-ON households (#24 Part 1).
     realReturnSchedule,
     realDrawdownSchedule,
+    planYear: currentCalendarYear,
     // T-377: the ACTUAL corpus-inflow schedule the headline was solved with (scalar by default,
     // step-up-resolved when householdSavingsStepUpPercent > 0). Exposed so the solver projects
     // "what you will have" with the SAME inflow the kernel used, never a parallel schedule.

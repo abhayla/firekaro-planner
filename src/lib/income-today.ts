@@ -175,7 +175,7 @@ export function incomeIfYouStopToday(
         rise == null
           ? 1
           : Math.max(1, (1 + rise) / (1 + assumptions.debtReturn)) **
-            Math.max(0, g.targetYear - clock.year);
+            Math.max(0, g.targetYear - k.planYear);
       return s + Math.max(0, g.todayAmount || 0) * behind;
     }, 0) * saleTax;
   const setAside = {
