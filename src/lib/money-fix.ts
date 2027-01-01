@@ -78,17 +78,25 @@ function stopLater(input: MoneyAtStopInput, money: MoneyAtStop): MoneyFix | null
   return null;
 }
 
-function spendLess(money: MoneyAtStop): MoneyFix | null {
+const livingAt = (money: MoneyAtStop) => (money.spendAt(money.workStopsYear) - money.premiumAt(money.workStopsYear)) / 12;
+
+/** The same money with living costs of `monthly` from the stop. Health premiums stay in full. */
+function withSpending(money: MoneyAtStop, monthly: number): MoneyLastsInput {
   const at = money.workStopsYear;
-  const living = (money.spendAt(at) - money.premiumAt(at)) / 12;
-  // Health premiums are charged in full however little is spent on the rest.
-  const spending = (monthly: number): MoneyLastsInput => ({
+  const living = livingAt(money);
+  return {
     ...money,
     spendAt: (year) =>
       year < at
         ? money.spendAt(year)
         : (money.spendAt(year) - money.premiumAt(year)) * (monthly / living) + money.premiumAt(year),
-  });
+  };
+}
+
+function spendLess(money: MoneyAtStop): MoneyFix | null {
+  const at = money.workStopsYear;
+  const living = livingAt(money);
+  const spending = (monthly: number) => withSpending(money, monthly);
   // A cut past half is not a plan, the same floor the monthly-saving solver keeps.
   const floor = Math.ceil((living * MIN_LIVING_RETENTION) / SPENDING_STEP);
   let low = floor;
@@ -105,6 +113,17 @@ function spendLess(money: MoneyAtStop): MoneyFix | null {
     monthlySpend: Math.round(low * SPENDING_STEP + premium),
     monthlyPlanned: Math.round(living + premium),
   };
+}
+
+/** How long the money lasts with one suggested change made. Nothing is saved. */
+export function previewFix(input: MoneyAtStopInput, fix: MoneyFix) {
+  if (fix.kind === "stop-later") return howLongMoneyLasts(moneyAtStop({ ...input, stopAge: fix.age }));
+  const money = moneyAtStop(input);
+  if (fix.kind === "save-more") return howLongMoneyLasts(withMoreSaved(money, fix.monthlyMore));
+  const premium = money.premiumAt(money.workStopsYear) / 12;
+  // The figure shown carries the premium and is rounded; the living part is a whole step.
+  const living = Math.round((fix.monthlySpend - premium) / SPENDING_STEP) * SPENDING_STEP;
+  return howLongMoneyLasts(withSpending(money, living));
 }
 
 /** Every single change that would be enough, the one to suggest first. Empty when the money lasts. */

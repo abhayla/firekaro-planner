@@ -177,19 +177,7 @@ const healthMoves = computed(() => {
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
 const moneyLasts = useMoneyLasts();
-const lastsLine = computed(() => {
-  const { status, steadyRunsOutAge: steady, badStartRunsOutAge: bad } = moneyLasts.lasts.value;
-  if (status !== "ok" || memberLensActive.value) return "";
-  const money = moneyLasts.money.value;
-  const stop = moneyLasts.atFire.value ? "Stop now" : `Stop at ${moneyLasts.stopAge.value}`;
-  if (steady !== null && steady < moneyLasts.stopAge.value)
-    return `Your money runs out at ${steady}, while you are still working.`;
-  if (steady !== null) return `${stop}: your money runs out at ${steady}.`;
-  const planTo = money.anchorAge + money.endYear;
-  return bad === null
-    ? `${stop}: your money lasts to ${planTo}, even after a bad start.`
-    : `${stop}: your money lasts to ${planTo}; after a bad start, only to ${bad}.`;
-});
+const lastsLine = computed(() => (memberLensActive.value ? "" : moneyLasts.line.value));
 function showCard(selector: string) {
   const reveal = () => window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
   reveal();

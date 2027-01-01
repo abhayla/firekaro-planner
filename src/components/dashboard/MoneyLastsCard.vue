@@ -6,10 +6,13 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatINRCompact } from "@/lib/formatters";
-import { moneyFixes, type MoneyFix } from "@/lib/money-fix";
+import { moneyFixes, previewFix, type MoneyFix } from "@/lib/money-fix";
+import { moneyLastsSentence } from "@/lib/money-lasts-line";
+import { rateTable } from "@/lib/rate-table";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 
-const { stopAge, input, money, lasts, home } = useMoneyLasts();
+const { atFire, stopAge, input, money, lasts, home } = useMoneyLasts();
+
 
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
 const shortAt = computed(() => lasts.value.steadyRunsOutAge);
@@ -49,6 +52,25 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => clearTimeout(timer));
+
+// The FIRE number may be called a cushion only when that amount itself lasts, both ways.
+// It runs the plan again, so it waits until the card is on screen.
+const numberKeepsCushion = ref(false);
+let cushionTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => (state.value === "lasts" || state.value === "short" ? JSON.stringify(input.value) : null),
+  (key) => {
+    clearTimeout(cushionTimer);
+    numberKeepsCushion.value = false;
+    if (key === null) return;
+    cushionTimer = setTimeout(() => {
+      const used = rateTable(input.value, { usedOnly: true }).rows.find((r) => r.used);
+      numberKeepsCushion.value = used?.lasts != null && used.lasts.steady === null && used.lasts.badStart === null;
+    }, 50);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(cushionTimer));
 
 const monthlySpend = computed(() => money.value.spendAt(money.value.workStopsYear) / 12);
 /** Shown only when the money is priced at the stop, not followed there year by year. */
@@ -93,12 +115,23 @@ function sentence(f: MoneyFix): string {
   if (f.kind === "stop-later") return `Stopping at ${f.age} instead would make it last ${until}.`;
   return `Spending ${formatINRCompact(f.monthlySpend)} a month instead of ${formatINRCompact(f.monthlyPlanned)} from then would make it last ${until}.`;
 }
-const change = computed(() =>
-  fixes.value[0]
-    ? sentence(fixes.value[0])
-    : "No single change is enough on its own.",
-);
-const otherChanges = computed(() => fixes.value.slice(1).map(sentence));
+// "Try it" shows the answer with one change made, without saving anything.
+const tried = ref<number | null>(null);
+watch(fixes, () => (tried.value = null));
+const shownFixes = computed(() => fixes.value.map((f) => ({ text: sentence(f), fix: f })));
+const preview = computed(() => {
+  const fix = tried.value === null ? undefined : fixes.value[tried.value];
+  if (!fix) return "";
+  const result = previewFix(input.value, fix);
+  if (result.status !== "ok") return "";
+  return moneyLastsSentence({
+    stopAge: fix.kind === "stop-later" ? fix.age : stopAge.value,
+    planToAge: planToAge.value,
+    stopNow: atFire.value && fix.kind !== "stop-later",
+    steadyRunsOutAge: result.steadyRunsOutAge,
+    badStartRunsOutAge: result.badStartRunsOutAge,
+  });
+});
 
 const ageIn = (year: number) => money.value.anchorAge + year;
 const thisYear = new Date().getFullYear();
@@ -151,13 +184,36 @@ const tone = computed(() => {
     <v-alert :type="tone" variant="tonal" density="comfortable" class="mb-3" data-testid="money-lasts-verdict">
       <div class="money-card__headline">{{ headline }}</div>
       <div v-if="badStart" class="text-body-2 mt-1" data-testid="money-lasts-bad-start">{{ badStart }}</div>
-      <div v-if="state === 'short'" class="text-body-2 font-weight-medium mt-2" data-testid="money-lasts-fix">
-        {{ looking ? "Looking for the change that would fix it…" : change }}
-      </div>
-      <details v-if="state === 'short' && otherChanges.length" class="text-body-2 mt-1" data-testid="money-lasts-other">
-        <summary>Or change something else</summary>
-        <div v-for="line in otherChanges" :key="line" class="mt-1">{{ line }}</div>
-      </details>
+      <template v-if="state === 'short'">
+        <div v-if="!shownFixes.length" class="text-body-2 font-weight-medium mt-2" data-testid="money-lasts-fix">
+          {{ looking ? "Looking for the change that would fix it…" : "No single change is enough on its own." }}
+        </div>
+        <template v-else>
+          <div class="text-body-2 font-weight-medium mt-2" data-testid="money-lasts-fix">
+            {{ shownFixes[0].text }}
+            <v-btn size="small" variant="outlined" class="ml-1" data-testid="money-lasts-try-0" @click="tried = tried === 0 ? null : 0">
+              {{ tried === 0 ? "Hide" : "Try it" }}
+            </v-btn>
+          </div>
+          <div v-if="tried === 0 && preview" class="text-body-2 mt-1" data-testid="money-lasts-preview">
+            With this change. {{ preview }} Nothing is saved.
+          </div>
+          <details v-if="shownFixes.length > 1" class="text-body-2 mt-1" data-testid="money-lasts-other">
+            <summary>Or change something else</summary>
+            <template v-for="(other, i) in shownFixes.slice(1)" :key="other.text">
+              <div class="mt-1">
+                {{ other.text }}
+                <v-btn size="small" variant="outlined" class="ml-1" :data-testid="`money-lasts-try-${i + 1}`" @click="tried = tried === i + 1 ? null : i + 1">
+                  {{ tried === i + 1 ? "Hide" : "Try it" }}
+                </v-btn>
+              </div>
+              <div v-if="tried === i + 1 && preview" class="mt-1" data-testid="money-lasts-preview">
+                With this change. {{ preview }} Nothing is saved.
+              </div>
+            </template>
+          </details>
+        </template>
+      </template>
       <div
         v-if="state === 'short-before-stop'"
         class="text-body-2 font-weight-medium mt-2"
@@ -191,8 +247,10 @@ const tone = computed(() => {
       </template>
       It has to pay about {{ formatINRCompact(monthlySpend) }} a month from then, your planned goals and
       the tax on taking it out. Money for a medical shock is kept aside. EPF and PPF count only once they
-      open. All amounts are in today's rupees. Your FIRE number asks for more than lasting to
-      {{ planToAge }}: it keeps a cushion for bad years and a longer life.
+      open. All amounts are in today's rupees.<template v-if="numberKeepsCushion">
+        Your FIRE number asks for more than lasting to {{ planToAge }}: it keeps a cushion for bad years and a
+        longer life.</template
+      >
     </p>
   </v-card>
 </template>
