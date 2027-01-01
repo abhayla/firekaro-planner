@@ -126,9 +126,9 @@ const completionPct = computed(
 <template>
   <v-container fluid class="py-6 estate-page">
     <LeafPageHeader
-      eyebrow="Planning · Estate"
-      title="Estate planning"
-      description="Track wills, nominations, power of attorney and succession docs — a 7-step checklist for sandwich-gen households."
+      eyebrow="Protect your family"
+      title="Will and nominees"
+      description="Seven things to set up so your family can get your money if something happens to you. Tick each one when it is done."
     />
 
     <!-- Progress summary -->

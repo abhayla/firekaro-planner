@@ -69,6 +69,7 @@ const sections: NavSection[] = [
     children: [
       { title: "Overview", path: "/insurance/overview" },
       { title: "Policies", path: "/insurance/policies" },
+      { title: "Will & Nominees", path: "/estate-planning" },
     ],
   },
   {
