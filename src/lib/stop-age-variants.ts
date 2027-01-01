@@ -32,8 +32,8 @@ export function stopAgeVariantPricer(plan: StopAgePlan, leanMultiplier: number, 
     const fixed = parts.total - parts.base;
     const lean = leanLifestyle * drift + fixed - parts.healthPremium + parts.leanHealthPremium;
     return {
-      // Where rent leaves only the six-month floor, Lean's larger premium reserve can pass
-      // Regular; whoever holds Regular has also covered the leaner life.
+      // With rent, both rest on little more than the floor and Lean's larger premium reserve can
+      // pass Regular; whoever holds Regular has also covered the leaner life.
       lean: (plan.taxProfile.rentNetAnnual ?? 0) > 0 ? Math.min(lean, parts.total) : lean,
       regular: parts.total,
       fat: fatLifestyle * drift + fixed,
