@@ -769,7 +769,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
             class="text-body-2 mb-3"
             data-testid="employer-pf-not-taxed-note"
           >
-            Your employer's PF share, which is part of your CTC, is not taxed.
+            Your employer's PF share is part of your CTC. It is not taxed, up to ₹7.5 lakh a year together with employer NPS.
           </p>
           <div class="meters">
             <LimitMeter label="80C" :used="derivedDeductions.section80C" :limit="LIMIT_80C" color="primary" :format-value="formatINRCompact" />

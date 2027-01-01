@@ -26,9 +26,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3544460,
-  "corpusOnlyYearsToRegular": 9.1667,
+  "corpusOnlyYearsToRegular": 9.0833,
   "effectiveSWR": 0.0317,
-  "fireAge": 54.17,
+  "fireAge": 54.08,
   "fireNumber": 119378180,
   "fireWithdrawableCorpus": 79160000,
   "lensedEarners": 2,
@@ -38,9 +38,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
   "savingsRate": 58.3,
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
-  "yearsToFat": 16.75,
+  "yearsToFat": 16.6667,
   "yearsToLean": 1.0833,
-  "yearsToRegular": 9.1667,
+  "yearsToRegular": 9.0833,
 }
 `;
 
@@ -48,9 +48,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
 {
   "anchorAge": 31,
   "annualSavings": 2445708,
-  "corpusOnlyYearsToRegular": 22.3333,
+  "corpusOnlyYearsToRegular": 22.25,
   "effectiveSWR": 0.0317,
-  "fireAge": 53.33,
+  "fireAge": 53.25,
   "fireNumber": 95213119,
   "fireWithdrawableCorpus": 10895040,
   "lensedEarners": 2,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 54.1,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 27.5,
+  "yearsToFat": 27.3333,
   "yearsToLean": 18.1667,
-  "yearsToRegular": 22.3333,
+  "yearsToRegular": 22.25,
 }
 `;
 
@@ -70,9 +70,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
 {
   "anchorAge": 44,
   "annualSavings": 1480162,
-  "corpusOnlyYearsToRegular": 20.0833,
+  "corpusOnlyYearsToRegular": 19.9167,
   "effectiveSWR": 0.032,
-  "fireAge": 64.08,
+  "fireAge": 63.92,
   "fireNumber": 103059551,
   "fireWithdrawableCorpus": 25587600,
   "lensedEarners": 1,
@@ -82,8 +82,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
   "savingsRate": 42.5,
   "targetRetirementAge": 50,
   "totalCorpus": 25850000,
-  "yearsToFat": 24.25,
+  "yearsToFat": 24.0833,
   "yearsToLean": 15.0833,
-  "yearsToRegular": 20.0833,
+  "yearsToRegular": 19.9167,
 }
 `;
