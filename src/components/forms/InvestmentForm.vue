@@ -427,6 +427,14 @@ const derivedMonthlyForEPF = computed(() => {
 // Q4 (v3) — pencil-edit dialog pattern. An EPF_VPF row offers its balance only: the monthly figure
 // is derived from salary.
 const editing = ref<Investment | null>(null);
+/** The app cannot tell one mutual fund from another, so it says how each is counted. */
+const typeHint = (t: string) =>
+  t === "Cash"
+    ? "Counted as earning 3% a year, and taxed like deposit interest."
+    : t === "MutualFunds"
+      ? "Counted as a share fund. Enter a debt or liquid fund as FD instead."
+      : undefined;
+
 const showEdit = computed({
   get: () => !!editing.value,
   set: (v) => { if (!v) editing.value = null; },
@@ -561,8 +569,8 @@ function saveEdit() {
             prefix="₹"
             density="compact"
             :rules="positiveRules"
-          :hint="draft.type === 'Cash' ? 'Counted as earning 3% a year, and taxed like deposit interest.' : undefined"
-            :persistent-hint="draft.type === 'Cash'"
+          :hint="typeHint(draft.type)"
+            :persistent-hint="!!typeHint(draft.type)"
           />
         </v-col>
         <v-col cols="6" md="2" v-else>
