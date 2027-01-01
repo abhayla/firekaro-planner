@@ -1,4 +1,5 @@
 /** F9: what a study-abroad goal does to the headline FIRE age, shown before it is saved. Pure. */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import type { Household, PlannedFutureLine } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
@@ -34,7 +35,7 @@ export function studyGoalEffect(
       { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
       { currentYear: clock.year },
     );
-    return k.householdFireAge != null && k.householdFireAge <= k.planToAge ? k.householdFireAge : null;
+    return isAnswerAge(k.householdFireAge, k.planToAge) ? k.householdFireAge : null;
   };
   const current = household.expenses.plannedFuture;
   return {

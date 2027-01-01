@@ -34,6 +34,7 @@
  * figure; this is a clearly-caveated secondary view. This helper NEVER feeds the household number
  * (derive only ADDS it alongside).
  */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
@@ -570,7 +571,7 @@ export function computeIndividualFire(
         returnSchedule,
       )
     : Number.POSITIVE_INFINITY;
-  const reachable = Number.isFinite(rawYearsToFire) && anchorAge + rawYearsToFire <= planToAge;
+  const reachable = Number.isFinite(rawYearsToFire) && isAnswerAge(anchorAge + Math.ceil(rawYearsToFire), planToAge);
   const yearsToIndividualFire = reachable ? rawYearsToFire : Number.POSITIVE_INFINITY;
   const individualFireAge = reachable
     ? anchorAge + Math.ceil(rawYearsToFire)

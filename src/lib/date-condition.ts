@@ -2,6 +2,7 @@
  * A FIRE date assumes the money keeps earning enough after stopping. When the household's own
  * holdings do not, every screen that names the date has to name that condition with it.
  */
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import type { derive } from "./derive";
 import { returnShortfall } from "./decumulation";
 import { isReached } from "./stress-test";
@@ -26,7 +27,7 @@ export function dateConditionFor(
   atTodaysMix: (targetRetirementAge?: number) => DeriveResult,
 ): DateCondition | null {
   const age = shown.householdFireAge;
-  if (age == null || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
+  if (!isAnswerAge(age, shown.planToAge) || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
   const plan = shown.latePlan ?? shown;
   const short = returnShortfall({
     swr: plan.effectiveSWR,
@@ -57,7 +58,7 @@ export function dateConditionFor(
 }
 
 const workingAge = (r: DeriveResult, planToAge: number): number | null =>
-  r.householdFireAge != null && r.householdFireAge < planToAge && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
+  isAnswerAge(r.householdFireAge, planToAge) && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
     ? r.householdFireAge
     : null;
 
@@ -71,7 +72,7 @@ function laterAge(from: number, planToAge: number, at: (stopAge: number) => Deri
     return found != null && found <= stopAge ? found : null;
   };
   let low = from + 1;
-  let high = planToAge - 1;
+  let high = latestStopAge(planToAge);
   let best = high >= low ? works(high) : null;
   if (best == null) return null;
   while (low < high) {

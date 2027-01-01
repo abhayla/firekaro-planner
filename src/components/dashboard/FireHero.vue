@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
@@ -454,8 +455,8 @@ const guessLine = computed(() => {
 
 // An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
 // Under a member view the age is that person's own, already cut off at their own plan-to age.
-const withinPlan = (age: number | null) =>
-  age != null && (hh.value.isMember || age <= fire.planToAge.value) ? age : null;
+// A member's planToAge is their own, already applied by the kernel; the 70 limit holds for all.
+const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value) ? age : null);
 
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
@@ -464,7 +465,7 @@ const paceLine = computed(() => {
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
     const close = showsAmount ? ` — the "do this" amount is what closes it` : "";
-    return `At today's pace you would <b>not</b> reach this number within your plan horizon${close}.`;
+    return `At today's pace you would <b>not</b> reach this number by age ${latestStopAge(fire.planToAge.value)}${close}.`;
   }
   if (pace <= targetAge.value) {
     const early = targetAge.value - pace;
@@ -803,7 +804,7 @@ function showStopToday() {
           class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
         >
           <template v-if="!requiredFinite">
-            No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace never gets there</template>.
+            No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace does not get there by {{ latestStopAge(fire.planToAge.value) }}</template>.
           </template>
           <template v-else>Today's pace does not get you there.</template>
           Change the <b>plan</b> (slider, moves below) or spending and return

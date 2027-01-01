@@ -1,4 +1,5 @@
 import { dateConditionFor, type DateCondition } from "@/lib/date-condition";
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -301,7 +302,7 @@ export function useFireDerive() {
         isMember: false,
         memberName: null,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
-        fireAge: k.householdFireAge != null && withinPlanToAge(k.householdFireAge) ? k.householdFireAge : null,
+        fireAge: isAnswerAge(k.householdFireAge, k.planToAge) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
         // The same money the percentage beside it counts (NPS pension share left out).
@@ -518,7 +519,7 @@ export function useFireDerive() {
    */
   const reachableTargetAge = computed<number | null>(() => {
     const pace = requiredContribution.value.paceFireAge;
-    if (pace == null || pace <= activePlan.value.targetAge || pace > SHARED_TARGET_AGE_MAX) return null;
+    if (!isAnswerAge(pace, d.value.planToAge) || pace <= activePlan.value.targetAge) return null;
     if (ui.whatIfLevers.length > 0) return null;
     const at = requiredMonthlyContributionFor({
       snapshot: activePlan.value.snapshot,
@@ -581,7 +582,7 @@ export function useFireDerive() {
     individualFireExpenseGapAnnual: computed(() => d.value.individualFireExpenseGapAnnual),
     householdFireAge: computed(() => {
       const age = d.value.householdFireAge;
-      return age != null && withinPlanToAge(age) ? age : null;
+      return isAnswerAge(age, d.value.planToAge) ? age : null;
     }),
     anchorAge: computed(() => d.value.anchorAge),
     targetRetirementAge: computed(() => d.value.targetRetirementAge),

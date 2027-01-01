@@ -3,6 +3,7 @@
  * The planner is run without the current rent; each choice's housing costs are then laid on
  * top of its savings and its target, so both sides are treated the same way.
  */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import type { Household, Investment } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
@@ -310,7 +311,7 @@ export function ownOrRent(
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
   const mainAge =
-    actual.householdFireAge != null && actual.householdFireAge <= actual.planToAge
+    isAnswerAge(actual.householdFireAge, actual.planToAge)
       ? actual.householdFireAge
       : null;
   // With no rent to lay on top, that column IS today's plan: it takes the main screen's age, and
