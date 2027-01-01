@@ -6,7 +6,6 @@ import { plannedGoalRise } from "@/lib/derived-records";
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
-import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import EmptyState from "@/components/shared/EmptyState.vue";
@@ -21,7 +20,6 @@ const onCondition = () => {
   const c = fire.dateCondition.value;
   return c ? ` (if your money earns ${(c.needs * 100).toFixed(1)}% after that)` : "";
 };
-const ui = useUiStore();
 
 interface GoalCard {
   id: string;
@@ -37,11 +35,11 @@ interface GoalCard {
   icon: string;
   color: string;
   note?: string;
-  /** Member lens only: the adult's individual FIRE is not reachable within their working life — show "—" for the year/age, never a sentinel. */
+  /** Member lens only: nothing to price the adult's FIRE from — show "—" for the year, never a sentinel. */
   unreachable?: boolean;
 }
 
-// Only sorts a member's card that has no date.
+// Only sorts a member's card that has nothing to price.
 const RETIREMENT_FALLBACK_YEARS = 30;
 
 function inflatedAt(amount: number, year: number, rise: number): number {
@@ -59,35 +57,27 @@ const retirementCard = computed<GoalCard>(() => {
   const hh = fire.heroHeadline.value;
   const currentYear = new Date().getFullYear();
   if (hh.isMember) {
-    // Member lens — that adult's honest individual FIRE (attributed corpus/expenses, per-member
-    // SWR, reachability cap intact). Unreachable → honest "—" for year/age, never a sentinel.
-    const reachable = hh.reachable && hh.fireAge != null;
-    // With no date to name, the card falls back to the age on their plan, like the FIRE screen.
-    const plan = fire.planned(ui.viewingMemberId);
-    const need = reachable ? fire.needAtAge(hh.fireAge!) : plan.solved;
-    const amount = need.hasTarget ? need.needReal : hh.fireNumber;
-    const percent =
-      progressTowards(hh.corpusForProgress, amount);
-    const age = reachable ? hh.fireAge! : plan.age;
+    // Member lens — the age and amount are the ones their FIRE screen shows: priced at the age they
+    // plan to stop, with the age today's pace reaches said beside it.
+    const solved = fire.requiredContribution.value;
+    const age = fire.heroTargetAge.value;
+    const amount = solved.hasTarget ? solved.needReal : hh.fireNumber;
+    const percent = progressTowards(hh.corpusForProgress, amount);
+    const dateAge = hh.reachable ? hh.fireAge : null;
+    const pace =
+      dateAge == null ? ", not reached at current savings" : dateAge === age ? "" : `. At today's pace they get there at ${dateAge}`;
     return {
       id: "retirement",
-      label: reachable
-        ? `${hh.memberName}'s individual FIRE at age ${hh.fireAge}`
-        : `${hh.memberName}'s individual FIRE`,
-      // Member year uses ROUND to stay coherent with individualFireAge (= round(anchor + raw)) —
-      // the same convention the hero uses (the #33 round-vs-ceil class). Fallback year only sorts
-      // the unreachable card late; the template shows "—" for it (unreachable flag).
-      targetYear: reachable ? currentYear + Math.round(hh.yearsToFire) : currentYear + RETIREMENT_FALLBACK_YEARS,
+      label: `${hh.memberName}'s individual FIRE at age ${age}`,
+      targetYear: solved.hasTarget ? currentYear + solved.yearsToTarget : currentYear + RETIREMENT_FALLBACK_YEARS,
       todayAmount: amount,
-      inflatedAmount: need.hasTarget ? need.needNominal : null,
+      inflatedAmount: solved.hasTarget ? solved.needNominal : null,
       progressPercent: percent,
       category: "retirement",
       icon: "mdi-beach",
       color: "fire-orange",
-      unreachable: !reachable,
-      note: reachable
-        ? `${percent}% of what they'll need to stop at ${age}${onCondition()} · usable for retirement ${formatINRCompact(hh.corpusForProgress)}`
-        : `${percent}% of what they'll need to stop at ${age}, not reached at current savings · usable for retirement ${formatINRCompact(hh.corpusForProgress)}`,
+      unreachable: !solved.hasTarget,
+      note: `${percent}% of what they'll need to stop at ${age}${pace}${onCondition()} · usable for retirement ${formatINRCompact(hh.corpusForProgress)}`,
     };
   }
   // gh-issue #33: the age, the year and the amounts all belong to one stop age, the one the FIRE
