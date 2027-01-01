@@ -90,7 +90,7 @@ export const TERM_GLOSSARY = {
   hlv: {
     label: "Human Life Value (HLV)",
     explanation:
-      "A method to size life insurance based on the future income an earner's family would lose. Rough rule: 10× annual income for an earner aged 30, less for older earners.",
+      "A method to size life insurance based on the future income an earner's family would lose. A common shortcut is 10× annual income; this app instead estimates from your loans, family spending and planned goals.",
     formula: "HLV ≈ Annual income × (years to retirement) × discount factor",
   },
   "80c": {

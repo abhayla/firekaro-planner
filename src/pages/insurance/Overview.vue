@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import { householdLifeCover, healthCoverAdequacy } from "@/lib/adequacy";
+import { useCoverNeed } from "@/composables/useCoverNeed";
 import EmptyState from "@/components/shared/EmptyState.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import MetricCard from "@/components/shared/MetricCard.vue";
@@ -11,8 +12,8 @@ import LimitMeter from "@/components/shared/LimitMeter.vue";
 const fire = useFireDerive();
 
 // gh #66: policy splits + premium are member-lensed (selected member + "Joint"); equal the full
-// household.data.insurance on the default "Whole household" view. The life-adequacy benchmark uses
-// the lensed primary earner so the "cover vs 10× income" ratio is member-scoped under a lens.
+// household.data.insurance on the default "Whole household" view. Term cover need follows the lens;
+// health cover is the household's, since a floater covers the family.
 const lifePolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Life"));
 const healthPolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Health"));
 const vehiclePolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Vehicle"));
@@ -21,17 +22,15 @@ const totalLifeCover = computed(() => lifePolicies.value.reduce((s, p) => s + p.
 const totalHealthCover = computed(() => healthPolicies.value.reduce((s, p) => s + p.sumAssured, 0));
 const annualPremium = computed(() => fire.lensedInsurance.value.reduce((s, p) => s + p.annualPremium, 0));
 
-const life = computed(() => householdLifeCover(fire.lensedEarners.value, fire.lensedInsurance.value));
+const { needs, health } = useCoverNeed();
+const lensedNeeds = computed(() => needs.value.filter((n) => fire.lensedEarners.value.some((e) => e.id === n.memberId)));
+const life = computed(() => householdLifeCover(lensedNeeds.value, fire.lensedInsurance.value));
 const lifeAdequacy = computed(() =>
   life.value.target > 0 ? { status: life.value.adequate ? "adequate" : "under" } : null,
 );
 const healthAdequacy = computed(() =>
-  totalHealthCover.value > 0 ? healthCoverAdequacy(totalHealthCover.value, true) : null,
+  health.value.covered > 0 ? healthCoverAdequacy(health.value.covered, health.value.target) : null,
 );
-
-// Adequacy benchmarks (mirror adequacy.ts): life = 10× each earner's own salary, health
-// = ₹5L metro family-floater minimum. Drive the LimitMeter cover-vs-target bars.
-const HEALTH_TARGET = 500_000;
 
 const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
 </script>
@@ -67,14 +66,14 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
             <LimitMeter
               v-if="lifeAdequacy"
               class="mt-3"
-              label="Earners' own cover vs 10× salary"
+              label="Earners' own cover vs what the family would need"
               :used="life.covered"
               :limit="life.target"
               :color="lifeAdequacy.status === 'adequate' ? 'success' : 'warning'"
               :format-value="formatINRCompact"
             />
             <v-chip v-else size="small" variant="tonal" color="info" class="mt-2">
-              Add salary on Income → Salary to compute adequacy
+              {{ lensedNeeds.length ? "No term cover needed on what is entered" : "Add income and spending to estimate the need" }}
             </v-chip>
           </template>
         </MetricCard>
@@ -92,9 +91,9 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
             <LimitMeter
               v-if="healthAdequacy"
               class="mt-3"
-              label="Cover vs family-floater min"
-              :used="totalHealthCover"
-              :limit="HEALTH_TARGET"
+              label="Cover vs commonly advised"
+              :used="health.covered"
+              :limit="health.target"
               :color="healthAdequacy.status === 'adequate' ? 'success' : 'warning'"
               :format-value="formatINRCompact"
             />
@@ -112,6 +111,12 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
         />
       </v-col>
     </v-row>
+
+    <p v-if="!noPolicies" class="text-caption text-medium-emphasis mt-2">
+      Term cover need is our estimate: loans, plus the family's spending for the years they would need it
+      (after the partner's pay), plus planned goals, less money that can be spent now. If the partner's pay
+      stops too, the need is higher. Health cover is common advice, not a requirement.
+    </p>
 
     <v-row v-if="!noPolicies" dense class="mt-2">
       <v-col cols="12" sm="6" md="4">

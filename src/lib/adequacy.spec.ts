@@ -2,42 +2,17 @@ import { describe, it, expect } from "vitest";
 import { lifeCoverAdequacy, householdLifeCover, healthCoverAdequacy, allocationByAge, educationAdequacy } from "./adequacy";
 
 describe("lifeCoverAdequacy", () => {
-  it("returns advisory for non-earner (zero income)", () => {
-    const r = lifeCoverAdequacy(5000000, 0);
-    expect(r.status).toBe("advisory");
-    expect(r.message).toContain("non-earner");
-  });
-
-  it("returns adequate when cover ≥ 10× income", () => {
-    const r = lifeCoverAdequacy(25000000, 2500000); // 10× ₹25L = ₹2.5Cr
-    expect(r.status).toBe("adequate");
-  });
-
-  it("returns under when cover < 10× income", () => {
-    const r = lifeCoverAdequacy(10000000, 2500000); // only 4×
-    expect(r.status).toBe("under");
-    expect(r.message).toContain("10×");
-  });
-
-  it("borderline case at exactly 10×", () => {
-    const r = lifeCoverAdequacy(25000000, 2500000);
-    expect(r.status).toBe("adequate");
+  it("compares the person's cover with what the family would need", () => {
+    expect(lifeCoverAdequacy(2_50_00_000, 2_00_00_000).status).toBe("adequate");
+    expect(lifeCoverAdequacy(1_00_00_000, 2_00_00_000).status).toBe("under");
+    expect(lifeCoverAdequacy(1_00_00_000, 0).status).toBe("advisory");
   });
 });
 
 describe("healthCoverAdequacy", () => {
-  it("returns adequate at ₹5L metro benchmark", () => {
-    expect(healthCoverAdequacy(500000, true).status).toBe("adequate");
-    expect(healthCoverAdequacy(1000000, true).status).toBe("adequate");
-  });
-
-  it("returns under when below ₹5L metro", () => {
-    expect(healthCoverAdequacy(300000, true).status).toBe("under");
-  });
-
-  it("uses ₹3L threshold for non-metro", () => {
-    expect(healthCoverAdequacy(300000, false).status).toBe("adequate");
-    expect(healthCoverAdequacy(200000, false).status).toBe("under");
+  it("compares with the advised figure passed in", () => {
+    expect(healthCoverAdequacy(10_00_000, 10_00_000).status).toBe("adequate");
+    expect(healthCoverAdequacy(5_00_000, 10_00_000).status).toBe("under");
   });
 });
 
@@ -174,22 +149,20 @@ describe("requiredSIP compounding (ADR-0006 Phase 1b) — the true monthly equiv
 });
 
 describe("householdLifeCover", () => {
-  const members = [
-    { id: "a", salary: { annualCTC: 2_000_000 } },
-    { id: "b", salary: { annualCTC: 1_000_000 } },
-    { id: "c" },
-  ];
+  const needs = [{ memberId: "a", need: 2_00_00_000 }, { memberId: "b", need: 1_00_00_000 }];
+  const life = (insuredPersonId: string, sumAssured: number) => ({ type: "Life", insuredPersonId, sumAssured });
 
   it("does not let one earner's surplus cover another's gap", () => {
-    const r = householdLifeCover(members, [{ type: "Life", insuredPersonId: "a", sumAssured: 100_000_000 }]);
-    expect(r).toEqual({ target: 30_000_000, covered: 20_000_000, adequate: false });
+    expect(householdLifeCover(needs, [life("a", 10_00_00_000)])).toEqual({
+      target: 3_00_00_000,
+      covered: 2_00_00_000,
+      adequate: false,
+    });
   });
-
-  it("is adequate when each earner has ten times their own pay", () => {
-    const r = householdLifeCover(members, [
-      { type: "Life", insuredPersonId: "a", sumAssured: 20_000_000 },
-      { type: "Life", insuredPersonId: "b", sumAssured: 10_000_000 },
-    ]);
-    expect(r.adequate).toBe(true);
+  it("is not adequate when nobody could be judged", () => {
+    expect(householdLifeCover([], []).adequate).toBe(false);
+  });
+  it("is adequate when each earner meets their own need", () => {
+    expect(householdLifeCover(needs, [life("a", 2_00_00_000), life("b", 1_00_00_000)]).adequate).toBe(true);
   });
 });

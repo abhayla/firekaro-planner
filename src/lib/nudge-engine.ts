@@ -295,7 +295,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
         kind: "no-term-cover",
         severity: "alert",
         title: "No term cover yet",
-        body: `Nobody earning in your household has a term life insurance policy on record. If your income stopped, nothing replaces it — a term plan of roughly 10-15x annual income is the cheapest way to cover that gap, and this comes before any FIRE-acceleration move. This is decision support, not financial advice.`,
+        body: `Nobody earning in your household has a term life insurance policy on record. If your income stopped, nothing replaces it — a term plan covering your loans and the family's spending is the cheapest way to close that gap (Insurance shows an estimate), and this comes before any FIRE-acceleration move. This is decision support, not financial advice.`,
         routes: ["fire-dashboard", "insurance"],
         ctaTarget: "/insurance",
         ctaLabel: "Add a term policy",
