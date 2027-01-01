@@ -649,13 +649,13 @@ function deriveAtPlannedAge(
   // The years the kept pass was solved for, against the years it then answers with.
   const solvedFor = later === third ? second.yearsToRegular : today.yearsToRegular;
   if (
-    // A date past any working life says "not on this plan" either way.
-    later.anchorAge + later.yearsToRegular <= LAST_WORKING_AGE_SEARCHED &&
     (npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
       npsRuleAt(second.yearsToRegular) !== npsRuleAt(third.yearsToRegular))
   ) {
     const first = Math.floor(Math.min(second.yearsToRegular, third.yearsToRegular));
-    for (let n = first; n <= Math.floor(later.yearsToRegular); n++) {
+    // Stops past any working life are not searched.
+    const last = Math.min(Math.floor(later.yearsToRegular), LAST_WORKING_AGE_SEARCHED - later.anchorAge);
+    for (let n = first; n <= last; n++) {
       const run = at(n);
       if (!(run.yearsToRegular < n + 1)) continue;
       const years = Math.max(run.yearsToRegular, n);
