@@ -670,7 +670,7 @@ function deriveAtPlannedAge(
         { ...overrides, targetRetirementAge: later.anchorAge + stop },
         stop,
       );
-      if (!(check.yearsToRegular <= stop && Math.abs(run.fireNumber / check.fireNumber - 1) <= 0.05)) continue;
+      if (!(check.yearsToRegular <= stop && run.fireNumber >= check.fireNumber * 0.99 && run.fireNumber <= check.fireNumber * 1.05)) continue;
       if (years === run.yearsToRegular) return run;
       return withChanges(run, {
         yearsToRegular: years,

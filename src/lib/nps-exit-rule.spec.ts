@@ -22,5 +22,7 @@ describe("NPS exit rule and the FIRE date", () => {
     const r = run(at37);
     expect(r.yearsToRegular).toBeLessThanOrEqual(17);
     expect(r.householdFireAge).toBeLessThanOrEqual(55);
+    // Nothing may name an earlier age than the date.
+    expect(r.bridgeCoverage!.effectiveFireAge).toBeGreaterThanOrEqual(r.householdFireAge!);
   });
 });
