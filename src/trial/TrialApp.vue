@@ -5,7 +5,7 @@
     <PlanScreen v-else-if="screen === 'plan'" :trial="trial" @go="go" />
     <OwnScreen v-else-if="screen === 'own'" :trial="trial" @go="go" />
     <GoalsScreen v-else-if="screen === 'goals'" :trial="trial" @go="go" />
-    <MoreScreen v-else-if="more" :id="screen.slice(2)" @go="go" />
+    <MoreScreen v-else-if="more" :trial="trial" :id="screen.slice(2)" @go="go" />
     <RetireScreen v-else :trial="trial" @go="go" />
   </div>
   <nav v-if="tabs" aria-label="Main">

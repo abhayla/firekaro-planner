@@ -170,13 +170,6 @@ export const SCREENS: Screen[] = [
   {
     id: "assumptions", group: "You and settings", title: "What we assume",
     says: "Every figure starts with a default and you can change it.",
-    rows: [
-      { name: "Yearly pay rise, above prices", value: "2%", edit: ["Yearly pay rise, above prices"] },
-      { name: "Pay rises stop at age", value: "50", edit: ["Age"] },
-      { name: "Lifestyle rise, above prices", value: "0%", edit: ["Lifestyle rise"] },
-      { name: "Prices rise", value: line("whatif", /^Inflation: /).split(": ")[1], edit: ["Prices rise"] },
-      { name: "Health costs rise", value: line("whatif", /^Health cost rise: /).split(": ")[1], edit: ["Health costs rise"] },
-    ],
   },
   {
     id: "words", group: "You and settings", title: "Money words",

@@ -283,6 +283,12 @@ export function useTrial() {
     return k.householdFireAge != null && k.householdFireAge <= k.planToAge && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
   };
 
+  /** The age with other assumptions, everything else unchanged. Nothing is saved. */
+  const ageWith = (over: Partial<typeof a.values>) => {
+    const k = derive(h.data, { ...a.values, ...over }, { isFamilyView: false, viewingMemberId: null, currentFY: ui.currentFY, asOfDate: todayIsoLocal() }, { currentYear: new Date().getFullYear() });
+    return k.householdFireAge != null && k.householdFireAge <= latestStopAge(k.planToAge) && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
+  };
+
   /** Switch from the made-up family to the saved answers; false when there are none yet. */
   function useMine() {
     if (!state.done) return false;
@@ -294,6 +300,6 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { locked, unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, fixSpend, useFamily, startOver };
+  return { locked, unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, ageWith, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, fixSpend, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;

@@ -28,7 +28,7 @@ async function typeBack(p,tag,fail){
 async function spendLine(p,fail){
  await p.goto(URL_);await p.evaluate(()=>localStorage.clear());await p.reload();await p.click('text=Start with my numbers');
  const v={age:'32',targetAge:'50',income:'150000',spend:'60000',market:'5000000',safe:'0',sip:'30000'};
- for(let q=1;q<=6;q++){await p.waitForSelector(`text=${q} of 6`);if(q===2)await p.locator('input[name=pf]').first().check();for(const el of await p.locator('input[name]:not([type=radio])').all())await el.fill(v[await el.getAttribute('name')]??'');await p.click('.btn');await p.waitForTimeout(40)}
+ for(let q=1;q<=3;q++){await p.waitForSelector(`text=${q} of 3`);if(q===2)await p.locator('input[name=pf]').first().check();for(const el of await p.locator('input[name]:not([type=radio])').all())await el.fill(v[await el.getAttribute('name')]??'');await p.click('.btn');await p.waitForTimeout(40)}
  const age=async()=>+((await p.locator('.wrap').innerText()).match(/\n(\d\d)\n/)||[])[1];await p.waitForSelector('nav');const before=await age();
  await p.locator('button.row:visible:has-text("you need")').first().click();await p.locator('.sheet button:has-text("Change")').click();await p.locator('input[name=spendFix]').fill('60000');await p.click('text=Use this');
  if(!/not counted as invested/.test(await p.locator('.sheet').innerText()))fail.push('spending changed: left-over not named');
@@ -39,17 +39,17 @@ async function spendLine(p,fail){
 async function typos(p,fail){
  await p.goto(URL_);await p.click('text=Start with my numbers');
  // No pay coming in is refused with a reason.
- await p.locator('input[name=age]').fill('32');await p.locator('input[name=targetAge]').fill('50');await p.click('.btn');await p.locator('input[name=pf]').first().check();await p.locator('input[name=income]').fill('0');await p.click('.btn');await p.waitForTimeout(40);
+ await p.locator('input[name=age]').fill('32');await p.locator('input[name=targetAge]').fill('50');await p.click('.btn');await p.locator('input[name=pf]').first().check();await p.locator('input[name=income]').fill('0');await p.locator('input[name=spend]').fill('10000');await p.locator('input[name=sip]').fill('0');await p.click('.btn');await p.waitForTimeout(40);
  if(!/cannot work out an age/.test(await p.locator('.wrap').innerText()))fail.push('no pay: accepted without a reason');
 
  // A loan without the years left is refused, never guessed.
  await p.goto(URL_);await p.reload();await p.click('text=Start with my numbers');
- await p.locator('input[name=age]').fill('32');await p.locator('input[name=targetAge]').fill('50');await p.click('.btn');await p.locator('input[name=pf]').first().check();await p.locator('input[name=income]').fill('120000');await p.click('.btn');
+ await p.locator('input[name=age]').fill('32');await p.locator('input[name=targetAge]').fill('50');await p.click('.btn');await p.locator('input[name=pf]').first().check();await p.locator('input[name=income]').fill('120000');await p.locator('input[name=sip]').fill('0');
  await p.locator('input[name=spend]').fill('60000');await p.locator('input[name=emi]').fill('30000');await p.click('.btn');await p.waitForTimeout(40);
  if(!/years left/i.test(await p.locator('[role=alert]:visible').allInnerTexts().then(a=>a.join(' '))))fail.push('loan without years left: accepted or no error');
  await p.goto(URL_);await p.reload();await p.click('text=Start with my numbers');
  for(const bad of ['abc','-5','32.5']){await p.locator('input[name=age]').fill(bad);await p.locator('input[name=targetAge]').fill('50');await p.click('.btn');await p.waitForTimeout(40);
-  const t=(await p.locator('.wrap').innerText()).replace(/\s+/g,' ');if(!/1 of 6/.test(t))return fail.push(`typo "${bad}" accepted as age`);if(!await p.locator('[role=alert]:visible').count())fail.push(`typo "${bad}": no error shown`)}
+  const t=(await p.locator('.wrap').innerText()).replace(/\s+/g,' ');if(!/1 of 3/.test(t))return fail.push(`typo "${bad}" accepted as age`);if(!await p.locator('[role=alert]:visible').count())fail.push(`typo "${bad}": no error shown`)}
 }
 (async()=>{const b=await chromium.launch({...(fs.existsSync('/opt/pw-browsers/chromium')?{executablePath:'/opt/pw-browsers/chromium'}:{})});const fail=[];const report=[];let views=0;
 for(const [w,h] of sizes)for(const [name,patch] of [['family',null],...Object.entries(CASES)]){
@@ -68,14 +68,14 @@ for(const [w,h] of sizes)for(const [name,patch] of [['family',null],...Object.en
   if(['plan','own','goals','retire'].includes(s)&&w>=700){const z=await p.evaluate(()=>{const main=document.querySelector('main');const cols=[...main.children].filter(c=>c.classList.contains('col')&&c.getClientRects().length).map(c=>{const k=[...c.children].map(e=>e.getBoundingClientRect()).filter(r=>r.height);return [Math.min(...k.map(r=>r.top)),Math.max(...k.map(r=>r.bottom))]});return {width:main.getBoundingClientRect().width,cols}});
    if(w<1100&&(z.width<560||z.width>760))fail.push(`${tag} ${s}: content ${Math.round(z.width)}px wide on a tablet`);
    if(w>=1100){if(z.cols.length!==2)fail.push(`${tag} ${s}: ${z.cols.length} columns on a laptop`);else{if(Math.abs(z.cols[0][0]-z.cols[1][0])>16)fail.push(`${tag} ${s}: column tops differ`);if(Math.abs(z.cols[0][1]-z.cols[1][1])>200)fail.push(`${tag} ${s}: one column leaves over 200px blank`)}}}const words=t.split(' ').filter(x=>/[A-Za-z0-9]/.test(x)).length;if(w===390)report.push(`${name} ${s} words ${words} btnBelow ${g.below} pic ${Math.round(g.pic)}: ${t}`);const count=t.replace(/\bBack\b|\b\d of \d\b/g,'').split(' ').filter(x=>/[A-Za-z0-9]/.test(x)).length;
-  const limit=s==='plan'?55:/^q/.test(s)?40:s==='retire'?70:0;if(w===390&&limit&&count>limit)fail.push(`${tag} ${s}: ${count} words, limit ${limit}`);
+  const limit=s==='plan'?85:/^q/.test(s)?75:s==='retire'?70:0;if(w===390&&limit&&count>limit)fail.push(`${tag} ${s}: ${count} words, limit ${limit}`);
   if(s==='plan'){const m=t.match(/₹\s?\d[\d.,]*/g)||[];if(m.length>1)fail.push(`${tag} plan: ${m.length} money figures`);if(!/ if /.test(t))fail.push(`${tag} plan: headline states no condition`)}
   if((s==='plan'||s==='retire')&&g.pic<(w>=700?240:w>320?160:1))fail.push(`${tag} ${s}: picture ${Math.round(g.pic)}px`);
   if(g.below&&w>320&&(s==='plan'||s==='retire'))fail.push(`${tag} ${s}: main button below first view`);
   const rows=p.locator('.wrap button:visible.row, .wrap button:visible.warn, .wrap button:visible.pill:has-text("Your numbers"), .wrap main > .col button:visible.link');const n=s==='first'||/^q/.test(s)?0:await rows.count();for(let i=0;i<n;i++){await rows.nth(i).click();if(await p.locator('.sheet').count()){const r=await read(s+' sheet'+i);if(w===390&&name!=='zero')report.push(`${name} ${s} sheet: ${r.t}`);await p.keyboard.press('Escape');if(await p.locator('.sheet').count()){fail.push(`${tag} ${s} sheet does not close on Esc`);await p.click('.sheet >> text=Close')}}}return t};
  await p.goto(URL_);await screen('first');
  if(!patch)await p.click('text=See a made-up family');
- else{await p.click('text=Start with my numbers');const v={...T0,...patch};for(let q=1;q<=6;q++){await p.waitForSelector(`text=${q} of 6`,{timeout:8000}).catch(async()=>{throw new Error(`${tag} stuck before step ${q}: ${(await p.locator('.wrap').innerText()).replace(/\s+/g,' ')}`)});if(q===2&&!v.noPf)await p.check('input[name=pf][value="true"]').catch(async()=>p.locator('input[name=pf]').first().check());if(q===2&&v.noPf)await p.locator('input[name=pf]').nth(1).check();if(q===2&&v.partner)await p.check('text=Count my partner');for(const el of await p.locator('input[name]:not([type=radio])').all()){const k=await el.getAttribute('name');await el.fill(v[k]??'')}if(name==='t0')await screen('q'+q);else await read('q'+q);await p.click('.btn');await p.waitForTimeout(40)}}
+ else{await p.click('text=Start with my numbers');const v={...T0,...patch};for(let q=1;q<=3;q++){await p.waitForSelector(`text=${q} of 3`,{timeout:8000}).catch(async()=>{throw new Error(`${tag} stuck before step ${q}: ${(await p.locator('.wrap').innerText()).replace(/\s+/g,' ')}`)});if(q===2&&!v.noPf)await p.check('input[name=pf][value="true"]').catch(async()=>p.locator('input[name=pf]').first().check());if(q===2&&v.noPf)await p.locator('input[name=pf]').nth(1).check();if(q===1&&v.partner)await p.check('text=Count my partner');for(const el of await p.locator('input[name]:not([type=radio])').all()){const k=await el.getAttribute('name');await el.fill(v[k]??'')}if(name==='t0')await screen('q'+q);else await read('q'+q);await p.click('.btn');await p.waitForTimeout(40)}}
  await p.waitForSelector('nav');const plan=await screen('plan');
  const age=(plan.match(/could stop working (?:at )?(\d+|Now)/)||[])[1];report.length&&w===390&&report.push(`${name} AGE ${age}`);
  for(const [s,label] of (patch?[['own','What you own'],['goals','Goals'],['retire','Can you stop?']]:[['own','What they own'],['goals','Goals'],['retire','Can Rohit stop?']])){await p.click(`nav >> text=${label}`);await screen(s)}

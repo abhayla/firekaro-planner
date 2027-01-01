@@ -16,7 +16,7 @@
         <Scene class="narrow-only" />
       </template>
       <div class="btnrow">
-        <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ childCosts ? "Change these costs" : "Add children's costs" }}</button>
+        <button v-if="own" class="btn" @click="emit('go', 'q1')">{{ childCosts ? "Change these costs" : "Add children's costs" }}</button>
         <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
       </div>
       <button class="row" @click="extra = 'abroad'"><span>Child studying abroad</span><span class="link">{{ trial.abroad.value.length ? "Change" : "Add" }}</span></button>

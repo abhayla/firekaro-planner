@@ -22,6 +22,7 @@
           <p v-if="screen.big" class="big">{{ screen.big }}</p>
           <p v-if="screen.says">{{ screen.says }}</p>
         </div>
+        <div v-if="screen.id === 'assumptions'" class="card full"><Assumed :trial="trial" /></div>
         <div v-if="screen.bars" class="card full hbars">
           <div v-for="(b, i) in screen.bars" :key="b.name">
             <p class="row"><span>{{ b.name }}</span><b>{{ b.value }}</b></p>
@@ -56,9 +57,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import Sheet from "../Sheet.vue";
+import Assumed from "./Assumed.vue";
+import type { Trial } from "../model";
 import { GROUPS, SCREENS } from "./more";
 
-const props = defineProps<{ id: string }>();
+const props = defineProps<{ id: string; trial: Trial }>();
 const emit = defineEmits<{ go: [to: string] }>();
 const COLOURS = ["#1B49D1", "#7A5AF0", "#0F7F6C", "#FFC845"];
 const screen = computed(() => SCREENS.find((s) => s.id === props.id));

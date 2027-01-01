@@ -133,3 +133,7 @@ html{scroll-padding-bottom:96px}
 .sheet .row>span:first-child{flex:1;min-width:0}
 .sheet .row>.link{flex:none}
 @media (min-width:1100px){.sheet>.row:first-child{top:-32px}}
+
+@media (max-width:699px){form.card .btnrow{position:sticky;bottom:0;background:var(--card);padding:8px 0}}
+.pair{display:flex;flex-wrap:wrap;gap:0 16px}
+@media (max-width:699px){.col.main{gap:16px}}

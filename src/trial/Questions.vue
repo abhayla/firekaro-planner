@@ -14,7 +14,7 @@
         <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="false" @change="delete errors.pf" />No</label>
         <small v-if="errors.pf" class="err" role="alert">{{ errors.pf }}</small>
       </fieldset>
-      <label v-if="step === 1" class="check"><input v-model="draft.partner" type="checkbox" />Count my partner (my age)</label>
+      <label v-if="step === 0" class="check"><input v-model="draft.partner" type="checkbox" />Count my partner (my age)</label>
       <label v-for="f in fields" :key="f.key" class="field">
         <span>{{ f.key === "income" && draft.partner ? "Both take-homes, a month" : f.label }}</span>
         <span class="box"><i v-if="f.unit">₹</i><input v-model="draft.typed[f.key]" :name="f.key" inputmode="numeric" autocomplete="off" :aria-invalid="!!errors[f.key]" @input="delete errors[f.key]" /></span>

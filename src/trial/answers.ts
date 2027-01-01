@@ -24,49 +24,36 @@ export interface Step {
 
 export const STEPS: Step[] = [
   {
-    title: "How old are you?",
+    title: "Your family",
+    note: "Children's costs: today's prices, all children together. Leave empty if none.",
     fields: [
       { key: "age", label: "Your age" },
       { key: "targetAge", label: "Age you would like to stop working" },
+      { key: "kids", label: "Number of children", optional: true },
+      { key: "kidsAge", label: "Age of the youngest", optional: true },
+      { key: "education", label: "College costs", unit: "₹", optional: true },
+      { key: "wedding", label: "Wedding costs", unit: "₹", optional: true },
     ],
   },
   {
-    title: "What comes home each month?",
-    note: "After tax and PF.",
-    fields: [{ key: "income", label: "Take-home, a month", unit: "₹", per: " a month" }],
-  },
-  {
-    title: "What do you spend in a month?",
-    note: "Include rent and other loan EMIs. Leave out investing.",
+    title: "Each month",
+    note: "After tax and PF. Spending includes rent and other loan EMIs, not investing.",
     fields: [
+      { key: "income", label: "Take-home, a month", unit: "₹", per: " a month" },
       { key: "spend", label: "Spending, without home loan EMI", unit: "₹", per: " a month" },
       { key: "emi", label: "Home loan EMI (empty if none)", unit: "₹", per: " a month", optional: true },
       { key: "loanYearsLeft", label: "Years left on the loan", optional: true },
+      { key: "sip", label: "Invested a month", unit: "₹", per: " a month" },
     ],
   },
   {
-    title: "What have you saved?",
+    title: "What you have saved",
     note: "Leave out gold and your home. Type 0 if none.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
       { key: "safe", label: "Provident funds, public provident fund (PPF) and pension", unit: "₹" },
       { key: "deposits", label: "Fixed deposits and bank savings", unit: "₹", optional: true },
       { key: "spouseCorpus", label: "Partner's savings", unit: "₹", optional: true, onlyWithPartner: true },
-    ],
-  },
-  {
-    title: "How much do you invest a month?",
-    note: "Include PF cut from pay. 0 if none.",
-    fields: [{ key: "sip", label: "Invested a month", unit: "₹", per: " a month" }],
-  },
-  {
-    title: "Any big costs for children?",
-    note: "Today's prices, all children together. Skip if none.",
-    fields: [
-      { key: "kids", label: "Number of children", optional: true },
-      { key: "kidsAge", label: "Age of the youngest", optional: true },
-      { key: "education", label: "College costs", unit: "₹", optional: true },
-      { key: "wedding", label: "Wedding costs", unit: "₹", optional: true },
     ],
   },
 ];

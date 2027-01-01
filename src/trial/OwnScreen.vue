@@ -12,7 +12,7 @@
       <Scene v-else class="narrow-only" />
       <button class="row" @click="sheet = true"><span>What is not counted here</span><span class="link">See</span></button>
       <div class="btnrow">
-        <button v-if="own" class="btn" @click="emit('go', 'q4')">Change my savings</button>
+        <button v-if="own" class="btn" @click="emit('go', 'q3')">Change my savings</button>
         <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
       </div>
     </div>
