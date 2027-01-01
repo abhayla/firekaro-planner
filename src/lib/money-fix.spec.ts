@@ -2,7 +2,7 @@ import { setActivePinia, createPinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
 import { moneyAtStop } from "@/lib/money-at-stop";
-import { moneyFix } from "@/lib/money-fix";
+import { moneyFix, moneyFixes, previewFix } from "@/lib/money-fix";
 import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { loadVermasSeed } from "@/seeds/vermas";
@@ -91,4 +91,25 @@ describe("the one change suggested when the money runs short", () => {
       expect(moneyFix({ ...base, stopAge: 45 })?.kind).not.toBe("stop-later");
     }
   });
+});
+
+describe("trying a suggested change", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  for (const [name, load] of SEEDS) {
+    it(`${name}: every change offered makes the money last`, () => {
+      const h = useHouseholdStore();
+      const a = useAssumptionsStore();
+      load(h, a);
+      const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+      for (const stopAge of [40, 45, 50, 55]) {
+        const input = { snapshot, assumptions: a.values, lens: LENS, currentYear: YEAR, stopAge };
+        for (const fix of moneyFixes(input)) {
+          const after = previewFix(input, fix);
+          expect(after.status).toBe("ok");
+          expect(after.steadyRunsOutAge, `${fix.kind} at ${stopAge}`).toBeNull();
+        }
+      }
+    });
+  }
 });

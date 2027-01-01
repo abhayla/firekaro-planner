@@ -128,17 +128,18 @@ const dataState = computed(() => (!plannable.value ? "unplannable" : atFire.valu
         <div class="bands-card__headline">
           Withdraw
           <span class="bands-card__band">{{ formatINRCompact(bands.floor) }}–{{ formatINRCompact(bands.ceiling) }}</span>
-          {{ isPreview ? "a year" : "this year" }}
+          {{ isPreview ? "a year" : "this year" }} for living costs
         </div>
         <div class="text-body-2 mt-1">
           Suggested draw <strong>{{ formatINRCompact(bands.suggested) }}</strong> ·
-          {{ (swr * 100).toFixed(2) }}% of the money for living costs. These amounts are before tax.
+          {{ (swr * 100).toFixed(2) }}% of {{ formatINRCompact(evalCorpus) }}, before tax.
           <span v-if="setAside >= 1000" data-testid="withdrawal-bands-set-aside">
-            {{ formatINRCompact(setAside) }} kept for family goals, medical shocks and health insurance is not counted.
+            That is what is left after {{ formatINRCompact(setAside) }} is set aside for family goals, medical shocks and
+            health insurance.
           </span>
         </div>
         <div v-if="fallsShort" class="text-body-2 font-weight-medium mt-1" data-testid="withdrawal-bands-short">
-          This is less than the ~{{ formatINRCompact(yearlyNeed) }} a year your living costs would be from then, before health insurance.
+          This is less than your living costs would be from then, before health insurance.
         </div>
       </v-alert>
 
