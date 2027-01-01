@@ -5,7 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { formatINRCompact } from "@/lib/formatters";
 import type { LoanType } from "@/types/household";
 import { typeLabel as investmentTypeLabel } from "@/lib/investment-traits";
-import { ALL_YOU_OWN, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
+import { ALL_YOU_OWN, npsLeftOut, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
 import NetWorthOverTime from "@/components/charts/NetWorthOverTime.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
 import MetricCard from "@/components/shared/MetricCard.vue";
@@ -60,12 +60,14 @@ const usableNote = computed(() => {
   const m = money.value;
   const out: string[] = [];
   if (m.home > 0) out.push(`home ${formatINRCompact(m.home)}`);
-  if (m.npsLocked > 0) out.push(`NPS (locked until 60) and the tax on it, ${formatINRCompact(m.npsLocked)}`);
+  if (m.npsLocked > 0) out.push(npsLeftOut(m.npsLocked, m.nps));
   const notes: string[] = [];
-  if (out.length) notes.push(`Without ${out.join(", ")}.`);
+  // Each amount left out is on its own line.
+  notes.push(...out.map((part) => `Without ${part}.`));
   if (m.isMemberView && m.holdsNps) notes.push("NPS lock not taken off.");
   if (m.otherProperty > 0) notes.push(`Includes ${formatINRCompact(m.otherProperty)} of property you would have to sell.`);
-  return notes.join(" ") || undefined;
+  if (m.loans > 0) notes.push(`Your loans of ${formatINRCompact(m.loans)} are not taken off this.`);
+  return notes.join("\n") || undefined;
 });
 
 const missingNote = computed(() => {
@@ -157,6 +159,9 @@ const editLink = (path: string, id: string) => ({ path, query: { edit: id, from:
 <style scoped>
 .networth-page {
   max-width: 1280px;
+}
+.networth-page :deep(.metric-card__footnote) {
+  white-space: pre-line;
 }
 .networth-row {
   display: block;

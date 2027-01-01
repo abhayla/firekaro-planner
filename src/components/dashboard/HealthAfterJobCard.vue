@@ -2,7 +2,7 @@
 /** F10: the family health premium that starts when the employer's cover ends. */
 import { computed, ref, nextTick } from "vue";
 import { useHouseholdStore } from "@/stores/household";
-import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
+import { useHealthEffect } from "@/composables/useHealthEffect";
 import {
   DEFAULT_PREMIUM_RISE,
   PREMIUM_RISE_EASED_BY,
@@ -12,12 +12,13 @@ import {
   insuredPeople,
   ownHealthPremiums,
   unclearPremiumLines,
+  unclearPremiumRows,
 } from "@/lib/health-after-job";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
-const { typed, premium, fromOwn, effect } = useHealthEffect();
+const { movesOn, typed, premium, fromOwn, effect } = useHealthEffect();
 const fire = useFireDerive();
 
 // The same year the plan counts ages from.
@@ -66,6 +67,14 @@ function countAgain() {
   const kept = lastTyped.value;
   household.data.healthPremiumAfterJob = kept && kept.family === family() ? kept.value : undefined;
 }
+/** A line that does not say who it covers: adding who to its name settles it. */
+const unnamed = computed(() => unclearPremiumRows(household.data));
+function nameLines(suffix: string) {
+  for (const id of unnamed.value.ids) {
+    const row = household.data.expenses.recurring.find((r) => r.id === id);
+    if (row) household.updateRecurring(id, { label: `${row.label} ${suffix}` });
+  }
+}
 function saveRise(input: HTMLInputElement) {
   const n = Number(input.value);
   household.data.healthPremiumRise =
@@ -82,29 +91,26 @@ function saveRise(input: HTMLInputElement) {
 
     <template v-if="effect">
       <p class="text-body-2" data-testid="health-effect">
-        We count <b>{{ formatINRCompact(premium) }} a year</b>
-        {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}. Stopping at about age
-        {{ effect.stopAge }}, you need about <b>{{ formatINRCompact(effect.extra) }} more</b> for this,
-        in today's rupees.
-        <template v-if="effect.alreadyUnreachable">The plan does not reach FIRE yet, with or without it.</template>
-        <template v-else-if="effect.unreachable">With it, the plan does not reach FIRE yet.</template>
-        <template v-else-if="effect.months === 0">Your date does not change.</template>
-        <template v-else>Your date is {{ aboutHowLong(effect.months ?? 0) }} later because of it.</template>
+        <b>{{ formatINRCompact(premium) }} a year</b> today
+        {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}.
+        <template v-if="effect.extra > 0">
+          {{ effect.ageWith != null ? `When your plan reaches FIRE, at about age ${effect.ageWith},` : `When you stop at ${effect.stopAge},` }} it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
+          spending holds now, so you need about <b>{{ formatINRCompact(effect.extra) }} more</b>, in
+          today's rupees.
+        </template>
+        <template v-if="effect.ageWithout == null">The plan does not reach FIRE yet, with or without it.</template>
+        <template v-else-if="effect.ageWith == null">With it, the plan does not reach FIRE yet.</template>
+        <template v-else-if="effect.ageWith === effect.ageWithout">Your age stays {{ effect.ageWith }}.</template>
+        <template v-else>It moves your age from {{ effect.ageWithout }} to {{ effect.ageWith }}.</template>
+        <template v-if="movesOn">This is before the moves you switched on.</template>
       </p>
       <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
-        This is more than New India's chart for them ({{ formatINRCompact(chart) }}), so we start from
-        yours. Your spending already holds it; we add only the later rise. If it includes parents,
-        accident or illness cover, or employer cover, use Change and enter only your family's health
-        premium.
+        This is more than New India's chart for them ({{ formatINRCompact(chart) }}). If it includes
+        parents, accident or employer cover, use Change and enter only your family's premium.
       </p>
-      <p class="text-body-2 mt-1" data-testid="health-then">
-        By age {{ effect.stopAge }} the premium would be about
-        <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your spending holds now, in
-        today's rupees. Adults are counted until
-        {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}.
-        {{ typed === undefined && !fromOwn ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
-        New India's chart read December 2026.
-        <template v-if="typed === undefined && !fromOwn">These are Maharashtra and Gujarat prices, this insurer's dearest; other insurers may differ. If yours is different, enter it with Change.</template>
+      <p class="text-body-2 mt-1" data-testid="health-action">
+        Still covered by an employer? Buy your own family policy about 3 years before you stop: an
+        illness you already have can wait up to 36 months to be covered.
       </p>
     </template>
     <p v-else-if="typed === 0" class="text-body-2" data-testid="health-effect">
@@ -114,12 +120,25 @@ function saveRise(input: HTMLInputElement) {
       Add your monthly spending and we will estimate this.
     </p>
 
-    <p v-if="unclear.length && typed !== 0" class="text-body-2 mt-2" data-testid="health-unclear">
-      {{ unclear.map((l) => `“${l}”`).join(", ") }} in your spending is not taken off, because it may
-      cover someone outside the family policy, so it may be counted twice. If it is only for your
-      family, add "family" to its name. If a parent or sibling lives with you, record it under
-      Insurance against the person it covers and remove this line.
-    </p>
+    <div v-if="unclear.length && typed !== 0" class="text-body-2 mt-2" data-testid="health-unclear">
+      <p>
+        {{ unclear.map((l) => `“${l}”`).join(", ") }} in your spending may be counted twice. Who does
+        it cover?
+      </p>
+      <p v-if="!unnamed.canBeFamily" class="mt-1">
+        If it is only for the family policy, record it under Insurance against the person it covers
+        and remove this line.
+      </p>
+      <p v-else class="mt-1">If it also pays for a parent or sibling, choose Someone else.</p>
+      <div class="d-flex flex-wrap ga-2 mt-1">
+        <v-btn v-if="unnamed.canBeFamily" size="small" variant="tonal" data-testid="health-for-family" @click="nameLines('for my family')">
+          Only this family
+        </v-btn>
+        <v-btn size="small" variant="tonal" data-testid="health-for-others" @click="nameLines('(parents or others)')">
+          Someone else
+        </v-btn>
+      </div>
+    </div>
 
     <div class="d-flex flex-wrap ga-2 mt-2">
       <v-btn
@@ -164,19 +183,26 @@ function saveRise(input: HTMLInputElement) {
       @change="save(($event.target as HTMLInputElement).value)"
     />
 
-    <p class="text-body-2 mt-2" data-testid="health-schemes">
-      Government schemes may pay some hospital bills: anyone aged 70 or over can get the Ayushman Vay
-      Vandana card (₹5 lakh a year, shared by the family members aged 70 or over; CGHS, ECHS and CAPF members pick one), and some families qualify
-      earlier under PM-JAY or a state scheme. We have not assumed any of this.
-    </p>
-
-    <p class="text-caption text-medium-emphasis mt-2">
-      Parents, brothers and sisters need their own cover and are not counted. This is separate from
-      the medical buffer, which is for bills insurance does not pay.
-    </p>
-
-    <details class="mt-1">
-      <summary class="text-body-2">How this is worked out</summary>
+    <details class="mt-2">
+      <summary class="text-body-2">Schemes, what is left out, and how this is worked out</summary>
+      <p class="text-body-2 mt-2" data-testid="health-schemes">
+        Government schemes may pay some hospital bills: anyone aged 70 or over can get the Ayushman Vay
+        Vandana card (₹5 lakh a year, shared by the family members aged 70 or over; CGHS, ECHS and CAPF
+        members pick one), and some families qualify earlier under PM-JAY or a state scheme. We have not
+        assumed any of this.
+      </p>
+      <p class="text-body-2 mt-2">
+        Parents, brothers and sisters need their own cover and are not counted. This is separate from
+        the medical buffer, which is for bills insurance does not pay. A super top-up policy can add
+        cover for less than a larger base policy.
+      </p>
+      <p v-if="effect" class="text-body-2 mt-2" data-testid="health-then">
+        Adults are counted until
+        {{ household.data.members.find((m) => m.role === "ADULT")?.name }} is {{ effect.planToAge }}.
+        {{ typed === undefined && !fromOwn ? `Estimate at ₹${coverLakh} lakh cover, from` : "It rises with age as in" }}
+        New India's chart read December 2026.
+        <template v-if="typed === undefined && !fromOwn">These are Maharashtra and Gujarat prices, this insurer's dearest; other insurers may differ. If yours is different, enter it with Change.</template>
+      </p>
       <v-text-field
         :model-value="risePercent"
         type="number"

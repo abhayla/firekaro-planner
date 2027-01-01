@@ -140,7 +140,7 @@ function typedPremiumLines(household: Household) {
   // With someone at home who is not on this policy, "our" or "family" may include them too.
   const othersPresent = family.length < household.members.length;
   const ours: Household["expenses"]["recurring"] = [];
-  const unclear: string[] = [];
+  const unclear: Household["expenses"]["recurring"] = [];
   for (const r of household.expenses.recurring) {
     const words = wordsOf(r.label);
     const manual = (r.source ?? "manual") === "manual" && r.endYear === undefined && r.kind !== "parents";
@@ -148,14 +148,22 @@ function typedPremiumLines(household: Household) {
     const onlyKnown = words.every((w) => PREMIUM_WORDS.has(w) || FAMILY_WORDS.has(w) || names.has(w));
     if (!onlyKnown) continue;
     if (!othersPresent && words.some((w) => FAMILY_WORDS.has(w) || names.has(w))) ours.push(r);
-    else unclear.push(r.label);
+    else unclear.push(r);
   }
   return { ours, unclear };
 }
 
 /** Premium lines left in spending because they do not say who they cover. */
 export function unclearPremiumLines(household: Household): string[] {
-  return typedPremiumLines(household).unclear;
+  return typedPremiumLines(household).unclear.map((r) => r.label);
+}
+
+/** The same lines by id, and whether naming this family would settle them: not with others at home. */
+export function unclearPremiumRows(household: Household) {
+  return {
+    ids: typedPremiumLines(household).unclear.map((r) => r.id),
+    canBeFamily: covered(household).length === household.members.length,
+  };
 }
 
 /**

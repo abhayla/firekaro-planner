@@ -28,6 +28,8 @@ describe("uiBodySchema — the T-377 `quick` carve-out", () => {
       completedAt: "2026-08-27T00:00:00.000Z",
       createdIds: ["inv-1", "mem-2"],
       directPlans: true,
+      spendFixed: true,
+      takeHome: 200_000,
     };
     const parsed = uiBodySchema.safeParse({ isFamilyView: false, currentFY: "2025-26", quick });
     expect(parsed.success).toBe(true);

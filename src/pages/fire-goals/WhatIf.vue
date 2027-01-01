@@ -322,7 +322,8 @@ const solved = computed(() =>
   requiredMonthlyContributionFor({
     snapshot: household.data,
     assumptions: assumptions.values,
-    lens: fire.solverLens.value,
+    // The page is badged "Whole household", so its years-to-go are the household's too.
+    lens: { ...fire.solverLens.value, viewingMemberId: null },
     targetAge: targetAge.value,
   }),
 );

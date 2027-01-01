@@ -89,6 +89,7 @@ export interface ApplyQuickAnswersResult {
   /**
    * Take-home minus (spend + EMI + investing), Rs/month. Positive = spending the user did not
    * itemise, recorded as a visible expense line. Negative = the three answers cannot all be true.
+   * With `spendFixed` it is money neither spent nor invested, and no line is written.
    */
   unaccountedMonthly: number;
 }
@@ -233,6 +234,9 @@ function currentFinancialYearLabel(now: Date = new Date()): string {
   const start = now.getMonth() >= 3 ? y : y - 1;
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
+
+const monthlyOf = (r: RecurringExpenseLine) =>
+  n(r.amount) / (r.frequency === "A" ? 12 : r.frequency === "Q" ? 3 : 1);
 
 /** The spending line for take-home that the answers do not account for. */
 export const QUICK_UNACCOUNTED_ID = `${QUICK_ID_PREFIX}unaccounted-net`;
@@ -573,7 +577,7 @@ export function applyQuickAnswers(
   const unaccountedWith = (pf: number) =>
     Math.round(n(answers.income) - n(answers.spend) - emiMonthly - (sip - Math.min(sip, pf)));
   let leakMonthly = unaccountedWith(pfFromPay);
-  if (leakMonthly > 0) {
+  if (leakMonthly > 0 && !answers.spendFixed) {
     const unaccounted: RecurringExpenseLine = {
       id: QUICK_UNACCOUNTED_ID,
       label: "Unaccounted spending (from your take-home)",
@@ -605,20 +609,30 @@ export function applyQuickAnswers(
   }
   // PF is invested whatever was typed. An investing figure below the PF cut from this take-home
   // cannot set the salary, so the take-home does.
-  if (sip > 0 && sip >= pfFromPay) {
+  // With spending fixed and take-home left over, what is saved is the investing typed, or the PF of
+  // their take-home where that is more: never the left-over. The salary is then the one that explains
+  // spending plus that. With nothing left over, fixing the figure changes nothing.
+  const goingOut = hh.expenses.recurring.reduce((sum, r) => sum + monthlyOf(r), n(hh.expenses.avgMonthly));
+  const hasLeftOver =
+    answers.spendFixed === true && n(answers.income) - goingOut - (sip - Math.min(sip, pfFromPay)) > 0;
+  const saving = hasLeftOver ? Math.max(sip, pfFromPay) : sip;
+  if (saving > 0 && saving >= pfFromPay) {
     // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
     // then stays out of the corpus (gh #244).
-    const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.annualSavings / 12, hasEpf);
+    const solved = solveSalary(hh, self.id, assumptions, saving, (k) => k.annualSavings / 12, hasEpf);
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = solved.value;
   } else if (n(answers.income) > 0) {
     // Nothing invested to anchor on — fall back to matching the take-home they DID give us. With
     // no EPF row, take-home collapses to gross − tax (salary-cash.ts), so this invents nothing.
+    // With spending fixed, only what goes out is matched: the kernel saves whatever a salary
+    // leaves over, and the left-over is shown to them as not counted as invested.
+    const takeHome = answers.spendFixed && goingOut > 0 ? Math.min(n(answers.income), goingOut) : n(answers.income);
     const solved = solveSalary(
       hh,
       self.id,
       assumptions,
-      n(answers.income),
+      takeHome,
       (k) => k.monthlyTakeHome,
       hasEpf,
     );
@@ -633,9 +647,9 @@ export function applyQuickAnswers(
     !(n(answers.income) > 0) &&
     monthlyEpfContributionFor({ annualCTC: salaryAnnualCTC }) > sip * 1.02
   ) {
-    const goingOut = n(answers.spend) + emiMonthly;
-    const byPay = solveSalary(hh, self.id, assumptions, goingOut, (k) => k.monthlyTakeHome, true);
-    if (goingOut > 0 && byPay.reachable) {
+    const typedOut = n(answers.spend) + emiMonthly;
+    const byPay = solveSalary(hh, self.id, assumptions, typedOut, (k) => k.monthlyTakeHome, true);
+    if (typedOut > 0 && byPay.reachable) {
       // Then match savings to that PF, so re-opening and saving again lands on the same salary.
       const pf = monthlyEpfContributionFor({ annualCTC: byPay.ctc });
       const settled = solveSalary(hh, self.id, assumptions, pf, (k) => k.annualSavings / 12, true);
@@ -693,6 +707,41 @@ export function applyQuickAnswers(
 }
 
 /**
+ * The spending behind the number, as the result shows it: what the calculator asked about, what
+ * was added in the planner since, and what is left of the take-home. EMIs are in neither.
+ */
+export function quickSpending(
+  household: Household,
+  answers: QuickAnswers,
+  assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
+): { monthly: number; extra: number; added: number; addedEmi: number; leftover: number } {
+  const lines = household.expenses.recurring;
+  const extra = n(lines.find((r) => r.id === QUICK_UNACCOUNTED_ID)?.amount);
+  const added = Math.round(
+    lines
+      .filter((r) => r.id !== QUICK_UNACCOUNTED_ID && r.source !== "auto-loan")
+      .reduce((sum, r) => sum + monthlyOf(r), 0),
+  );
+  const monthly = n(household.expenses.avgMonthly) + extra + added;
+  // The same PF rule as the saving: the booked figure where it agrees with the take-home's.
+  const implied = quickPfFromPay(answers, assumptions, household);
+  const booked = n(
+    household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}epf-${QUICK_ID_PREFIX}self`)?.monthlyContribution,
+  );
+  const pf = Math.abs(booked - implied) <= implied * 0.02 ? booked : implied;
+  const sip = n(answers.sip);
+  // Every loan's EMI, the calculator's and any added in the planner.
+  const loans = lines.filter((r) => r.source === "auto-loan");
+  const emi = loans.reduce((sum, r) => sum + monthlyOf(r), 0);
+  const addedEmi = loans
+    .filter((r) => r.sourceRefId !== `${QUICK_ID_PREFIX}home-loan`)
+    .reduce((sum, r) => sum + monthlyOf(r), 0);
+  const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
+  // Under ₹1,000 is rounding, not money to point at.
+  return { monthly, extra, added, addedEmi, leftover: left >= 1000 ? left : 0 };
+}
+
+/**
  * Rebuild the ten answers from the rows a previous `/quick` run wrote.
  *
  * Without this, re-opening `/quick` (a bookmark, a reload of the result screen, "edit answers"
@@ -708,6 +757,7 @@ export function quickAnswersFromHousehold(
   quickGuess?: number,
   now: Date = new Date(),
   assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
+  saved?: { spendFixed?: boolean; takeHome?: number } | null,
 ): QuickAnswersDraft | null {
   const self = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}self`);
   if (!self) return null;
@@ -737,7 +787,9 @@ export function quickAnswersFromHousehold(
   const beforePfFix = selfInv?.label === QUICK_INVESTMENT_LABEL_BEFORE_PF_FIX;
   const leakLine = beforePfFix ? before : unaccounted;
   // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
-  const sip = outsidePf > 0 || !epf || !leakLine ? outsidePf + pf : 0;
+  const spendFixed = saved?.spendFixed === true;
+  const takeHomeKnown = spendFixed ? n(saved?.takeHome) > 0 : Boolean(leakLine);
+  const sip = outsidePf > 0 || !epf || !takeHomeKnown ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");
@@ -751,8 +803,8 @@ export function quickAnswersFromHousehold(
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
-  let income = 0;
-  if (leakLine) {
+  let income = spendFixed ? n(saved?.takeHome) : 0;
+  if (leakLine && !spendFixed) {
     const beforePf = spend + emi + n(leakLine.amount);
     income = beforePf + (beforePfFix ? sip : outsidePf);
     // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses
@@ -771,6 +823,7 @@ export function quickAnswersFromHousehold(
     age: ageOf(self),
     targetAge: self.targetRetirementAge ?? 50,
     spend,
+    ...(spendFixed ? { spendFixed } : {}),
     income: Math.round(income),
     // #223 round 2 — `salary.hasEpf` is now household state (round-1 fix only lived in `/quick`
     // answers, so a Profile/Salary save could silently rebuild the row and this read would then

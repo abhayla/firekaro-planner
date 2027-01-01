@@ -70,6 +70,8 @@ export const quickPrefsSchema = z.object({
   completedAt: z.string().optional(),
   createdIds: z.array(z.string()).optional(),
   directPlans: z.boolean().optional(),
+  spendFixed: z.boolean().optional(),
+  takeHome: z.number().min(0).optional(),
 });
 
 export const uiBodySchema = z.object({
