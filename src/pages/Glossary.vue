@@ -45,9 +45,9 @@ onMounted(async () => {
 <template>
   <v-container fluid class="py-6 glossary-page">
     <LeafPageHeader
-      eyebrow="Reference · Glossary"
+      eyebrow="Help"
       title="Glossary"
-      description="Every financial term used across FireKaro, in plain language — search or filter by category. Deep-linkable: each term has its own anchor."
+      description="Money words used in FireKaro, explained simply. Search, or pick a group."
     />
 
     <!-- Search + category filter -->

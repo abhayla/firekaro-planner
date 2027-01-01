@@ -25,14 +25,16 @@ function setPct<K extends "inflation" | "equityReturn" | "debtReturn" | "realEst
   key: K,
   newPct: number,
 ) {
-  assumptions.set(key, Math.max(0, Math.min(0.5, newPct / 100)));
+  // Same upper limits as the Preferences boxes.
+  const max = key === "inflation" ? 15 : 20;
+  assumptions.set(key, Math.max(0, Math.min(max, newPct)) / 100);
 }
 
 const swrPct = computed({
   get: () => (assumptions.values.swrOverride ? assumptions.values.swrOverride * 100 : null),
   set: (v: number | null) => {
     if (v === null || isNaN(v) || v <= 0) assumptions.set("swrOverride", undefined);
-    else assumptions.set("swrOverride", Math.max(0.005, Math.min(0.1, v / 100)));
+    else assumptions.set("swrOverride", Math.max(0.01, Math.min(0.1, v / 100)));
   },
 });
 

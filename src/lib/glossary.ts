@@ -27,6 +27,16 @@ export interface GlossaryEntry {
 }
 
 export const TERM_GLOSSARY = {
+  sip: {
+    label: "SIP (Systematic Investment Plan)",
+    explanation:
+      "Putting a fixed amount into a mutual fund at regular intervals, usually every month. It is a way of buying, not a kind of fund, and it does not guarantee a return.",
+  },
+  xirr: {
+    label: "XIRR",
+    explanation:
+      "The yearly return on money put in and taken out on different dates, such as a SIP. It lets you compare such investments with a deposit rate.",
+  },
   "fire-number": {
     label: "FIRE Number",
     explanation:
@@ -391,7 +401,7 @@ export const TERM_GLOSSARY = {
   "power-of-attorney": {
     label: "Power of Attorney (POA)",
     explanation:
-      "A document authorising a trusted person to act on your financial or medical behalf if you're incapacitated. Financial + medical POA routes around weeks of paperwork during a crisis.",
+      "A document authorising a trusted person to handle money matters for you, for example while you are away or in hospital. In India it ends if you lose mental capacity.",
   },
   "joint-survivor": {
     label: "Either-or-Survivor",
@@ -438,6 +448,8 @@ export const GLOSSARY_CATEGORY: Record<TermKey, GlossaryCategory> = {
   "fat-fire": "Strategy",
   "coast-fire": "Strategy",
   "inflated-rupees": "Strategy",
+  sip: "Instruments",
+  xirr: "Strategy",
   "asset-allocation": "Strategy",
   "barista-fire": "Strategy",
   "swr-horizon": "Strategy",

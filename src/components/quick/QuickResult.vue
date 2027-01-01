@@ -39,6 +39,7 @@ import {
 } from "@/lib/quick-share";
 import { quickShares, quickSpending } from "@/lib/quick-number";
 import { getAuthProvider } from "@/lib/auth-provider";
+import { isSharedPreview } from "@/lib/shared-preview";
 
 const props = defineProps<{ answers: QuickAnswers }>();
 defineEmits<{ (e: "edit"): void; (e: "spend", monthly: number): void }>();
@@ -169,6 +170,8 @@ const shareUrl = computed(() =>
 );
 /** "" = nothing said yet; set to the outcome of the last share attempt so the user always knows. */
 const shareStatus = ref("");
+// A shared result saves nothing, so it offers no saving and no hand-over to the planner.
+const preview = isSharedPreview();
 const signedOut = computed(() => !getAuthProvider().isAuthenticated());
 
 /**
@@ -374,7 +377,7 @@ watch(fireAge, applyOgTags);
             Share your number
           </v-btn>
           <v-btn
-            v-if="signedOut"
+            v-if="signedOut && !preview"
             color="primary"
             variant="flat"
             :to="{ name: 'login' }"
@@ -401,13 +404,13 @@ watch(fireAge, applyOgTags);
           class="mt-4"
           data-testid="quick-share-url"
         />
-        <p v-if="signedOut" class="text-caption text-medium-emphasis mt-3" data-testid="quick-save-hint">
+        <p v-if="signedOut && !preview" class="text-caption text-medium-emphasis mt-3" data-testid="quick-save-hint">
           Your answers are saved in this browser only. Sign in and they carry straight into the full
           planner.
         </p>
       </v-card>
 
-      <v-card variant="outlined" class="pa-6 mt-4 quick-result__cta">
+      <v-card v-if="!preview" variant="outlined" class="pa-6 mt-4 quick-result__cta">
       <div>
         <b>Happy with the shape?</b>
         <div class="text-caption text-medium-emphasis">
@@ -425,7 +428,7 @@ watch(fireAge, applyOgTags);
       </v-btn>
       </v-card>
 
-      <div class="text-center mt-4 quick-result__refine">
+      <div v-if="!preview" class="text-center mt-4 quick-result__refine">
         <RouterLink class="text-caption" :to="{ name: 'wizard', params: { step: 'profile' } }">
           Refine your plan in the seven-step wizard
         </RouterLink>

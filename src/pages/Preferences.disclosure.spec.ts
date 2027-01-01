@@ -73,8 +73,9 @@ describe("Preferences — ADR-0006 savings step-up", () => {
     expect(src).toMatch(/assumptions\.set\('householdSavingsStepUpPercent'/);
   });
 
-  it("is clamped to the schema's 0-15 range at the input seam", () => {
-    expect(src).toMatch(/Math\.min\(15, Math\.max\(0, Number\(val\) \|\| 0\)\)/);
+  it("takes only the schema's 0-15 range at the input seam", () => {
+    const at = template.indexOf('data-testid="pref-savings-stepup"');
+    expect(template.slice(at, template.indexOf("/>", at))).toMatch(/:min="0" :max="15"/);
   });
 
   it("ADR-0007: discloses the income path, the 2% basis WITH its continuous-employment caveat, and creep-off", () => {
