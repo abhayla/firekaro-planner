@@ -85,7 +85,7 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3">
           <div class="text-overline">Baseline</div>
           <div class="text-h5 font-weight-bold font-mono">
-            {{ reached(baselineYears) ? formatYearsMonths(baselineYears) : `Not by age ${fire.planToAge.value}` }}
+            {{ reached(baselineYears) ? formatYearsMonths(baselineYears) : planYears > 0 ? `Not by age ${latestStopAge(fire.planToAge.value)}` : "Not reached" }}
           </div>
           <div class="text-caption text-medium-emphasis">Current plan years-to-FIRE</div>
         </v-card>
