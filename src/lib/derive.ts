@@ -774,13 +774,15 @@ function deriveWithNpsExit(
     const adultPlanTos = members
       .filter((m) => isAdultRole(m.role))
       .flatMap((m) => {
-        if (!(typeof m.planToAge === "number" && m.planToAge > 0)) return [];
+        // A member just added has no figure yet; the reload backfill writes 90, so read it as 90 now.
+        const ownPlanTo = m.planToAge ?? 90;
+        if (!(typeof ownPlanTo === "number" && ownPlanTo > 0)) return [];
         // The field is free text, so only known non-partners are left out; anything else errs cautious.
         const partner = !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(
           m.relation ?? "",
         );
         const age = partner ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
-        return [age > 0 && anchorNow > 0 ? m.planToAge - age + anchorNow : m.planToAge];
+        return [age > 0 && anchorNow > 0 ? ownPlanTo - age + anchorNow : ownPlanTo];
       });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;
   }
