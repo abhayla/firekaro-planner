@@ -34,6 +34,7 @@ import {
   basicForNpsCap,
 } from "@/lib/salary-cash";
 import { toAnnual } from "@/lib/cashflow";
+import { statutoryPfFor } from "@/lib/salary-cash";
 import { computeTax, singleEarnerNpsArgs } from "@/lib/tax";
 
 // ---------- Statutory limits (audit-grounded, FY 2025-26 onward) ----------
@@ -114,7 +115,7 @@ export function computeHousePropertyTax(otherIncome: OtherIncomeLine[]): HousePr
 }
 
 export interface DeductionBreakdown {
-  /** Sec 80C — EPF + PPF + ELSS + life insurance premium + tuition fees. */
+  /** Sec 80C: the employee's own PF and VPF, PPF, ELSS SIPs and life insurance premium. */
   section80C: number;
   /** Sec 80CCD(1B) — additional NPS contribution above 80C ceiling. */
   section80CCD1B: number;
@@ -409,9 +410,9 @@ export function deriveDeductions(
   const insurance = household.insurance;
 
   // ---- 80C ----
-  const epfAnnual = sumAnnual(investments, "EPF_VPF");
+  const epfAnnual = ownPfAnnual(investments, household.members);
   const ppfAnnual = sumAnnual(investments, "PPF");
-  const elssAnnual = mutualFundsSIPAnnual(investments);
+  const elssAnnual = elssSIPAnnual(investments);
   const lifePremium = sumLifePremium(insurance);
   const section80C = Math.min(
     LIMIT_80C,
@@ -569,11 +570,32 @@ function sumAnnual(investments: Investment[], type: Investment["type"]): number 
     .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
 }
 
-function mutualFundsSIPAnnual(investments: Investment[]): number {
-  // Conservative — assume MF monthly contributions go to ELSS-eligible funds.
-  // Stage K can refine with a "this MF is ELSS" flag if needed.
+/**
+ * The part of each EPF row that the employee pays (PF plus VPF). The row carries the employer's
+ * share too, which is not the employee's 80C. A row with no salary behind it is taken as half
+ * each, the statutory split; a row labelled as VPF alone is all the employee's.
+ */
+function ownPfAnnual(investments: Investment[], members: Member[]): number {
+  const total = investments
+    .filter((i) => i.type === "EPF_VPF")
+    .reduce((sum, i) => {
+      const label = i.label ?? "";
+      if (/vpf/i.test(label) && !/epf/i.test(label)) return sum + (i.monthlyContribution ?? 0) * 12;
+      const salary = members.find((m) => m.id === i.ownerId)?.salary;
+      // "No PF" switched on in a draft salary, before the saved row is removed.
+      if (salary?.hasEpf === false && i.autoFlowSource) return sum;
+      const pf = statutoryPfFor(salary);
+      const own = pf.employeePF + pf.vpf;
+      const share = own > 0 ? own / (own + pf.employerPF) : 0.5;
+      return sum + (i.monthlyContribution ?? 0) * 12 * share;
+    }, 0);
+  return Math.round(total);
+}
+
+/** Only a fund the user has named as tax-saving counts: most SIPs are not ELSS. */
+function elssSIPAnnual(investments: Investment[]): number {
   return investments
-    .filter((i) => i.type === "MutualFunds")
+    .filter((i) => i.type === "MutualFunds" && /elss|tax[\s-]*sav/i.test(i.label ?? ""))
     .reduce((s, i) => s + (i.monthlyContribution ?? 0) * 12, 0);
 }
 

@@ -14,6 +14,20 @@ export function monthsRemaining(
   return Math.ceil(n);
 }
 
+/**
+ * The end year of a loan whose balance is what is owed on `todayIso`. A balance typed today is
+ * not April's: counting from April ended it up to a year early.
+ */
+export function endYearFromToday(
+  outstandingBalance: number,
+  monthlyEMI: number,
+  annualRatePercent: number,
+  todayIso: string,
+): number | null {
+  const [year, month] = todayIso.split("-").map(Number);
+  return derivedEndYear(outstandingBalance, monthlyEMI, annualRatePercent, year!, month!);
+}
+
 export function derivedEndYear(
   outstandingBalance: number,
   monthlyEMI: number,
@@ -25,7 +39,7 @@ export function derivedEndYear(
   // alone moved a seed's endYear a year forward between two calls in the same FY). Every caller
   // passes both: the kernel's `financialYearStartYear(lens.currentFY)` + a FIXED month (seeds use
   // April, the FY start month, so a seed is deterministic for a given FY regardless of the day it
-  // is loaded), or the store's `ui.currentFY`-derived year + the actual date for a live form.
+  // is loaded), or today's year and month for a live form (`endYearFromToday`).
   startYear: number,
   startMonth: number,
 ): number | null {

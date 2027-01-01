@@ -876,7 +876,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
     </div>
 
     <v-alert type="info" variant="tonal" density="compact" class="mt-5">
-      This is an estimate — for filing, use your CA / Cleartax. Standard deduction, 80C (EPF + PPF + ELSS + life premium),
+      This is an estimate — for filing, use your CA / Cleartax. Standard deduction, 80C (your own PF and VPF, PPF, life premium, and funds with ELSS or tax saver in the name),
       80D (health premium), and Section 24 (home-loan interest) are auto-applied.
     </v-alert>
     </template>
