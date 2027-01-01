@@ -755,28 +755,29 @@ describe("savingsPath — the hero chart reads the same figures as the hero", ()
 describe("an age today's saving already reaches", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  it("never asks for more than today's investing there", () => {
+  const sharmasAt = (offset: number) => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
     const headline = derive(h.data, a.values, LENS).householdFireAge!;
-    for (const targetAge of [headline, headline + 2]) {
-      const r = requiredMonthlyContributionFor({ snapshot: h.data, assumptions: a.values, lens: LENS, targetAge });
-      expect(r.requiredMonthlyReal).toBeLessThanOrEqual(r.currentMonthlyReal);
-    }
-  });
-
-  it("does not say today's investing is enough at an age it does not reach", () => {
-    const h = useHouseholdStore();
-    const a = useAssumptionsStore();
-    loadSeedPersona(h, a);
-    const headline = derive(h.data, a.values, LENS).householdFireAge!;
-    const r = requiredMonthlyContributionFor({
+    return requiredMonthlyContributionFor({
       snapshot: h.data,
       assumptions: a.values,
       lens: LENS,
-      targetAge: headline - 3,
+      targetAge: headline + offset,
     });
+  };
+
+  it("is marked enough as saving, not asked to invest more", () => {
+    const r = sharmasAt(0);
+    expect(r.enoughAsSaving).toBe(true);
+    // The solved amount itself is left as it was: it is what holds without the pay rises.
+    expect(r.requiredMonthlyReal).toBeGreaterThan(r.currentMonthlyReal);
+  });
+
+  it("is not claimed at an age today's saving does not reach", () => {
+    const r = sharmasAt(-3);
+    expect(r.enoughAsSaving).toBe(false);
     expect(r.requiredMonthlyReal).toBeGreaterThan(r.currentMonthlyReal);
   });
 });

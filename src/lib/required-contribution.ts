@@ -77,6 +77,9 @@ import type { ContributionSegments } from "@/lib/contribution-schedule";
  */
 export const PRESCRIPTION_GROWTH_CLAUSE = "rising with your income (~2%/yr real)";
 
+/** What "today's investing is enough" rests on when the saving path alone reaches the age. */
+export const ENOUGH_AS_SAVING_CLAUSE = "as long as you also invest what your pay rises leave over";
+
 /** The same disclosure as a full sentence, for surfaces with room for one. */
 export const PRESCRIPTION_GROWTH_SENTENCE =
   "This is what you start with — it rises with your income (~2%/yr real), so later years ask for more.";
@@ -146,6 +149,11 @@ export interface RequiredContributionResult {
   hasTarget: boolean;
   /** False when the caller asked not to solve (`solve: false`) — `requiredMonthlyReal` is then not a verdict. */
   solved: boolean;
+  /**
+   * The date today's saving path gives is already at or before the target, although the solved
+   * amount is above today's investing: enough only if what pay rises leave over is invested too.
+   */
+  enoughAsSaving: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -231,6 +239,7 @@ export function requiredMonthlyContributionFor(
     const k = derive(snapshot, assumptions, lens, extraOverride);
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
+      enoughAsSaving: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -503,10 +512,10 @@ export function requiredMonthlyContributionFor(
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
 
-  // A tried amount replaces today's whole saving path, pay rises and all, so it can ask for more
-  // than today's investing at an age the date itself already reaches. There, ask for no more.
-  const today = Math.max(0, Math.round(safe(currentMonthlyReal)));
-  if (solve && requiredMonthlyReal > today && reaches(null)) requiredMonthlyReal = today;
+  // A tried amount replaces today's whole saving path, pay rises and all, so it can be more than
+  // today's investing at an age the date itself already reaches. The surfaces say that instead.
+  const enoughAsSaving =
+    solve && requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && reaches(null);
 
   // The hero renders needReal and needNominal in ONE sentence, so the nominal figure is grown
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
@@ -514,6 +523,7 @@ export function requiredMonthlyContributionFor(
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
   return {
     requiredMonthlyReal,
+    enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,
     gapReal: needRealRounded - haveAtTargetReal,

@@ -520,10 +520,11 @@ export function planToFind(base: PlanInputs, lens: DeriveLens): PlanToFind {
     targetAge: base.targetAge,
     extraContributionSegments: base.extraSegments,
   });
-  const gap = r.requiredMonthlyReal - r.currentMonthlyReal;
+  const required = r.enoughAsSaving ? r.currentMonthlyReal : r.requiredMonthlyReal;
+  const gap = required - r.currentMonthlyReal;
   return {
     toFind: Number.isFinite(gap) ? Math.max(0, gap) : Number.POSITIVE_INFINITY,
-    requiredMonthlyReal: r.requiredMonthlyReal,
+    requiredMonthlyReal: required,
     currentMonthlyReal: r.currentMonthlyReal,
     hasTarget: r.hasTarget,
     gapReal: Number.isFinite(r.gapReal) ? r.gapReal : 0,

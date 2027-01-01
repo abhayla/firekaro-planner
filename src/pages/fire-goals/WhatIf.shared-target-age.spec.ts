@@ -64,7 +64,7 @@ describe("shared retirement-age field — hero slider ⇄ What-If slider", () =>
   });
 
   it("What-If withholds the SIP when the solver says unreachable (rule 31 — no invented figure)", () => {
-    expect(whatIf).toMatch(/const reachable = r\.solved && Number\.isFinite\(r\.requiredMonthlyReal\)/);
+    expect(whatIf).toMatch(/const reachable = r\.enoughAsSaving \|\| \(r\.solved && Number\.isFinite\(r\.requiredMonthlyReal\)\)/);
     expect(whatIf, "the numbers must be gated on reachability").toMatch(
       /v-if="hasFireTarget && retireByAge\.reachable"/,
     );

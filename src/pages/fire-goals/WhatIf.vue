@@ -24,6 +24,7 @@ import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stor
 import {
   requiredMonthlyContributionFor,
   PRESCRIPTION_GROWTH_CLAUSE,
+  ENOUGH_AS_SAVING_CLAUSE,
 } from "@/lib/required-contribution";
 import { formatINRCompact, formatYearsMonths } from "@/lib/formatters";
 import InfoTip from "@/components/shared/InfoTip.vue";
@@ -335,10 +336,11 @@ const solved = computed(() =>
  */
 const retireByAge = computed(() => {
   const r = solved.value;
-  const reachable = r.solved && Number.isFinite(r.requiredMonthlyReal);
-  const required = reachable ? r.requiredMonthlyReal : 0;
+  const reachable = r.enoughAsSaving || (r.solved && Number.isFinite(r.requiredMonthlyReal));
+  const required = r.enoughAsSaving ? r.currentMonthlyReal : reachable ? r.requiredMonthlyReal : 0;
   return {
     reachable,
+    enoughAsSaving: r.enoughAsSaving,
     yearsToTarget: r.yearsToTarget,
     requiredMonthlySIP: required,
     currentMonthlySIP: r.currentMonthlyReal,
@@ -667,7 +669,9 @@ function resetTargetAge() {
                    income, not a flat one — one exported clause, drift-locked in
                    `lens-coverage-invariant.spec.ts`. -->
               <div class="layer-detail">
-                to start, {{ PRESCRIPTION_GROWTH_CLAUSE }} — to hit your FIRE number by {{ targetAge }}
+                to start,
+                {{ retireByAge.enoughAsSaving ? ENOUGH_AS_SAVING_CLAUSE : PRESCRIPTION_GROWTH_CLAUSE }}
+                — to hit your FIRE number by {{ targetAge }}
               </div>
             </div>
             <div class="retire-cell">
@@ -701,7 +705,8 @@ function resetTargetAge() {
             </v-chip>
             <span class="text-caption text-medium-emphasis text-right">
               <template v-if="retireByAge.onTrack">
-                Today's {{ formatINRCompact(retireByAge.currentMonthlySIP ?? 0) }}/mo already gets you there.
+                Today's {{ formatINRCompact(retireByAge.currentMonthlySIP ?? 0) }}/mo already gets you
+                there<template v-if="retireByAge.enoughAsSaving">, {{ ENOUGH_AS_SAVING_CLAUSE }}</template>.
               </template>
               <template v-else>
                 Step up to {{ formatINRCompact(retireByAge.requiredMonthlySIP ?? 0) }}/mo to start,
