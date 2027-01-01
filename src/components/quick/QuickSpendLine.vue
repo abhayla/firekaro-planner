@@ -12,6 +12,8 @@ const props = defineProps<{
   monthly: number;
   /** The part of it that is take-home they did not say they spend or invest. */
   extra: number;
+  /** Spending added in the full planner, already inside `monthly`. */
+  added: number;
   /** Take-home beside spending, EMI and investing. */
   leftover: number;
   fixed: boolean;
@@ -27,7 +29,7 @@ function startEdit() {
 }
 
 function save(value: number) {
-  if (!(value > 0)) return;
+  if (!(value > props.added)) return;
   emit("change", value);
   editing.value = false;
 }
@@ -54,11 +56,15 @@ function save(value: number) {
         </v-btn>
       </div>
     </div>
+    <p v-if="added > 0" class="text-caption text-medium-emphasis mt-1">
+      Includes {{ formatINRCompact(added) }} of spending added in the planner.
+    </p>
     <p v-if="!fixed && extra > 0" class="text-caption text-medium-emphasis mt-1">
       This includes {{ formatINRCompact(extra) }} of your take-home that you did not say you invest.
     </p>
     <p v-if="fixed && leftover > 0" class="text-caption mt-1" data-testid="quick-spend-line-leftover">
-      {{ formatINRCompact(leftover) }} a month not counted as invested
+      {{ formatINRCompact(leftover) }} a month not counted as invested. If you invest it, add it to
+      your monthly investing.
     </p>
     <div v-if="editing" class="mt-3">
       <LakhInput v-model="draft" label="Monthly spending, not counting EMI" testid="quick-spend-line-input" />
@@ -66,7 +72,7 @@ function save(value: number) {
         <v-btn
           size="small"
           color="primary"
-          :disabled="!(draft > 0)"
+          :disabled="!(draft > added)"
           data-testid="quick-spend-line-save"
           @click="save(draft)"
         >

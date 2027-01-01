@@ -694,6 +694,37 @@ export function applyQuickAnswers(
 }
 
 /**
+ * The spending behind the number, as the result shows it: what the calculator asked about, what
+ * was added in the planner since, and what is left of the take-home. EMIs are in neither.
+ */
+export function quickSpending(
+  household: Household,
+  answers: QuickAnswers,
+  assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
+): { monthly: number; extra: number; added: number; leftover: number } {
+  const perMonth = (r: RecurringExpenseLine) => n(r.amount) / (r.frequency === "A" ? 12 : r.frequency === "Q" ? 3 : 1);
+  const lines = household.expenses.recurring;
+  const extra = n(lines.find((r) => r.id === QUICK_UNACCOUNTED_ID)?.amount);
+  const added = Math.round(
+    lines
+      .filter((r) => r.id !== QUICK_UNACCOUNTED_ID && r.source !== "auto-loan")
+      .reduce((sum, r) => sum + perMonth(r), 0),
+  );
+  const monthly = n(household.expenses.avgMonthly) + extra + added;
+  // The same PF rule as the saving: the booked figure where it agrees with the take-home's.
+  const implied = quickPfFromPay(answers, assumptions, household);
+  const booked = n(
+    household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}epf-${QUICK_ID_PREFIX}self`)?.monthlyContribution,
+  );
+  const pf = Math.abs(booked - implied) <= implied * 0.02 ? booked : implied;
+  const sip = n(answers.sip);
+  const emi = answers.hasLoan ? n(answers.emi) : 0;
+  const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
+  // Under ₹1,000 is rounding, not money to point at.
+  return { monthly, extra, added, leftover: left >= 1000 ? left : 0 };
+}
+
+/**
  * Rebuild the ten answers from the rows a previous `/quick` run wrote.
  *
  * Without this, re-opening `/quick` (a bookmark, a reload of the result screen, "edit answers"
@@ -740,7 +771,8 @@ export function quickAnswersFromHousehold(
   const leakLine = beforePfFix ? before : unaccounted;
   // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
   const spendFixed = saved?.spendFixed === true;
-  const sip = outsidePf > 0 || !epf || !(leakLine || spendFixed) ? outsidePf + pf : 0;
+  const takeHomeKnown = spendFixed ? n(saved?.takeHome) > 0 : Boolean(leakLine);
+  const sip = outsidePf > 0 || !epf || !takeHomeKnown ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
   const emi = n(loan?.monthlyEMI);
   const purchase = goal("purchase");

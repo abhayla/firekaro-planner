@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQuickAnswers, quickAnswersFromHousehold, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
 import { emptyQuickAnswers } from "@/types/quick-number";
 import { createPinia, setActivePinia } from "pinia";
@@ -55,6 +55,28 @@ describe("the confirmed spending line on /quick", () => {
     expect(back.income).toBe(fixed.income);
     const again = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
     expect(Math.abs(again.salaryAnnualCTC - r.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+  });
+
+  it("with PF the only investing and no take-home, re-opening keeps the salary", () => {
+    const a = { ...base, income: 0, sip: 5_000, spendFixed: true };
+    const r = run(a);
+    const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, { spendFixed: true, takeHome: 0 })!;
+    expect(back.sip).toBeGreaterThan(0);
+    const again = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+    expect(Math.abs(again.salaryAnnualCTC - r.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+  });
+
+  it("the line counts spending added in the planner, and takes it off the left-over", () => {
+    const a = { ...base, spend: 80_000, spendFixed: true };
+    const r = run(a);
+    const plain = quickSpending(r.household, a);
+    r.household.expenses.recurring.push({
+      id: "fees", label: "School fees", amount: 120_000, frequency: "A", source: "manual", ownerId: "Household",
+    });
+    const more = quickSpending(r.household, a);
+    expect(more.monthly).toBe(plain.monthly + 10_000);
+    expect(more.added).toBe(10_000);
+    expect(more.leftover).toBe(plain.leftover - 10_000);
   });
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {

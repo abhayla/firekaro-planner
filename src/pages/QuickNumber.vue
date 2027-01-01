@@ -118,6 +118,7 @@ const sanity = computed(() =>
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
     pfMonthly.value,
+    answers.value.spendFixed,
   ),
 );
 
