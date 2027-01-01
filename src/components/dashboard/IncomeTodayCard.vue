@@ -246,7 +246,11 @@ const leftOut = computed(() =>
       Your loans take all {{ formatINRCompact(result.reachable) }} you can reach.
     </p>
     <p
-      v-if="(figureBasis.profile.rentNetAnnual ?? 0) > 0"
+      v-if="
+        noIncome
+          ? afterLoans >= 1 && (result.basisAfterLoans.profile.rentNetAnnual ?? 0) > 0
+          : (figureBasis.profile.rentNetAnnual ?? 0) > 0
+      "
       class="text-body-2"
       data-testid="income-today-rent"
     >
