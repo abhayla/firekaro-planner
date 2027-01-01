@@ -13,6 +13,8 @@ export const assumptionsSchema = z.object({
   inflation: z.number().min(0).max(0.25),
   equityReturn: z.number().min(0).max(0.5),
   debtReturn: z.number().min(0).max(0.5),
+  // Set only after interest tax; left out, cash earns `cashRate` (assumption-math).
+  cashReturn: z.number().min(0).max(0.5).optional(),
   realEstateReturn: z.number().min(0).max(0.5),
   goldReturn: z.number().min(0).max(0.5),
   npsReturn: z.number().min(0).max(0.5),

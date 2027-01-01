@@ -5,7 +5,7 @@ import { blendPortfolioVolatility, type PortfolioReturnWeights } from "./assumpt
 import { yearsToFire, type FireBaseline } from "./lever-impact";
 
 const WEIGHTS: PortfolioReturnWeights = {
-  equity: 40, debt: 40, ppf: 10, epf: 0, gold: 0, realEstate: 0, nps: 0, international: 10, reit: 0, crypto: 0, other: 0,
+  equity: 40, debt: 40, ppf: 10, epf: 0, gold: 0, realEstate: 0, nps: 0, international: 10, reit: 0, crypto: 0, other: 0, cash: 0,
 };
 
 // A reachable accumulator baseline already perturbed by the risk-notch (a raised expected real return).

@@ -21,6 +21,7 @@
  *   - withdrawalRule(inv): stub interface — bodies in Phase 2 Stage C
  */
 
+import { cashRate } from "@/lib/assumption-math";
 import type { Investment, InvestmentType } from "@/types/household";
 
 // ---------- Trait return types ----------
@@ -102,6 +103,8 @@ export interface ReturnAssumptions {
   cryptoReturn?: number;
   /** FD nominal — typically prevailing 1-yr deposit rate. */
   fdReturn?: number;
+  /** Savings-account interest; left out, see `cashRate`. */
+  cashReturn?: number;
 }
 
 // ---------- Trait functions (single dispatch on inv.type) ----------
@@ -148,9 +151,6 @@ export function liquidity(inv: Investment): Liquidity {
   }
 }
 
-/** Savings-account interest, a year. Cash in hand earns nothing, so this is not raised to deposit rates. */
-export const CASH_RETURN = 0.03;
-
 /**
  * Annual expected return (decimal). Resolves the matching per-type return
  * from the assumptions object, with conservative fallbacks for the new v5
@@ -173,7 +173,7 @@ export function expectedReturn(inv: Investment, a: ReturnAssumptions): number {
     case "Gold":
       return a.goldReturn;
     case "Cash":
-      return CASH_RETURN;
+      return cashRate(a);
     case "FD":
       // Fallback to debt return when FD-specific rate not set.
       return a.fdReturn ?? a.debtReturn;
@@ -354,7 +354,8 @@ export type ReturnBucketKey =
   | "international"
   | "reit"
   | "crypto"
-  | "other";
+  | "other"
+  | "cash";
 
 export function returnBucketKey(inv: Investment): ReturnBucketKey {
   switch (inv.type) {
@@ -362,6 +363,7 @@ export function returnBucketKey(inv: Investment): ReturnBucketKey {
     case "MutualFunds":
       return "equity";
     case "Cash":
+      return "cash";
     case "FD":
       return "debt";
     case "PPF":
