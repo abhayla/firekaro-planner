@@ -64,6 +64,7 @@ const input = computed<ExplainerInput>(() => ({
   // steps stop summing to the headline six inches above them (blind verification finding 2).
   plannedGoalsCorpus: req.value.needPlannedGoalsReal,
   goalsPaidBeforeReal: req.value.progressNeedReal - req.value.needReal,
+  unpaidGoal: fire.heroHeadline.value.isMember ? undefined : fire.goalShortfalls.value[0],
   healthcareReservation: req.value.needHealthcareReservationReal,
   healthPremium: req.value.needHealthPremiumReal,
   currentCorpus: fire.fireWithdrawableCorpus.value,

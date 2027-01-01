@@ -246,6 +246,8 @@ export interface ExplainerInput {
   guess?: number;
   /** Goals due before the stop, today's rupees: paid from savings on the way, not in the number. */
   goalsPaidBeforeReal?: number;
+  /** The first goal savings cannot fully pay when it falls due: never say they pay it. */
+  unpaidGoal?: { label: string; shortToday: number };
 }
 
 const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
@@ -305,7 +307,11 @@ export function howWeGotThis(input: ExplainerInput): string[] {
   const onTheWay = input.goalsPaidBeforeReal ?? 0;
   const paidClause =
     onTheWay >= 1000
-      ? ` About ${formatINRCompact(onTheWay)} of them fall due before age ${input.targetAge}: your savings pay them on the way, so they are not in this layer, and the date allows for them.`
+      ? ` About ${formatINRCompact(onTheWay)} of them fall due before age ${input.targetAge}, so they are not in this layer. ${
+          input.unpaidGoal
+            ? `Your savings do not fully cover ${input.unpaidGoal.label} (short by about ${formatINRCompact(input.unpaidGoal.shortToday)} in today's rupees): the date assumes you borrow that and repay it.`
+            : "Your savings pay them on the way, and the date allows for them."
+        }`
       : "";
   const spendingStep = input.rentCoversSpending
     ? `You spend ${formatINRCompact(input.spendTodayAnnual ?? input.annualExpensesToday)} a year today. From age ${
