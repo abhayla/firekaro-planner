@@ -258,7 +258,7 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
       // #232 round 2: the member age now rounds UP like the household (anchor + ceil(years)), not to
       // nearest. Each lock can only move later by <= 1: arjun 55->56, ravi 63->64; the other seven
       // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, meera/lakshmi unreachable) did not move.
-      ["sharmas", loadSeedPersona as never, [["rohit", 43], ["priya", 53]]], // per-person PF limit: rohit 44 -> 43; separate money pots: rohit 43 -> 44; // release 22: rohit 44 -> 43, priya 54 -> 53, ravi 65 -> 64
+      ["sharmas", loadSeedPersona as never, [["rohit", 44], ["priya", 54]]], // PF crossing the limit as pay rises: rohit 43 -> 44, priya 53 -> 54; per-person PF limit: rohit 44 -> 43; separate money pots: rohit 43 -> 44; // release 22: rohit 44 -> 43, priya 54 -> 53, ravi 65 -> 64
       ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 59]]],
       ["iyers", loadIyersSeed as never, [["ashwin", 46], ["lakshmi", null]]],
       ["vermas", loadVermasSeed as never, [["arjun", 57], ["meera", null]]],

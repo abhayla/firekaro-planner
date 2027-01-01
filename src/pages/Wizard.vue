@@ -152,6 +152,7 @@ const savedLabel = computed(() => {
             <span v-else-if="saveStatus === 'error'" class="text-caption text-error">
               Not saved. Trying again
             </span>
+            <span v-else-if="saveStatus === 'not-loaded'" class="text-caption text-error">Not saved</span>
             <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis">Saving…</span>
             <span
               v-else-if="household.lastSavedAt"

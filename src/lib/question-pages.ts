@@ -104,7 +104,9 @@ function planFor(
     household,
     assumptions,
     { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
-    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true },
+    // The public pages have no wording for a bad start yet, so they test the amount only
+    // until they get it; "locked money" must not stand for a failure it does not describe.
+    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true, amountOnly: true },
   );
 }
 

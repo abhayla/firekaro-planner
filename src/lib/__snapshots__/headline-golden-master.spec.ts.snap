@@ -17,7 +17,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
   "yearsToFat": 28.0833,
-  "yearsToLean": 19.1667,
+  "yearsToLean": 19.25,
   "yearsToRegular": 24.0833,
 }
 `;
@@ -26,9 +26,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
 {
   "anchorAge": 45,
   "annualSavings": 3407804,
-  "corpusOnlyYearsToRegular": 9.4167,
+  "corpusOnlyYearsToRegular": 9.5,
   "effectiveSWR": 0.0317,
-  "fireAge": 54.42,
+  "fireAge": 54.5,
   "fireNumber": 119119488,
   "fireWithdrawableCorpus": 79160000,
   "lensedEarners": 2,
@@ -40,7 +40,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
   "totalCorpus": 80600000,
   "yearsToFat": 17.0833,
   "yearsToLean": 1.0833,
-  "yearsToRegular": 9.4167,
+  "yearsToRegular": 9.5,
 }
 `;
 
@@ -48,9 +48,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
 {
   "anchorAge": 31,
   "annualSavings": 2376444,
-  "corpusOnlyYearsToRegular": 22.75,
+  "corpusOnlyYearsToRegular": 22.9167,
   "effectiveSWR": 0.0317,
-  "fireAge": 53.75,
+  "fireAge": 53.92,
   "fireNumber": 95195552,
   "fireWithdrawableCorpus": 10895040,
   "lensedEarners": 2,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 53.4,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 27.9167,
+  "yearsToFat": 28.0833,
   "yearsToLean": 18.5,
-  "yearsToRegular": 22.75,
+  "yearsToRegular": 22.9167,
 }
 `;
 
@@ -82,8 +82,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
   "savingsRate": 41.6,
   "targetRetirementAge": 50,
   "totalCorpus": 25850000,
-  "yearsToFat": 23.3333,
-  "yearsToLean": 15.4167,
+  "yearsToFat": 23.5833,
+  "yearsToLean": 15.5,
   "yearsToRegular": 20.0833,
 }
 `;

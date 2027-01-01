@@ -186,3 +186,19 @@ describe("epfBucketAfterTaxReturn: with the excess given", () => {
     );
   });
 });
+
+describe("the limit stays fixed while pay rises", () => {
+  const members = [{ id: "a", salary: { annualCTC: 3_600_000, hikePercent: 0, hasEpf: true } }] as never;
+  // Own PF 2.16L today: under the 2.5L limit, above it from the third year at 6% a year.
+  const rows = [{ id: "e", type: "EPF_VPF", label: "EPF", value: 0, monthlyContribution: 36_000, ownerId: "a" }] as never;
+
+  it("is nothing on today's contribution alone", () => {
+    expect(epfExcessOverLimit(rows, members)).toBe(0);
+  });
+
+  it("counts the years in which the grown contribution is above the limit", () => {
+    const got = epfExcessOverLimit(rows, members, { years: () => 4, growth: 0.06 });
+    // 216000, 228960, 242698, 257259: only the last year is above, by 7259, over a weight of 4.374616.
+    expect(got).toBeCloseTo(7_259.456 / 4.374616, 0);
+  });
+});

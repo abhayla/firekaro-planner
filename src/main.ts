@@ -54,6 +54,8 @@ async function installServerAdapter(): Promise<void> {
       // (/quick) run on the v5 localStorage path, while isAuthenticated()===false keeps the
       // router's auth gate closed on every other route.
       console.warn("[boot] no session — guest mode (public routes only)");
+      // A server fault is not "signed out": say that the saved plan was not reached.
+      if (meRes.status >= 500 || meRes.status === 429) saveStatus.value = "not-loaded";
       setAuthProvider(new AnonymousAuthProvider());
       return;
     }
@@ -98,6 +100,7 @@ async function installServerAdapter(): Promise<void> {
   } catch (err) {
     console.warn("[boot] server adapter unavailable — falling back to localStorage", err);
     setAdapter(null);
+    saveStatus.value = "not-loaded";
   }
 }
 
