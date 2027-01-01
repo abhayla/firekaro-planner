@@ -321,7 +321,7 @@ function saveEdit() {
                 min="0"
                 max="100"
                 step="0.5"
-                :hint="`≈ ${formatINRCompact(editingNpsAnnual)}/yr — enter your employer's NPS % if they contribute: deductible up to 14% of basic (new regime; govt also old) / 10% (old regime, private). Leave 0 if they don't.`"
+                :hint="`≈ ${formatINRCompact(editingNpsAnnual)}/yr — enter your employer's NPS % if they contribute (your CTC above should include it): deductible up to 14% of basic (new regime; govt also old) / 10% (old regime, private). Leave 0 if they don't.`"
                 persistent-hint
                 :rules="employerNpsRules"
                 data-testid="employer-nps-percent-field"

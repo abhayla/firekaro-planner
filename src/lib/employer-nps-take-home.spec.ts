@@ -42,3 +42,22 @@ describe("employer NPS and take-home", () => {
     expect(card(140000).takeHome).toBeLessThan(card(0).takeHome);
   });
 });
+
+describe("employer NPS stays in savings", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("raises savings by the tax it saves, and lowers take-home by the payment less that tax", () => {
+    const store = useHouseholdStore();
+    const assumptions = useAssumptionsStore();
+    loadSeedPersona(store, assumptions);
+    const run = (amount: number) => {
+      const h = JSON.parse(JSON.stringify(store.data)) as typeof store.data;
+      h.members.find((m) => (m.salary?.annualCTC ?? 0) > 0)!.salary!.employerNpsAnnual = amount;
+      return derive(h, assumptions.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27" });
+    };
+    const [without, withNps] = [run(0), run(140000)];
+    const taxSaved = without.annualTax - withNps.annualTax;
+    expect(withNps.annualSavings - without.annualSavings).toBeCloseTo(taxSaved, 0);
+    expect(Math.abs((without.monthlyTakeHome - withNps.monthlyTakeHome) * 12 - (140000 - taxSaved))).toBeLessThanOrEqual(12);
+  });
+});

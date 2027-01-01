@@ -296,10 +296,11 @@ const monthlyTakeHome = computed(() => {
   const earnerCount = scopedHousehold.value.members.filter(
     (m) => (m.salary?.annualCTC ?? 0) > 0,
   ).length;
+  const annualEmployerNps = employerNpsOf(scopedHousehold.value.members);
   const annualTake = netCashSalary({
     annualCTC: annualCash,
     annualPf,
-    annualEmployerNps: employerNpsOf(scopedHousehold.value.members),
+    annualEmployerNps,
     annualTax: activeResult.value.totalTax,
     professionalTax: earnerCount * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
   }).annual;
@@ -308,6 +309,7 @@ const monthlyTakeHome = computed(() => {
     annualTax: activeResult.value.totalTax,
     annualGrossPostTax,
     annualNonPfInvesting,
+    annualEmployerNps,
     annualTake,
     monthlyTake: Math.round(annualTake / 12),
     // Cash left after ALL PLANNED (non-PF) investing — a different concept from take-home.
@@ -476,7 +478,7 @@ const donutSegments = computed(() =>
     monthlyTakeHome.value.annualGross,
   ),
 );
-// The same take-home as the tile beside it (net of PF and professional tax), as a share of gross.
+// The same take-home as the tile beside it (net of PF, employer NPS and professional tax), as a share of gross.
 const takeHomePctLabel = computed(() => {
   const { annualTake, annualGross } = monthlyTakeHome.value;
   return formatPercent(annualGross > 0 ? Math.max(0, (annualTake / annualGross) * 100) : 0, 0);
@@ -536,11 +538,12 @@ const takeHomeSegments = computed<ProportionSegment[]>(() => {
   // gh #218 — the invested slice is the NON-PF investing only; PF gets its own segment, because
   // `annualTake` is already net of it (double-subtracting it made "in hand" too small).
   const inHand = Math.max(0, mt.annualTake - mt.annualNonPfInvesting);
-  const pfSlice = Math.max(0, mt.annualGrossPostTax - mt.annualTake);
+  const pfSlice = Math.max(0, mt.annualGrossPostTax - mt.annualTake - mt.annualEmployerNps);
   return [
     { key: "inhand", label: "In hand", value: inHand, color: "success" },
     { key: "invested", label: "Auto-invested", value: mt.annualNonPfInvesting, color: "info" },
     { key: "pf", label: "PF + prof. tax", value: pfSlice, color: "secondary" },
+    { key: "nps", label: "Employer NPS", value: mt.annualEmployerNps, color: "primary" },
     { key: "tax", label: "Tax", value: mt.annualTax, color: "error" },
   ].filter((s) => s.value > 0);
 });
@@ -795,7 +798,7 @@ const zeroTaxSectionVisible = computed(() => !isZeroTaxRecommended.value || show
         <PanelCard title="Take-home" icon="mdi-wallet-outline" icon-color="success" class="h-100">
           <ProportionBar :segments="takeHomeSegments" :format-value="formatINRCompact" class="mb-3" />
           <div class="row-line mb-1">
-            <span>Annual (after tax + PF)</span>
+            <span>Annual take-home</span>
             <span class="text-currency font-weight-bold">{{ formatINRCompact(monthlyTakeHome.annualTake) }}</span>
           </div>
           <div class="row-line">
