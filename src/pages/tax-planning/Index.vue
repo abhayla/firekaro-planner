@@ -9,6 +9,7 @@ import { npsCeilingFor, AVAILABLE_FYS, getTaxConfigForFY } from "@/lib/tax";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
 import { toAnnual } from "@/lib/cashflow";
 import {
+  employerNpsOf,
   netCashSalary,
   pfFromInvestmentRows,
   PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
@@ -298,6 +299,7 @@ const monthlyTakeHome = computed(() => {
   const annualTake = netCashSalary({
     annualCTC: annualCash,
     annualPf,
+    annualEmployerNps: employerNpsOf(scopedHousehold.value.members),
     annualTax: activeResult.value.totalTax,
     professionalTax: earnerCount * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
   }).annual;
@@ -415,6 +417,7 @@ const perEarner = computed(() =>
       takeHome: netCashSalary({
         annualCTC: ctc + otherCashFor(m.id),
         annualPf: pf,
+        annualEmployerNps: employerNpsOf([m]),
         annualTax: tax,
         professionalTax: ctc > 0 ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,
       }).annual,

@@ -48,7 +48,7 @@ import {
   type WithdrawalTaxProfile,
 } from "@/lib/withdrawal-tax";
 import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
-import { netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
+import { employerNpsOf, netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { toMonthly, toAnnual } from "@/lib/cashflow";
@@ -1145,6 +1145,7 @@ function deriveWithNpsExit(
     const monthlyTakeHome = netCashSalary({
       annualCTC: annualIncome.total,
       annualPf: scopePf,
+      annualEmployerNps: employerNpsOf(scopeEarners),
       annualTax,
       professionalTax: scopeProfessionalTax,
     }).monthly;
