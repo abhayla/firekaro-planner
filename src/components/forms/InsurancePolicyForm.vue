@@ -5,6 +5,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { useCoverNeed } from "@/composables/useCoverNeed";
 import { isEarningMember } from "@/lib/member-earning";
 import type { InsuranceType, InsurancePolicy } from "@/types/household";
 import EmptyState from "@/components/shared/EmptyState.vue";
@@ -90,13 +91,22 @@ function addPolicy() {
   resetAfterAdd();
 }
 
+const { needOf, healthTarget } = useCoverNeed();
+
+// Judged on all of a person's policies together, not one at a time.
 function adequacyFor(policy: InsurancePolicy) {
+  const total = (type: string, who?: string) =>
+    household.data.insurance
+      .filter((p) => p.type === type && (!who || p.insuredPersonId === who))
+      .reduce((s, p) => s + p.sumAssured, 0);
   if (policy.type === "Life") {
     const insured = household.members.find((m) => m.id === policy.insuredPersonId);
-    const annualIncome = insured?.salary?.annualCTC ?? 0;
-    return lifeCoverAdequacy(policy.sumAssured, annualIncome);
+    if (!insured?.salary?.annualCTC) {
+      return { status: "advisory" as const, message: "Life insurance for non-earners is uncommon — consider term life on the household's earner." };
+    }
+    return lifeCoverAdequacy(total("Life", insured.id), needOf(insured.id));
   }
-  if (policy.type === "Health") return healthCoverAdequacy(policy.sumAssured, true);
+  if (policy.type === "Health") return healthCoverAdequacy(total("Health"), healthTarget.value);
   return null;
 }
 

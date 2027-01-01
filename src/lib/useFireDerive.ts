@@ -258,6 +258,7 @@ export function useFireDerive() {
       fireProgressPercent: planned(adult?.memberId ?? null).percent,
       lifeCover,
       healthCover,
+      primaryMemberId: adult ? adult.memberId : h.earners[0]?.id ?? null,
       primaryIncome: adult ? adultMember?.salary?.annualCTC ?? 0 : h.earners[0]?.salary?.annualCTC ?? 0,
     };
   });

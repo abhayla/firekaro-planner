@@ -8,54 +8,49 @@ export interface AdequacyResult {
   message: string;
 }
 
-export function lifeCoverAdequacy(sumAssured: number, insuredAnnualIncome: number): AdequacyResult {
-  if (insuredAnnualIncome <= 0) {
-    return { status: "advisory", message: "Life insurance for non-earners is uncommon — consider term life on the household's primary earner." };
+/** One person's cover, all their policies together, against what their family would need. */
+export function lifeCoverAdequacy(sumAssured: number, need: number): AdequacyResult {
+  if (need <= 0) {
+    return { status: "advisory", message: "On what is entered, your family would not need term cover on this life." };
   }
-  const target = insuredAnnualIncome * 10;
-  if (sumAssured >= target) {
-    return { status: "adequate", message: "Adequate (≥10× annual income)." };
+  if (sumAssured >= need) {
+    return { status: "adequate", message: `Covers the estimated need of ₹${formatCompact(need)}.` };
   }
   return {
     status: "under",
-    message: `Consider increasing — advisor benchmark is 10× annual income (~₹${formatCompact(target)}).`,
+    message: `Consider increasing: loans, the family's spending and goals, less money at hand, come to about ₹${formatCompact(need)}.`,
   };
 }
 
 /**
- * Life cover for a household: each salaried earner against 10× their own salary. One person's
+ * Life cover for a household: each salaried earner against their own family's need. One person's
  * large policy does not protect the family if another earner dies, so spare cover does not carry
- * over. `covered` counts each earner's cover only up to their own target.
+ * over. `covered` counts each earner's cover only up to their own need.
  */
 export function householdLifeCover(
-  members: { id: string; salary?: { annualCTC?: number } | null }[],
+  needs: { memberId: string; need: number }[],
   policies: { type: string; insuredPersonId: string; sumAssured: number }[],
 ): { target: number; covered: number; adequate: boolean } {
   let target = 0;
   let covered = 0;
-  for (const m of members) {
-    const need = (m.salary?.annualCTC ?? 0) * 10;
+  for (const { memberId, need } of needs) {
     if (need <= 0) continue;
     const own = policies
-      .filter((p) => p.type === "Life" && p.insuredPersonId === m.id)
+      .filter((p) => p.type === "Life" && p.insuredPersonId === memberId)
       .reduce((sum, p) => sum + p.sumAssured, 0);
     target += need;
     covered += Math.min(own, need);
   }
-  return { target, covered, adequate: target > 0 && covered >= target };
+  return { target, covered, adequate: covered >= target };
 }
 
-export function healthCoverAdequacy(
-  sumAssured: number,
-  isMetro: boolean = true,
-): AdequacyResult {
-  const target = isMetro ? 500000 : 300000;
+export function healthCoverAdequacy(sumAssured: number, target: number): AdequacyResult {
   if (sumAssured >= target) {
-    return { status: "adequate", message: "Adequate for an Indian family floater." };
+    return { status: "adequate", message: `Meets the commonly advised ₹${formatCompact(target)}.` };
   }
   return {
     status: "under",
-    message: `Consider increasing — recommended minimum for ${isMetro ? "metro" : "non-metro"} Indian family is ₹${formatCompact(target)}.`,
+    message: `Consider increasing: a common advice for your family is ₹${formatCompact(target)}.`,
   };
 }
 

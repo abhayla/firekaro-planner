@@ -7,7 +7,8 @@ import { useHouseholdStore } from "@/stores/household";
 import { useFeaturesStore } from "@/stores/features";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact, formatPercent } from "@/lib/formatters";
-import { lifeCoverAdequacy, healthCoverAdequacy } from "@/lib/adequacy";
+import { householdLifeCover, healthCoverAdequacy } from "@/lib/adequacy";
+import { useCoverNeed } from "@/composables/useCoverNeed";
 import { useFreedomScore } from "@/composables/useFreedomScore";
 import { toMonthly } from "@/lib/cashflow";
 import { isEmergencyFundEligible } from "@/lib/investment-traits";
@@ -98,21 +99,14 @@ const liabilitiesSub = computed(() => {
 });
 
 // Insurance roll-up
+const { needs: coverNeeds, healthTarget } = useCoverNeed();
 const insuranceStatus = computed<"ok" | "warn">(() => {
   const policies = fire.lensedInsurance.value;
   if (policies.length === 0) return "warn";
-  let anyUnder = false;
-  for (const p of policies) {
-    if (p.type === "Life") {
-      const insured = household.members.find((m) => m.id === p.insuredPersonId);
-      const r = lifeCoverAdequacy(p.sumAssured, insured?.salary?.annualCTC ?? 0);
-      if (r.status === "under") anyUnder = true;
-    }
-    if (p.type === "Health") {
-      const r = healthCoverAdequacy(p.sumAssured, true);
-      if (r.status === "under") anyUnder = true;
-    }
-  }
+  const health = policies.filter((p) => p.type === "Health").reduce((s, p) => s + p.sumAssured, 0);
+  const anyUnder =
+    !householdLifeCover(coverNeeds.value, household.data.insurance).adequate ||
+    healthCoverAdequacy(health, healthTarget.value).status === "under";
   return anyUnder ? "warn" : "ok";
 });
 
