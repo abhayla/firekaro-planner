@@ -120,9 +120,8 @@ const warning = computed(() => {
     add(`Enough by ${head.value.goal}, but locked until 60.`, `In total there is enough at ${head.value.goal}, but too much of it is in provident funds and pension, which cannot all be drawn before about 60. The money that can be drawn would run out first.`);
   if (own.value && left < 0) {
     const { spend, inSip } = money_.value;
-    const alone = sip === 0 || money_.value.overspends;
     add(
-      alone ? "You spend more than comes home." : "You spend and invest more than comes home.",
+      "More goes out than comes home.",
       `${inSip <= 0 ? "" : inSip >= sip ? `All ${money(sip)} you invest is your own provident fund share, already taken from pay. ` : `Your own provident fund share, ${money(inSip)} of the ${money(sip)} you invest, is already taken from pay. `}${sip === 0 || (inSip > 0 && inSip >= sip) ? "Spending and EMI" : "Spending, EMI and investing"} come to ${money(-left)} a month more than your take-home. ${countedNow(need.value?.investNow ?? goalAt.value.investNow, pf.value > 0)} Check the figures before you trust the age.`,
     );
   }
