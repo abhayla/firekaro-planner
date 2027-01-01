@@ -42,6 +42,15 @@ export interface PotsInput {
   owners: { share: number; yearsLeft: number }[];
 }
 
+/** What is where at a future date, in that date's rupees. */
+export interface HeldLater {
+  /** By holding id: today's money plus what its typed monthly amount adds. */
+  byHolding: Map<string, number>;
+  /** Saving beyond typed amounts. */
+  savedShares: number;
+  savedDeposits: number;
+}
+
 export interface MoneyPots {
   /** The one yearly return that grows today's money and saving to what the pots reach by `years`. */
   returnOver: (years: number) => number;
@@ -53,6 +62,8 @@ export interface MoneyPots {
    * money in any holding never lowers what the rest earns.
    */
   yearlyReturns: (savedAt: (year: number) => number) => (year: number) => number;
+  /** The same pots, holding by holding, after `years`. */
+  heldAt: (savedAt: (year: number) => number, years: number) => HeldLater;
 }
 
 /** Money saved during a year earns half that year, on average. */
@@ -185,5 +196,36 @@ export function moneyPots(input: PotsInput): MoneyPots {
     };
   };
 
-  return { returnOver, mixAt, yearlyReturns };
+  const heldAt = (savedAt: (year: number) => number, years: number): HeldLater => {
+    const whole = Math.min(LAST_YEAR, Math.max(0, Math.floor(years) || 0));
+    const rows = holdings.map((h) => ({ h, value: h.investment.value * h.share }));
+    let savedShares = 0;
+    let savedDeposits = 0;
+    /** A year at `bucket`'s return with `paid` put in through it, a month at a time. */
+    const grow = (value: number, paid: number, bucket: keyof PortfolioReturnWeights) => {
+      const m = Math.pow(1 + bucketReturn[bucket], 1 / 12) - 1;
+      for (let i = 0; i < 12; i++) value = value * (1 + m) + paid / 12;
+      return value;
+    };
+    for (let y = 0; y < whole; y++) {
+      const saved = savedAt(y) || 0;
+      const price = priceGrowth ** y;
+      const typedOf = (h: PotsInput["holdings"][number]) =>
+        y < h.yearsLeft ? (h.investment.monthlyContribution ?? 0) * h.share * price : 0;
+      const typedNow = rows.reduce((s, r) => s + typedOf(r.h), 0);
+      const paidShare = fundedShare(typedNow, saved);
+      // A year that spends more than comes in draws on every pot alike.
+      const held = savedShares + savedDeposits + rows.reduce((s, r) => s + r.value, 0);
+      const kept = saved < 0 && held > 0 ? Math.max(0, 1 + (saved * 12) / held) : 1;
+      for (const r of rows) {
+        r.value = grow(r.value * kept, typedOf(r.h) * paidShare * 12, returnBucketKey(r.h.investment));
+      }
+      const rest = Math.max(0, saved - typedNow * paidShare) * 12;
+      savedShares = grow(savedShares * kept, rest / 2, "equity");
+      savedDeposits = grow(savedDeposits * kept, rest / 2, "debt");
+    }
+    return { byHolding: new Map(rows.map((r) => [r.h.investment.id, r.value])), savedShares, savedDeposits };
+  };
+
+  return { returnOver, mixAt, yearlyReturns, heldAt };
 }

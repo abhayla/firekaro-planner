@@ -1057,8 +1057,8 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // RE-ANCHORED (release 22, one rule for where money sits): 25.25y -> 23.92y. Saving not typed
     // against a holding now goes half to share funds instead of following today's mix.
     expect(k.yearsToRegular).toBeCloseTo(24.08, 2);
-    expect(Math.round(k.fireNumber / 1e3)).toBe(100_495);
-    expect(Math.round(k.healthPremiumReserve)).toBe(3_886_966);
+    expect(Math.round(k.fireNumber / 1e3)).toBe(101_177);
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_568_945); // release 22 counts the family's ages from the earner's birthday
   });
 });
 

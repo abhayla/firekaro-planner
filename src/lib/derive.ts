@@ -2337,9 +2337,23 @@ function deriveWithNpsExit(
       },
       exitLumpNet: Math.round(gratuityNet),
       marginalRate: householdMarginalRate,
+      asOf: pinnedAsOf,
       corpusScale: alreadyThere ? 1 : corpusScale,
       projection: alreadyThere ? undefined : {
         targetReal: driftedTargetReal,
+        // What each pot really holds then; money already spent on goals comes out of all alike.
+        heldAt: (years: number) => {
+          const held = pots.heldAt((y) => resolveContribution(nominalContributionSchedule, y), years);
+          const total =
+            held.savedShares + held.savedDeposits + [...held.byHolding.values()].reduce((s, v) => s + v, 0);
+          const left = total > 0 ? Math.max(0, 1 - goalsPaidNominalAt(years) / total) : 0;
+          const today = left / Math.pow(1 + generalInflation, years);
+          return {
+            byHolding: new Map([...held.byHolding].map(([id, v]) => [id, v * today])),
+            savedShares: held.savedShares * today,
+            savedDeposits: held.savedDeposits * today,
+          };
+        },
         realReturnFor: (asset) => toRealReturn(expectedReturn(asset, assumptions)),
         realMonthlyContributionFor: (asset, yearIndex) =>
           perAssetContributionResolvers.get(asset.id)?.(yearIndex) ?? 0,
