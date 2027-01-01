@@ -85,6 +85,11 @@ export interface BridgeInput {
    * behaviour every existing fixture asserts.
    */
   annualExpensesAt?: (yearsFromAnchor: number) => number;
+  /**
+   * Today's ₹ of dated one-off goals falling due that many years from now. Money held for a goal
+   * due after the stop pays that goal, so it cannot also pay for living before locked money opens.
+   */
+  goalsDueAt?: (yearsFromAnchor: number) => number;
   income: BridgeIncome;
   /** Post-tax exit lump (gratuity) received AT the retirement age. */
   exitLumpNet: number;
@@ -536,6 +541,7 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
       // stays conservative. (Reviewer: no code change required for correctness.)
       for (const t of c.tranches) if (t.age === age) cumResources += t.netAmount;
       cumExpenses += Math.max(0, expensesAtAge(age) - incomeAtAge(age, c.npsStreams));
+      cumExpenses += Math.max(0, input.goalsDueAt?.(age - input.anchorAge) ?? 0);
       const surplus = cumResources - cumExpenses;
       if (surplus < 0) underwaterYears++;
       if (surplus < minSurplus) minSurplus = surplus;

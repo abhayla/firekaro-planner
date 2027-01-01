@@ -2348,6 +2348,14 @@ function deriveWithNpsExit(
       annualExpensesAt: (t: number) =>
         annualExpensesToday * (basketFactor(t) / Math.pow(1 + generalInflation, Math.max(0, t))) +
         extraPremiumAt(premiumInput, t),
+      // Goals due before the stop are already out of the pots (`heldAt` below). The money here is
+      // already after sale tax, so the goal goes in without its tax gross-up.
+      goalsDueAt: (t: number) =>
+        plannedGoalComponents.reduce(
+          (sum, g) =>
+            g.dueYears === t ? sum + goalPriceAt(g, t) / goalGrossUp / Math.pow(1 + generalInflation, t) : sum,
+          0,
+        ),
       income: {
         rentalAnnualPostTax: Math.round(rentalAnnualPostTax),
         // EPS pension is fully taxable (no Sec 24a) — postTax() taxes the full gross, correct here.
