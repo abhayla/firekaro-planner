@@ -85,7 +85,7 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     color: "info",
     alertType: "info",
     headline: `Not yet. At your current pace you get there at age ${readyAtAge.value}.`,
-    detail: "That is the first age you reach your FIRE number, which keeps a cushion for bad years.",
+    detail: "The date comes from how fast your savings reach your FIRE number.",
     lever: "A higher savings rate, lower expenses, or stronger returns would shorten the gap.",
   }),
   unplannable: () => ({
@@ -148,7 +148,7 @@ const isUnplannable = computed(() => verdict.value.state === "unplannable");
       <div class="text-body-2 mt-1">{{ p.detail }}</div>
     </v-alert>
 
-    <div v-if="lastsLine && !atFire" class="text-caption text-medium-emphasis">At the stop age in your plan</div>
+    <div v-if="lastsLine && !atFire" class="text-caption text-medium-emphasis">At the stop age you are looking at</div>
     <router-link
       v-if="lastsLine"
       to="/fire-goals/drawdown"
