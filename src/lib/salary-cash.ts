@@ -159,6 +159,11 @@ export function ownPfAnnual(investments: Investment[], members: Member[]): numbe
   return Math.round(total);
 }
 
+/** The employer's PF share a year, which sits inside CTC; 0 for an earner with no PF. */
+export function employerPfOf(salary: (SalaryLike & { hasEpf?: boolean }) | undefined | null): number {
+  return salary?.hasEpf === false ? 0 : statutoryPfFor(salary).employerPF;
+}
+
 /** The whole monthly EPF·VPF contribution an EPF row carries for this earner (₹, rounded). */
 export function monthlyEpfContributionFor(salary: SalaryLike | undefined | null): number {
   const { employeePF, vpf, employerPF } = statutoryPfFor(salary);

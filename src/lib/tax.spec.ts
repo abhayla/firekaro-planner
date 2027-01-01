@@ -938,3 +938,22 @@ describe("per-earner tax-planning card uses the EARNER's attributed deductions, 
     expect(body).toMatch(/computeEarnerTaxCard\(/);
   });
 });
+
+describe("employer PF inside CTC is not taxable pay", () => {
+  const taxable = (employerPf: number, nps = 0) =>
+    computeTax({
+      grossIncome: 2_000_000,
+      regime: "NEW",
+      fy: "2026-27",
+      employerNpsByMember: [{ nps, basic: 1_000_000, employerPf }],
+    }).taxableIncome;
+
+  it("comes off before tax", () => {
+    expect(taxable(120_000)).toBe(2_000_000 - 75_000 - 120_000);
+  });
+
+  it("is taxable above 7.5 lakh counted together with employer NPS", () => {
+    // NPS 1.4L is deductible (14% of basic); only 6.1L of the PF stays inside the 7.5L.
+    expect(taxable(700_000, 140_000)).toBe(2_000_000 - 75_000 - 140_000 - 610_000);
+  });
+});
