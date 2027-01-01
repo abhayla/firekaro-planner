@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay, quickAgeProblem } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -248,6 +248,12 @@ function finish() {
     blockedReason.value =
       "We need your monthly spending before we can give you a number — it is what the whole plan is sized against.";
     step.value = QUICK_CARDS.findIndex((c) => c.key === "spend");
+    return;
+  }
+  const ageProblem = quickAgeProblem(answers.value.age, answers.value.targetAge);
+  if (ageProblem) {
+    blockedReason.value = ageProblem;
+    step.value = QUICK_CARDS.findIndex((c) => c.key === "you");
     return;
   }
   blockedReason.value = "";
