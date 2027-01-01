@@ -103,7 +103,7 @@ function mixFor(pots: Balance[], year: number, corpus: number): WithdrawalMix {
 
 /** The yearly amount to take so that spending and the tax on taking it are both paid. */
 function drawWithTax(spending: number, corpus: number, mix: WithdrawalMix, profile: WithdrawalTaxProfile): number {
-  const need = spending - clean(profile.pensionAnnual);
+  const need = spending - clean(profile.pensionAnnual) - clean(profile.rentNetAnnual ?? 0);
   let draw = Math.max(0, need);
   for (let step = 0; step < MAX_TAX_STEPS; step++) {
     const next = Math.max(0, need + taxOnDraw(draw, corpus, mix, profile));
@@ -122,7 +122,8 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
     return { ...p, balance: value * (1 - heldFraction), held: value * heldFraction };
   });
   const profile: WithdrawalTaxProfile = { ...input.taxProfile, mixes: [] };
-  const working: WithdrawalTaxProfile = { ...profile, pensionAnnual: 0 };
+  // While working, the rent is already in what is left of the pay.
+  const working: WithdrawalTaxProfile = { ...profile, pensionAnnual: 0, rentNetAnnual: 0 };
   const workStops = Math.max(stopYear, input.workStopsYear ?? stopYear);
   // Cash put by before work stops is held in a deposit.
   const saved: Balance = {

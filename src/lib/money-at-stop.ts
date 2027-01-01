@@ -224,6 +224,9 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
  * A year's living costs from the stop. Health cover bought after the job is left out: it has its
  * own money set aside, which the withdrawal range does not draw on.
  */
-export function yearlyLivingNeed(money: Pick<MoneyAtStop, "spendAt" | "premiumAt" | "stopYear">): number {
-  return money.spendAt(money.stopYear) - money.premiumAt(money.stopYear);
+export function yearlyLivingNeed(
+  money: Pick<MoneyAtStop, "spendAt" | "premiumAt" | "stopYear"> & Partial<Pick<MoneyAtStop, "taxProfile">>,
+): number {
+  const rent = money.taxProfile?.rentNetAnnual ?? 0;
+  return Math.max(0, money.spendAt(money.stopYear) - money.premiumAt(money.stopYear) - rent);
 }
