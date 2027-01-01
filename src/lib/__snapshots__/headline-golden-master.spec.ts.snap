@@ -61,7 +61,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
   "yearsToFat": 31.0833,
-  "yearsToLean": 11.5,
+  "yearsToLean": 20.5833,
   "yearsToRegular": 26.0833,
 }
 `;
@@ -82,8 +82,8 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
   "savingsRate": 41.6,
   "targetRetirementAge": 50,
   "totalCorpus": 25850000,
-  "yearsToFat": 29.0833,
-  "yearsToLean": 15.0833,
+  "yearsToFat": 27.0833,
+  "yearsToLean": 16.5833,
   "yearsToRegular": 21.9167,
 }
 `;

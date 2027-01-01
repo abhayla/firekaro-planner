@@ -175,13 +175,23 @@ const hasFireTarget = computed(() => fire.fireNumber.value > 0);
 // is the kernel-owned householdFireAge (never a re-derived copy; the #33/#65 coherence class).
 // Regular names an age, so its amount is the FIRE number for stopping then. Lean and Fat carry no
 // age: the kernel's Lean/Fat crossover ages are for smaller targets than the amounts here.
-const ladderMilestones = computed<LadderMilestone[]>(() => [
-  // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
-  // Fat = primary — the mockup's pin colors.
-  { label: "Lean", amount: variants.value.lean + goalsOnTheWay.value, age: null, color: "#7cb342" },
-  { label: "Regular", amount: variants.value.regular + goalsOnTheWay.value, age: null, color: "rgb(var(--v-theme-success))" },
-  { label: "Fat", amount: variants.value.fat + goalsOnTheWay.value, age: null, color: "rgb(var(--v-theme-primary))" },
-]);
+const ladderMilestones = computed<LadderMilestone[]>(() => {
+  // A pin with goals in it is not the named amount, so it says so.
+  const suffix = goalsOnTheWay.value > 0 ? " + goals" : "";
+  const pin = (label: string, amount: number, color: string) => ({
+    label: `${label}${suffix}`,
+    amount: amount + goalsOnTheWay.value,
+    age: null,
+    color,
+  });
+  return [
+    // Lean's pin green mirrors the chart palette's debt-green (chartColors), Regular = success,
+    // Fat = primary — the mockup's pin colors.
+    pin("Lean", variants.value.lean, "#7cb342"),
+    pin("Regular", variants.value.regular, "rgb(var(--v-theme-success))"),
+    pin("Fat", variants.value.fat, "rgb(var(--v-theme-primary))"),
+  ];
+});
 
 const coastProgress = computed(() => {
   if (!hasFireTarget.value) return 0;
@@ -211,15 +221,13 @@ const baristaProgress = computed(() => {
           class="mb-1"
           data-testid="milestone-ladder"
         />
-        <div class="text-caption text-medium-emphasis mb-4">
+        <div class="text-caption text-medium-emphasis mb-4" data-testid="ladder-amounts">
+          Lean {{ formatINRCompact(variants.lean) }} ({{ leanPctLabel }}) · Regular
+          {{ formatINRCompact(variants.regular) }}, your FIRE number · Fat {{ formatINRCompact(variants.fat) }}
+          ({{ fatPctLabel }}). All three are for stopping at {{ fire.stopAge.value }}, in today's rupees.
           <template v-if="goalsOnTheWay > 0">
-            Regular = your FIRE number plus {{ formatINRCompact(goalsOnTheWay) }} of goals due before
-            {{ fire.stopAge.value }}. Lean = {{ leanPctLabel }} and Fat = {{ fatPctLabel }} include the same
-            goals. All three are for stopping at {{ fire.stopAge.value }}, in today's rupees.
-          </template>
-          <template v-else>
-            Lean = {{ leanPctLabel }} · Regular = your FIRE number · Fat = {{ fatPctLabel }}. All three are the
-            amounts for stopping at {{ fire.stopAge.value }}, in today's rupees.
+            Your savings also pay {{ formatINRCompact(goalsOnTheWay) }} of goals due before
+            {{ fire.stopAge.value }}, so the pins above add it to each.
           </template>
         </div>
       </template>
