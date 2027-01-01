@@ -48,8 +48,9 @@ export interface QuickPrefs {
   createdIds?: string[];
   /** True ONLY when the user said their mutual funds are direct plans (gates the QN-5 TER lever). */
   directPlans?: boolean;
-  /** Written by the next release; kept so that going back to this one does not lose it. */
+  /** The user confirmed or changed the spending line on the result (see QuickAnswers.spendFixed). */
   spendFixed?: boolean;
+  /** Take-home typed on /quick: with spending fixed, no household line can give it back. */
   takeHome?: number;
 }
 

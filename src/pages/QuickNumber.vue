@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -62,7 +62,9 @@ const CR = 1e7;
  */
 const shared = decodeQuickAnswers(route.query.r as string | undefined);
 const answers = ref<QuickAnswersDraft>(
-  shared ?? quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values) ?? emptyQuickAnswers(),
+  shared ??
+    quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values, ui.quick) ??
+    emptyQuickAnswers(),
 );
 /**
  * A recipient of a shared link lands straight on the result, not on card 1 — but ONLY when they are
@@ -72,6 +74,11 @@ const answers = ref<QuickAnswersDraft>(
  */
 const openedFromShare = shared !== null;
 const autoShowSharedResult = openedFromShare && !getAuthProvider().isAuthenticated();
+
+/** The answers as the page opened, to tell an unchanged re-save from new money. */
+const opened = { ...answers.value };
+/** Someone else's answers from a shared link. */
+const fromShare = shared !== null;
 /** Set when the user tries to finish without the one answer the whole number rests on. */
 const blockedReason = ref("");
 const step = ref(0);
@@ -110,13 +117,23 @@ const pfAboveSip = computed(() =>
   ),
 );
 
+const plannerAdded = computed(() => {
+  if (!answers.value.spendFixed) return 0;
+  const s = quickSpending(household.data, answers.value, assumptions.values);
+  return s.added + s.addedEmi;
+});
+
 const sanity = computed(() =>
   sanityLine(
-    answers.value.spend ?? 0,
+    (answers.value.spend ?? 0) +
+      // Once fixed, spending and EMIs added in the planner are not money left over either.
+      plannerAdded.value,
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
     pfMonthly.value,
+    answers.value.spendFixed,
+    household.data.expenses.notInvestedMonthly === 0,
   ),
 );
 
@@ -212,6 +229,28 @@ function finish() {
     return;
   }
   blockedReason.value = "";
+  if (!keepsInvestChoice(opened, answers.value, fromShare)) {
+    delete household.data.expenses.notInvestedMonthly;
+  }
+  applyAnswers();
+  showResult.value = true;
+  // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number
+  // is not a calculation this visitor completed.
+  if (!autoShowSharedResult || answersEdited.value) {
+    void reportActivationEvent("quick_completed", ui.ensureAnonId());
+  }
+  window.scrollTo({ top: 0 });
+}
+
+/** The spending line on the result: the figure given there is all they spend from now on. */
+function onSpend(spend: number) {
+  answers.value = { ...answers.value, spend, spendFixed: true };
+  // A new spending figure leaves new money over, which they have not said they invest.
+  delete household.data.expenses.notInvestedMonthly;
+  applyAnswers();
+}
+
+function applyAnswers() {
   const result = applyQuickAnswers(household.data, answers.value, {
     assumptions: assumptions.values,
     previousCreatedIds: ui.quick?.createdIds,
@@ -237,14 +276,9 @@ function finish() {
     // Only a definite "Direct" gates the QN-5 fee lever off — "not sure" must not silently
     // remove a move the user might still be able to make.
     directPlans: answers.value.directPlans === true,
+    spendFixed: answers.value.spendFixed === true,
+    takeHome: answers.value.income ?? 0,
   });
-  showResult.value = true;
-  // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number
-  // is not a calculation this visitor completed.
-  if (!autoShowSharedResult || answersEdited.value) {
-    void reportActivationEvent("quick_completed", ui.ensureAnonId());
-  }
-  window.scrollTo({ top: 0 });
 }
 
 onMounted(() => {
@@ -600,7 +634,7 @@ function editAnswers() {
           </p>
         </template>
 
-        <QuickResult v-else :answers="answers" @edit="editAnswers" />
+        <QuickResult v-else :answers="answers" @edit="editAnswers" @spend="onSpend" />
 
         <PublicFooter />
       </v-col>

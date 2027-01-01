@@ -571,7 +571,10 @@ export const useHouseholdStore = defineStore("household", () => {
       // same member (a hand-added extra, e.g. a previous employer's balance) is never touched — it
       // was never the row this dedupe would have refreshed.
       if (m.salary.hasEpf === false) {
-        if (existing) {
+        // A row that holds money stays: only its payment stops.
+        if (existing && existing.value > 0) {
+          existing.monthlyContribution = 0;
+        } else if (existing) {
           data.value.investments = data.value.investments.filter((i) => i !== existing);
         }
         continue;

@@ -119,6 +119,8 @@ export function sanityLine(
   incomeMonthly: number,
   emiMonthly = 0,
   pfMonthly = 0,
+  spendFixed = false,
+  investsRest = false,
 ): string {
   if (!incomeMonthly || incomeMonthly <= 0) return "";
   // PF is cut before the take-home, so it is not counted against it.
@@ -136,9 +138,13 @@ export function sanityLine(
   const leak = incomeMonthly - out;
   const leakNote =
     leak > 0
-      ? ` The other ${formatINRCompact(
-          leak,
-        )} is going somewhere too — we count it as spending, so your number isn't flattered.`
+      ? investsRest
+        ? ` The other ${formatINRCompact(leak)} is counted as invested, as you chose in the planner.`
+        : spendFixed
+        ? ` The other ${formatINRCompact(leak)} is not counted as spent or invested.`
+        : ` The other ${formatINRCompact(
+            leak,
+          )} is going somewhere too — we count it as spending, so your number isn't flattered.`
       : "";
   return `Spending${emiMonthly > 0 ? " plus the EMI" : ""} plus ${investing} = ${formatINRCompact(
     out,
