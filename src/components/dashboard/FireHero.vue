@@ -535,8 +535,9 @@ function focusLater(selector: string) {
   void nextTick(() => document.querySelector<HTMLElement>(selector)?.focus());
 }
 function stepAge(by: number) {
-  const next = Math.min(HERO_AGE_MAX, Math.max(HERO_AGE_MIN.value, sliderAge.value + by));
-  if (next !== sliderAge.value) ui.setWhatIfTargetAge(next, HERO_AGE_MIN.value);
+  // A saved age can already sit outside the slider's limits: a button at its limit does nothing.
+  if (by < 0 ? sliderAge.value <= HERO_AGE_MIN.value : sliderAge.value >= HERO_AGE_MAX) return;
+  ui.setWhatIfTargetAge(sliderAge.value + by, HERO_AGE_MIN.value);
 }
 function resetTargetAge() {
   ui.setWhatIfTargetAge(null);
@@ -648,7 +649,15 @@ function showStopToday() {
         </div>
         <div v-if="undo" class="mt-2" role="status" data-testid="hero-undo">
           <span class="text-body-2 mr-2">Your target is now {{ undo.age }}.</span>
-          <v-btn size="small" variant="outlined" data-testid="hero-undo-target" @click="undoSetTarget">Undo</v-btn>
+          <v-btn
+            size="small"
+            variant="outlined"
+            data-testid="hero-undo-target"
+            :aria-label="`Undo: put back the target before ${undo.age}`"
+            @click="undoSetTarget"
+          >
+            Undo
+          </v-btn>
         </div>
       </div>
   </DefineAgeSlider>
