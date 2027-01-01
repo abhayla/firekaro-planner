@@ -128,7 +128,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   });
 
   const realReturn = (year: number) => {
-    const schedule = k.realReturnSchedule;
+    const schedule = k.realDrawdownSchedule;
     return typeof schedule === "function" ? schedule(year) : schedule;
   };
 
@@ -148,14 +148,20 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     const free = Math.max(0, total - tiedValue * tiedScale);
     const openRows = held.filter((h) => h.opensYear <= stopYear && h.value > 0);
     const openValue = openRows.reduce((s, h) => s + h.value, 0);
-    const open: MoneyPot[] =
-      openValue > 0
-        ? openRows.map(({ value, reachable, ...h }) => {
-            const portion = (free * value) / openValue;
-            // The cost of selling comes off the property only, not off savings added since.
-            return { ...h, valueAtStop: portion - Math.min(value, portion) * (1 - reachable) };
-          })
-        : [{ opensYear: stopYear, valueAtStop: free, taxAs: "deposits", sharesShare: 0 }];
+    // Holdings keep what they will be worth; money over and above them goes where new money is
+    // assumed to go, half to share funds and half to deposits (release 22).
+    const kept = openValue > 0 ? Math.min(1, free / openValue) : 0;
+    const open: MoneyPot[] = openRows.map(({ value, reachable, ...h }) => ({
+      ...h,
+      // The cost of selling comes off the property only.
+      valueAtStop: value * kept * reachable,
+    }));
+    const added = free - openValue * kept;
+    if (added > 0) {
+      for (const taxAs of ["equity", "deposits"] as const) {
+        open.push({ opensYear: stopYear, valueAtStop: added / 2, taxAs, sharesShare: taxAs === "equity" ? 1 : 0 });
+      }
+    }
     split = [...open, ...tied];
   }
 
@@ -178,7 +184,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   // A goal paid before work stops is already out of what will be had then (ADR-0010). Drawing from
   // today's holdings, every goal still has to be paid.
   const goals = k.familyLayer.allPlannedGoals.flatMap((g) => {
-    const due = Math.max(0, g.targetYear - currentYear);
+    const due = Math.max(0, g.targetYear - k.planYear);
     if (due < fromYear) return [];
     const rise = (1 + plannedGoalRise(g, assumptions)) / (1 + assumptions.inflation);
     const amount = Math.max(0, g.todayAmount ?? 0) * Math.pow(rise, due) * goalGrossUp;
@@ -187,14 +193,15 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
 
   const atStop = k.regularTargetComponentsRealAt(stopYear);
   const percent = k.healthcareReservationPercent;
-  const { mixes: _mixes, ...taxProfile } = k.taxProfile;
+  // The pots here are what is really held at the stop, so no money is assumed beyond them.
+  const { mixes: _mixes, unsaved: _unsaved, ...taxProfile } = k.taxProfile;
 
   return {
     anchorAge,
     stopYear: fromYear,
     workStopsYear: stopYear,
     paidGoals: k.familyLayer.allPlannedGoals
-      .map((g) => ({ year: Math.max(0, g.targetYear - currentYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
+      .map((g) => ({ year: Math.max(0, g.targetYear - k.planYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
       .filter((g) => g.year < fromYear),
     haveAtStop: solved.haveAtTargetReal,
     endYear: k.planToAge - anchorAge,

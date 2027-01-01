@@ -50,6 +50,23 @@ export interface FireBaseline {
   /** Expected REAL return (matches the headline's CPI-real frame). */
   expectedReturn: number;
   /**
+   * Year-by-year returns, when the plan has them. `expectedReturn` is then the one-number form of
+   * them (`quotedReturn`), and a lever that raises it raises every year by the same amount.
+   */
+  returnSchedule?: (yearIndex: number) => number;
+  quotedReturn?: number;
+  /**
+   * The kernel's own saving and target, year by year (nominal). With it the baseline IS the plan's
+   * date, and a lever moves the curves by what it changed in the one-number figures beside them.
+   */
+  kernel?: {
+    savings: (yearIndex: number) => number;
+    target: (yearIndex: number) => number;
+    monthlySavings: number;
+    targetCorpus: number;
+    savingsStepUpPercent: number;
+  };
+  /**
    * ADR-0006. The annual drift of `targetCorpus` — the FIRE number rises in TODAY's rupees
    * because the household's expense basket outruns general CPI, the medical reservation outruns
    * both, and dated goals stop on their due years. That is a CURVE, and this engine takes one
@@ -160,13 +177,29 @@ export function resolveBaselineSchedules(b: FireBaseline): {
             flatExtra) *
           Math.pow(1 + savingsInflation, y);
 
-  return { target, savings };
+  const kernel = b.kernel;
+  if (!kernel) return { target, savings };
+  const targetRatio = kernel.targetCorpus > 0 ? b.targetCorpus / kernel.targetCorpus : 1;
+  const more = b.monthlySavings - kernel.monthlySavings;
+  const faster = (1 + stepUp / 100) / (1 + kernel.savingsStepUpPercent / 100);
+  return {
+    target: (y: number) => kernel.target(y) * targetRatio,
+    savings: (y: number) => {
+      const grown = stepUpApplies ? Math.pow(faster, Math.min(y, taperYears)) : 1;
+      return (
+        kernel.savings(y) * grown + (more * grown + flatExtra) * Math.pow(1 + savingsInflation, y)
+      );
+    },
+  };
 }
 
 /** Years-to-FIRE for a resolved baseline — thin wrapper over the ONE kernel. */
 export function yearsToFire(b: FireBaseline): number {
   const { target, savings } = resolveBaselineSchedules(b);
-  return calculateYearsToTarget(b.currentCorpus, target, savings, b.expectedReturn);
+  const schedule = b.returnSchedule;
+  const raised = b.expectedReturn - (b.quotedReturn ?? b.expectedReturn);
+  const returns = schedule ? (y: number) => schedule(y) + raised : b.expectedReturn;
+  return calculateYearsToTarget(b.currentCorpus, target, savings, returns);
 }
 
 /** Compute one lever's impact: baseline vs perturbed years-to-FIRE. */

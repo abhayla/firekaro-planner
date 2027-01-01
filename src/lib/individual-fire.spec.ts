@@ -61,9 +61,10 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
     // Since Ravi IS the whole household, the member-lens blended rate must equal the household's.
     const { h, a } = setup();
     loadRaviSeed(h, a);
-    const householdDerived = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
+    // Both on one date, as the app passes it: the age decides how many years the pots grow.
+    const householdDerived = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26", asOfDate: "2025-04-01" });
     const memberId = h.data.members.find((m) => m.role === "ADULT")!.id;
-    const member = computeIndividualFire(h.data, a.values, memberId, "2025-26")!;
+    const member = computeIndividualFire(h.data, a.values, memberId, "2025-26", undefined, new Date(2025, 3, 1))!;
     expect(member).not.toBeNull();
     expect(member.nominalReturn).toBeCloseTo(householdDerived.blendedReturn, 9);
   });
@@ -257,11 +258,11 @@ describe("computeIndividualFire (#81 Phase 2 — standalone per-adult FIRE)", ()
       // #232 round 2: the member age now rounds UP like the household (anchor + ceil(years)), not to
       // nearest. Each lock can only move later by <= 1: arjun 55->56, ravi 63->64; the other seven
       // (rohit 43, priya 54 since gh #244, vikram 45, aanya 62, ashwin 45, meera/lakshmi unreachable) did not move.
-      ["sharmas", loadSeedPersona as never, [["rohit", 44], ["priya", 54]]],
-      ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 62]]],
+      ["sharmas", loadSeedPersona as never, [["rohit", 44], ["priya", 53]]], // separate money pots: rohit 43 -> 44; // release 22: rohit 44 -> 43, priya 54 -> 53, ravi 65 -> 64
+      ["mehtas", loadMehtasSeed as never, [["vikram", 45], ["aanya", 60]]],
       ["iyers", loadIyersSeed as never, [["ashwin", 46], ["lakshmi", null]]],
       ["vermas", loadVermasSeed as never, [["arjun", 57], ["meera", null]]],
-      ["ravi", loadRaviSeed as never, [["ravi", 65]]],
+      ["ravi", loadRaviSeed as never, [["ravi", 64]]],
     ];
     for (const [seed, load, rows] of seeds) {
       setActivePinia(createPinia());

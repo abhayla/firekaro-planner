@@ -23,7 +23,8 @@ describe("business income is taxed in the year-by-year saving, not only on scree
     const k = derive(shopOwner(6_000_000), DEFAULT_ASSUMPTIONS, LENS, { currentYear: 2026 });
     expect(k.annualTax).toBeGreaterThan(500_000);
     // With the tax left in, this household showed 12.7 years; taxed, 17.1.
-    expect(k.yearsToRegular).toBeGreaterThan(16);
-    expect(k.yearsToRegular).toBeLessThan(18);
+    // Separate money pots: 20.1, because saving that is not yet in any row goes half into deposits.
+    expect(k.yearsToRegular).toBeGreaterThan(19);
+    expect(k.yearsToRegular).toBeLessThan(21);
   });
 });

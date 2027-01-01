@@ -60,9 +60,10 @@ describe("What-If runs the planner on a changed plan", () => {
     expect(less.yearsToRegular).toBeGreaterThanOrEqual(plan.yearsToRegular);
   });
 
-  it("a large bill delays the date, and a windfall never raises the earning rate", () => {
+  // The quoted rate may rise with a windfall: more of the money then earns what the holdings earn.
+  it("a large bill delays the date, and a windfall brings it nearer", () => {
     expect(run({ lumpSum: -5_000_000 }).yearsToRegular).toBeGreaterThan(plan.yearsToRegular);
-    expect(run({ lumpSum: 10_000_000 }).blendedReturn).toBeLessThanOrEqual(plan.blendedReturn + 1e-9);
+    expect(run({ lumpSum: 10_000_000 }).yearsToRegular).toBeLessThan(plan.yearsToRegular);
   });
 
   it("a bigger bill never gives an earlier date, and one beyond the savings gives none", () => {

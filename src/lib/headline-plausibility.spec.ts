@@ -148,18 +148,18 @@ describe("headline plausibility — DEFAULT product lens (#22 foolproof gate)", 
       // the band's convergence genuinely regresses.
       ).toBeLessThan(2.5);
 
-      // #24 directional lock: the taper de-risks, so the tapered p50 is LATER (≥) than the scalar
-      // pre-glide p50. Glide-OFF personas are equal (scalar schedule); glide-ON (Iyers) is strictly
-      // later — pins the #24 intent without depending on the synthetic monte-carlo.spec inputs.
-      // The scalar control differs from the production band in EXACTLY ONE field — the glide
-      // taper — because that is the one thing this lock is about. Building it off the same
-      // `headlineBandInputs` is what guarantees that (the old hand-built copy also silently
-      // dropped the history-fed series, so it was comparing two different samplers).
-      const mcScalar = runMonteCarloFire({ ...headlineBandInputs(k), meanReturnSchedule: undefined });
+      // #24 directional lock: the taper de-risks, so the tapered p50 is never earlier than the
+      // same plan with the glide path off. Glide-OFF personas are equal.
+      const untapered = derive(
+        { ...h.data, glidePath: h.data.glidePath && { ...h.data.glidePath, enabled: false } },
+        a.values,
+        DEFAULT_PRODUCT_LENS,
+      );
+      const mcUntapered = runMonteCarloFire(headlineBandInputs(untapered));
       expect(
         mc.p50Years,
-        `${ctx} — tapered p50 ${mc.p50Years.toFixed(1)} ≥ scalar p50 ${mcScalar.p50Years.toFixed(1)} (de-risking)`,
-      ).toBeGreaterThanOrEqual(mcScalar.p50Years);
+        `${ctx} — tapered p50 ${mc.p50Years.toFixed(1)} ≥ untapered p50 ${mcUntapered.p50Years.toFixed(1)} (de-risking)`,
+      ).toBeGreaterThanOrEqual(mcUntapered.p50Years);
     });
 
     it(`${persona.name}: #139 real-terms projection is sane on the default lens (deflated, smaller, crossover unmoved)`, () => {

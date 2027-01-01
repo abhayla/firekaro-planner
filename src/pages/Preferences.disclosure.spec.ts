@@ -114,7 +114,8 @@ describe("Preferences — ADR-0006 real return is shown in the frame the plan us
   it("the headline real return is the kernel's ONE real return, not a re-derivation", () => {
     expect(src).toMatch(/fire\.realBlendedReturn\.value/);
     expect(template).toContain('data-testid="pref-return-real"');
-    expect(template).toMatch(/this is the real return your\s+plan is solved with/);
+    expect(template).toMatch(/Your plan works out each year from\s+where the money sits/);
+    expect(template).toMatch(/half to share funds, half\s+to deposits/);
   });
 
   it("the warning fires on the PLAN's real return, never on the basket-relative one", () => {
