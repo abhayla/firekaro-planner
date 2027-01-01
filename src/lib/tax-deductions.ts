@@ -576,16 +576,20 @@ function sumAnnual(investments: Investment[], type: Investment["type"]): number 
  * each, the statutory split; a row labelled as VPF alone is all the employee's.
  */
 function ownPfAnnual(investments: Investment[], members: Member[]): number {
-  return investments
+  const total = investments
     .filter((i) => i.type === "EPF_VPF")
     .reduce((sum, i) => {
       const label = i.label ?? "";
       if (/vpf/i.test(label) && !/epf/i.test(label)) return sum + (i.monthlyContribution ?? 0) * 12;
-      const pf = statutoryPfFor(members.find((m) => m.id === i.ownerId)?.salary);
+      const salary = members.find((m) => m.id === i.ownerId)?.salary;
+      // "No PF" switched on in a draft salary, before the saved row is removed.
+      if (salary?.hasEpf === false && i.autoFlowSource) return sum;
+      const pf = statutoryPfFor(salary);
       const own = pf.employeePF + pf.vpf;
       const share = own > 0 ? own / (own + pf.employerPF) : 0.5;
       return sum + (i.monthlyContribution ?? 0) * 12 * share;
     }, 0);
+  return Math.round(total);
 }
 
 /** Only a fund the user has named as tax-saving counts: most SIPs are not ELSS. */
