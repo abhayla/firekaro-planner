@@ -9,6 +9,7 @@ const kept = new Map<string, { open: boolean; edits: KeptEdits }>();
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
+import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import {
   buyVersusRent,
@@ -27,6 +28,7 @@ import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
 const assumptions = useAssumptionsStore();
+const ui = useUiStore();
 const familyKey = household.data.members.map((m) => `${m.id}:${m.name}:${m.dateOfBirth}`).join();
 const saved = kept.get(familyKey);
 const open = ref(saved?.open ?? false);
@@ -149,7 +151,7 @@ const result = computed(() => {
 const monthlyIfBought = computed(
   () =>
     emiFor(
-      num(form.price) - num(form.downPayment),
+      num(form.price) - Math.max(num(form.downPayment), minDownPayment(num(form.price))),
       rate(form.loanRate, OWN_OR_RENT_DEFAULTS.loanRate),
       Math.round(num(form.loanYears)) || OWN_OR_RENT_DEFAULTS.loanYears,
     ) +
@@ -157,7 +159,7 @@ const monthlyIfBought = computed(
 );
 const summary = computed(() => {
   const r = result.value;
-  if (!r?.buy || downTooLow.value) return "";
+  if (!r?.buy) return "";
   return asNow.value ? buyVersusStaying(r.rent, r.buy) : buyVersusRent(r.rent, r.buy);
 });
 
@@ -165,7 +167,20 @@ const fire = useFireDerive();
 // The card must not leave a gap with the main screen unexplained.
 const differsFromMain = computed(() => {
   const r = result.value;
-  return !!r && !asNow.value && r.mainAge != null && r.rent.fireAge != null && r.rent.fireAge !== r.mainAge;
+  return !!r && !r.anchored && r.mainAge != null && r.rent.fireAge != null && r.rent.fireAge !== r.mainAge;
+});
+
+/** What the purchase does to the month: saving before and after, and how much goes to loans. */
+const monthly = computed(() => {
+  const rent = asNow.value ? 0 : num(form.monthlyRent);
+  // Rent that today's spending does not hold comes out of what is saved today.
+  const onTop = !rentNow && !form.rentInSpending ? rent : 0;
+  const before = Math.max(0, fire.requiredContribution.value.currentMonthlyReal - onTop);
+  const after = before + rent - monthlyIfBought.value;
+  const emi = monthlyIfBought.value - (num(form.price) * rate(form.upkeep, OWN_OR_RENT_DEFAULTS.upkeep)) / 12;
+  const loans = household.data.liabilities.reduce((s, l) => s + (l.monthlyEMI || 0), 0) + emi;
+  const pay = fire.monthlyTakeHome.value;
+  return { before, after, share: pay > 0 ? loans / pay : 0 };
 });
 
 const columns = computed(() => {
@@ -227,72 +242,59 @@ const columns = computed(() => {
         >
           {{ summary }}
         </p>
-        <p class="text-body-2 mb-2">
-          <template v-if="!asNow">Today: rent {{ formatINRCompact(num(form.monthlyRent)) }} a month;</template>
-          {{ asNow ? "Buying another home costs" : "buying" }} {{ formatINRCompact(monthlyIfBought) }} a month (loan and
-          upkeep). House prices assumed to change {{ pct(priceRise) }}% a year.
-          <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
-          <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
-        </p>
         <p class="text-body-2 mb-2" data-testid="own-or-rent-cash">
-          Cash needed to buy now: {{ formatINRCompact(result.upfront) }} (down payment and fees). You
-          can spend {{ formatINRCompact(result.spendable) }} today.
+          To buy: {{ formatINRCompact(result.upfront) }} in cash now (down payment and fees), then
+          {{ formatINRCompact(monthlyIfBought) }} a month (loan and upkeep)<template v-if="!asNow">,
+          instead of {{ formatINRCompact(num(form.monthlyRent)) }} rent</template>.
+        </p>
+        <p v-if="!ui.viewingMemberId" class="text-body-2 mb-2" data-testid="own-or-rent-monthly">
+          <template v-if="monthly.after > 0">
+            Your monthly saving goes from {{ formatINRCompact(monthly.before) }} to {{ formatINRCompact(monthly.after) }}.
+          </template>
+          <span v-else class="text-warning">
+            The payments take all of your monthly saving of {{ formatINRCompact(monthly.before) }} and
+            {{ formatINRCompact(-monthly.after) }} more a month.
+          </span>
+          <span v-if="monthly.share > 0.5" class="text-warning">
+            Loan payments would be {{ Math.round(monthly.share * 100) }}% of take-home pay; banks commonly
+            stop near half.
+          </span>
         </p>
         <p v-if="!asNow && summary && !(num(form.stayYears) > 0) && result.buy && result.buy.fireNumber < result.rent.fireNumber" class="text-body-2 mb-2">
-          Why the two differ: rent rises {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}% a
+          Why buying needs less: rent rises {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}% a
           year for as long as you rent, while the loan payment stays level and then ends.
         </p>
         <p v-if="ownsHome" class="text-body-2 mb-2">
           You already have property or a home loan; this counts a new purchase on top.
         </p>
-        <p v-if="downTooLow" class="text-body-2 mb-2 text-warning">
-          Banks usually need at least {{ formatINRCompact(minDownPayment(num(form.price))) }} down for this price,
-          so no date is shown for buying.
+        <p v-if="downTooLow" class="text-body-2 mb-2 text-warning" data-testid="own-or-rent-minimum">
+          Banks usually need at least {{ formatINRCompact(result.downPayment) }} down for this price, so
+          buying is worked out with that.
         </p>
         <v-row dense>
           <v-col v-for="[name, side] in columns" :key="name" cols="6">
             <div class="text-subtitle-2">{{ name }}</div>
-            <div v-if="name === 'Buy' && downTooLow" class="text-body-2">
-              Raise the down payment to see it.
+            <div v-if="side" class="text-body-2">
+              {{ side.fireAge == null ? "Not reached in your plan" : `FIRE at age ${side.fireAge}` }}
             </div>
-            <template v-else-if="side">
-              <div class="text-body-2">
-                Needed, priced today: {{ formatINRCompact(side.fireNumber) }}
-              </div>
-              <div class="text-body-2">
-                {{
-                  side.fireAge == null
-                    ? "Not reached in your plan"
-                    : `FIRE at age ${side.fireAge}`
-                }}
-              </div>
-            </template>
             <div v-else class="text-body-2">
-              Down payment and fees of
-              {{ formatINRCompact(result.upfront) }} are more than the
-              {{ formatINRCompact(result.spendable) }} you can spend today.
+              You can spend {{ formatINRCompact(result.spendable) }} today after keeping six months'
+              spending aside, less than the {{ formatINRCompact(result.upfront) }} needed.
             </div>
           </v-col>
         </v-row>
-        <p class="text-caption text-medium-emphasis mt-2">
-          The main screen's figure can be larger: it is the need at the age you stop, after your costs have
-          risen faster than prices.
-        </p>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
-          <template v-if="asNow && result.mainAge != null">
-            "As you are now" is the age on your main screen; buying is counted from it.
+          <template v-if="result.anchored && result.mainAge != null">
+            "{{ asNow ? "As you are now" : "Rent" }}" is the age on your main screen; buying is counted from it.
           </template>
           <template v-else-if="differsFromMain">
-            Your main screen says {{ result.mainAge }} and Rent here says {{ result.rent.fireAge }}: here rent
-            rises on its own each year, is counted only up to your plan-to age, and money locked until 60 is
-            not checked.<template v-if="!rentNow && !form.rentInSpending">
-              The rent is also counted on top of your spending; tick the box above if your figures already
-              hold it.</template>
-            Compare the two columns with each other.
+            Your main screen says {{ result.mainAge }} for the plan as it is; Rent here tries
+            {{ formatINRCompact(num(form.monthlyRent)) }} a month<template v-if="!rentNow && !form.rentInSpending">
+            on top of your spending (tick the box above if your figures already hold it)</template>. Compare
+            the two columns with each other.
           </template>
-          <template v-else>
-            Compare the two with each other. Housing is counted only up to your plan-to age.
-          </template>
+          <template v-else>Compare the two with each other.</template>
+          Any tax on selling savings to pay for the house is not counted.
           <template v-if="fire.dateCondition.value">
             As on your main screen, these ages assume your money earns about
             {{ (fire.dateCondition.value.needs * 100).toFixed(1) }}% a year after you stop; today's mix earns
@@ -325,7 +327,10 @@ const columns = computed(() => {
           </v-col>
         </v-row>
         <p class="text-caption text-medium-emphasis mt-2">
-          Rent already counted in your spending is taken out first, then each side's housing costs are added. Needs is in today's rupees. A home sold after
+          House prices are assumed to change {{ pct(priceRise) }}% a year.
+          <template v-if="num(form.stayYears) > 0">You stay {{ num(form.stayYears) }} years, then sell.</template>
+          <template v-else>You stay for good, so the home's value is not counted and a faster rise only adds upkeep.</template>
+          Rent already counted in your spending is taken out first, then each side's housing costs are added. A home sold after
           your stay grows at the price rise above, pays selling costs, the loan
           and gains tax, and you rent from then. No
           home-loan tax deduction is counted. An estimate; it does not say which

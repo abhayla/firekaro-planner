@@ -168,4 +168,30 @@ describe("buying set against staying put", () => {
       "Buying another home needs ₹20.00 L more than staying as you are; FIRE comes 2 years later.",
     );
   });
+
+  it("keeps six months' spending aside and leaves unvested shares out of what can be spent", () => {
+    const h = household();
+    const before = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    h.investments.push({ id: "e", type: "ESOP", name: "x", value: 1_000_000, vestedPercent: 25 } as never);
+    const after = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    expect(before.reserve).toBeGreaterThan(0);
+    expect(after.spendable - before.spendable).toBeCloseTo(250_000, -2);
+  });
+
+  it("works buying out at the least a bank lends against when less is typed", () => {
+    const low = run({ downPayment: 100_000 });
+    const least = run({ downPayment: minDownPayment(input.price) });
+    expect(low.downPayment).toBe(minDownPayment(input.price));
+    expect(low.upfront).toBe(least.upfront);
+    expect(low.buy).toEqual(least.buy);
+  });
+
+  it("shows the main screen's age for Rent when the rent is what the family pays", () => {
+    const h = household();
+    h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
+    const r = ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, rentInSpending: true }, CLOCK);
+    expect(r.anchored).toBe(true);
+    expect(r.rent.fireAge).toBe(r.mainAge);
+    expect(ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, rentInSpending: false }, CLOCK).anchored).toBe(false);
+  });
 });

@@ -51,6 +51,12 @@ export interface OwnOrRentResult {
   buy: HousingOutcome | null;
   upfront: number;
   spendable: number;
+  /** Six months of spending, kept back and not counted in `spendable`. */
+  reserve: number;
+  /** The down payment used: the typed one, or the least a bank allows if that is more. */
+  downPayment: number;
+  /** True when the Rent (or "as you are now") age is the main screen's and Buy is counted from it. */
+  anchored: boolean;
   /** The FIRE age the main screen shows for the plan as it is, or null. */
   mainAge: number | null;
 }
@@ -162,9 +168,10 @@ export function saleProceeds(input: OwnOrRentInput, years: number, priceRise: nu
 export function ownOrRent(
   household: Household,
   assumptions: Assumptions,
-  input: OwnOrRentInput,
+  typed: OwnOrRentInput,
   clock: { today: string; year: number; fy: string },
 ): OwnOrRentResult {
+  const input = { ...typed, downPayment: Math.max(typed.downPayment, minDownPayment(typed.price)) };
   const lens = {
     isFamilyView: false,
     viewingMemberId: null,
@@ -277,9 +284,15 @@ export function ownOrRent(
   };
 
   const upfront = input.downPayment + input.price * input.buyingCost;
-  const spendable = household.investments
+  const monthlySpending =
+    household.expenses.avgMonthly +
+    household.expenses.recurring.reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
+  const reserve = Math.max(0, monthlySpending * 6);
+  // Unvested shares cannot be sold.
+  const free = household.investments
     .filter((i) => !LOCKED.has(i.type))
-    .reduce((s, i) => s + Math.max(0, i.value || 0), 0);
+    .reduce((s, i) => s + Math.max(0, i.value || 0) * (i.type === "ESOP" ? (i.vestedPercent ?? 100) / 100 : 1), 0);
+  const spendable = Math.max(0, free - reserve);
 
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
@@ -287,10 +300,17 @@ export function ownOrRent(
     actual.householdFireAge != null && actual.householdFireAge <= actual.planToAge
       ? actual.householdFireAge
       : null;
-  // With no rent to lay on top, that column IS today's plan: it takes the main screen's age, and
-  // buying keeps its distance from it. This card steps month by month, so left alone the two can
-  // round to different years.
-  if (!(input.monthlyRent > 0) && !input.rentInSpending) {
+  // With no rent to lay on top, or the rent the family pays today, that column IS today's plan: it
+  // takes the main screen's age, and buying keeps its distance from it. This card steps month by
+  // month and handles rent its own way, so left alone the two screens disagree.
+  const paid = household.expenses.recurring
+    .filter(isHomeRent)
+    .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
+  const noRent = !(input.monthlyRent > 0) && !input.rentInSpending;
+  const ownRent =
+    input.monthlyRent > 0 && (paid > 0 ? Math.abs(input.monthlyRent - paid) < 1 : input.rentInSpending);
+  const anchored = noRent || (ownRent && rent.fireAge != null && mainAge != null);
+  if (anchored) {
     // Without both ages there is nothing to count from: an age for buying alone would claim that
     // taking on a house reaches a date today's plan does not.
     if (buy?.fireAge != null) {
@@ -302,5 +322,5 @@ export function ownOrRent(
     rent.fireAge = mainAge;
   }
 
-  return { rent, buy, upfront, spendable, mainAge };
+  return { rent, buy, upfront, spendable, reserve, downPayment: input.downPayment, anchored, mainAge };
 }
