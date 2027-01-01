@@ -12,8 +12,8 @@ setActivePinia(createPinia());
 loadSeedPersona(useHouseholdStore(), useAssumptionsStore(), "2026-27");
 const seeded = useHouseholdStore().data;
 const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-30" };
-const plan = (investments: Investment[], blendedReturnPinned?: number) =>
-  derive({ ...seeded, investments }, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026, blendedReturnPinned });
+const plan = (investments: Investment[]) =>
+  derive({ ...seeded, investments }, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2026 });
 
 const property: Investment = {
   id: "flat",
@@ -28,8 +28,7 @@ describe("savings with no holding to sit in are still free cash", () => {
   it("adding ₹1 of funds to a household holding only property does not move the date", () => {
     const without = plan([property]);
     expect(Number.isFinite(without.yearsToRegular)).toBe(true);
-    // The return follows what is held, so it is held still to isolate the cash itself.
-    const withRupee = plan([property, oneRupee], without.blendedReturn);
+    const withRupee = plan([property, oneRupee]);
     expect(Math.abs(without.yearsToRegular - withRupee.yearsToRegular)).toBeLessThan(0.1);
   });
 

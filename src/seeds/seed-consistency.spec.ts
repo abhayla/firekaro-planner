@@ -55,7 +55,7 @@ const PERSONAS: Array<{
   // re-tightened just above the new value, not widened to hide it.
   // The partner's salary stops at their chosen 48, not at 60: about 8.1 years.
   { name: "mehtas", load: (h, a) => loadMehtasSeed(h, a), savingsRate: [40, 60], maxYearsToFire: 11 }, // ADR-0009 tax: 6.1 -> 7.42; goals paid: 8.75; gradual rate: 10.25; release 22: 11
-  { name: "iyers", load: (h, a) => loadIyersSeed(h, a), savingsRate: [40, 50], maxYearsToFire: 24.09 }, // goals paid: 22.1, waits for 60; gradual rate: 22.75; release 22: 24.08
+  { name: "iyers", load: (h, a) => loadIyersSeed(h, a), savingsRate: [40, 50], maxYearsToFire: 24.59 }, // goals paid: 22.1, waits for 60; gradual rate: 22.75; release 22: 24.08; money pots: 24.58
   // Single-income (₹36L CTC) + homemaker spouse + big education goals → honestly
   // behind the age-50 aspiration: ~23y to FIRE (age ~67), ~38% pre-EMI savings rate.
   // ADR-0006: 24 → 24.5 (age ~68). Same net effect as the Mehtas note above. NOT widened to

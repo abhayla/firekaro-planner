@@ -782,7 +782,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // 2026-12-31: 35,02,370 -> 33,12,007. Solved at the age reached (59), as the age slider does.
     // 2026-12-31: -> 35,15,925 with the gradual withdrawal rate.
     // Release 22 (one rule for where money sits): 35,15,925 -> 29,08,418, as the date is sooner.
-    expect(b.reachableCorpus).toBe(2_908_418);
+    expect(b.reachableCorpus).toBe(2_823_996);
     expect(b.lockedCorpus).toBeCloseTo(18_847_205, -1);
     expect(b.bridgeIncomeAnnual).toBe(221_139); // NPS annuity only (hasEpf: false), in the money of that year
 
@@ -805,7 +805,7 @@ describe("#212 residual (b) — limit recorded: no persona-plausible locked-heav
     // one-year bridge gap comfortably, because a plausible PPF/NPS cap can never lock enough, for
     // long enough past a plausible early-retirement age, to outrun even a thin liquid slice.
     expect(margin).toBeGreaterThan(0);
-    expect(margin).toBeCloseTo(2_322_283.04, 0); // ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
+    expect(margin).toBeCloseTo(2_237_861.04, 0); // separate pots: was 23,22,283.04; ADR-0009: was 32,13,378.04; gradual rate: was 27,25,872.04; release 22: was 29,29,790.04
   });
 });
 
@@ -998,11 +998,11 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     // 2026-12-31: the need is that of stopping at the date too: 55 -> 54.
     // The partner's salary now stops at the age they chose (48), so the date is a year later: 55.
     // Release 22 (one rule for where money sits): 57 -> 58.
-    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 58 },
+    mehtas: { propertyLabel: "3BHK Bandra Mumbai", saleAge: 57 }, // 58 before separate money pots
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 68 }, // 64, then 65 with goals paid; 68 with the gradual withdrawal rate
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 67 }, // 64, then 65 with goals paid; 68 with the gradual withdrawal rate
     ravi: { propertyLabel: null, saleAge: null },
   };
 

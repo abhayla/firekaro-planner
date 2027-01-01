@@ -47,6 +47,12 @@ export interface MoneyPots {
   returnOver: (years: number) => number;
   /** The mix by bucket at `years` from today. */
   mixAt: (years: number) => PortfolioReturnWeights;
+  /**
+   * The return each year, for a plan that saves `savedAt(y)` a month in year `y`: the rate at which
+   * one corpus, paid in monthly, ends the year holding exactly what the separate pots hold. So more
+   * money in any holding never lowers what the rest earns.
+   */
+  yearlyReturns: (savedAt: (year: number) => number) => (year: number) => number;
 }
 
 /** Money saved during a year earns half that year, on average. */
@@ -119,5 +125,65 @@ export function moneyPots(input: PotsInput): MoneyPots {
     return (low + high) / 2;
   };
 
-  return { returnOver, mixAt };
+  const yearlyReturns = (savedAt: (year: number) => number) => {
+    const pots = { ...held };
+    const rates: number[] = [];
+    const monthly = emptyWeights();
+    for (const k of buckets) monthly[k] = Math.pow(1 + bucketReturn[k], 1 / 12) - 1;
+    /** One year of monthly paying-in at `m` a month: growth of ₹1 held, and of ₹1 a month. */
+    const factors = (m: number): [number, number] => {
+      let grown = 1;
+      let paid = 0;
+      for (let i = 0; i < 12; i++) {
+        grown *= 1 + m;
+        paid = paid * (1 + m) + 1;
+      }
+      return [grown, paid];
+    };
+    const byBucket = buckets.map((k) => factors(monthly[k]));
+    const lowest = Math.min(...buckets.map((k) => monthly[k]));
+    const highest = Math.max(...buckets.map((k) => monthly[k]));
+
+    const nextYear = (y: number): void => {
+      const saved = Math.max(0, savedAt(y) || 0);
+      const price = priceGrowth ** y;
+      const rows = holdings.filter((h) => y < h.yearsLeft && (h.investment.monthlyContribution ?? 0) > 0);
+      const typedNow = rows.reduce((s, h) => s + (h.investment.monthlyContribution ?? 0) * h.share * price, 0);
+      const paidShare = fundedShare(typedNow, saved);
+      const into = emptyWeights();
+      for (const h of rows) {
+        into[returnBucketKey(h.investment)] += (h.investment.monthlyContribution ?? 0) * h.share * price * paidShare;
+      }
+      const rest = Math.max(0, saved - typedNow * paidShare);
+      into.equity += rest / 2;
+      into.debt += rest / 2;
+
+      const before = total(pots);
+      buckets.forEach((k, i) => {
+        pots[k] = pots[k] * byBucket[i]![0] + into[k] * byBucket[i]![1];
+      });
+      const after = total(pots);
+      if (!(before > 0 || saved > 0)) {
+        rates[y] = (bucketReturn.equity + bucketReturn.debt) / 2;
+        return;
+      }
+      let low = lowest;
+      let high = highest;
+      for (let i = 0; i < 40; i++) {
+        const mid = (low + high) / 2;
+        const [grown, paid] = factors(mid);
+        if (before * grown + saved * paid < after) low = mid;
+        else high = mid;
+      }
+      rates[y] = Math.pow(1 + (low + high) / 2, 12) - 1;
+    };
+
+    return (year: number): number => {
+      const y = Math.min(LAST_YEAR, Math.max(0, Math.floor(year) || 0));
+      while (rates.length <= y) nextYear(rates.length);
+      return rates[y]!;
+    };
+  };
+
+  return { returnOver, mixAt, yearlyReturns };
 }

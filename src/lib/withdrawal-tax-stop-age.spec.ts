@@ -23,7 +23,7 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     // 612 before ADR-0010: the date is later, and the tax mix is that date's.
     // 607 before the withdrawal rate stepped down gradually.
     // 616 before release 22: money not yet saved is taxed half as shares, half as deposits.
-    expect(Math.round(k.baseFireNumber / 1e5)).toBe(644);
+    expect(Math.round(k.baseFireNumber / 1e5)).toBe(645);
   });
 
   it("a target past 60 that is reached before 60 keeps the locked money out of what is sold", () => {

@@ -73,8 +73,8 @@ describe("own or rent (F8)", () => {
     const h = store.data;
     h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
     h.investments.forEach((i) => {
-      i.value *= 0.2;
-      i.monthlyContribution = (i.monthlyContribution ?? 0) * 0.2;
+      i.value *= 0.1;
+      i.monthlyContribution = (i.monthlyContribution ?? 0) * 0.1;
     });
     h.expenses.avgMonthly *= 1.3;
     const r = ownOrRent(h, useAssumptionsStore().values, { ...input, monthlyRent: 0, rentInSpending: false, price: 2_000_000, downPayment: 200_000 }, CLOCK);

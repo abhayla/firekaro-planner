@@ -27,6 +27,7 @@ import type { Assumptions } from "@/types/assumptions";
 import {
   calculateSavingsRate,
   calculateYearsToTarget,
+  resolveContribution,
   projectCorpus,
   findCrossovers,
   calculateFireTarget,
@@ -227,6 +228,8 @@ export interface DatePlanFields {
   effectiveTargetGrowthNominal: number;
   effectiveTargetDriftRate: number;
   effectiveInflowRealGrowthPercent: number;
+  /** The target in each year, and (below) the saving: what the date is solved with. */
+  regularTargetSchedule: TargetSchedule;
   /** True when some year before the date spends more than comes in, so the corpus is drawn on. */
   drawsDownBeforeDate: boolean;
   nominalContributionSchedule: ContributionSchedule;
@@ -1419,58 +1422,38 @@ function deriveWithNpsExit(
     owners: newOwners.map((o) => ({ share: o.share, yearsLeft: householdScope.salaryYearsLeft(o.id) })),
   };
   const pots = moneyPots(potsInput);
-  const pinnedReturn = usableOverride(overrides?.blendedReturnPinned, 0);
-  // One return for the whole plan: it reaches what the separate pots reach by the age the household
-  // entered. Trying another stop age must not change it, or a date would move with the question.
   const enteredStopAge = earners[0]?.targetRetirementAge ?? 50;
   const stopWeights = pots.mixAt(targetRetirementAge - anchorAge);
-  const blendedReturn = pinnedReturn ?? pots.returnOver(enteredStopAge - anchorAge);
 
-  // M1 (#9): when the glide path is enabled, the corpus must compound each year
-  // at a DE-RISKED return reflecting that year's equity allocation, not one static
-  // blended return — else the projection AND the headline "years to FIRE" over-state
-  // growth and report an optimistically EARLY FIRE date (Tier-0 for the salaried
-  // accumulator).
-  //
-  // The schedule is ANCHORED to the household's actual `blendedReturn`: as the
-  // glide sheds equity (startEquityPercent → endEquityPercent over the taper),
-  // the return drops by the shed-equity fraction × the equity risk premium
-  // (equityReturn − debtReturn). It is therefore ALWAYS ≤ blendedReturn and equals
-  // blendedReturn before the taper begins — so enabling the glide can only push the
-  // FIRE date LATER or leave it unchanged, never earlier. (An earlier naive model
-  // rebased the whole portfolio to a 75%-equity 2-asset blend, which RAISED the
-  // return — and pulled FIRE optimistically earlier — for any household whose real
-  // equity weight was below 75%; rules 24/25 caught that on the Sharmas seed.)
-  // Non-glide households keep the flat blended return → byte-identical to before.
+  // M1 (#9): the glide path moves shares into deposits as the planned stop nears, which takes the
+  // shed share's extra return off each of those years. It can only make the date later.
   const glide = household.glidePath;
   const glideYearsToRetirement = Math.max(0, targetRetirementAge - anchorAge);
   const equityRiskPremium = Math.max(0, saving.equityReturn - saving.debtReturn);
-  // Remembered by year: the solvers ask for the same few years hundreds of thousands of times.
+  const glideShedAt = (yearIndex: number): number => {
+    if (!glide?.enabled) return 0;
+    const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
+    return Math.max(0, glide.startEquityPercent / 100 - equityNow) * equityRiskPremium;
+  };
+  // Each year earns what the separate pots earn that year with the plan's own saving. Worked out on
+  // first use, because the saving is not known yet here; remembered by year because the solvers ask
+  // for the same few years hundreds of thousands of times.
+  let potReturns: ((year: number) => number) | undefined;
   const returnSeen = new Map<number, number>();
-  const expectedReturnSchedule: ReturnSchedule = glide?.enabled
-    ? (yearIndex: number) => {
-        let value = returnSeen.get(yearIndex);
-        if (value === undefined) {
-          const startEquity = glide.startEquityPercent / 100;
-          const equityNow = equityPercentAtYear(glide, glideYearsToRetirement, yearIndex) / 100;
-          const equityShed = Math.max(0, startEquity - equityNow);
-          value = blendedReturn - equityShed * equityRiskPremium;
-          returnSeen.set(yearIndex, value);
-        }
-        return value;
-      }
-    : blendedReturn;
-  // Once money is being drawn, the tax on deposit interest is charged on each year's withdrawal,
-  // so the return here is the one before that tax. Taking it off the return too would charge it twice.
-  const interestTax =
-    pinnedReturn === undefined
-      ? Math.max(0, moneyPots({ ...potsInput, saving: assumptions }).returnOver(enteredStopAge - anchorAge) - blendedReturn)
-      : 0;
-  const drawdownReturnAt = (year: number): number =>
-    (typeof expectedReturnSchedule === "function" ? expectedReturnSchedule(year) : expectedReturnSchedule) +
-    interestTax;
-  // What the holdings, left as they are, earn in retirement.
-  const retirementReturn = drawdownReturnAt(glideYearsToRetirement);
+  const expectedReturnSchedule = (yearIndex: number): number => {
+    let value = returnSeen.get(yearIndex);
+    if (value === undefined) {
+      potReturns ??= pots.yearlyReturns((y) => resolveContribution(nominalContributionSchedule, y));
+      value = potReturns(yearIndex) - glideShedAt(yearIndex);
+      returnSeen.set(yearIndex, value);
+    }
+    return value;
+  };
+  // What the money at the stop earns after it: its mix then, before tax on deposit interest, which
+  // is charged on each year's withdrawal instead.
+  const retirementReturn =
+    blendPortfolioReturn(assumptions, stopWeights, epfAfterTaxReturn) -
+    glideShedAt(glideYearsToRetirement);
   const realLivingReturn = (1 + retirementReturn) / (1 + resolveHouseholdBasket(assumptions)) - 1;
 
   // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
@@ -1501,13 +1484,8 @@ function deriveWithNpsExit(
     const monthly = (inv.monthlyContribution ?? 0) * npsFunded;
     let value = inv.value;
     for (let y = 0; y < npsYears; y++) {
-      // Never faster than the corpus itself grows, or the pension would count money twice.
-      const corpusReturn =
-        typeof expectedReturnSchedule === "function"
-          ? expectedReturnSchedule(y)
-          : expectedReturnSchedule;
       value =
-        value * (1 + Math.min(annualReturn, corpusReturn)) +
+        value * (1 + annualReturn) +
         (y < salaryYearsLeft(inv.ownerId) ? monthly * 12 * (1 + npsInflation) ** y : 0);
     }
     return { ownerId: inv.ownerId, value };
@@ -1829,14 +1807,8 @@ function deriveWithNpsExit(
   const householdInflation = resolveHouseholdBasket(assumptions);
   const generalInflation = assumptions.inflation;
   const toRealReturn = (nominal: number) => (1 + nominal) / (1 + generalInflation) - 1;
-  const realReturnSchedule: ReturnSchedule =
-    typeof expectedReturnSchedule === "function"
-      ? (yearIndex: number) => toRealReturn(expectedReturnSchedule(yearIndex))
-      : toRealReturn(expectedReturnSchedule);
-  const realDrawdownSchedule: ReturnSchedule =
-    typeof expectedReturnSchedule === "function"
-      ? (yearIndex: number) => toRealReturn(drawdownReturnAt(yearIndex))
-      : toRealReturn(drawdownReturnAt(0));
+  const realReturnSchedule = ((yearIndex: number) => toRealReturn(expectedReturnSchedule(yearIndex))) as ReturnSchedule;
+  const realDrawdownSchedule = toRealReturn(retirementReturn) as ReturnSchedule;
   // The REAL drift of the FIRE target: how fast the target rises in TODAY's rupees. 0 exactly
   // when all four buckets equal general CPI (the positive control in
   // `inflation-frame-invariant.spec.ts`), in which case every headline field collapses to the
@@ -1852,7 +1824,6 @@ function deriveWithNpsExit(
   // (the pre-glide anchor; glide-taper inside the band is a tracked v2 limitation)
   // + a value-weighted portfolio volatility. Deterministic + cheap to expose here;
   // the heavy simulation stays out of the kernel (the server nudge loop never pays).
-  const realBlendedReturn = toRealReturn(blendedReturn);
   const portfolioVolatility = blendPortfolioVolatility(stopWeights);
 
   // ----- #46 the SINGLE corpus inflow: the household savings residual, now time-varying -----
@@ -2006,6 +1977,13 @@ function deriveWithNpsExit(
       (typeof real === "function" ? real(yearIndex) : real) * cpiFactor(yearIndex);
   };
   const nominalContributionSchedule = toNominalContribution(householdContributionSchedule);
+  // The one number quoted as "your return": the yearly returns up to the age the household entered,
+  // as a single rate. Trying another stop age does not change it.
+  const quotedYears = Math.max(1, Math.round(enteredStopAge - anchorAge));
+  let grown = 1;
+  for (let y = 0; y < quotedYears; y++) grown *= 1 + expectedReturnSchedule(y) + glideShedAt(y);
+  const blendedReturn = Math.pow(grown, 1 / quotedYears) - 1;
+  const realBlendedReturn = toRealReturn(blendedReturn);
 
   // ADR-0006 Phase 1b (MEDIUM-4) — the CPI-RE-INDEXED real inflow, for engines that work in the
   // CPI-real frame (the Monte Carlo band, `lever-bands`) rather than the nominal one the headline
@@ -2082,7 +2060,7 @@ function deriveWithNpsExit(
     shockBuffer * Math.pow(1 + assumptions.healthcareInflation, Math.max(0, t)) +
     premiumReserveNominalAt(t);
   const returnInYear = (y: number): number =>
-    typeof expectedReturnSchedule === "function" ? expectedReturnSchedule(y) : expectedReturnSchedule;
+    expectedReturnSchedule(y);
   /** ₹1 left invested from year `from` to year `to`, at the plan's own returns. */
   // The whole years after each `from` are multiplied once and remembered, in the same order.
   const growthSeen = new Map<number, number[]>();
@@ -2680,7 +2658,7 @@ function deriveWithNpsExit(
     // ADR-0006: the glide-tapered NOMINAL per-year return the headline solver + the projection
     // both compound at. Exposed so the QN-2 solver's "what you'll have by N" grows the corpus on
     // the SAME schedule the FIRE age was solved with, in the same frame.
-    expectedReturnSchedule,
+    expectedReturnSchedule: expectedReturnSchedule as ReturnSchedule,
     realBlendedReturn,
     retirementReturn,
     realLivingReturn,

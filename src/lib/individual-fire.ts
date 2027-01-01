@@ -49,7 +49,7 @@ import {
   type SurplusPathInput,
 } from "@/lib/income-path";
 import { todayIsoLocal } from "@/lib/as-of-date";
-import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget } from "@/lib/fire-math";
+import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution } from "@/lib/fire-math";
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
@@ -83,6 +83,8 @@ export interface IndividualFireResult {
   realReturn: number;
   /** ADR-0006: the NOMINAL blended return this member's FIRE age was solved at. */
   nominalReturn: number;
+  /** The same, year by year: what the solvers use. */
+  returnSchedule: (yearIndex: number) => number;
   yearsToIndividualFire: number;
   /** anchorAge + yearsToIndividualFire (Infinity → anchorAge unchanged sentinel handled by caller). */
   individualFireAge: number;
@@ -445,14 +447,12 @@ export function computeIndividualFire(
     savedMonthly: monthlyContribution,
     owners: [{ share: 1, yearsLeft: salaryYears(memberId) }],
   });
-  const blendedReturn = pots.returnOver((member.targetRetirementAge ?? 50) - ageFromDOB(member.dateOfBirth, asOf));
   const generalInflation = assumptions.inflation;
   // ADR-0006: `realReturn` is still the CPI-deflated return every DISPLAY surface (and the
   // solver's have-by-target projection) reads, but the individual FIRE age itself is now solved
   // in the SAME nominal frame as the household path below. If this site kept the old fixed-target
   // real frame, the same person's household and individual FIRE ages would drift apart — the
   // cross-screen incoherence class `feedback_cross_screen_figure_coherence` names.
-  const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   // The CREEP-INCLUSIVE basket (`resolveHouseholdBasket`), identical to the one `derive()` grows the
   // household target at (ADR-0007 (d)). The creep-free blend here would have grown this member's
   // individual target more slowly than the household target it is a share of — the same
@@ -553,6 +553,13 @@ export function computeIndividualFire(
             Math.pow(1 + generalInflation, yearIndex)
         : (yearIndex: number) =>
             (memberAnnualSurplusAt(yearIndex) / 12) * Math.pow(1 + generalInflation, yearIndex);
+  // Each year earns what this member's separate pots earn with this saving, as the household's do.
+  const returnSchedule = pots.yearlyReturns((y) => resolveContribution(nominalContribution, y));
+  const quotedYears = Math.max(1, Math.round((member.targetRetirementAge ?? 50) - ageFromDOB(member.dateOfBirth, asOf)));
+  let grown = 1;
+  for (let y = 0; y < quotedYears; y++) grown *= 1 + returnSchedule(y);
+  const blendedReturn = Math.pow(grown, 1 / quotedYears) - 1;
+  const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   const rawYearsToFire = hasTarget
     ? calculateYearsToTarget(
         attributableCorpus,
@@ -560,7 +567,7 @@ export function computeIndividualFire(
         // reservation leg rides medical inflation, so the target the solver chases is steeper.
         memberTargetNominalAt,
         nominalContribution,
-        blendedReturn,
+        returnSchedule,
       )
     : Number.POSITIVE_INFINITY;
   const reachable = Number.isFinite(rawYearsToFire) && anchorAge + rawYearsToFire <= planToAge;
@@ -584,6 +591,7 @@ export function computeIndividualFire(
     realReturn,
     /** ADR-0006: the NOMINAL blended return this member's FIRE age was solved at. */
     nominalReturn: blendedReturn,
+    returnSchedule,
     yearsToIndividualFire,
     individualFireAge,
     targetNominalAt: memberTargetNominalAt,

@@ -24,6 +24,7 @@ import { resolveEffectiveSWRByHorizon } from "@/lib/assumption-math";
 import { computeLeverBand, volatilityAfterEquityNotch, type LeverBand } from "@/lib/lever-bands";
 import { deriveDeductions } from "@/lib/tax-deductions";
 import { todayIsoLocal } from "@/lib/as-of-date";
+import { resolveContribution, resolveTarget } from "@/lib/fire-math";
 import { getTaxConfigForFY } from "@/lib/tax";
 
 /**
@@ -86,6 +87,16 @@ export function useAcceleration() {
     // kernel's component curve over the horizon the headline was actually SOLVED at. Handing it
     // the raw household basket put the card's baseline a full year off the headline beside it.
     expectedReturn: plan.blendedReturn,
+    quotedReturn: plan.blendedReturn,
+    returnSchedule:
+      typeof plan.expectedReturnSchedule === "function" ? plan.expectedReturnSchedule : undefined,
+    kernel: {
+      savings: (y: number) => resolveContribution(plan.nominalContributionSchedule, y),
+      target: (y: number) => resolveTarget(plan.regularTargetSchedule, y),
+      monthlySavings: plan.monthlyContribution,
+      targetCorpus: plan.fireNumber,
+      savingsStepUpPercent: plan.effectiveInflowRealGrowthPercent,
+    },
     targetGrowthRate: plan.effectiveTargetGrowthNominal,
     savingsInflationRate: a.values.inflation,
     // ADR-0007 / gh #185: the kernel's inflow is now the INCOME-PATH surplus residual, not a
