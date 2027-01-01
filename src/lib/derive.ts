@@ -2313,7 +2313,11 @@ function deriveWithNpsExit(
       // Pension service ends when work does: at the age the corpus is reached, not the target.
       const eps = deriveEpsPensionForMember(m, pinnedAsOf, Math.min(corpusOnlyYearsToRegular, salaryYearsLeft(m.id)));
       if (eps) epsAnnualGross += eps.annualPension;
-      const grat = deriveGratuityForMember(m, householdMarginalRate);
+      const grat = deriveGratuityForMember(
+        m,
+        Math.min(corpusOnlyYearsToRegular, salaryYearsLeft(m.id)),
+        assumptions.inflation,
+      );
       if (grat) gratuityNet += grat.net;
     }
 
