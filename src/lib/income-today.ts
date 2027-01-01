@@ -7,6 +7,7 @@
  * the most that `howLongItLasts` carries to the plan-to age; `monthlyAfterTax` is the rate-based
  * figure that decides the status. PURE.
  */
+import { esopCountedValue } from "@/lib/esop-tax";
 import type { Assumptions } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
 import { derive } from "@/lib/derive";
@@ -118,11 +119,11 @@ export function incomeIfYouStopToday(
   const locked = (i: Investment) => isPf(i) && !((ageOf.get(i.ownerId) ?? youngestAdult) >= 60);
   const mixed = (i: Investment) => i.type === "PPF" && i.quickSource === true;
   // Unvested ESOP is lost when the job ends, so only an entered vested figure counts: the vested
-  // value itself, or a grant with its vested percent (the form saves `value` from those two).
+  // value itself, or a grant with its vested percent, counted the way the store counts it.
   const vested = (i: Investment) =>
     i.vestedValueINR ??
     (i.totalGrantValue != null && i.vestedPercent != null
-      ? (i.totalGrantValue * i.vestedPercent) / 100
+      ? esopCountedValue(i)
       : 0);
   const unentered = (i: Investment) =>
     i.type === "ESOP" && i.vestedValueINR == null &&

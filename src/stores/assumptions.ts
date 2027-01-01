@@ -1,3 +1,5 @@
+import { tidyBlankNumbers } from "@/lib/blank-numbers";
+import { assumptionsSchema } from "@/types/assumptions";
 import { defineStore } from "pinia";
 import { dropImpossible } from "@/lib/entry-limits";
 import { ref, watch, computed } from "vue";
@@ -89,6 +91,7 @@ export const useAssumptionsStore = defineStore("assumptions", () => {
   watch(
     values,
     (v) => {
+      tidyBlankNumbers(v, assumptionsSchema, DEFAULT_ASSUMPTIONS);
       adapter.set(ENTITY_KEY, v);
     },
     { deep: true },

@@ -35,6 +35,27 @@ export const LTCG_UNLISTED_RATE = 0.125;
 export const LISTED_LTCG_HOLDING_MONTHS = 12;
 export const UNLISTED_LTCG_HOLDING_MONTHS = 24;
 
+// ---------- What an option holding is worth today ----------
+
+/** Tax taken on the gain when an option is exercised: the top slab with cess. */
+export const ESOP_EXERCISE_TAX_RATE = 0.312;
+
+/**
+ * The value counted for an ESOP row. With an exercise price and a share value it is an option:
+ * only the gain over the exercise price is the holder's, less tax on that gain. Without them it
+ * is shares already owned (or RSUs), counted in full.
+ */
+export function esopCountedValue(
+  inv: Pick<Investment, "totalGrantValue" | "vestedPercent" | "exercisePrice" | "fmvAtVest">,
+): number {
+  const vested = ((inv.totalGrantValue ?? 0) * (inv.vestedPercent ?? 0)) / 100;
+  const price = inv.exercisePrice ?? 0;
+  const fmv = inv.fmvAtVest ?? 0;
+  if (!(price > 0) || !(fmv > 0)) return Math.round(vested);
+  const gain = Math.max(0, fmv - price) / fmv;
+  return Math.round(vested * gain * (1 - ESOP_EXERCISE_TAX_RATE));
+}
+
 // ---------- Layer 1 — Perquisite tax at vest/exercise ----------
 
 export interface PerquisiteInput {
