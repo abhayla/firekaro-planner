@@ -169,9 +169,10 @@ const healthMoves = computed(() => {
   const source = health.typed.value !== undefined ? "" : health.fromOwn.value ? " at what you pay now" : " at a premium we estimated";
   const cover = `health cover after your job${source}`;
   if (e.ageWith == null) return `With ${cover}, the plan does not reach FIRE yet.`;
+  const before = health.movesOn.value ? ", before the moves you switched on" : "";
   return e.ageWith === e.ageWithout
-    ? `Includes ${cover}. Your age stays ${e.ageWith}.`
-    : `Includes ${cover}: it moves your age from ${e.ageWithout} to ${e.ageWith}.`;
+    ? `Includes ${cover}. Your age stays ${e.ageWith}${before}.`
+    : `Includes ${cover}: it moves your age from ${e.ageWithout} to ${e.ageWith}${before}.`;
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
 const moneyLasts = useMoneyLasts();

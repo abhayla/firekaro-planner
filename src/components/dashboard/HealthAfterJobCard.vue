@@ -12,12 +12,13 @@ import {
   insuredPeople,
   ownHealthPremiums,
   unclearPremiumLines,
+  unclearPremiumRows,
 } from "@/lib/health-after-job";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
 
 const household = useHouseholdStore();
-const { typed, premium, fromOwn, effect } = useHealthEffect();
+const { movesOn, typed, premium, fromOwn, effect } = useHealthEffect();
 const fire = useFireDerive();
 
 // The same year the plan counts ages from.
@@ -67,11 +68,11 @@ function countAgain() {
   household.data.healthPremiumAfterJob = kept && kept.family === family() ? kept.value : undefined;
 }
 /** A line that does not say who it covers: adding who to its name settles it. */
-const othersAtHome = computed(() => insuredPeople(household.data, year.value).length < household.data.members.length);
+const unnamed = computed(() => unclearPremiumRows(household.data));
 function nameLines(suffix: string) {
-  const labels = new Set(unclear.value);
-  for (const r of household.data.expenses.recurring) {
-    if (labels.has(r.label)) household.updateRecurring(r.id, { label: `${r.label} ${suffix}` });
+  for (const id of unnamed.value.ids) {
+    const row = household.data.expenses.recurring.find((r) => r.id === id);
+    if (row) household.updateRecurring(id, { label: `${row.label} ${suffix}` });
   }
 }
 function saveRise(input: HTMLInputElement) {
@@ -92,13 +93,16 @@ function saveRise(input: HTMLInputElement) {
       <p class="text-body-2" data-testid="health-effect">
         <b>{{ formatINRCompact(premium) }} a year</b> today
         {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}.
-        When you stop it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
-        spending holds now, so you need about <b>{{ formatINRCompact(effect.extra) }} more</b>, in
-        today's rupees.
+        <template v-if="effect.extra > 0">
+          When you stop it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
+          spending holds now, so you need about <b>{{ formatINRCompact(effect.extra) }} more</b>, in
+          today's rupees.
+        </template>
         <template v-if="effect.ageWithout == null">The plan does not reach FIRE yet, with or without it.</template>
         <template v-else-if="effect.ageWith == null">With it, the plan does not reach FIRE yet.</template>
         <template v-else-if="effect.ageWith === effect.ageWithout">Your age stays {{ effect.ageWith }}.</template>
         <template v-else>It moves your age from {{ effect.ageWithout }} to {{ effect.ageWith }}.</template>
+        <template v-if="movesOn && effect.ageWith != null">Both ages are before the moves you switched on.</template>
       </p>
       <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
         This is more than New India's chart for them ({{ formatINRCompact(chart) }}). If it includes
@@ -121,9 +125,14 @@ function saveRise(input: HTMLInputElement) {
         {{ unclear.map((l) => `“${l}”`).join(", ") }} in your spending may be counted twice. Who does
         it cover?
       </p>
+      <p v-if="!unnamed.canBeFamily" class="mt-1">
+        If it is only for the family policy, record it under Insurance against the person it covers
+        and remove this line.
+      </p>
+      <p v-else class="mt-1">If it also pays for a parent or sibling, choose Someone else.</p>
       <div class="d-flex flex-wrap ga-2 mt-1">
-        <v-btn v-if="!othersAtHome" size="small" variant="tonal" data-testid="health-for-family" @click="nameLines('for my family')">
-          This family
+        <v-btn v-if="unnamed.canBeFamily" size="small" variant="tonal" data-testid="health-for-family" @click="nameLines('for my family')">
+          Only this family
         </v-btn>
         <v-btn size="small" variant="tonal" data-testid="health-for-others" @click="nameLines('(parents or others)')">
           Someone else

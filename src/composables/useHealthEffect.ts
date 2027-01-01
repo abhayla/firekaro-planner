@@ -58,5 +58,8 @@ export function useHealthEffect() {
     };
   });
 
-  return { typed, estimate, premium, fromOwn, effect };
+  /** The ages here leave out any What-If move, so they must say so while one is on. */
+  const movesOn = computed(() => ui.whatIfLevers.length > 0);
+
+  return { movesOn, typed, estimate, premium, fromOwn, effect };
 }

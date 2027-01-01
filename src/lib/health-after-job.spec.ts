@@ -13,6 +13,7 @@ import {
   impliedRealRate,
   ownHealthPremiums,
   unclearPremiumLines,
+  unclearPremiumRows,
   memberDiscount,
   estimateCoverLakh,
   premiumAgeFactor,
@@ -207,6 +208,8 @@ describe("premiums typed as spending", () => {
     const ours = home([line("Health insurance premium for my family")]);
     expect(ownHealthPremiums(ours)).toBeGreaterThan(0);
     expect(unclearPremiumLines(ours)).toEqual([]);
+    const unnamed = home([line("Health insurance premium"), line("Health insurance premium", { kind: "parents" })]);
+    expect(unclearPremiumRows(unnamed).ids).toEqual([unnamed.expenses.recurring[0]!.id]);
     const theirs = home([line("Health insurance premium (parents or others)")]);
     expect(ownHealthPremiums(theirs)).toBe(0);
     expect(unclearPremiumLines(theirs)).toEqual([]);
