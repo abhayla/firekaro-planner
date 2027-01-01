@@ -9,12 +9,10 @@
       <p>Can {{ rows.length > 1 ? rows.map((r) => r.name).join(" or ") : "one of them" }} stop first? We cannot say yet.</p>
     </template>
     <template v-else-if="trial.state.saved.partner">
-      <p>Both of you, to stop at {{ head.goal }}: <b>{{ money(trial.at(head.goal).need) }}</b>.</p>
-      <p>We cannot split it, as your partner's pay and age were not asked separately.</p>
-      <p>Can one of us stop first? We cannot say yet.</p>
+      <p>Both of you are counted, taken to be the same age.</p>
     </template>
     <template v-else>
-      <p>Only you are counted. To stop at {{ head.goal }}: <b>{{ money(trial.at(head.goal).need) }}</b>.</p>
+      <p>Only you are counted.</p>
       <p>To count your partner, change "What comes home each month?" under Edit.</p>
     </template>
   </Sheet>

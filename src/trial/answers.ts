@@ -37,7 +37,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "What do you spend in a month?",
-    note: "Include rent. Leave out investing.",
+    note: "Include rent and other loan EMIs. Leave out investing.",
     fields: [
       { key: "spend", label: "Spending, without home loan EMI", unit: "₹", per: " a month" },
       { key: "emi", label: "Home loan EMI (empty if none)", unit: "₹", per: " a month", optional: true },
@@ -46,7 +46,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "What have you saved?",
-    note: "Leave out the home you live in.",
+    note: "Leave out gold and the home you live in. Type 0 if none.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
       { key: "safe", label: "Provident funds, public provident fund (PPF) and pension", unit: "₹" },
@@ -56,7 +56,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "How much do you invest a month?",
-    note: "Include the provident fund (PF) taken from pay.",
+    note: "Include the provident fund (PF) taken from pay. Type 0 if none.",
     fields: [{ key: "sip", label: "Invested a month", unit: "₹", per: " a month" }],
   },
   {
@@ -92,7 +92,7 @@ export function fieldError(f: Field, d: Draft): string {
     if (cost && (f.key === "kids" || f.key === "kidsAge")) return "Needed to count the children's costs.";
     return f.optional ? "" : f.unit ? "Type an amount." : "Type a number.";
   }
-  if (!/^₹?[\d,\s]+$/.test(raw)) return f.unit ? "Use digits only, like 50000." : "Type a whole number, like 32.";
+  if (!/^₹?[\d,\s]+$/.test(raw)) return f.unit ? "Type the full number: 500000 for 5 lakh." : "Type a whole number, like 32.";
   const age = num(d.typed.age);
   if (f.key === "age" && (n < 18 || n > 65)) return "Type an age from 18 to 65.";
   if (f.key === "targetAge" && age >= 18 && age <= 65) {
@@ -101,7 +101,7 @@ export function fieldError(f: Field, d: Draft): string {
   }
   if (f.key === "loanYearsLeft" && (n > 30 || (num(d.typed.emi) && n < 1))) return "Type 1 to 30 years.";
   if (f.key === "kids" && (n > 6 || (n < 1 && (num(d.typed.education) || num(d.typed.wedding))))) return "Type 1 to 6 children.";
-  if (f.key === "kidsAge" && n > 30) return "30 at most.";
+  if (f.key === "kidsAge" && (n > 25 || (age && num(d.typed.kids) && age - n < 15))) return "Type the youngest child's age, 0 to 25, at least 15 years below yours.";
   if (!f.unit) return "";
   if (f.key === "spend" && n === 0) return "Spending cannot be 0.";
   if (f.key === "income" && n === 0) return "With no pay coming in, we cannot work out an age.";

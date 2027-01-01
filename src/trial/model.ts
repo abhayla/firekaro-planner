@@ -161,7 +161,7 @@ export function useTrial() {
   });
 
   /** When no age works: changes re-run through the same calculation. Slow, so only on request. */
-  async function waysForward(): Promise<string[]> {
+  async function waysForward(goal?: number): Promise<string[]> {
     const base = toQuick(state.saved);
     const reach = async (patch: Partial<typeof base>, latest = 65) => {
       // Each run takes a while; hand the page back in between so it never freezes.
@@ -184,9 +184,24 @@ export function useTrial() {
     const sip = base.sip ?? 0;
     const income = base.income ?? 0;
     const left = income - base.spend - (base.emi ?? 0) - sip;
+    const over = base.spend + (base.emi ?? 0) - income;
+    if (over > 0) return [`You spend ${money(over)} a month more than comes home. Close that gap first, then we can show what else would help.`];
     // The app counts provident fund cut from pay when it is more than what was typed, so amounts are then totals.
     const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
     const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
+    // With an age already, the question is what brings it down to the goal.
+    if (goal != null) {
+      const out: string[] = [];
+      const extra = await least(left, (c) => ({ sip: sip + c }), goal);
+      if (extra) out.push(`Invest ${money(extra.amount)} more a month from what is left. You could stop at ${extra.age}.`);
+      const lower = await least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }), goal);
+      if (lower && !extra) out.push(`Spend ${money(lower.amount)} less a month and invest it. You could stop at ${lower.age}.`);
+      const pay = await least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }), goal);
+      if (pay && !extra) out.push(`Take home ${money(pay.amount)} more a month and invest it. You could stop at ${pay.age}.`);
+      if (out.length) return out;
+      const all = left >= 1000 ? await reach({ sip: sip + left }, 75) : null;
+      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Try lower spending, higher pay or smaller goals in your answers.`];
+    }
     const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {
       const what = pf > sip ? `Invest ${total(spare.amount)} (about ${money(Math.round(sip + spare.amount - pf))} more than now).` : `Invest ${money(spare.amount)} more a month from what is left.`;

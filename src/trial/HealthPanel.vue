@@ -1,6 +1,6 @@
 <template>
   <p>{{ own ? "Your" : "The" }} job's health cover ends when work ends.</p>
-  <p v-if="premium > 0"><b>Counted:</b> {{ money(premium) }} a year at today's prices{{ typed == null ? " (an estimate)" : " (your figure)" }}{{ people ? ` for ${people}` : "" }}. Adults are counted for life, children until 25 (assumed). This is separate from the 20% health cushion.</p>
+  <p v-if="premium > 0"><b>Counted:</b> {{ money(premium) }} a year at today's prices{{ typed == null ? " (an estimate)" : " (your figure)" }}{{ people ? ` for ${people}` : "" }}. Adults are counted for life, children until 25 (assumed). Medical bills are counted separately.</p>
   <p v-else><b>Not counted:</b> the age may be too early.</p>
   <p v-if="without == null">No age works yet, with or without it.</p>
   <p v-else-if="typed === 0">Stopping age without it: {{ without }}.</p>

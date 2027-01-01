@@ -16,7 +16,7 @@
         <Scene class="narrow-only" />
       </template>
       <div class="btnrow">
-        <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ goals.length ? "Change these costs" : "Add children's costs" }}</button>
+        <button v-if="own" class="btn" @click="emit('go', 'q6')">{{ childCosts ? "Change these costs" : "Add children's costs" }}</button>
         <button v-else class="btn" @click="trial.useMine() || emit('go', 'q1')">Use my own numbers</button>
       </div>
       <button class="row" @click="extra = 'abroad'"><span>Child studying abroad</span><span class="link">{{ trial.abroad.value.length ? "Change" : "Add" }}</span></button>
@@ -53,6 +53,7 @@ const sheet = ref(false);
 const extra = ref("");
 const own = computed(() => props.trial.state.mode === "own");
 const lines = computed(() => [...props.trial.household.data.expenses.plannedFuture].sort((x, y) => x.targetYear - y.targetYear));
+const childCosts = computed(() => lines.value.some((g) => !g.foreign));
 const total = computed(() => lines.value.reduce((s, g) => s + g.todayAmount, 0));
 const goals = computed(() =>
   lines.value.map((g) => ({

@@ -6,8 +6,8 @@ export const inr = (v: number) => "₹" + Math.round(v).toLocaleString("en-IN");
 /** One money style everywhere: ₹x.xx Cr, ₹x.x L, or the full figure under a lakh. */
 export function money(v: number): string {
   if (!Number.isFinite(v)) return "—";
-  if (Math.abs(v) >= CR - 5000) return `₹${(v / CR).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Cr`;
-  if (Math.abs(v) >= L) return `₹${(v / L).toFixed(1)} L`;
+  if (Math.abs(v) >= CR - 5000) return `₹${(v / CR).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0Cr`;
+  if (Math.abs(v) >= L) return `₹${(v / L).toFixed(1)}\u00a0L`;
   return inr(v);
 }
 
@@ -39,4 +39,4 @@ export const pct = (v: number) => `${+(v * 100).toFixed(1)}%`;
 
 /** A goal's name, the same on every screen. */
 export const goalName = (label: string) =>
-  label.replace(" — all kids", "").replace("Education", "College").replace(" (every 3 yrs)", ", every 3 years: only the first counted").replace("overseas Masters", "study abroad");
+  label.replace(" — all kids", "").replace("Education", "College").replace(" (every 3 yrs)", ", every 3 years: only the first counted").replace("overseas Masters", "study abroad").replace(/ abroad$/, ": study abroad").replace("study: study", "study");

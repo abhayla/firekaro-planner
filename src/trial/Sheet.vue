@@ -13,6 +13,8 @@ defineProps<{ title: string }>();
 const emit = defineEmits<{ close: [] }>();
 const box = ref<HTMLElement | null>(null);
 let opener: Element | null = null;
+let watcher: MutationObserver | null = null;
+let shownError: Element | null = null;
 function key(e: KeyboardEvent) {
   if (e.key === "Escape") return emit("close");
   if (e.key !== "Tab" || !box.value) return;
@@ -26,9 +28,17 @@ onMounted(() => {
   window.addEventListener("keydown", key);
   opener = document.activeElement;
   box.value?.focus();
+  // A new error message, and the button under it, are brought into view.
+  watcher = new MutationObserver(() => {
+    const err = box.value?.querySelector(".err");
+    if (err && err !== shownError) (err.nextElementSibling ?? err).scrollIntoView({ block: "nearest" });
+    shownError = err ?? null;
+  });
+  if (box.value) watcher.observe(box.value, { childList: true, subtree: true });
 });
 onUnmounted(() => {
   window.removeEventListener("keydown", key);
+  watcher?.disconnect();
   (opener as HTMLElement | null)?.focus?.();
 });
 </script>

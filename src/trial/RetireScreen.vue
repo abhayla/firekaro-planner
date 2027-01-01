@@ -10,6 +10,7 @@
       </div>
       <p class="big verdict" :class="x.ok ? (conditional || borrow ? 'iff' : 'yes') : 'no'">{{ x.ok ? (conditional || borrow ? "Yes, if…" : "Yes") : "Not yet" }}</p>
       <p>{{ line }}</p>
+      <p v-if="fromPay" class="mute">What you would have comes from investing future pay rises (assumed).</p>
       <p v-if="stuck">Enough in total, but too much is locked in provident funds and pension until about 60.</p>
       <p v-if="borrow">{{ x.ok ? `Only if you can borrow for ${goalName(borrow.label)} in ${borrow.year} and repay it.` : `Savings will not cover ${goalName(borrow.label)} in ${borrow.year}.` }}</p>
       <Bars class="full narrow-only" :have="x.have" :need="x.need" :who="name" />
@@ -62,10 +63,7 @@ const why = computed(() => {
   const before = props.trial.at(age.value - 1);
   const now = x.value;
   if (now.paidFirst > before.paidFirst) {
-    const less = printed(now.have) < printed(before.have);
-    const lower = printed(now.need) < printed(before.need);
-    const parts = [less ? "there is less money" : "", lower ? `that cost is no longer inside what ${own.value ? "you need" : "they need"}` : ""].filter(Boolean);
-    if (parts.length) return `By ${age.value} more of the goals are paid from savings, so ${parts.join(" and ")}.`;
+    if (printed(now.have) < printed(before.have) || printed(now.need) < printed(before.need)) return `Stopping at ${age.value}: some goal costs come out of savings first.`;
   }
   if (Math.abs(now.need / before.need - 1) <= 0.05) return "";
   // The calculation drops the EMI after the loan line's last year.
@@ -91,7 +89,8 @@ const why = computed(() => {
   const list = moved.length > 1 ? `${moved.slice(0, -1).join(", ")} and ${moved.at(-1)}` : moved[0];
   return `Compared with ${age.value - 1}, it needs ${up ? "more" : "less"} for ${list}.`;
 });
-const todo = computed(() => (stuck.value ? "A later age helps, or more savings outside provident funds." : x.value.ok ? "Try an earlier age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
+const todo = computed(() => (stuck.value ? "A later age helps, or more savings outside provident funds." : x.value.ok ? "Change the age with − and +." : head.value.age == null ? "Stopping later alone is not enough, even at 75." : own.value ? (money_.value.left > 999 ? "Stop later, or invest more. Spending less helps only if you invest what you save." : "Stop later, spend less or invest more.") : "A later age or more investing would help."));
+const fromPay = computed(() => own.value && money_.value.sip === 0 && x.value.have > 0 && !props.trial.household.data.investments.some((i) => i.value > 0 || (i.monthlyContribution ?? 0) > 0));
 // A goal due before this age that savings cannot pay.
 const borrow = computed(() => {
   const u = props.trial.unpaid.value;

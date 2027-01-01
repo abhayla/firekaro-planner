@@ -8,37 +8,38 @@
         <p class="big age">{{ head.canStopNow ? "Now" : head.age }}</p>
         <p><b>in {{ head.year }}</b>, {{ gap }}</p>
         <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
-        <p>{{ head.canStopNow ? "Check it holds before you stop." : "Save more, stop sooner." }}</p>
+        <button v-if="head.canStopNow" class="link" @click="today = true">See how long the money lasts</button>
+        <button v-else-if="own && head.age > head.goal" class="link" @click="openWays">How to reach {{ head.goal }}</button>
       </div>
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
         <p class="big no">Not yet</p>
         <button class="link who" @click="sheet = 'who'">Who is counted</button>
-        <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
+        <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.<template v-if="unpaid"> Another {{ money(unpaid.shortToday) }} for {{ goalName(unpaid.label) }} would have to be borrowed.</template></p>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>At {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
         <button v-if="head.age != null" class="btn" @click="emit('go', 'retire')">Try another age</button>
-        <button v-else class="btn" @click="emit('go', 'q1')">Change my answers</button>
+        <button v-else class="btn" @click="openWays">What would change this</button>
       </div>
       <button v-if="head.age == null" class="row" @click="sheet = 'need'"><span>What makes up the need</span><span class="link">Why</span></button>
-      <button v-if="head.age == null" class="row" @click="openWays"><span>What would change this</span><span class="link">See</span></button>
     </div>
     <div class="col only-wide">
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
+      <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
     <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
-    <Sheet v-if="sheet === 'ways'" title="What would change this" @close="sheet = ''">
+    <Sheet v-if="sheet === 'ways'" :title="head.age == null ? 'What would change this' : `How to reach ${head.goal}`" @close="sheet = ''">
       <p v-if="ways == null" role="status">Working it out…</p>
       <template v-else><p v-for="w in ways" :key="w">{{ w }}</p></template>
       <div class="btnrow"><button class="btn" @click="emit('go', 'q1')">Change my answers</button></div>
     </Sheet>
-    <Sheet v-if="sheet === 'warn' && warning" title="What this means" @close="sheet = ''">
+    <StopToday v-if="today" :trial="trial" @close="today = false" />
+    <Sheet v-if="sheet === 'warn' && warning" :title="warning.long.length > 1 ? 'Things to check' : 'What this means'" @close="sheet = ''">
       <p v-for="line in warning.long" :key="line">{{ line }}</p>
     </Sheet>
   </main>
@@ -51,6 +52,7 @@ import Bars from "./Bars.vue";
 import Sheet from "./Sheet.vue";
 import { goalName, money, pct, printed } from "./format";
 import NeedSheet from "./NeedSheet.vue";
+import StopToday from "./StopToday.vue";
 import FamilySheet from "./FamilySheet.vue";
 import { useFacts } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
@@ -60,6 +62,8 @@ const props = defineProps<{ trial: Trial }>();
 const emit = defineEmits<{ go: [string] }>();
 const sheet = ref("");
 const ways = ref<string[] | null>(null);
+const today = ref(false);
+const unpaid = computed(() => props.trial.unpaid.value);
 const head = computed(() => props.trial.head.value);
 const own = computed(() => props.trial.state.mode === "own");
 const name = computed(() => (own.value ? "You" : props.trial.household.data.members[0]?.name ?? "They"));
@@ -73,13 +77,13 @@ function openWays() {
   // Let "Working it out" paint before the search, which can take seconds.
   if (ways.value != null) return;
   if (!own.value) ways.value = ["Stop later, spend less or invest more."];
-  else void props.trial.waysForward().then((w) => (ways.value = w));
+  else void props.trial.waysForward(head.value.age == null ? undefined : head.value.goal).then((w) => (ways.value = w));
 }
 // Who the age belongs to and who is counted in it.
 const condition = computed(() => {
   if (!own.value) return `${name.value}'s age, whole family, if nothing changes.`;
   if (couple.value) return "Your age, partner counted too, if nothing changes.";
-  return "Only you are counted, if nothing changes.";
+  return "Counts only you, if nothing changes. Details";
 });
 const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
@@ -114,7 +118,7 @@ const warning = computed(() => {
     const t = dateConditionText(c);
     add(`Only if money earns ${pct(c.needs)} a year after stopping.`, `${t.headline} ${t.detail} Today's mix means where the savings sit now.`);
   }
-  const lower = w ? `If shares fell 30% now and stayed flat for two years, ${risk}.` : "";
+  const lower = w ? `If shares fell 30% today and only kept pace with prices for two years, ${risk}.` : "";
   if (own.value && sip === 0)
     add(
       "You invest nothing of your own.",
@@ -123,7 +127,7 @@ const warning = computed(() => {
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
   const leftover = () => add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
-  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}.`, `${lower} "Flat" means no growth above rising prices; saving continues. It is one test, not a forecast.`);
+  if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}.`, `${lower} Saving continues. This is one test, not a forecast.`);
   if (!big && own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;

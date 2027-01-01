@@ -1,11 +1,12 @@
 <template>
   <Sheet title="Child studying abroad" @close="emit('close')">
-    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ a.line.label }}: {{ money(a.line.todayAmount) }} at today's prices, from {{ a.line.targetYear }}</span><span class="acts"><button class="link" @click="edit(i)">Change</button><button class="link" @click="editing = null; trial.removeAbroad(i)">Remove</button></span></p>
+    <p v-for="(a, i) in saved" :key="i" class="row"><span>{{ goalName(a.line.label) }}, {{ money(a.line.todayAmount) }} at today's prices, from {{ a.line.targetYear }}</span><span class="acts"><button class="link" @click="edit(i)">Change</button><button class="link" @click="editing = null; trial.removeAbroad(i)">Remove</button></span></p>
     <form class="stack" novalidate @submit.prevent="add">
-      <label class="field"><span>Which child</span><span class="box"><input v-model="form.who" name="who" maxlength="40" autocomplete="off" list="kids" /></span></label>
+      <label class="field"><span>Child's name</span><span class="box"><input v-model="form.who" name="who" maxlength="40" autocomplete="off" list="kids" /></span></label>
       <datalist id="kids"><option v-for="n in names" :key="n" :value="n" /></datalist>
       <label class="field"><span>Currency</span><span class="box"><select v-model="form.currency" name="currency"><option value="" disabled>Choose</option><option v-for="c in Object.keys(CURRENCIES)" :key="c">{{ c }}</option></select></span></label>
       <Amount v-model="form.cost" :label="`Fees and living, a year${form.currency ? ` (${form.currency})` : ''}`" name="cost" />
+      <p v-if="yearly" class="mute">About {{ money(yearly) }} a year in rupees.{{ yearly > 1e7 ? ` Check the fee is in ${form.currency}, not rupees.` : "" }}</p>
       <Amount v-model="form.years" label="Years of study" name="years" />
       <Amount v-model="form.start" label="Start year" name="start" />
       <fieldset v-if="clash" class="yesno">
@@ -18,7 +19,7 @@
       <template v-if="preview">
         <p>Whole course: {{ money(preview.today) }} at today's prices, about {{ money(preview.later) }} when it starts in {{ preview.line.targetYear }}.</p>
         <p><b>{{ preview.effect }}</b></p>
-        <p v-if="preview.stuck">See "What would change this" on the plan.</p>
+        <p v-if="preview.stuck">{{ editing == null ? "Add it" : "Save it" }} to see on the plan what would change this.</p>
         <p class="mute">Assumed: ₹{{ preview.rate }} per {{ form.currency }} (12 Dec 2026), fees rise {{ pct(DEFAULT_FEE_RISE) }} a year, the rupee falls {{ pct(preview.fall) }} a year, the bank adds {{ pct(DEFAULT_MARKUP) }}. Tax on sending money abroad is not included.</p>
       </template>
       <button class="btn">{{ preview ? (editing == null ? "Add this course" : "Save this course") : "Show the effect" }}</button>
@@ -89,6 +90,7 @@ function problem() {
   if (clash.value && form.replace == null) return "Choose Yes or No.";
   return "";
 }
+const yearly = computed(() => (form.currency ? (amount(form.cost) ?? 0) * CURRENCIES[form.currency as CurrencyCode].rate : 0));
 const preview = computed(() => {
   if (!shown.value || problem()) return null;
   const currency = form.currency as CurrencyCode;

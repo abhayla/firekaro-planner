@@ -17,7 +17,7 @@
     </form>
     <div v-if="out" ref="result" class="stack">
       <p>Cash needed now: <b>{{ money(out.upfront) }}</b> (down payment and fees). {{ own ? "You have" : "The family has" }} {{ money(out.spendable) }} to use, before keeping anything for emergencies.</p>
-      <p v-if="!out.buy">That is not enough, so buying is not worked out.</p>
+      <p v-if="!out.buy">You are <b>{{ money(out.upfront - out.spendable) }}</b> short of the cash needed, so buying is not worked out. Try a lower price.</p>
       <template v-else>
         <p>Buying: {{ money(out.monthly) }} a month. Rent: {{ money(out.rentNow) }} a month.</p>
         <p><b>{{ out.verdict }}</b></p>

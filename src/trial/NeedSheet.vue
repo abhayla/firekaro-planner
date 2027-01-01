@@ -9,12 +9,14 @@
     <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
     <p v-if="need.paidFirst > 0">This is what must be left on the day {{ own ? "you" : "they" }} stop. Goals due before then are not in it: {{ money(before) }} at today's prices, about {{ money(need.paidFirst) }} in today's money when paid{{ need.paidFirst > before * 1.02 ? " (these costs rise faster than other prices, and selling investments is taxed)" : "" }}. They are paid from savings first, so both have to be saved for.</p>
     <p v-if="short">Savings will not cover {{ goalName(short.label) }} in {{ short.year }}: about {{ money(short.shortToday) }} would have to be borrowed and repaid.</p>
-    <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. Pay rises {{ a.salaryGrowthRealPercent }}% a year above prices until age {{ a.salaryGrowthTaperAge ?? 50 }}. Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. {{ own ? "You take" : "They take" }} out {{ pct(need.swr) }} of the money to live on.</p>
+    <details><summary>What we assumed</summary>
+    <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. {{ payRise }} Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. After {{ own ? "you" : "they" }} stop, about {{ pct(need.swr) }} of the money is used in the first year.</p>
     <p v-if="need.investLast > need.investNow * 1.02"><b>All of each pay rise is assumed invested:</b> about {{ money(round100(need.investLast)) }} a month in all by the last working year, in today's money.</p>
     <p v-else>Monthly investing is assumed to stay at about {{ money(round100(need.investNow)) }} until {{ own ? "you" : "they" }} stop, in today's money.</p>
     <p>All the money, including what is added later, is taken to grow like {{ own ? "your" : "their" }} savings today: about {{ pct(need.growth) }} a year.</p>
+    </details>
     <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
-    <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ money(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ money(money_.spend) }} plus {{ money(money_.left) }} of take-home you did not say you invest.</p>
+    <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ money(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ money(money_.spend) }} plus {{ money(money_.left) }} of take-home you did not say you invest.{{ pfNote }}</p>
     <p><b>Left out:</b> the home {{ own ? "you" : "they" }} live in. This is an estimate, not financial advice.</p>
     <button class="row" @click="health = true"><span>Health cover after work</span><span class="link">See</span></button>
     </template>
@@ -38,6 +40,14 @@ const need = computed(() => props.trial.at(props.age));
 const { money_, pf } = useFacts(props.trial);
 const { premium } = useHealthEffect();
 const round100 = (n: number) => Math.round(n / 100) * 100;
+const payRise = computed(() => {
+  const until = a.value.salaryGrowthTaperAge ?? 50;
+  return props.trial.head.value.now >= until ? "Pay is taken to rise only with prices." : `Pay rises ${a.value.salaryGrowthRealPercent}% a year above prices until age ${until}.`;
+});
+const pfNote = computed(() => {
+  const inPay = Math.min(money_.value.sip, pf.value);
+  return inPay > 0 ? ` Of the ${money(money_.value.sip)} you invest, about ${money(inPay)} is provident fund, taken before pay reaches you.` : "";
+});
 const before = computed(() => {
   const stopYear = new Date().getFullYear() + props.age - props.trial.head.value.now;
   return props.trial.household.data.expenses.plannedFuture.filter((g) => g.targetYear < stopYear).reduce((s, g) => s + g.todayAmount, 0);
@@ -52,8 +62,8 @@ const parts = computed(() => {
   const reserve = pct(props.trial.household.data.extendedFamilyContingencyPercent ?? 0.075);
   const list = [
     { name: "Everyday living", value: n.parts.living },
-    { name: goals ? `Big goals, plus ${reserve} extra for helping relatives` : `Help for relatives: an assumed ${reserve} extra on spending`, value: n.parts.family },
-    { name: `Medical cushion (20% of today's living money, rising ${pct(a.value.healthcareInflation)} a year)${premium.value > 0 ? ", and health cover after work" : ""}`, value: n.parts.health },
+    { name: goals ? `Big goals, plus ${reserve} extra for family help (we did not ask)` : `Extra for family help: ${reserve} added (we did not ask)`, value: n.parts.family },
+    { name: premium.value > 0 ? "Medical bills and health cover" : "Medical bills", value: n.parts.health },
   ];
   const rounded = partsThatAdd(n.need, list.map((p) => p.value));
   return list.map((p, i) => ({ ...p, value: rounded[i] }));
