@@ -96,6 +96,8 @@ export const useUiStore = defineStore("ui", () => {
    * "Make this my plan" writes the persistable ones through the household/assumptions stores.
    */
   const whatIfLevers = ref<string[]>([]);
+  // The What-If page's own levers, kept while the user goes to change the age. Session-only.
+  const whatIfSandbox = ref<{ owner: string; levers: Record<string, number | null> } | null>(null);
   const adapter = makeAdapter(getAuthProvider());
 
   function hydrate() {
@@ -234,6 +236,7 @@ export const useUiStore = defineStore("ui", () => {
     anonId,
     ensureAnonId,
     whatIfTargetAge,
+    whatIfSandbox,
     whatIfLevers,
     toggleWhatIfLever,
     clearWhatIfLevers,
