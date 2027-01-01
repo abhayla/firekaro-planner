@@ -177,7 +177,7 @@ const leftOut = computed(() =>
   list([
     ["property (not cash today)", result.value.leftOut.property],
     ["NPS (locked, so left out)", result.value.leftOut.nps],
-    ["PPF and EPF (left out before 60, to be careful)", result.value.leftOut.lockedPf],
+    ["Held back: PPF before 60, a quarter of EPF before 55", result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
     ["ESOP with no vested value entered", result.value.leftOut.unvestedEsop],
   ]),
