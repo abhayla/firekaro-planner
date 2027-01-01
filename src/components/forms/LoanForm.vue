@@ -3,9 +3,8 @@ import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { useUiStore } from "@/stores/ui";
-import { derivedEndYear } from "@/lib/amortization";
-import { financialYearStartYear } from "@/lib/derive-overrides";
+import { endYearFromToday, monthsRemaining } from "@/lib/amortization";
+import { todayIsoLocal } from "@/lib/as-of-date";
 import { formatINRCompact } from "@/lib/formatters";
 import type { LoanType, Liability } from "@/types/household";
 import EmptyState from "@/components/shared/EmptyState.vue";
@@ -18,20 +17,9 @@ const emit = defineEmits<{ editClosed: [] }>();
 
 const household = useHouseholdStore();
 const fire = useFireDerive();
-const ui = useUiStore();
 // #69 — clears stale Vuetify validation errors on the touched add fields after a successful
 // add resets the draft (see useInlineAddForm.ts for the mechanism).
 const { addForm, resetAfterAdd } = useInlineAddForm();
-// #176 round 2: BOTH startYear and startMonth are now REQUIRED on derivedEndYear() — pin startYear
-// to the SAME year the kernel resolves from `lens.currentFY` (never the wall clock), and startMonth
-// to April (the FY's own start month). This form has NO field for "which month did you take out
-// this loan" — the FY's April is the same fixed convention the seeds use, so a loan added here is
-// deterministic for the FY it's added in rather than drifting with the day of the month.
-const loanStartYear = computed(
-  () => financialYearStartYear(ui.currentFY) ?? new Date().getFullYear(),
-);
-const loanStartMonth = 4;
-
 // gh #66: the "Your loans" DISPLAY list is member-lensed (selected member + "Joint"); equals
 // household.data.liabilities on the default "Whole household" view and in the onboarding wizard.
 // Owner-options and draft defaults intentionally stay on the full household.adults / household.data.
@@ -101,12 +89,11 @@ watch(
 
 const derivedYear = computed(() => {
   if (!draft.value.outstandingBalance || !draft.value.monthlyEMI) return null;
-  return derivedEndYear(
+  return endYearFromToday(
     Number(draft.value.outstandingBalance),
     Number(draft.value.monthlyEMI),
     Number(draft.value.interestRate),
-    loanStartYear.value,
-    loanStartMonth,
+    todayIsoLocal(),
   );
 });
 
@@ -114,7 +101,12 @@ const derivedYear = computed(() => {
 const nameRules = [(v: string) => (!!v && v.trim().length > 0) || "Name is required"];
 const positiveRules = [(v: number | null) => (v !== null && v > 0) || "Must be > 0"];
 const rateRules = [(v: number | null) => (v !== null && v >= 0 && v <= 50) || "0-50%"];
+/** An EMI at or below the month's interest never repays the loan. */
+const neverEnds = (balance: number | null, emi: number | null, rate: number) =>
+  !!balance && !!emi && !Number.isFinite(monthsRemaining(Number(balance), Number(emi), Number(rate)));
+const NEVER_ENDS = "This EMI does not cover the monthly interest, so the loan would never end. Check the EMI or the rate.";
 const isAddValid = computed(() =>
+  !neverEnds(draft.value.outstandingBalance, draft.value.monthlyEMI, draft.value.interestRate) &&
   !!draft.value.name?.trim() &&
   draft.value.outstandingBalance !== null && draft.value.outstandingBalance > 0 &&
   draft.value.monthlyEMI !== null && draft.value.monthlyEMI > 0 &&
@@ -123,6 +115,7 @@ const isAddValid = computed(() =>
 const isEditValid = computed(() =>
   !!editing.value && !!editing.value.name?.trim() &&
   editing.value.outstandingBalance > 0 && editing.value.monthlyEMI > 0 &&
+  !neverEnds(editing.value.outstandingBalance, editing.value.monthlyEMI, editing.value.interestRate) &&
   editing.value.interestRate >= 0 && editing.value.interestRate <= 50,
 );
 
@@ -184,16 +177,29 @@ watch(editing, (now, before) => {
 });
 const editingDerivedYear = computed(() => {
   if (!editing.value?.outstandingBalance || !editing.value?.monthlyEMI) return null;
-  return derivedEndYear(
+  // Unchanged figures keep the saved year, so the dialog and the list agree.
+  if (!figuresChanged()) return household.data.liabilities.find((l) => l.id === editing.value!.id)?.derivedEndYear ?? null;
+  return endYearFromToday(
     Number(editing.value.outstandingBalance),
     Number(editing.value.monthlyEMI),
     Number(editing.value.interestRate),
-    loanStartYear.value,
-    loanStartMonth,
+    todayIsoLocal(),
   );
 });
+function figuresChanged(): boolean {
+  const e = editing.value;
+  const was = household.data.liabilities.find((l) => l.id === e?.id);
+  return (
+    !e ||
+    !was ||
+    Number(e.outstandingBalance) !== was.outstandingBalance ||
+    Number(e.monthlyEMI) !== was.monthlyEMI ||
+    Number(e.interestRate) !== was.interestRate
+  );
+}
 function saveEdit() {
   if (!editing.value) return;
+  const original = household.data.liabilities.find((l) => l.id === editing.value!.id);
   household.updateLiability(editing.value.id, {
     name: editing.value.name,
     type: editing.value.type,
@@ -202,7 +208,7 @@ function saveEdit() {
     interestRate: Number(editing.value.interestRate),
     ownerId: editing.value.ownerId,
     isSharedWithSpouse: editing.value.isSharedWithSpouse,
-    derivedEndYear: editingDerivedYear.value ?? undefined,
+    derivedEndYear: figuresChanged() ? editingDerivedYear.value ?? undefined : original?.derivedEndYear,
   });
   editing.value = null;
 }
@@ -271,6 +277,9 @@ function saveEdit() {
           </v-btn>
         </v-col>
       </v-row>
+      <div v-if="neverEnds(draft.outstandingBalance, draft.monthlyEMI, draft.interestRate)" class="text-caption text-error mt-1">
+        {{ NEVER_ENDS }}
+      </div>
       <div v-if="derivedYear" class="text-caption text-medium-emphasis mt-1">
         At {{ draft.interestRate }}%, this loan ends in <strong>{{ derivedYear }}</strong>.
       </div>
@@ -356,6 +365,9 @@ function saveEdit() {
               <v-checkbox v-model="editing.isSharedWithSpouse" label="Shared with spouse" density="comfortable" hide-details />
             </v-col>
           </v-row>
+          <div v-if="neverEnds(editing.outstandingBalance, editing.monthlyEMI, editing.interestRate)" class="text-caption text-error mt-1">
+            {{ NEVER_ENDS }}
+          </div>
           <div v-if="editingDerivedYear" class="text-caption text-medium-emphasis mt-1">
             At {{ editing.interestRate }}%, this loan ends in <strong>{{ editingDerivedYear }}</strong>.
           </div>
