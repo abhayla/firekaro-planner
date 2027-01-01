@@ -44,7 +44,7 @@ function figures() {
   );
 }
 
-const EXPECTED = { version: 18, figures: {
+const EXPECTED = { version: 19, figures: {
   // years to FIRE, FIRE number (thousands), years to Lean, years to Fat, net worth (thousands),
   // monthly contribution, yearly expenses
   iyers: [24.5, 106044, 19.25, 29.08, 13800, 139602, 1942992],
