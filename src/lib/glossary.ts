@@ -141,12 +141,12 @@ export const TERM_GLOSSARY = {
   "lean-fire": {
     label: "Lean FIRE",
     explanation:
-      "Reaching financial independence with a smaller corpus, typically funding a modest lifestyle. Only the lifestyle spending is cut (to 60% unless you change it); health, family buffers and goals stay, so the amount is more than 60% of your FIRE number.",
+      "Reaching financial independence with a smaller corpus, typically funding a modest lifestyle. Only the lifestyle spending is cut (to 60% unless you change it); health, family buffers and goals stay.",
   },
   "fat-fire": {
     label: "Fat FIRE",
     explanation:
-      "Financial independence with a larger corpus that funds a comfortable / luxurious lifestyle. Only the lifestyle spending is raised (to 150% unless you change it); health, family buffers and goals stay, so the amount is less than 150% of your FIRE number.",
+      "Financial independence with a larger corpus that funds a comfortable / luxurious lifestyle. Only the lifestyle spending is raised (to 150% unless you change it); health, family buffers and goals stay.",
   },
   "coast-fire": {
     label: "Coast FIRE",
