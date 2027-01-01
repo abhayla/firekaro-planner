@@ -427,12 +427,6 @@ watch(fireAge, applyOgTags);
         <v-icon icon="mdi-arrow-right" class="ml-1" />
       </v-btn>
       </v-card>
-
-      <div v-if="!preview" class="text-center mt-4 quick-result__refine">
-        <RouterLink class="text-caption" :to="{ name: 'wizard', params: { step: 'profile' } }">
-          Refine your plan in the seven-step wizard
-        </RouterLink>
-      </div>
     </div>
   </div>
 </template>

@@ -176,7 +176,7 @@ const isUnplannable = computed(() => verdict.value.state === "unplannable");
       variant="flat"
       size="small"
       prepend-icon="mdi-pencil"
-      :to="{ name: 'wizard', params: { step: 'profile' } }"
+      to="/profile"
       data-testid="readiness-build-plan"
     >
       Build your plan

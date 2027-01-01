@@ -76,7 +76,7 @@ function fixRoute(fixField?: string): RouteLocationRaw {
   switch (fixField) {
     case "targetRetirementAge":
     case "dateOfBirth":
-      return { name: "wizard", params: { step: "profile" } };
+      return "/profile";
     case "basicAnnual":
       return "/income/salary";
     case "openingYear":

@@ -17,6 +17,11 @@ export function hasEntries(h: Household): boolean {
   );
 }
 
+/** Anything beyond who is in the family: income, money, loans, cover or spending. PURE. */
+export function hasMoney(h: Household): boolean {
+  return hasEntries({ ...h, members: [] }) || h.members.some((m) => (m.salary?.annualCTC ?? 0) > 0);
+}
+
 export const SAMPLE_QUESTION = "Load this sample? Everything entered so far will be erased.";
 export const REPLACE_PLAN_QUESTION =
   "Replace your saved plan with these answers? Everything you entered about your household, including insurance and goals, will be erased. Your assumptions and feature choices stay.";

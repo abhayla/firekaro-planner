@@ -38,7 +38,7 @@ import { derive } from "@/lib/derive";
 import { formatINRCompact } from "@/lib/formatters";
 import { decodeQuickAnswers } from "@/lib/quick-share";
 import { isSharedPreview, takeChosenAnswers, useSharedAnswers } from "@/lib/shared-preview";
-import { hasEntries, REPLACE_PLAN_QUESTION } from "@/lib/start-over";
+import { hasEntries, hasMoney, REPLACE_PLAN_QUESTION } from "@/lib/start-over";
 import { reportActivationEvent } from "@/lib/activation-events";
 
 const router = useRouter();
@@ -76,7 +76,8 @@ const answers = ref<QuickAnswersDraft>(
 function clearOtherPlan(): boolean {
   const own = household.data;
   if (!hasEntries(own) || own.members.some((m) => m.id === "quick-self")) return true;
-  if (!window.confirm(REPLACE_PLAN_QUESTION)) return false;
+  // A family with no money entered has nothing to lose, and must not be added to.
+  if (hasMoney(own) && !window.confirm(REPLACE_PLAN_QUESTION)) return false;
   household.replaceAll({} as typeof own);
   return true;
 }

@@ -1,4 +1,4 @@
-// Empty seed — wipe household state. UI auto-routes to /wizard after switch.
+// Empty seed — wipe household state. UI auto-routes to /quick after switch.
 import type { useHouseholdStore } from "@/stores/household";
 import type { useAssumptionsStore } from "@/stores/assumptions";
 
