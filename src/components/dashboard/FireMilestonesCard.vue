@@ -317,7 +317,7 @@ const baristaProgress = computed(() => {
         </div>
         <div class="text-body-2 text-medium-emphasis" data-testid="barista-short">
           <template v-if="hasFireTarget">
-            Part-time work after your job. Needs {{ formatINRCompact(barista.baristaCorpus) }} saved.
+            Part-time until {{ fire.stopAge.value }}: needs {{ formatINRCompact(barista.baristaCorpus) }} saved now.
             <span v-if="barista.reachableShort" class="text-warning">Too little is within reach before retiring.</span>
           </template>
           <template v-else>Add income and expenses to see this.</template>
@@ -335,7 +335,7 @@ const baristaProgress = computed(() => {
         </v-btn>
         <div v-if="showBarista" data-testid="barista-details">
           <div class="text-body-2 text-medium-emphasis">
-            {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus), formatINRCompact(baristaIncome), barista.reachableShort) }}
+            {{ baristaFireBlurb(hasFireTarget, formatINRCompact(barista.baristaCorpus), formatINRCompact(baristaIncome), barista.reachableShort, fire.stopAge.value) }}
           </div>
           <div v-if="hasFireTarget && barista.reachableShort" class="text-body-2 text-warning mt-1">
             You would draw about {{ formatINRCompact(barista.drawsPresentValue) }} before retiring, more than the

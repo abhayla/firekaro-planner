@@ -17,7 +17,7 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
  * confidence band (#18) non-removable; bridge-gated headline subline (#15); the
  * household-primary headline (#22/#66) — same useFireDerive fields as before.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -47,6 +47,7 @@ import InfoTip from "@/components/shared/InfoTip.vue";
 import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
 import RateTable from "@/components/dashboard/RateTable.vue";
+import WhatChangesNumber from "@/components/dashboard/WhatChangesNumber.vue";
 import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
 
 const fire = useFireDerive();
@@ -529,6 +530,15 @@ function yearsLabel(years: number): string {
   return `${abs.toFixed(1)} yr${abs >= 2 ? "s" : ""}`;
 }
 
+// The workings sit at the foot of the card; this opens them from beside the number.
+const openWhy = ref<number | undefined>(undefined);
+function showWhy() {
+  openWhy.value = 0;
+  void nextTick(() =>
+    document.querySelector('[data-testid="hero-explainer-panel"]')?.scrollIntoView({ behavior: "smooth" }),
+  );
+}
+
 function showStopToday() {
   document.querySelector('[data-testid="income-today"]')?.scrollIntoView({ behavior: "smooth" });
 }
@@ -607,15 +617,21 @@ function showStopToday() {
           explained above. Your progress counts them: {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
         </template>
         <template v-else>
-          The amount above is what you need left on the day you stop. Goals due before then (about
-          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees) are paid from your savings first, so you
-          have to save for both, and your progress is measured against both:
-          {{ formatINRCompact(hh.fireTargetForProgress) }}. Stopping later puts more goals behind you, so the
-          amount needed on that day can be smaller even though the age is later.
+          Plus {{ formatINRCompact(goalsOnWayAmount) }} of goals paid before you stop. Save for
+          {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
         </template>
         <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
       </p>
       <slot name="under-need" />
+      <button
+        v-if="!hh.isMember && req.hasTarget"
+        type="button"
+        class="fire-hero__stop-link mr-4"
+        data-testid="fire-hero-why-link"
+        @click="showWhy"
+      >
+        Why is the number so big ›
+      </button>
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
       </button>
@@ -1045,10 +1061,11 @@ function showStopToday() {
     <!-- T-378 (QN-4) — the same "why so big / how we got this" explainer the /quick result shows,
          collapsed here so the dashboard stays a verdict and the reasoning is one click away.
          Hidden under a member lens: the explainer narrates the HOUSEHOLD plan's numbers. -->
-    <v-expansion-panels v-if="!hh.isMember && req.hasTarget" variant="accordion" flat class="mt-4">
+    <v-expansion-panels v-if="!hh.isMember && req.hasTarget" v-model="openWhy" variant="accordion" flat class="mt-4">
       <v-expansion-panel data-testid="hero-explainer-panel">
         <v-expansion-panel-title>Why is the number so big, and how did we get it?</v-expansion-panel-title>
         <v-expansion-panel-text>
+          <WhatChangesNumber />
           <QuickExplainer dense />
           <RateTable />
         </v-expansion-panel-text>
