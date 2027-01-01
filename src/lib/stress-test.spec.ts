@@ -271,3 +271,16 @@ describe("the 30% fall is a real fall, once", () => {
     expect(row(retired).yearsToFire).toBeLessThan(15);
   });
 });
+
+describe("job loss for 12 months", () => {
+  const jobLoss = (over: Partial<StressRunArgs> = {}) =>
+    runStressScenarios({ ...base, ...over }).results.find((r) => r.scenario.id === "earner-job-loss")!;
+
+  it("costs about a year or more, not a few months", () => {
+    // Spends 12 lakh, earns 30 lakh: a year without pay loses 18 lakh of saving and draws 12 lakh.
+    expect(jobLoss().delta).toBeGreaterThanOrEqual(1);
+  });
+  it("costs less when the highest earner is half the household", () => {
+    expect(jobLoss({ primaryPayAnnual: 1_500_000 }).delta).toBeLessThan(jobLoss().delta);
+  });
+});

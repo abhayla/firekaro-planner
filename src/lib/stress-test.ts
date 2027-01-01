@@ -31,6 +31,8 @@ export interface StressScenario {
   apply: (b: StressBaseline) => StressBaseline;
   /** Shares fall by DECUMULATION_EARLY_SHOCK in the first year, then nothing beats prices. */
   earlyFall?: boolean;
+  /** The highest earner has no pay for the first 12 months: their share comes out of the saving. */
+  jobLoss?: boolean;
   /** Remediation copy shown on failures. */
   remediation: string;
 }
@@ -74,8 +76,9 @@ export const STRESS_SCENARIOS: StressScenario[] = [
   {
     id: "earner-job-loss",
     name: "Primary earner job loss for 12 months",
-    description: "Modelled as 5% higher yearly spending.",
-    apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.05 }),
+    description: "Modelled as no pay for the highest earner for the first 12 months. Spending goes on and the shortfall comes out of your money.",
+    apply: (b) => b,
+    jobLoss: true,
     remediation: "Hold enough in savings and deposits to cover all 12 months, which is more than the usual 6.",
   },
   {
@@ -169,6 +172,8 @@ export interface StressRunArgs extends StressBaseline {
   headlineYears?: number;
   /** `derive().sharesShare`: the part of the money a fall in shares hits. All of it when not given. */
   sharesShare?: number;
+  /** The highest earner's yearly pay before tax. The whole household income when not given. */
+  primaryPayAnnual?: number;
   /** `derive().householdInflation`, for the years after a fall in the nominal model. */
   inflation?: number;
   /** Years from today to the age the plan runs to. A date later than that counts as not reached. */
@@ -227,7 +232,11 @@ function shiftedTarget(args: StressRunArgs, shifted: StressBaseline): number {
  * the family layer + reservation scale with it exactly as `derive()` builds them) and ADDITIVELY to
  * the nominal return schedule — so a scenario means the same thing in both modes.
  */
-function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall = false): number {
+function yearsToFireFor(
+  args: StressRunArgs,
+  shifted: StressBaseline,
+  { earlyFall = false, jobLoss = false }: Pick<StressScenario, "earlyFall" | "jobLoss"> = {},
+): number {
   const takeHome = args.annualIncomeTotal - (args.annualTaxTotal ?? 0);
   const monthlyReal = Math.max(0, (takeHome - shifted.annualExpenses) / 12);
   const kernelMode =
@@ -240,7 +249,12 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall 
     const target = standaloneTarget(args, shifted);
     // This path is in today's rupees, so "no growth above prices" is a return of nothing.
     const returns = earlyFall ? fallingReturns(args, shifted.expectedReturn, 0) : shifted.expectedReturn;
-    return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, earlyFall ? () => monthlyReal : monthlyReal, returns);
+    const saving = jobLoss
+      ? (year: number) => (year === 0 ? monthlyReal - lostPayMonthly(args) : monthlyReal)
+      : earlyFall
+        ? () => monthlyReal
+        : monthlyReal;
+    return calculateYearsToTarget(earlyFall ? afterFall(args) : args.totalCorpus, target, saving, returns);
   }
 
   // Proportional expense/SWR shock on the headline target, then grown at the rate the headline
@@ -276,9 +290,33 @@ function yearsToFireFor(args: StressRunArgs, shifted: StressBaseline, earlyFall 
     earlyFall ? afterFall(args) : args.totalCorpus,
     target,
     // As a plain number, no saving reads as "never"; money that fell can still grow back.
-    earlyFall && typeof inflow === "number" ? () => inflow : inflow,
+    jobLoss
+      ? (year: number) => {
+          const usual = typeof inflow === "function" ? inflow(year) : inflow;
+          return year === 0 ? usual - lostPayMonthly(args) : usual;
+        }
+      : earlyFall && typeof inflow === "number"
+        ? () => inflow
+        : inflow,
     returns,
   );
+}
+
+/** What stops coming in each month: the highest earner's share of the pay after tax. */
+function lostPayMonthly(args: StressRunArgs): number {
+  const income = args.annualIncomeTotal;
+  if (!(income > 0)) return 0;
+  const share = Math.min(1, Math.max(0, (args.primaryPayAnnual ?? income) / income));
+  return (share * Math.max(0, income - (args.annualTaxTotal ?? 0))) / 12;
+}
+
+/** The highest salary; all the income when nobody draws one. */
+export function primaryPayOf(
+  members: { salary?: { annualCTC?: number } | null }[],
+  annualIncomeTotal: number,
+): number {
+  const top = Math.max(0, ...members.map((m) => m.salary?.annualCTC ?? 0));
+  return top > 0 ? top : annualIncomeTotal;
 }
 
 const partHit = (args: StressRunArgs): number => Math.min(1, Math.max(0, args.sharesShare ?? 1));
@@ -328,7 +366,7 @@ export function runStressScenarios(args: StressRunArgs): {
 
   const results: StressResult[] = STRESS_SCENARIOS.map((s) => {
     const shifted = s.apply(base);
-    const raw = yearsToFireFor(args, shifted, s.earlyFall);
+    const raw = yearsToFireFor(args, shifted, s);
     // A plan the app calls out of reach cannot be reached under stress either.
     const years = outOfReach ? headline : isReached(raw) ? Math.max(0, raw + close) : raw;
     const target =
