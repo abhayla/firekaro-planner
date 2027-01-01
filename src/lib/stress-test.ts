@@ -69,7 +69,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
     name: "Parents needing in-home care",
     description: "Modelled as 15% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.15 }),
-    remediation: "Add a Parents-kind recurring line + healthcare inflation routing on /expenses/recurring.",
+    remediation: "Add a Parents-kind recurring line on /expenses/recurring, and check the healthcare share of your spending in Preferences → Inflation.",
   },
   {
     id: "earner-job-loss",
@@ -83,7 +83,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
     name: "Children's overseas higher-ed",
     description: "Modelled as 8% higher yearly spending.",
     apply: (b) => ({ ...b, annualExpenses: b.annualExpenses * 1.08 }),
-    remediation: "Earmark a dedicated Education goal (kind: 'education', planned-future line) with 10%/yr inflation.",
+    remediation: "Add a dedicated Education goal (a planned future expense of kind Education); it grows at your education inflation rate (9% by default).",
   },
   {
     id: "longevity-shock",
