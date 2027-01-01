@@ -143,7 +143,7 @@ DPDP/privacy posture for #44 remains a `TODO(5W)` to settle before instrumenting
 
 ## §3 — Decision log (append-only, newest first)
 
-- **2027-01-01 — prepare releases from GitHub, not switched on (Abhay).** Only the laptop holds the server key. A hand-started workflow asks the server to release one commit of `main`; the key can do nothing else. Guide and limits: `docs/RELEASE-FROM-GITHUB.md`.
+- **2027-01-01 — never wait for the laptop to release (Abhay).** Releases move to GitHub (prepared, not switched on): a hand-started workflow asks the server for status, a release of one commit of `main`, or one step back; its key can do nothing else. Guide and limits: `docs/RELEASE-FROM-GITHUB.md`.
 
 ### 2026-09-13 (session-start readiness audit on the C:\ PC — D-2026-09-13-01)
 - **D-2026-10-11-01 — #218 PR B: one basic-pay rule, with a separate conservative fallback per use.** Basic = the user's recorded basic; if not recorded, 50% of CTC for EPF (Code on Wages floor: more EPF means less take-home, the conservative side) but 40% of CTC for the employer-NPS 80CCD(2) cap (a lower basic means a lower cap and more tax, the conservative side; the 50% labour-law 'wages' rule does not set the payslip basic tax law reads). Before, an unrecorded basic switched the 80CCD(2) cap off entirely. Saved households: EPF rows the auto-flow created are re-derived on load (migration-on-hydrate convention); rows the user edited are never touched. Gratuity keeps 35% of CTC (a lower figure is the safe side for the corpus). Seed moves on today's main: Sharmas FIRE 50.08→50.17, Ravi 64.50→65.17; household tax unchanged.

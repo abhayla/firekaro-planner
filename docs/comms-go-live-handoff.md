@@ -260,7 +260,7 @@ account signup (1-2 logins).
 
 ## G. Releasing from GitHub (prepared, not switched on)
 
-- [ ] When the laptop is back, say yes to the one-time setup in `docs/RELEASE-FROM-GITHUB.md` "Switching it on" (adds a restricted key and the release script on the server, and three secrets in a protected GitHub environment). Then merge the pull request and watch the first release.
+- [ ] From a phone: the two steps in `docs/RELEASE-FROM-GITHUB.md` "Switching it on" (server web console, then one secret in a GitHub environment limited to `main`). Then the pull request is merged and `status` is run.
 
 ## What I'll do the moment each unblocks
 - A1 → exchange code, store `ZOHO_*`, verify a real lead upsert (to a test source).
