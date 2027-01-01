@@ -609,9 +609,13 @@ export function applyQuickAnswers(
   }
   // PF is invested whatever was typed. An investing figure below the PF cut from this take-home
   // cannot set the salary, so the take-home does.
-  // With spending fixed, what is saved is the investing typed, or the PF of their take-home where
-  // that is more: never the left-over. The salary is then the one that explains spending plus that.
-  const saving = answers.spendFixed ? Math.max(sip, pfFromPay) : sip;
+  // With spending fixed and take-home left over, what is saved is the investing typed, or the PF of
+  // their take-home where that is more: never the left-over. The salary is then the one that explains
+  // spending plus that. With nothing left over, fixing the figure changes nothing.
+  const goingOut = hh.expenses.recurring.reduce((sum, r) => sum + monthlyOf(r), n(hh.expenses.avgMonthly));
+  const hasLeftOver =
+    answers.spendFixed === true && n(answers.income) - goingOut - (sip - Math.min(sip, pfFromPay)) > 0;
+  const saving = hasLeftOver ? Math.max(sip, pfFromPay) : sip;
   if (saving > 0 && saving >= pfFromPay) {
     // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
     // then stays out of the corpus (gh #244).
@@ -623,7 +627,6 @@ export function applyQuickAnswers(
     // no EPF row, take-home collapses to gross − tax (salary-cash.ts), so this invents nothing.
     // With spending fixed, only what goes out is matched: the kernel saves whatever a salary
     // leaves over, and the left-over is shown to them as not counted as invested.
-    const goingOut = hh.expenses.recurring.reduce((sum, r) => sum + monthlyOf(r), n(hh.expenses.avgMonthly));
     const takeHome = answers.spendFixed && goingOut > 0 ? Math.min(n(answers.income), goingOut) : n(answers.income);
     const solved = solveSalary(
       hh,
@@ -644,9 +647,9 @@ export function applyQuickAnswers(
     !(n(answers.income) > 0) &&
     monthlyEpfContributionFor({ annualCTC: salaryAnnualCTC }) > sip * 1.02
   ) {
-    const goingOut = n(answers.spend) + emiMonthly;
-    const byPay = solveSalary(hh, self.id, assumptions, goingOut, (k) => k.monthlyTakeHome, true);
-    if (goingOut > 0 && byPay.reachable) {
+    const typedOut = n(answers.spend) + emiMonthly;
+    const byPay = solveSalary(hh, self.id, assumptions, typedOut, (k) => k.monthlyTakeHome, true);
+    if (typedOut > 0 && byPay.reachable) {
       // Then match savings to that PF, so re-opening and saving again lands on the same salary.
       const pf = monthlyEpfContributionFor({ annualCTC: byPay.ctc });
       const settled = solveSalary(hh, self.id, assumptions, pf, (k) => k.annualSavings / 12, true);

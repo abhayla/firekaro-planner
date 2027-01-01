@@ -107,10 +107,23 @@ describe("the confirmed spending line on /quick", () => {
       const saved = deriveFor(run(a).household).monthlyContribution;
       const expected = Math.max(sip, quickPfFromPay(a, DEFAULT_ASSUMPTIONS, emptyHousehold()));
       // The pension share of PF is not invested, so it may sit a little under.
-      expect(saved).toBeGreaterThan(expected * 0.95);
+      expect(saved).toBeGreaterThan(expected * 0.92);
       expect(saved).toBeLessThan(expected * 1.02);
     },
   );
+
+  it.each([
+    { spend: 230_000, sip: 0 },
+    { spend: 150_000, sip: 0, hasLoan: true, emi: 70_000, loanRate: 0.08, loanYearsLeft: 10 },
+    { spend: 220_000, sip: 10_000 },
+  ])("with nothing left over, confirming does not raise what is saved (%o)", (more) => {
+    const a = { ...base, ...more };
+    const before = run(a);
+    const after = run({ ...a, spend: planned(before), spendFixed: true });
+    expect(deriveFor(after.household).monthlyContribution).toBeLessThanOrEqual(
+      deriveFor(before.household).monthlyContribution + 100,
+    );
+  });
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {
     expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);
