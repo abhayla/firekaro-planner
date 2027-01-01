@@ -137,3 +137,4 @@ html{scroll-padding-bottom:96px}
 @media (max-width:699px){form.card .btnrow{position:sticky;bottom:0;background:var(--card);padding:8px 0}}
 .pair{display:flex;flex-wrap:wrap;gap:0 16px}
 @media (max-width:699px){.col.main{gap:16px}}
+@media (min-width:1100px){.road{height:480px}.line{top:280px}}

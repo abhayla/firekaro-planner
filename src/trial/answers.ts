@@ -25,19 +25,19 @@ export interface Step {
 export const STEPS: Step[] = [
   {
     title: "Your family",
-    note: "Children's costs: today's prices, all children together. Leave empty if none.",
+    note: "Leave the children boxes empty if you have none.",
     fields: [
       { key: "age", label: "Your age" },
       { key: "targetAge", label: "Age you would like to stop working" },
       { key: "kids", label: "Number of children", optional: true },
       { key: "kidsAge", label: "Age of the youngest", optional: true },
-      { key: "education", label: "College costs", unit: "₹", optional: true },
+      { key: "education", label: "College costs, all children, today's prices", unit: "₹", optional: true },
       { key: "wedding", label: "Wedding costs", unit: "₹", optional: true },
     ],
   },
   {
     title: "Each month",
-    note: "After tax and PF. Spending includes rent and other loan EMIs, not investing.",
+    note: "After tax and PF. Leave investing out of spending.",
     fields: [
       { key: "income", label: "Take-home, a month", unit: "₹", per: " a month" },
       { key: "spend", label: "Spending, without home loan EMI", unit: "₹", per: " a month" },

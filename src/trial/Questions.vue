@@ -7,28 +7,28 @@
       </div>
       <div v-if="!editing" class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
       <h1 tabindex="-1">{{ q.title }}</h1>
-      <p v-if="q.note && !spent" class="mute">{{ q.note }}</p>
+      <p v-if="q.note" class="mute">{{ q.note }}</p>
       <fieldset v-if="step === 1" class="yesno">
         <legend>Is provident fund (PF) cut from your pay?</legend>
         <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="true" @change="delete errors.pf" />Yes</label>
         <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="false" @change="delete errors.pf" />No</label>
         <small v-if="errors.pf" class="err" role="alert">{{ errors.pf }}</small>
       </fieldset>
-      <label v-if="step === 0" class="check"><input v-model="draft.partner" type="checkbox" />Count my partner (my age)</label>
+      <label v-if="step === 0" class="check"><input v-model="draft.partner" type="checkbox" />Include my partner (counted at your age)</label>
       <label v-for="f in fields" :key="f.key" class="field">
         <span>{{ f.key === "income" && draft.partner ? "Both take-homes, a month" : f.label }}</span>
         <span class="box"><i v-if="f.unit">₹</i><input v-model="draft.typed[f.key]" :name="f.key" inputmode="numeric" autocomplete="off" :aria-invalid="!!errors[f.key]" @input="delete errors[f.key]" /></span>
         <small v-if="echo(f, draft.typed[f.key])">{{ echo(f, draft.typed[f.key]) }}</small>
         <small v-if="errors[f.key]" class="err" role="alert">{{ errors[f.key] }}</small>
       </label>
-      <SpendLine v-if="spent" v-bind="spent" @change="fixSpend" />
+      <div v-if="spent" ref="spendBox"><SpendLine v-bind="spent" @change="fixSpend" /></div>
       <div class="btnrow"><button class="btn">{{ editing ? "Save" : last ? "Show my age" : "Next" }}</button></div>
       <StartOver v-if="step === 0 && Object.keys(draft.typed).length" @yes="restart" />
     </form>
   </main>
 </template>
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import { STEPS, fieldError, echo, toQuick } from "./answers";
 import StartOver from "./StartOver.vue";
 import { money } from "./format";
@@ -70,11 +70,19 @@ function fixSpend(monthly: number) {
 function check(index: number) {
   return STEPS[index].fields.filter((f) => fieldError(f, draft.value));
 }
+// The spending figure must be seen before it is used: the first press brings it into view.
+const spendBox = ref<HTMLElement | null>(null);
+let seen = false;
 function next() {
   for (const k of Object.keys(errors)) delete errors[k];
   for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
   if (props.step === 1 && draft.value.hasEpf == null) errors.pf = "Choose Yes or No.";
   if (Object.keys(errors).length) return;
+  if (!seen && spent.value && spent.value.extra >= 1000 && spendBox.value && spendBox.value.getBoundingClientRect().bottom > window.innerHeight - 88) {
+    seen = true;
+    spendBox.value.scrollIntoView({ block: "center" });
+    return;
+  }
   if (!editing.value && !last.value) return emit("go", `q${props.step + 2}`);
   const bad = STEPS.findIndex((_, i) => check(i).length || (i === 1 && draft.value.hasEpf == null));
   if (bad >= 0) return emit("go", `q${bad + 1}`);

@@ -3,11 +3,12 @@
     <div class="col">
       <template v-if="!screen">
         <h1 class="tab">More</h1>
-        <p class="warn">These screens show a made-up family with detailed saved data, not your typed answers.</p>
+        <p class="warn">Most of these show an example: a made-up family with detailed saved data, not your money.</p>
         <section v-for="g in GROUPS" :key="g" class="card full">
           <h2>{{ g }}</h2>
+          <p v-if="SCREENS.some((x) => x.group === g && !x.own)" class="mute">Example family</p>
           <button v-for="s in SCREENS.filter((x) => x.group === g)" :key="s.id" class="row" @click="emit('go', `m-${s.id}`)">
-            <span>{{ s.title }}</span><b v-if="s.big">{{ s.big }}</b>
+            <span>{{ s.title }}</span><b v-if="s.big && s.id !== 'whatif' && s.id !== 'report'">{{ s.big }}</b>
           </button>
         </section>
       </template>
@@ -15,7 +16,7 @@
         <button class="link" @click="emit('go', 'more')">‹ All screens</button>
         <div class="group">
           <h1 class="tab">{{ screen.title }}</h1>
-          <p class="mute">Made-up family</p>
+          <p v-if="!screen.own" class="warn">Example family, not your money.</p>
         </div>
         <div class="group">
           <p v-if="screen.label" class="mute">{{ screen.label }}</p>
@@ -34,7 +35,7 @@
     <div v-if="screen && (screen.rows || screen.more || screen.action)" class="col">
         <section v-if="screen.rows" class="card full">
           <h2 v-if="screen.rowsTitle">{{ screen.rowsTitle }}</h2>
-          <component :is="r.edit ? 'button' : 'div'" v-for="r in screen.rows" :key="r.name" class="row item" @click="r.edit && (editing = { name: r.name, fields: r.edit })">
+          <component :is="r.edit ? 'button' : 'div'" v-for="r in screen.rows" :key="r.name" class="row item" @click="r.edit && (editing = { name: r.name, fields: r.edit, existing: true })">
             <span>{{ r.name }}<small v-if="r.note" class="mute">{{ r.note }}</small></span><b v-if="r.value">{{ r.value }}</b><u v-if="r.edit">Edit</u>
           </component>
         </section>
@@ -49,7 +50,7 @@
     </div>
     <Sheet v-if="editing" :title="editing.name" @close="editing = null">
       <label v-for="f in editing.fields" :key="f" class="field"><span>{{ f }}</span><span class="box"><input autocomplete="off" /></span></label>
-      <p class="mute">In the app this opens the same saved entry and changes only that entry. Nothing is saved in this picture of the screen.</p>
+      <p class="mute">{{ editing.existing ? "In the app this changes only this saved entry. Example only: nothing is saved." : "Example only. Nothing is saved." }}</p>
       <button class="btn" @click="editing = null">Done</button>
     </Sheet>
   </main>
@@ -67,7 +68,7 @@ const COLOURS = ["#1B49D1", "#7A5AF0", "#0F7F6C", "#FFC845"];
 const screen = computed(() => SCREENS.find((s) => s.id === props.id));
 // Two columns on a laptop when there is a picture to sit beside the list.
 const two = computed(() => Boolean(screen.value?.bars && (screen.value.rows || screen.value.more || screen.value.action)));
-const editing = ref<{ name: string; fields: string[] } | null>(null);
+const editing = ref<{ name: string; fields: string[]; existing?: boolean } | null>(null);
 watch(() => props.id, () => (editing.value = null));
 
 // Only sets how long each drawn bar is; the printed figure is the app's own.

@@ -284,8 +284,8 @@ export function useTrial() {
   };
 
   /** The age with other assumptions, everything else unchanged. Nothing is saved. */
-  const ageWith = (over: Partial<typeof a.values>) => {
-    const k = derive(h.data, { ...a.values, ...over }, { isFamilyView: false, viewingMemberId: null, currentFY: ui.currentFY, asOfDate: todayIsoLocal() }, { currentYear: new Date().getFullYear() });
+  const ageWith = (over: Partial<typeof a.values>, premiumRise?: number) => {
+    const k = derive(premiumRise === undefined ? h.data : { ...h.data, healthPremiumRise: premiumRise }, { ...a.values, ...over }, { isFamilyView: false, viewingMemberId: null, currentFY: ui.currentFY, asOfDate: todayIsoLocal() }, { currentYear: new Date().getFullYear() });
     return k.householdFireAge != null && k.householdFireAge <= latestStopAge(k.planToAge) && Number.isFinite(k.yearsToRegular) ? k.householdFireAge : null;
   };
 

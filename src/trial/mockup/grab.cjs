@@ -25,6 +25,9 @@ const routes = {
     await page.locator("main").getByRole("heading").first().waitFor();
     await page.waitForTimeout(3000);
     const text = await page.locator("main").last().innerText();
+    // Typed boxes are not part of the page text; keep the two the mockup prints.
+    const boxes = id === "spending" || id === "whatif" ? await page.locator("main input[type=number], main input[inputmode=numeric], main input[inputmode=decimal]").evaluateAll((els) => els.map((e) => e.value).filter(Boolean)) : [];
+    if (boxes.length) out[`${id}Boxes`] = boxes;
     out[id] = text.split(/[\n\t]+/).map((s) => s.trim()).filter(Boolean);
     if (id === "glossary") out[id] = out[id].slice(0, 60);
     if (out[id].length < 5) throw new Error(`${id}: nothing on screen`);

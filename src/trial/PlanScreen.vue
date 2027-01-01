@@ -11,7 +11,7 @@
         <div class="pair">
           <button v-if="head.canStopNow" class="link" @click="today = true">See how long the money lasts</button>
           <button v-else-if="own && head.age > head.goal" class="link" @click="openWays">How to reach {{ head.goal }}</button>
-          <button class="link who" @click="sheet = 'assume'">{{ flat || "Assumptions." }} <u>Change</u></button>
+          <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay {{ a.salaryGrowthRealPercent }}% above · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
         </div>
       </div>
       <div v-else class="group">
@@ -20,7 +20,7 @@
         <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
         <p v-if="blocked">No age can be shown while more goes out than comes home.</p>
         <p v-else>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
-        <button class="link who" @click="sheet = 'assume'">Assumptions. <u>Change</u></button>
+        <button class="link who" @click="sheet = 'assume'">Prices {{ pct(a.inflation) }} · pay {{ a.salaryGrowthRealPercent }}% above · shares {{ pct(a.equityReturn) }} · <u>Change</u></button>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
       <Bars v-else-if="!blocked" class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
@@ -64,7 +64,6 @@ import NeedSheet from "./NeedSheet.vue";
 import StopToday from "./StopToday.vue";
 import FamilySheet from "./FamilySheet.vue";
 import Assumed from "./mockup/Assumed.vue";
-import { latestStopAge } from "@/lib/latest-stop-age";
 import { countedNow, useFacts } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
 import type { Trial } from "./model";
@@ -82,13 +81,6 @@ const who = computed(() => (!own.value ? "The family" : couple.value ? "You two"
 const need = computed(() => (head.value.age == null ? null : props.trial.at(head.value.age)));
 const goalAt = computed(() => props.trial.at(head.value.goal));
 const a = computed(() => props.trial.assumptions.values);
-// The same calculation with pay only keeping up with prices.
-const flat = computed(() => {
-  if (head.value.age == null || head.value.canStopNow || !a.value.salaryGrowthRealPercent) return "";
-  const age = props.trial.ageWith({ salaryGrowthRealPercent: 0 });
-  if (age === head.value.age) return "";
-  return `No pay rises: ${age ?? `past ${latestStopAge(goalAt.value.planToAge)}`}.`;
-});
 const short = computed(() => Math.max(0, printed(goalAt.value.need) - printed(goalAt.value.have)));
 function openWays() {
   sheet.value = "ways";

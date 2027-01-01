@@ -4,7 +4,7 @@
       <p class="brand">FireKaro</p>
       <h1>At what age could you stop working?</h1>
       <Scene class="pic narrow-only" />
-      <p>Answer 6 short questions. No sign-in.</p>
+      <p>3 short screens. No sign-in.</p>
       <div class="btnrow"><button class="btn" @click="emit('go', 'q1')">Start with my numbers</button></div>
       <button class="link" @click="family">See a made-up family</button>
       <p class="mute">An estimate, not financial advice.</p>
