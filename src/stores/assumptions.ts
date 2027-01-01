@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { dropImpossible } from "@/lib/entry-limits";
 import { ref, watch, computed } from "vue";
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/types/assumptions";
 import { getAdjustedSWR } from "@/lib/fire-math";
@@ -81,7 +82,7 @@ export const useAssumptionsStore = defineStore("assumptions", () => {
     // The stamp is written even when NOTHING was stored: a brand-new user who types 0 into the
     // /preferences step-up field must have that 0 survive their next reload, and it only can if
     // the document they are about to persist already carries the stamp.
-    values.value = { ...DEFAULT_ASSUMPTIONS, ...migrateStepUpDefault(parsed ?? {}) };
+    values.value = { ...DEFAULT_ASSUMPTIONS, ...dropImpossible(migrateStepUpDefault(parsed ?? {})) };
     hydrated.value = true;
   }
 

@@ -180,7 +180,7 @@ function saveEdit() {
             item-value="value"
             label="Expense kind"
             density="compact"
-            hint="Auto-routes to the correct inflation bucket."
+            hint="Groups this expense. It does not change how fast it grows."
             persistent-hint
             data-testid="recurring-kind"
           />

@@ -7,6 +7,7 @@ import { useHouseholdStore } from "@/stores/household";
 import { isAdultRole } from "@/types/household";
 import AssumptionsPanel from "@/components/shared/AssumptionsPanel.vue";
 import { SEED_META, loadSeed, getActiveSeed, type SeedName } from "@/seeds";
+import { hasEntries, SAMPLE_QUESTION } from "@/lib/start-over";
 import { authClient } from "@/lib/auth-client";
 import { getAdapter } from "@/lib/storage-adapter";
 import { ServerAdapter } from "@/lib/server-adapter";
@@ -58,6 +59,8 @@ function openCmdK() {
 
 async function onSwitchSeed(name: SeedName) {
   if (name === activeSeedName.value) return;
+  const household = useHouseholdStore();
+  if (hasEntries(household.data) && !window.confirm(SAMPLE_QUESTION)) return;
   activeSeedName.value = name;
   loadSeed(name);
   if (name === "empty") {

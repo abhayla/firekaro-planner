@@ -1104,7 +1104,8 @@ function deriveWithNpsExit(
       slabs,
     );
 
-    const annualSavings = Math.max(0, annualIncome.total - annualTax - annualExpensesToday);
+    const annualNotInvested = (household.expenses.notInvestedMonthly ?? 0) * 12;
+    const annualSavings = Math.max(0, annualIncome.total - annualTax - annualExpensesToday - annualNotInvested);
     // gh-issue #11: the monthly amount flowing to the corpus is the savings residual ALONE. The
     // expense input EXCLUDES SIPs (UI contract: /expenses "Exclude rent, EMIs, insurance, and SIPs"),
     // so investments[].monthlyContribution is ALREADY inside annualSavings — adding it again
@@ -1258,6 +1259,7 @@ function deriveWithNpsExit(
           nonSalaryIncome0,
           effectiveTaxRate0,
           annualExpenses0: annualExpensesToday,
+          annualNotInvested0: annualNotInvested,
           realExpenseDrift,
           annualNonCorpusPf: annualEpsShare,
         },
