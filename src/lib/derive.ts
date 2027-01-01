@@ -551,7 +551,7 @@ function heldToStopAge(
       : { ...crossover, year: null, age: null, yearsFromNow: null };
   };
   // The bridge must not name an earlier age than the date shown, or "now" when the date is later.
-  const waitsForAge = late != null && late.yearsToRegular < yearsToRegular - 1e-9;
+  const waitsForAge = planned.waitsForAge || (late != null && late.yearsToRegular < yearsToRegular - 1e-9);
   const dated = late ?? plan;
   const bridge =
     dated.bridgeCoverage &&
@@ -579,7 +579,7 @@ function heldToStopAge(
       return crossovers();
     },
     bridgeCoverage: bridge,
-    dateHeld: yearsToRegular > planned.yearsToRegular,
+    dateHeld: planned.dateHeld || yearsToRegular > planned.yearsToRegular,
     // The money is enough before this date, but only for stopping at this age or later.
     waitsForAge,
     // The plan for stopping a year sooner: what a lever has to pay for to move a date that waits.
@@ -646,6 +646,59 @@ function deriveAtPlannedAge(
   if (!Number.isFinite(second.yearsToRegular)) return second;
   const third = at(second.yearsToRegular);
   const later = third.yearsToRegular >= second.yearsToRegular ? third : second;
+  // The NPS exit rule changes after 15 years in it and at 60, so the passes can keep swapping
+  // sides and neither date is right for the rule it was worked out with. Take the first year in
+  // which stopping, with NPS taken on that year's rule, is enough: one run gives date and figures.
+  const asOf = lens.asOfDate
+    ? new Date(lens.asOfDate)
+    : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1);
+  const holders = household.members.filter((m) =>
+    household.investments.some((i) => i.type === "NPS" && i.ownerId === m.id),
+  );
+  const npsRuleAt = (years: number) => {
+    const n = Math.floor(years);
+    return holders
+      .map((m) => npsExitType(m.salary?.employerSector, ageFromDOB(m.dateOfBirth, asOf) + n, n))
+      .join();
+  };
+  // The years the kept pass was solved for, against the years it then answers with.
+  const solvedFor = later === third ? second.yearsToRegular : today.yearsToRegular;
+  if (
+    (npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
+      npsRuleAt(second.yearsToRegular) !== npsRuleAt(third.yearsToRegular))
+  ) {
+    const first = Math.floor(Math.min(second.yearsToRegular, third.yearsToRegular));
+    // Stops past any working life are not searched.
+    const last = Math.min(Math.floor(later.yearsToRegular), LAST_WORKING_AGE_SEARCHED - later.anchorAge);
+    for (let n = first; n <= last; n++) {
+      const run = at(n);
+      if (!(run.yearsToRegular < n + 1)) continue;
+      const years = Math.max(run.yearsToRegular, n);
+      if (years > later.yearsToRegular) break;
+      // Taken only if stopping then, asked the way the age slider asks, agrees on both the date and
+      // the money: otherwise the cautious pass is kept.
+      const stop = Math.ceil(years);
+      const check = deriveWithNpsExit(
+        household,
+        assumptions,
+        lens,
+        { ...overrides, targetRetirementAge: later.anchorAge + stop },
+        stop,
+      );
+      if (!(check.yearsToRegular <= stop && run.fireNumber >= check.fireNumber * 0.99 && run.fireNumber <= check.fireNumber * 1.05)) continue;
+      if (years === run.yearsToRegular) return run;
+      return withChanges(run, {
+        yearsToRegular: years,
+        salaryStops: salaryStopsThatMatter(run.salaryStops, years),
+        corpusOnlyYearsToRegular: Math.min(run.corpusOnlyYearsToRegular, years),
+        householdFireAge: run.anchorAge + Math.floor(years),
+        expectedFireAgeBasis: run.expectedYearsToRegular < years ? run.expectedFireAgeBasis : null,
+        // Enough before this, but on the earlier rule: nothing may name an earlier date or age.
+        dateHeld: true,
+        waitsForAge: true,
+      });
+    }
+  }
   // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
   // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
   // Lean, Fat and the hike date keep the cautious locked figures.
@@ -673,6 +726,8 @@ function deriveAtPlannedAge(
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   });
 }
+
+const LAST_WORKING_AGE_SEARCHED = 75;
 
 /** A salary that ends before the date is reached is worth telling the user about. */
 function salaryStopsThatMatter<T extends { inYears: number }>(stops: T[], yearsToFire: number): T[] {

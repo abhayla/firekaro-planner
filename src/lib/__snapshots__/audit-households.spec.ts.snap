@@ -9,13 +9,13 @@ exports[`audit households > records every household's FIRE age, months to it and
   ],
   "P17 parents33": [
     56,
-    269,
-    37724,
+    265,
+    37718,
   ],
   "P18 dual36": [
     54,
-    206,
-    54364,
+    205,
+    54344,
   ],
   "P19 fdOnly45": [
     67,
@@ -24,18 +24,18 @@ exports[`audit households > records every household's FIRE age, months to it and
   ],
   "P20 mix42": [
     57,
-    177,
-    49676,
+    173,
+    49663,
   ],
   "Q01 single30": [
     62,
-    378,
-    43470,
+    377,
+    43353,
   ],
   "Q02 couple35+kid": [
     66,
-    367,
-    102807,
+    363,
+    101760,
   ],
   "Q03 nosavings32": [
     76,
@@ -53,9 +53,9 @@ exports[`audit households > records every household's FIRE age, months to it and
     25512,
   ],
   "Q06 pastGoal50": [
-    54,
-    37,
-    94051,
+    53,
+    36,
+    94173,
   ],
   "Q07 age25": [
     60,
@@ -64,28 +64,28 @@ exports[`audit households > records every household's FIRE age, months to it and
   ],
   "Q08 age58": [
     73,
-    172,
-    62261,
+    171,
+    61959,
   ],
   "Q09 homeloan38": [
-    71,
-    385,
-    70895,
+    70,
+    379,
+    70166,
   ],
   "Q10 goalBefore35": [
     64,
-    348,
-    63994,
+    346,
+    63653,
   ],
   "Q11 goalAfter50": [
     65,
     169,
-    87327,
+    86719,
   ],
   "Q12 highEarner35": [
     61,
-    305,
-    248055,
+    301,
+    242728,
   ],
   "Q13 lowIncome28": [
     71,
@@ -94,13 +94,13 @@ exports[`audit households > records every household's FIRE age, months to it and
   ],
   "Q14 couple45rich": [
     65,
-    239,
-    110516,
+    237,
+    109442,
   ],
   "Q15 early40": [
     45,
-    179,
-    84086,
+    177,
+    83133,
   ],
 }
 `;
