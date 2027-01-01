@@ -484,8 +484,15 @@ export function computeTax(args: ComputeTaxArgs): FullTaxResult {
     0,
   );
 
+  // NPS above that limit on its own is taxed too, even where 80CCD(2) allows it (the safer reading).
+  const npsOverLimit = (args.employerNpsByMember ?? []).reduce(
+    (sum, m) => sum + Math.max(0, m.nps - EMPLOYER_RETIRAL_TAX_FREE_LIMIT),
+    0,
+  );
+
   const movedIn = Math.max(0, args.movedInIncome ?? 0);
-  const taxableIncome = Math.max(0, grossIncome - movedIn - sd - ded - employerNps - employerPf) + movedIn;
+  const taxableIncome =
+    Math.max(0, grossIncome - movedIn - sd - ded - employerNps - employerPf + npsOverLimit) + movedIn;
 
   // OLD regime: apply the age-based basic-exemption variant (senior ₹3L / super-senior ₹5L).
   // NEW regime is age-agnostic, so its slabs pass through unchanged. gh-issue #6.

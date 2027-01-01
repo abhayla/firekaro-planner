@@ -987,3 +987,15 @@ describe("employer PF is tax-free only where it is taken out of pay", () => {
     expect(employerPfInPay(salary, 120_000)).toBe(60_000);
   });
 });
+
+describe("employer NPS above 7.5 lakh a year", () => {
+  it("is taxed on the excess although 80CCD(2) allows it", () => {
+    const result = computeTax({
+      grossIncome: 15_000_000,
+      regime: "NEW",
+      fy: "2026-27",
+      ...singleEarnerNpsArgs(900_000, 7_000_000, "private"),
+    });
+    expect(result.taxableIncome).toBe(14_175_000);
+  });
+});

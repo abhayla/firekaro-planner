@@ -72,7 +72,7 @@ describe("80CCD(2) cap basis — unrecorded basic falls back to 40% of CTC (gh #
   });
 
   it("the per-earner tax card applies the same 40% cap basis (tax-planning screen)", () => {
-    const card = computeEarnerTaxCard(earner(), FY, 0, "NEW");
+    const card = computeEarnerTaxCard(earner(), FY, 0, "NEW", 240_000);
     const expected = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: 112_000, basic: 0, employerPf: 120_000 }] });
     expect(card.tax).toBe(expected.totalTax);
     const uncapped = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: NPS, basic: 0, employerPf: 120_000 }] });
