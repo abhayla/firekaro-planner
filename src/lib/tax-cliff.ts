@@ -3,7 +3,7 @@
  *
  * Samples total tax across an income range under both regimes so the
  * /tax-planning page can plot an income-vs-tax curve and highlight the
- * ₹12L–₹12.75L marginal-relief band (FY 2025-26 new-regime 87A rebate
+ * marginal-relief band (salary of ₹12.75L–₹13.46L) (FY 2025-26 new-regime 87A rebate
  * phase-out) where a small income bump triggers a disproportionate tax jump.
  *
  * Pure: delegates to lib/tax.computeTax. No Vue, no store.

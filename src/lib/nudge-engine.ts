@@ -78,7 +78,7 @@ export interface NudgeContext {
   /** Pre-deduction taxable income for the current FY. */
   taxableIncome: number;
   /** Each adult's own return: who files which regime, and their taxable income under it. */
-  assessees?: ReadonlyArray<{ regime: "OLD" | "NEW"; taxableIncome: number }>;
+  assessees?: ReadonlyArray<{ regime: "OLD" | "NEW"; taxableIncome: number; oldTax: number; newTax: number }>;
   /** Current FY (e.g. '2025-26'). */
   fy: string;
   /** Marginal slab rate as decimal for tax-related nudges. */
@@ -117,7 +117,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
   const out: Nudge[] = [];
 
   // Deductions such as 80C, 80D and home-loan interest help only someone filing the old regime.
-  const anyOldRegime = ctx.assessees?.some((a) => a.regime === "OLD") ?? true;
+  const anyOldRegime = ctx.assessees?.some((a) => a.oldTax < a.newTax) ?? true;
 
   // 1. Marginal-relief band (audit Entry #13): a new-regime matter, judged per person.
   const inBand = ctx.assessees
@@ -129,7 +129,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       kind: "marginal-relief",
       severity: "warning",
       title: "You're in the rebate-cliff band",
-      body: `Your taxable income is in the ₹12L-₹12.75L band where the new-regime rebate is being phased out. In the new regime, taking part of your pay as employer NPS is the deduction left that can bring you under ₹12L.`,
+      body: `Your taxable income is between ₹12L and ₹12.71L, the band where the new-regime rebate is being phased out. In the new regime, taking part of your pay as employer NPS is the deduction left that can bring you under ₹12L.`,
       routes: ["fire-dashboard", "tax-planning"],
       ctaTarget: "/preferences#tax",
       ctaLabel: "Review deductions",
