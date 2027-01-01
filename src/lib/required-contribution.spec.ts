@@ -576,6 +576,8 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
 
     h.data.expenses.recurring = [
       { id: "r1", label: "Discretionary spend", amount: 162_500, frequency: "M", source: "manual" },

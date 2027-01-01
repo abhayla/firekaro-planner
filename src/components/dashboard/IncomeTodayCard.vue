@@ -245,6 +245,17 @@ const leftOut = computed(() =>
     <p v-else class="text-body-2" data-testid="income-today-nothing">
       Your loans take all {{ formatINRCompact(result.reachable) }} you can reach.
     </p>
+    <p
+      v-if="
+        noIncome
+          ? afterLoans >= 1 && (result.basisAfterLoans.profile.rentNetAnnual ?? 0) > 0
+          : (figureBasis.profile.rentNetAnnual ?? 0) > 0
+      "
+      class="text-body-2"
+      data-testid="income-today-rent"
+    >
+      This counts on your rent continuing. A tenant can leave.
+    </p>
     <p v-if="!result.healthCounted" class="text-body-2 income-warning" data-testid="income-today-no-health">
       No health premium counted.
     </p>

@@ -998,7 +998,7 @@ describe("#211 per-seed bounds through the real derive() path", () => {
     iyers: { propertyLabel: null, saleAge: null },
     // Sample figures re-invented (2026-12-31). The date is solved with the need of stopping then
     // (61, not the planned 50's): 61 reached + 3 years.
-    vermas: { propertyLabel: "2BHK (let out)", saleAge: 67 }, // 64, then 65 with goals paid; 68 with the gradual withdrawal rate
+    vermas: { propertyLabel: "2BHK (let out)", saleAge: 66 }, // 64, then 65 with goals paid; 68 with the gradual withdrawal rate; 67 before rent above the flat's draw counted
     ravi: { propertyLabel: null, saleAge: null },
   };
 

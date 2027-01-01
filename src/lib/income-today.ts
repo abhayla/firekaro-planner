@@ -193,10 +193,23 @@ export function incomeIfYouStopToday(
 
   const contingency =
     ((k.familyLayer.extendedContingency?.amount ?? 0) * 12) / (REFERENCE_MONTHLY_SPEND * 12);
-  const monthlyFrom = (amount: number) =>
+  // Rent is income to live on only when the money covers the loans and goals: until then it has
+  // them to pay, as a figure of nothing already says.
+  const noRent = { ...k.taxProfile, rentNetAnnual: 0 };
+  const rentOnceCovered = (left: number, owed: number) => (left > 0 || owed <= 0 ? k.taxProfile : noRent);
+  // Health premiums and emergency money the savings cannot set aside come out of the rent, spread
+  // over the years of the plan.
+  const unfunded = Math.max(0, setAside.emergency + setAside.health - Math.max(0, held - setAside.loans));
+  const shortAYear = unfunded / Math.max(1, k.planToAge - age);
+  const lessShort = (p: typeof k.taxProfile) => ({
+    ...p,
+    rentNetAnnual: Math.max(0, (p.rentNetAnnual ?? 0) - shortAYear),
+  });
+  const profile = lessShort(rentOnceCovered(spare - setAside.goals, setAside.loans + setAside.goals));
+  const monthlyFrom = (amount: number, taxed = profile) =>
     spendSupportedBy(amount, {
       rate: k.effectiveSWR,
-      profile: k.taxProfile,
+      profile: taxed,
       contingency,
       healthcarePercent: k.healthcareReservationPercent,
     }) / 12;
@@ -213,7 +226,7 @@ export function incomeIfYouStopToday(
     rate: k.effectiveSWR,
     contingency,
     healthcarePercent: k.healthcareReservationPercent,
-    profile: k.taxProfile,
+    profile,
     sharesShare: held > 0 ? sum(drawable.filter((i) => SHARE_TYPES.has(i.type))) / held : 0,
     realReturn: (year) => {
       const s = k.realDrawdownSchedule;
@@ -232,23 +245,28 @@ export function incomeIfYouStopToday(
 
   return {
     ageOwner,
-    basisAfterLoans: { ...basis, money: Math.max(0, held - setAside.loans) },
+    basisAfterLoans: {
+      ...basis,
+      money: Math.max(0, held - setAside.loans),
+      profile: lessShort(rentOnceCovered(held - setAside.loans, setAside.loans)),
+    },
     monthlySpendToday: actual.annualExpensesToday / 12,
     basis,
-    basisWithoutGoals: { ...basis, money: Math.max(0, spare) },
+    basisWithoutGoals: { ...basis, money: Math.max(0, spare), profile: lessShort(rentOnceCovered(spare, setAside.loans)) },
     reachable: held,
     healthCounted:
       (household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, clock.year)) > 0,
     status:
       k.planToAge <= age
         ? "past-plan"
-        : held <= 0
+        : held <= 0 && monthly < 1
           ? "no-money"
           : monthly < 1
             ? "all-set-aside"
             : "ok",
     monthlyAfterTax: monthly,
-    monthlyWithoutGoals: goals > 0 ? monthlyFrom(Math.max(0, spare)) : 0,
+    monthlyWithoutGoals:
+      goals > 0 ? monthlyFrom(Math.max(0, spare), lessShort(rentOnceCovered(spare, setAside.loans))) : 0,
     lastsToAge: k.planToAge,
     moneyUsed: money,
     setAside,
@@ -270,14 +288,15 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
 
   // The medical buffer is held back as the card above holds it, and never more than its share.
   const share = basis.healthcarePercent / (1 + basis.healthcarePercent);
-  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, profile));
+  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, { ...profile, rentNetAnnual: 0 }));
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
-  // The draw pays the spending, the family buffer and its own tax, worked out on the full money.
-  const need = spend * (1 + basis.contingency);
-  let draw = need;
+  // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out
+  // on the full money. Rent left over after the spending pays that tax before the money does.
+  const need = spend * (1 + basis.contingency) - (profile.rentNetAnnual ?? 0);
+  let draw = Math.max(0, need);
   for (let i = 0; i < 30; i++) {
-    draw = need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile)));
+    draw = Math.max(0, need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile))));
   }
 
   const until = (returnFor: (year: number) => number): number | null => {
@@ -317,7 +336,8 @@ export function largestMonthlySpend(basis: RunwayBasis): { badStart: number; ste
     const step = low >= 10_000_000 ? 100_000 : low >= 100_000 ? 1_000 : 100;
     return Math.floor(low / step) * step;
   };
-  if (!(basis.money > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
+  const rent = basis.profile.rentNetAnnual ?? 0;
+  if (!(basis.money > 0 || rent > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
   return {
     badStart: solve((m) => howLongItLasts(basis, m).badStartUntil == null),
     steady: solve((m) => howLongItLasts(basis, m).steadyUntil == null),

@@ -3,7 +3,7 @@
  * Regular is that plan's own total. Lifestyle scales; the buffers and goals stay. The premium is the
  * one exception: less spending already holds less of it, so Lean reserves more.
  */
-import { corpusFor, type WithdrawalTaxProfile } from "@/lib/withdrawal-tax";
+import { baseCorpusFor, type WithdrawalTaxProfile } from "@/lib/withdrawal-tax";
 
 interface Parts {
   base: number;
@@ -24,14 +24,17 @@ export function stopAgeVariantPricer(plan: StopAgePlan, leanMultiplier: number, 
   const today = plan.regularTargetComponentsRealAt(0);
   // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
   const lifestyle = (multiplier: number) =>
-    corpusFor(plan.retirementAnnualExpensesToday * multiplier, plan.effectiveSWR, plan.taxProfile);
+    baseCorpusFor(plan.retirementAnnualExpensesToday * multiplier, plan.effectiveSWR, plan.taxProfile);
   const leanLifestyle = lifestyle(leanMultiplier);
   const fatLifestyle = lifestyle(fatMultiplier);
   return (parts: Parts) => {
     const drift = today.base > 0 ? parts.base / today.base : 1;
     const fixed = parts.total - parts.base;
+    const lean = leanLifestyle * drift + fixed - parts.healthPremium + parts.leanHealthPremium;
     return {
-      lean: leanLifestyle * drift + fixed - parts.healthPremium + parts.leanHealthPremium,
+      // With rent, both rest on little more than the floor and Lean's larger premium reserve can
+      // pass Regular; whoever holds Regular has also covered the leaner life.
+      lean: (plan.taxProfile.rentNetAnnual ?? 0) > 0 ? Math.min(lean, parts.total) : lean,
       regular: parts.total,
       fat: fatLifestyle * drift + fixed,
     };

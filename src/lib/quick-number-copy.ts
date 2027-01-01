@@ -202,6 +202,10 @@ export const SO_FAR_PLACEHOLDER = "Answer a few more and your number appears her
 export interface ExplainerInput {
   /** What is spent today, in all. Unset ⇒ only the figure at the stop age is known. */
   spendTodayAnnual?: number;
+  /** Rent after upkeep and tax that pays spending once work stops. */
+  rentAnnual?: number;
+  /** True when that rent is at least the spending left from the stop age. */
+  rentCoversSpending?: boolean;
   /** The part of `spendTodayAnnual` that is take-home the visitor did not account for. */
   unaccountedAnnual?: number;
   /** The yearly draw behind `baseCorpus`: spending after pension, plus `withdrawalTaxAnnual`. */
@@ -282,7 +286,7 @@ function spendingSentence(input: ExplainerInput, tax: number): string {
     Math.abs(atStop - today) >= 1000
       ? ` At age ${input.targetAge} we count ${formatINRCompact(
           atStop,
-        )} a year in today's money, after leaving out any pension and any loans or bills that end before then, and allowing for costs that rise faster than prices.`
+        )} a year in today's money, after leaving out any pension${(input.rentAnnual ?? 0) > 0 ? `, ${formatINRCompact(input.rentAnnual!)} a year of rent that goes on,` : ""} and any loans or bills that end before then, and allowing for costs that rise faster than prices.`
       : "";
   return `You spend ${formatINRCompact(today)} a year today.${parts}${later}`;
 }
@@ -309,11 +313,18 @@ export function howWeGotThis(input: ExplainerInput): string[] {
             : "Your savings pay them on the way, and the date allows for them."
         }`
       : "";
-  return [
-    `${spendingSentence(input, tax)} To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
+  const spendingStep = input.rentCoversSpending
+    ? `You spend ${formatINRCompact(input.spendTodayAnnual ?? input.annualExpensesToday)} a year today. From age ${
+        input.targetAge
+      }, rent that goes on, about ${formatINRCompact(input.rentAnnual ?? 0)} a year, covers what you would still spend, together with any pension. We still hold ${formatINRCompact(
+        input.baseCorpus,
+      )} for it, about six months' spending, in case a tenant leaves.`
+    : `${spendingSentence(input, tax)} To draw that safely for ${drawdown} years — age ${input.targetAge} to ${input.planToAge} — we keep withdrawals at ${pct(
       input.swrUsed,
       2,
-    )} of the corpus${taxClause}, which needs ${formatINRCompact(input.baseCorpus)}.`,
+    )} of the corpus${taxClause}, which needs ${formatINRCompact(input.baseCorpus)}.`;
+  return [
+    spendingStep,
     `Plus your one-off goals in today's money — education, post-grad, weddings, any big purchase — ${formatINRCompact(
       input.plannedGoalsLumpToday,
     )}. With the buffer we keep for extended family, that layer adds ${formatINRCompact(
@@ -321,7 +332,7 @@ export function howWeGotThis(input: ExplainerInput): string[] {
     )}. Every planned purchase counts, not just the ones we label.${paidClause}`,
     `Plus ${formatINRCompact(
       input.healthcareReservation - (input.healthPremium ?? 0),
-    )} reserved purely for medical shocks — 20% of today's living part, grown at medical prices to age ${input.targetAge}, because health is the one cost that reliably outruns everything else.` +
+    )} reserved purely for medical shocks — 20% of ${(input.rentAnnual ?? 0) > 0 ? "what your spending would need without the rent" : "today's living part"}, grown at medical prices to age ${input.targetAge}, because health is the one cost that reliably outruns everything else.` +
       ((input.healthPremium ?? 0) > 0
         ? ` And about ${formatINRCompact(input.healthPremium!)} for your family's health insurance from age ${input.targetAge}, when you stop, once no employer pays it (an estimate, unless you typed a premium or already pay more).`
         : ""),
