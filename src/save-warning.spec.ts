@@ -11,4 +11,10 @@ describe("warning when a save fails", () => {
     expect(block).toContain(':timeout="-1"');
     expect(block).toContain("are not saved");
   });
+
+  it("is shown when the saved plan could not be read at start", () => {
+    const main = readFileSync(resolve(__dirname, "./main.ts"), "utf8");
+    expect(main).toMatch(/setAdapter\(null\);\s*saveStatus\.value = "not-loaded";/);
+    expect(app).toContain("saveStatus === 'not-loaded'");
+  });
 });
