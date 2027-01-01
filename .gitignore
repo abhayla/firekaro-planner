@@ -64,3 +64,4 @@ Thumbs.db
 # Stryker mutation-testing scratch + reports (ephemeral)
 .stryker-tmp/
 reports/
+dist-trial/
