@@ -142,9 +142,10 @@ describe("buyVersusRent", () => {
   const at = (fireNumber: number, fireAge: number | null) => ({ fireNumber, fireAge });
 
   it("states the difference without a verdict", () => {
-    expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more; FIRE comes 1 year later\.$/);
-    expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less; FIRE comes 2 years earlier\.$/);
+    expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more than renting; FIRE comes 1 year later\.$/);
+    expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less than renting; FIRE comes 2 years earlier\.$/);
     expect(buyVersusRent(at(5e7, 50), at(5e7, null))).toMatch(/not reached if you buy/);
+    expect(buyVersusRent(at(5e7, null), at(4e7, 50), false)).toMatch(/less than renting\.$/);
   });
 });
 
@@ -167,5 +168,38 @@ describe("buying set against staying put", () => {
     expect(buyVersusStaying({ fireNumber: 1e7, fireAge: 53 }, { fireNumber: 1.2e7, fireAge: 55 })).toBe(
       "Buying another home needs ₹20.00 L more than staying as you are; FIRE comes 2 years later.",
     );
+  });
+
+  it("keeps six months' spending aside and leaves unvested shares out of what can be spent", () => {
+    const h = household();
+    const before = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    h.investments.push({ id: "e", type: "ESOP", name: "x", value: 1_000_000, vestedPercent: 25 } as never);
+    const after = ownOrRent(h, DEFAULT_ASSUMPTIONS, input, CLOCK);
+    expect(before.reserve).toBeGreaterThan(0);
+    expect(after.spendable - before.spendable).toBeCloseTo(250_000, -2);
+  });
+
+  it("works buying out at the least a bank lends against when less is typed", () => {
+    const low = run({ downPayment: 100_000 });
+    const least = run({ downPayment: minDownPayment(input.price) });
+    expect(low.downPayment).toBe(minDownPayment(input.price));
+    expect(low.upfront).toBe(least.upfront);
+    expect(low.buy).toEqual(least.buy);
+  });
+
+  it("never moves this card's ages onto the main screen's for the family's own rent", () => {
+    loadSeed("iyers");
+    const store = useHouseholdStore();
+    store.hydrate();
+    const h = store.data;
+    const own = { ...input, monthlyRent: 32_000, price: 6_000_000, downPayment: 1_200_000 };
+    const a = useAssumptionsStore().values;
+    const r = ownOrRent(h, a, own, CLOCK);
+    // A rent two rupees off is not "own rent": the same sums, with nothing hidden or moved.
+    const other = ownOrRent(h, a, { ...own, monthlyRent: 32_002 }, CLOCK);
+    expect(r.anchored).toBe(false);
+    expect(r.buy?.fireAge).toBe(other.buy?.fireAge);
+    expect(r.gapOnly).toBe(r.rent.fireAge !== r.mainAge);
+    expect(ownOrRent(h, a, { ...own, rentRise: 0.1 }, CLOCK).gapOnly).toBe(false);
   });
 });

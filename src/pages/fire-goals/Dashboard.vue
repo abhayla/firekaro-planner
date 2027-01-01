@@ -17,7 +17,7 @@ import HouseholdFigureTag from "@/components/dashboard/HouseholdFigureTag.vue";
 import { isAdultRole } from "@/types/household";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
-import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
+import { useHealthEffect } from "@/composables/useHealthEffect";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
@@ -160,20 +160,19 @@ const showBridge = computed(() => {
   const b = fire.bridgeCoverage.value;
   return !!b && (b.lockedCorpus > 0 || b.unlockTimeline.length > 0 || b.assumptions.length > 0);
 });
-// An estimate that moves the date a lot is said next to the date, not only further down.
+// Health cover after the job is part of the age, so it is said next to the age.
 const health = useHealthEffect();
-const healthFigure = computed(() =>
-  health.fromOwn.value ? "the health premium you pay now" : "a health premium we estimated",
-);
 const healthMoves = computed(() => {
   // A member view shows that adult's own age, which this household figure does not describe.
-  const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
-  if (!e) return "";
-  if (e.unreachable && !e.alreadyUnreachable)
-    return `With ${healthFigure.value}, the plan does not reach FIRE yet.`;
-  return e.months != null && e.months >= 24
-    ? `The FIRE age includes ${healthFigure.value}: ${aboutHowLong(e.months)} later than without it.`
-    : "";
+  const e = memberLensActive.value ? null : health.effect.value;
+  if (!e || e.ageWithout == null) return "";
+  const source = health.typed.value !== undefined ? "" : health.fromOwn.value ? " at what you pay now" : " at a premium we estimated";
+  const cover = `health cover after your job${source}`;
+  const before = health.movesOn.value ? ", before the moves you switched on" : "";
+  if (e.ageWith == null) return `With ${cover}, the plan does not reach FIRE yet${before}.`;
+  return e.ageWith === e.ageWithout
+    ? `Includes ${cover}. Your age stays ${e.ageWith}${before}.`
+    : `Includes ${cover}: it moves your age from ${e.ageWithout} to ${e.ageWith}${before}.`;
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
 const moneyLasts = useMoneyLasts();
@@ -337,6 +336,16 @@ onMounted(() => {
         >
           Back to household
         </v-btn>
+        <v-btn
+          v-if="memberLensActive"
+          size="small"
+          variant="text"
+          color="primary"
+          data-testid="compare-with-household"
+          @click="showCard('[data-testid=individual-fire-card]')"
+        >
+          Compare with household
+        </v-btn>
       </div>
 
       <!-- P5 (A5.x / A36) — horizon + estate-readiness chips beside the hero. -->
@@ -351,6 +360,8 @@ onMounted(() => {
 
       <!-- One row to the three questions whose cards sit far down the page. -->
       <nav class="dash-jump d-flex flex-wrap align-center mb-2" aria-label="More questions" data-testid="dash-jump">
+        <v-btn variant="text" size="small" color="primary" class="px-1" to="/financial-health/net-worth" data-testid="jump-net-worth">Net worth</v-btn>
+        <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.own-or-rent')">Own or rent</v-btn>
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Study abroad</v-btn>
@@ -372,7 +383,7 @@ onMounted(() => {
           <p v-if="healthMoves" class="text-body-2 mb-1" data-testid="health-moves-date">
             {{ healthMoves }}
             <v-btn variant="text" size="small" class="px-1 text-decoration-underline" @click="showCard('.health-after-job')">
-              See or change
+              Change
             </v-btn>
           </p>
         </template>
@@ -417,7 +428,7 @@ onMounted(() => {
       <OwnOrRentCard class="mb-4" />
       </DashboardGroup>
 
-      <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card']">
+      <DashboardGroup icon="mdi-flag-checkered" tone="teal" :title="'Milestones and family'" :note="memberLensActive ? 'Each adult and your assets.' : 'Lean and Fat targets, each adult and your assets.'" :anchors="['.fire-milestones-card', '.family-layer-card', '[data-testid=individual-fire-card]']">
       <!-- Milestone ladder: where the corpus sits vs Lean / Regular / Fat (+ Coast/Barista).
            Whole-household-only — hidden under a member lens (D-2026-06-13-02 option B). -->
       <v-row v-if="!memberLensActive" dense>

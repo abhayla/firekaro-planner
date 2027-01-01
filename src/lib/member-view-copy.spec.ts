@@ -7,6 +7,8 @@ describe("memberDifferenceLine", () => {
     expect(line).toContain("Priya's own money and costs plus 50% of shared;");
     expect(line).toContain("family goals");
     expect(line).toContain("It stops at 50, not 47.");
+    expect(line).toContain("after stopping");
+    expect(line).toContain("these savings still carry the family's present costs");
   });
 
   it("says nothing about stop age when both are the same", () => {
