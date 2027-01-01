@@ -61,6 +61,12 @@ export function useTrial() {
   function discard() {
     if (state.done) state.draft = JSON.parse(JSON.stringify(state.saved)) as Draft;
   }
+  // The spending figure they confirmed or changed; from then on money left over is not spending.
+  function fixSpend(monthly: number) {
+    state.saved = { ...state.saved, spendFixed: true, typed: { ...state.saved.typed, spend: String(monthly) } };
+    state.draft = JSON.parse(JSON.stringify(state.saved)) as Draft;
+    useOwn();
+  }
   function useFamily() {
     loadSeed("sharmas");
     delete tried.abroad;
@@ -205,7 +211,7 @@ export function useTrial() {
       if (pay && !extra) out.push(`Take home ${money(pay.amount)} more a month and invest it. You could stop at ${pay.age}.`);
       if (out.length) return out;
       const all = left >= 1000 ? await reach({ sip: sip + left }, 75) : null;
-      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. Spending less or earning more helps only if you invest the difference.${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
+      return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. ${base.spendFixed ? "Spending less helps. Earning more helps only if you invest it." : "Spending less or earning more helps only if you invest the difference."}${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
     }
     const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {
@@ -286,6 +292,6 @@ export function useTrial() {
   if (state.mode === "own") useOwn();
   else if (state.mode === "family") useFamily();
 
-  return { locked, unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, useFamily, startOver };
+  return { locked, unpaid, updateAbroad, abroad, addAbroad, removeAbroad, setHealth, ageWithPremium, useMine, state, household: h, assumptions: a, fire, head, at, worstCase, waysForward, useOwn, commit, discard, fixSpend, useFamily, startOver };
 }
 export type Trial = ReturnType<typeof useTrial>;

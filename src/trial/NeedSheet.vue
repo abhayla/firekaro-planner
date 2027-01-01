@@ -16,11 +16,7 @@
     <p>What {{ own ? "you" : "they" }} already have stays where it is, and each monthly amount goes into its own holding. Saving with no holding named is counted half in share funds, half in deposits. Together: about {{ pct(need.growth) }} a year.</p>
     </details>
     <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
-    <template v-if="own && SPENDING_AS_SHOWN">
-      <p><b>You spend about</b> {{ money(money_.spend) }} a month, not counting EMI. <button class="link" @click="$emit('edit')">Change</button></p>
-      <p v-if="money_.left > 999">{{ money(money_.left) }} a month not counted as invested.</p>
-    </template>
-    <p v-else-if="own && money_.left > 999"><b>Spending counted:</b> {{ money(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ money(money_.spend) }} plus {{ money(money_.left) }} of take-home you did not say you invest.{{ pfNote }}</p>
+    <SpendLine v-if="own" v-bind="spent" @change="trial.fixSpend" />
     <p><b>Left out:</b> the home {{ own ? "you" : "they" }} live in. This is an estimate, not financial advice.</p>
     <button class="row" @click="health = true"><span>Health cover after work</span><span class="link">See</span></button>
     </template>
@@ -32,11 +28,12 @@ import HealthPanel from "./HealthPanel.vue";
 import Sheet from "./Sheet.vue";
 import { goalName, money, pct, partsThatAdd } from "./format";
 import { useHealthEffect } from "@/composables/useHealthEffect";
-import { countedNow, SPENDING_AS_SHOWN, useFacts } from "./facts";
+import { countedNow, useFacts } from "./facts";
+import SpendLine from "./SpendLine.vue";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial; age: number }>();
-const emit = defineEmits<{ close: []; edit: [] }>();
+const emit = defineEmits<{ close: [] }>();
 const health = ref(false);
 const own = computed(() => props.trial.state.mode === "own");
 const a = computed(() => props.trial.assumptions.values);
@@ -48,9 +45,10 @@ const payRise = computed(() => {
   const until = a.value.salaryGrowthTaperAge ?? 50;
   return props.trial.head.value.now >= until ? "Pay is taken to rise only with prices." : `Pay rises ${a.value.salaryGrowthRealPercent}% a year above prices until age ${until}.`;
 });
-const pfNote = computed(() => {
-  const inPay = pf.value > money_.value.sip ? 0 : money_.value.inSip;
-  return inPay > 0 ? ` Of the ${money(money_.value.sip)} you invest, about ${money(inPay)} is provident fund, taken before pay reaches you.` : "";
+const spent = computed(() => {
+  const { fixed, spend } = money_.value;
+  const left = Math.max(0, money_.value.left);
+  return { fixed, monthly: fixed ? spend : spend + left, extra: fixed ? 0 : left, leftover: fixed ? left : 0 };
 });
 const before = computed(() => {
   const stopYear = new Date().getFullYear() + props.age - props.trial.head.value.now;

@@ -32,7 +32,7 @@
       <button class="row" @click="today = true"><span>If work stopped today</span><span class="link">See</span></button>
     </div>
     <StopToday v-if="today" :trial="trial" @close="today = false" />
-    <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" @edit="emit('go', 'q3')" />
+    <NeedSheet v-if="sheet" :trial="trial" :age="age" @close="sheet = false" />
   </main>
 </template>
 <script setup lang="ts">

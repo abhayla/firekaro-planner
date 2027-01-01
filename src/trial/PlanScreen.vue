@@ -35,7 +35,7 @@
       <Scene v-else class="pic" />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
-    <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" @edit="emit('go', 'q3')" />
+    <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
     <Sheet v-if="sheet === 'ways'" :title="head.age == null ? 'What would change this' : `How to reach ${head.goal}`" @close="sheet = ''">
       <p v-if="ways == null" role="status">Working it out…</p>
       <template v-else><p v-for="w in ways" :key="w">{{ w }}</p></template>
@@ -134,13 +134,16 @@ const warning = computed(() => {
   if (own.value && sip === 0 && left >= 0)
     add(
       "You invest nothing of your own.",
-      `${left > 999 ? `${money(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
+      `${left > 999 ? `${money(left)} a month is left over. ${money_.value.fixed ? "It is not counted as invested." : "Because you do not invest it, we count it as spending."}` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
     );
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
-  const leftover = () => add("Left-over money counts as spent.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  const leftover = () =>
+    money_.value.fixed
+      ? add("Left-over money is not invested.", `${money(left)} a month not counted as invested. If you invest it, add it to your monthly investing.`)
+      : add("Left-over money counts as spent.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
   if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}.`, `${lower} Saving continues. This is one test, not a forecast.`);
-  if (!big && own.value && sip > 0 && left > 999) add("Left-over money counts as spent.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  if (!big && own.value && sip > 0 && left > 999) leftover();
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;
 });

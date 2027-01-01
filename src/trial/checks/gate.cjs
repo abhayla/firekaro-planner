@@ -24,6 +24,17 @@ async function typeBack(p,tag,fail){
   if(!/Spending ₹\s?[\d,.]+\s?(?:Cr|L)? a month lasts until/.test(now))fail.push(`${tag} stop today: "${what} ${m[1]}" typed back does not last`)}
  await p.keyboard.press('Escape');
 }
+// Until they fix the spending figure, left-over money is spending; after, it is not counted at all.
+async function spendLine(p,fail){
+ await p.goto(URL_);await p.evaluate(()=>localStorage.clear());await p.reload();await p.click('text=Start with my numbers');
+ const v={age:'32',targetAge:'50',income:'150000',spend:'60000',market:'1500000',safe:'0',sip:'30000'};
+ for(let q=1;q<=6;q++){await p.waitForSelector(`text=${q} of 6`);if(q===2)await p.locator('input[name=pf]').first().check();for(const el of await p.locator('input[name]:not([type=radio])').all())await el.fill(v[await el.getAttribute('name')]??'');await p.click('.btn');await p.waitForTimeout(40)}
+ const age=async()=>+((await p.locator('.wrap').innerText()).match(/\n(\d\d)\n/)||[])[1];await p.waitForSelector('nav');const before=await age();
+ await p.locator('button.row:visible:has-text("you need")').first().click();await p.locator('.sheet button:has-text("Change")').click();await p.locator('input[name=spendFix]').fill('60000');await p.click('text=Use this');
+ if(!/not counted as invested/.test(await p.locator('.sheet').innerText()))fail.push('spending changed: left-over not named');
+ await p.keyboard.press('Escape');const after=await age();if(!(after<before))fail.push(`spending changed down: age ${before} then ${after}`);
+ await p.reload();await p.waitForSelector('nav');if(await age()!==after)fail.push('spending changed: lost on reload');
+}
 // Letters and minus signs are refused, with the error alone.
 async function typos(p,fail){
  await p.goto(URL_);await p.click('text=Start with my numbers');
@@ -74,6 +85,6 @@ for(const [w,h] of sizes)for(const [name,patch] of [['family',null],...Object.en
  if(w===390&&name!=='family')await typeBack(p,tag,fail);
  if(w===390&&name!=='family'){await p.reload();const t=(await read('reload')).t;if(!/Your numbers/.test(t))fail.push(tag+' reload lost the answers: '+t.slice(0,80))}
  await c.close()}
-{const p=await b.newPage();await typos(p,fail);await p.close()}
+{const p=await b.newPage();await typos(p,fail);await spendLine(p,fail);await p.close()}
 fs.writeFileSync(path.join(OUT,'report.txt'),report.join('\n'));
 console.log(views,'views.',fail.length?[...new Set(fail)].slice(0,60):'PASS');await b.close();process.exit(fail.length?1:0)})();

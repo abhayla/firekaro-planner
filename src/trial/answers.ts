@@ -75,6 +75,8 @@ export interface Draft {
   typed: Partial<Typed>;
   partner: boolean;
   hasEpf: boolean | null;
+  /** True once they confirm or change the spending figure: money left over then is not spending. */
+  spendFixed?: boolean;
   /** Added after the questions; see extras.ts. */
   extras?: Extras;
 }
@@ -133,6 +135,7 @@ export function toQuick(d: Draft): QuickAnswersDraft {
     income: num(t.income),
     hasEpf: d.hasEpf === true,
     spend: num(t.spend),
+    ...(d.spendFixed ? { spendFixed: true } : {}),
     hasLoan: emi > 0,
     emi,
     loanYearsLeft: num(t.loanYearsLeft),

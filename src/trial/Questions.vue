@@ -7,7 +7,7 @@
       </div>
       <div v-if="!editing" class="prog"><i v-for="i in STEPS.length" :key="i" :class="{ on: i <= step + 1 }"></i></div>
       <h1 tabindex="-1">{{ q.title }}</h1>
-      <p v-if="q.note" class="mute">{{ q.note }}</p>
+      <p v-if="q.note && !spent" class="mute">{{ q.note }}</p>
       <fieldset v-if="step === 1" class="yesno">
         <legend>Is provident fund (PF) cut from your pay?</legend>
         <label class="check"><input v-model="draft.hasEpf" type="radio" name="pf" :value="true" @change="delete errors.pf" />Yes</label>
@@ -21,12 +21,7 @@
         <small v-if="echo(f, draft.typed[f.key])">{{ echo(f, draft.typed[f.key]) }}</small>
         <small v-if="errors[f.key]" class="err" role="alert">{{ errors[f.key] }}</small>
       </label>
-      <label v-if="askSpend" class="field">
-        <span>You spend about this a month, not counting EMI</span>
-        <span class="box"><i>₹</i><input v-model="draft.typed.spend" name="spendShown" inputmode="numeric" autocomplete="off" :aria-invalid="!!errors.spend" @input="delete errors.spend" /></span>
-        <small v-if="errors.spend" class="err" role="alert">{{ errors.spend }}</small>
-      </label>
-      <p v-if="leftover" class="mute">{{ leftover }}</p>
+      <SpendLine v-if="spent" v-bind="spent" @change="fixSpend" />
       <div class="btnrow"><button class="btn">{{ editing ? "Save" : last ? "Show my age" : "Next" }}</button></div>
       <StartOver v-if="step === 0 && Object.keys(draft.typed).length" @yes="restart" />
     </form>
@@ -37,7 +32,7 @@ import { computed, reactive } from "vue";
 import { STEPS, fieldError, echo, toQuick } from "./answers";
 import StartOver from "./StartOver.vue";
 import { money } from "./format";
-import { SPENDING_AS_SHOWN } from "./facts";
+import SpendLine from "./SpendLine.vue";
 import { quickPfInSip } from "@/lib/quick-number";
 import type { Trial } from "./model";
 
@@ -56,28 +51,28 @@ function back() {
   emit("go", "plan");
 }
 
-// Money not typed as invested is counted as spending, so say how much while it can still be changed.
-const leftover = computed(() => {
+// Beside the investing answer, the spending it will be judged against, still open to change.
+const spent = computed(() => {
   const typed = fields.value.find((f) => f.key === "sip");
-  if (!typed || !String(draft.value.typed.sip ?? "").trim() || fieldError(typed, draft.value)) return "";
+  if (!typed || !String(draft.value.typed.sip ?? "").trim() || fieldError(typed, draft.value)) return null;
   const q = toQuick(draft.value);
+  if (!q.spend || !q.income) return null;
   const sip = q.sip ?? 0;
   const pf = quickPfInSip(q, props.trial.assumptions.values, props.trial.household.data);
-  const left = (q.income ?? 0) - q.spend - (q.emi ?? 0) - (sip - pf);
-  if (left < 1000) return "";
-  if (SPENDING_AS_SHOWN) return `${money(left)} a month not counted as invested.`;
-  return `${money(left)} a month left over counts as spending. Add it here if you save it.`;
+  const left = Math.max(0, q.income - q.spend - (q.emi ?? 0) - (sip - pf));
+  const fixed = draft.value.spendFixed === true;
+  return { fixed, monthly: fixed ? q.spend : q.spend + left, extra: fixed ? 0 : left, leftover: fixed ? left : 0 };
 });
-// Beside the investing answer, the spending it will be judged against, still open to change.
-const askSpend = computed(() => SPENDING_AS_SHOWN && fields.value.some((f) => f.key === "sip"));
+function fixSpend(monthly: number) {
+  draft.value.typed.spend = String(monthly);
+  draft.value.spendFixed = true;
+}
 function check(index: number) {
   return STEPS[index].fields.filter((f) => fieldError(f, draft.value));
 }
 function next() {
   for (const k of Object.keys(errors)) delete errors[k];
   for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
-  const spend = STEPS.flatMap((s) => s.fields).find((f) => f.key === "spend");
-  if (askSpend.value && spend && fieldError(spend, draft.value)) errors.spend = fieldError(spend, draft.value);
   if (props.step === 1 && draft.value.hasEpf == null) errors.pf = "Choose Yes or No.";
   if (Object.keys(errors).length) return;
   if (!editing.value && !last.value) return emit("go", `q${props.step + 2}`);
