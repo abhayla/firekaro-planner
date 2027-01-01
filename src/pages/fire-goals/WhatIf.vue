@@ -579,10 +579,10 @@ function resetTargetAge() {
             <v-col cols="12">
               <div class="text-caption text-medium-emphasis">FIRE date</div>
               <div class="text-body-2">
-                Baseline: <strong>{{ baselineFireYear ?? "—" }}</strong> (in {{ Number.isFinite(baselineYearsToFire) ? formatYearsMonths(baselineYearsToFire) : "—" }})
+                Baseline: <strong>{{ baselineFireYear ?? "—" }}</strong> (in {{ Number.isFinite(baselineYearsToFire) ? formatYearsMonths(Math.ceil(baselineYearsToFire)) : "—" }})
               </div>
               <div class="text-body-2">
-                What-if: <strong>{{ whatIfFireYear ?? "—" }}</strong> (in {{ Number.isFinite(whatIfYears) ? formatYearsMonths(whatIfYears) : "—" }})
+                What-if: <strong>{{ whatIfFireYear ?? "—" }}</strong> (in {{ Number.isFinite(whatIfYears) ? formatYearsMonths(Math.ceil(whatIfYears)) : "—" }})
               </div>
               <v-chip v-if="deltaText" :color="deltaColor" size="small" variant="tonal" class="mt-2">
                 {{ deltaText }}

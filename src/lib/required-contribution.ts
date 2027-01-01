@@ -401,10 +401,10 @@ export function requiredMonthlyContributionFor(
       : [];
 
   // ---- binary search on the real monthly contribution ----
-  const reaches = (monthly: number): boolean => {
+  const reaches = (monthly: number | null): boolean => {
     const k = derive(snapshot, assumptions, lens, {
       ...extraOverride,
-      monthlyContributionReal: monthly,
+      ...(monthly === null ? {} : { monthlyContributionReal: monthly }),
       targetRetirementAge: targetAge,
       npsExitYears,
     });
@@ -502,6 +502,11 @@ export function requiredMonthlyContributionFor(
     // headline action is absurd) — treat it as already-there (code-review L4).
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
+
+  // A tried amount replaces today's whole saving path, pay rises and all, so it can ask for more
+  // than today's investing at an age the date itself already reaches. There, ask for no more.
+  const today = Math.max(0, Math.round(safe(currentMonthlyReal)));
+  if (solve && requiredMonthlyReal > today && reaches(null)) requiredMonthlyReal = today;
 
   // The hero renders needReal and needNominal in ONE sentence, so the nominal figure is grown
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
