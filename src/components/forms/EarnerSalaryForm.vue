@@ -213,13 +213,18 @@ function saveEdit() {
   });
   if (split) {
     household.updateMember(split.selfId, { salary: split.toSalary });
-    if (split.line) {
-      household.updateInvestment(split.line.id, {
-        monthlyContribution: split.line.monthlyContribution,
-      });
+    for (const line of split.lines) {
+      household.updateInvestment(line.id, { monthlyContribution: line.monthlyContribution });
     }
-    if (split.leftover) {
+    if (split.leftover?.id) {
       household.updateRecurring(split.leftover.id, { amount: split.leftover.amount });
+    } else if (split.leftover) {
+      household.addRecurring({
+        label: "Unaccounted spending (from your take-home)",
+        amount: split.leftover.amount,
+        frequency: "M",
+        source: "manual",
+      });
     }
     if (split.notInvestedMonthly !== null) {
       household.data.expenses.notInvestedMonthly = split.notInvestedMonthly || undefined;

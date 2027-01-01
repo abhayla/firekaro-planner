@@ -290,10 +290,10 @@ export interface PartnerPayCarve {
   toCTC: number;
   /** The first person's salary as it would be saved; amounts inside it shrink with the total. */
   toSalary: NonNullable<Member["salary"]>;
-  /** The quick investing line, restated so the two PFs and it still add to what was typed. */
-  line: { id: string; monthlyContribution: number } | null;
-  /** The take-home not accounted for, less what now goes to investing outside PF. */
-  leftover: { id: string; amount: number } | null;
+  /** The quick investing lines, restated so the two PFs and they still add to what was typed. */
+  lines: { id: string; monthlyContribution: number }[];
+  /** The take-home not accounted for, restated. No id: there was none, and there is now. */
+  leftover: { id: string | null; amount: number } | null;
   /** The same restatement where the money is recorded as not invested instead. */
   notInvestedMonthly: number | null;
 }
@@ -353,26 +353,41 @@ export function partnerPayCarve(
   const partnerPf =
     partnerSalary.hasEpf === false ? 0 : monthlyEpfContributionFor(partnerSalary);
 
-  const row = household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${selfId}`);
   const pfBefore = hasEpf ? monthlyEpfContributionFor(self.salary) : 0;
   const pfAfter = (hasEpf ? monthlyEpfContributionFor(at(toCTC)) : 0) + partnerPf;
   const leak = household.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
-  const kept = n(household.expenses.notInvestedMonthly);
-  const lineBefore = n(row?.monthlyContribution);
-  const lineAfter = row ? Math.max(0, Math.round(lineBefore + pfBefore - pfAfter)) : 0;
-  // What the bank account now pays into investing, less before: it cannot take out more PF than
-  // there was investing outside PF. Only that much moves out of (or into) the leftover.
-  const moved = lineAfter - lineBefore;
+  const kept = household.expenses.notInvestedMonthly;
+  // The quick calculator splits the typed investing between the two of them.
+  const rows = [selfId, partnerId].flatMap(
+    (owner) => household.investments.find((i) => i.id === `${QUICK_ID_PREFIX}inv-${owner}`) ?? [],
+  );
+  // Less PF in all: the difference is now paid from the bank. More: the bank stops paying it,
+  // from one line and then the other, unless all that is left over is invested anyway.
+  let change = pfBefore - pfAfter;
+  if (change < 0 && kept === 0) change = 0;
+  let moved = 0;
+  const lines = rows.map((row) => {
+    const before = n(row.monthlyContribution);
+    const after = Math.max(0, Math.round(before + change));
+    change -= after - before;
+    moved += after - before;
+    return { id: row.id, monthlyContribution: after };
+  });
+  // What the bank stops paying into investing is left over, whether or not a line said so yet.
+  const leftover = leak
+    ? { id: leak.id, amount: Math.max(0, Math.round(n(leak.amount) - moved)) }
+    : moved < 0 && !n(kept)
+      ? { id: null, amount: -moved }
+      : null;
   return {
     selfId,
     selfName: self.name,
     fromCTC,
     toCTC,
     toSalary: at(toCTC),
-    line: row ? { id: row.id, monthlyContribution: lineAfter } : null,
-    leftover:
-      row && leak ? { id: leak.id, amount: Math.max(0, Math.round(n(leak.amount) - moved)) } : null,
-    notInvestedMonthly: row && kept > 0 ? Math.max(0, Math.round(kept - moved)) : null,
+    lines,
+    leftover,
+    notInvestedMonthly: n(kept) > 0 ? Math.max(0, Math.round(n(kept) - moved)) : null,
   };
 }
 

@@ -42,23 +42,31 @@ describe("a partner's salary added after the quick calculator", () => {
     expect(takeHome()).toBeGreaterThan(before * 1.2);
 
     store.updateMember(carve.selfId, { salary: carve.toSalary });
-    store.updateInvestment(carve.line!.id, { monthlyContribution: carve.line!.monthlyContribution });
-    if (carve.leftover) store.updateRecurring(carve.leftover.id, { amount: carve.leftover.amount });
+    for (const l of carve.lines) {
+      store.updateInvestment(l.id, { monthlyContribution: l.monthlyContribution });
+    }
+    if (carve.leftover) store.updateRecurring(carve.leftover.id!, { amount: carve.leftover.amount });
     expect(Math.abs(takeHome() - before)).toBeLessThan(before * 0.005);
     expect(Math.abs(invested() - beforeInvested)).toBeLessThanOrEqual(1);
     // The calculator can no longer be saved over this plan.
     expect(quickPlanHasPartnerPay(store.data)).toBe(true);
   });
 
-  it("keeps take-home spent and invested from the bank when the partner's PF is more than was typed", () => {
-    const { store, partnerId } = couple({ sip: 35_000 });
-    const heavyPf = { annualCTC: 1_500_000, hikePercent: 0, vpfTopUpPercent: 100 };
-    const carve = partnerPayCarve(store.data, partnerId, heavyPf)!;
-    const fromBank = (line: number, leftover: number) => line + leftover;
-    const line = store.data.investments.find((i) => i.id === carve.line!.id)!.monthlyContribution ?? 0;
-    const leftover = store.data.expenses.recurring.find((r) => r.id === carve.leftover!.id)!.amount;
-    expect(carve.line!.monthlyContribution).toBe(0);
-    expect(fromBank(carve.line!.monthlyContribution, carve.leftover!.amount)).toBe(fromBank(line, leftover));
+  // What the bank pays out: both investing lines and the leftover, before and after.
+  it.each([
+    ["the partner's PF is more than was typed", { sip: 35_000 }, { vpfTopUpPercent: 100 }],
+    ["the investing sits on the partner's line", { corpus: 0, spouseCorpus: 2_000_000, hasEpf: false }, {}],
+    ["there was nothing left over", { spend: 130_000, hasEpf: false }, {}],
+  ])("keeps what leaves the bank unchanged when %s", (_name, typed, payExtra) => {
+    const { store, partnerId } = couple(typed);
+    const carve = partnerPayCarve(store.data, partnerId, { ...pay, annualCTC: 1_500_000, ...payExtra })!;
+    const line = (id: string) =>
+      store.data.investments.find((i) => i.id === id)!.monthlyContribution ?? 0;
+    const leftover = store.data.expenses.recurring.find((r) => r.id === carve.leftover?.id)?.amount ?? 0;
+    const before = carve.lines.reduce((sum, l) => sum + line(l.id), 0) + leftover;
+    const after = carve.lines.reduce((sum, l) => sum + l.monthlyContribution, 0) + (carve.leftover?.amount ?? leftover);
+    expect(carve.lines).toHaveLength(2);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
   });
 
   it("offers nothing when the pay cannot be inside it, or is already recorded", () => {
