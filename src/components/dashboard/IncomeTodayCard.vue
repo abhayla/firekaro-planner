@@ -285,7 +285,7 @@ const leftOut = computed(() =>
       <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
       <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
       <p v-if="hasEsop" class="text-caption text-medium-emphasis">
-        ESOP is counted at its vested value, before the cost and tax of turning it into cash.
+        Vested ESOP only. Options count the gain over the exercise price after about 31% tax; RSUs and shares you own count in full, before tax on selling.
       </p>
       <p class="text-caption text-medium-emphasis">
         In today's rupees, with spending rising with your household's prices, tax on what you draw and

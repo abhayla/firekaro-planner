@@ -302,10 +302,10 @@ export function ownOrRent(
     (paid > 0 || input.rentInSpending ? 0 : Math.max(0, input.monthlyRent)) +
     household.expenses.recurring.reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
   const reserve = Math.max(0, monthlySpending * 6);
-  // Unvested shares cannot be sold.
+  // Unvested shares cannot be sold; a grant row's value already leaves them out.
   const free = household.investments
     .filter((i) => !LOCKED.has(i.type))
-    .reduce((s, i) => s + Math.max(0, i.value || 0) * (i.type === "ESOP" ? (i.vestedPercent ?? 100) / 100 : 1), 0);
+    .reduce((s, i) => s + Math.max(0, i.value || 0) * (i.type === "ESOP" && !i.totalGrantValue ? (i.vestedPercent ?? 100) / 100 : 1), 0);
   const spendable = Math.max(0, free - reserve);
 
   const rent = solve(rentIn, null, 0, 0);

@@ -671,7 +671,9 @@ function saveEdit() {
           <v-text-field
             v-model.number="draft.fmvAtVest"
             type="number"
-            label="FMV at vest / share"
+            label="Share value today (FMV)"
+            hint="Needed with an exercise price. Without it the full value is counted."
+            persistent-hint
             prefix="₹"
             density="compact"
             data-testid="esop-fmv-at-vest"
@@ -939,7 +941,7 @@ function saveEdit() {
                 <v-text-field v-model.number="editing.exercisePrice" type="number" label="Exercise price / share" prefix="₹" density="comfortable" hint="For options not yet exercised. Leave blank for RSUs or shares you own." persistent-hint />
               </v-col>
               <v-col cols="6" md="4">
-                <v-text-field v-model.number="editing.fmvAtVest" type="number" label="FMV at vest / share" prefix="₹" density="comfortable" />
+                <v-text-field v-model.number="editing.fmvAtVest" type="number" label="Share value today (FMV)" prefix="₹" density="comfortable" hint="Needed with an exercise price. Without it the full value is counted." persistent-hint />
               </v-col>
               <v-col cols="12">
                 <div class="text-caption text-medium-emphasis">

@@ -301,7 +301,7 @@ export const useHouseholdStore = defineStore("household", () => {
         migrated ||= JSON.stringify(data.value.investments) !== beforeRederive;
         // Option rows saved at their full value are counted at what they are worth.
         for (const row of data.value.investments) {
-          if (row.type !== "ESOP" || !row.totalGrantValue) continue;
+          if (row.type !== "ESOP" || !row.totalGrantValue || row.vestedPercent == null) continue;
           const value = esopCountedValue(row);
           if (value !== row.value) {
             row.value = value;
