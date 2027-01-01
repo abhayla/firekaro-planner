@@ -631,6 +631,44 @@ function deriveAtPlannedAge(
   if (!Number.isFinite(second.yearsToRegular)) return second;
   const third = at(second.yearsToRegular);
   const later = third.yearsToRegular >= second.yearsToRegular ? third : second;
+  // The NPS exit rule changes after 15 years in it and at 60, so the passes can keep swapping
+  // sides and neither date is right for the rule it was worked out with. Take the first year in
+  // which stopping, with NPS taken on that year's rule, is enough: one run gives date and figures.
+  const asOf = lens.asOfDate
+    ? new Date(lens.asOfDate)
+    : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1);
+  const holders = household.members.filter((m) =>
+    household.investments.some((i) => i.type === "NPS" && i.ownerId === m.id),
+  );
+  const npsRuleAt = (years: number) => {
+    const n = Math.floor(years);
+    return holders
+      .map((m) => npsExitType(m.salary?.employerSector, ageFromDOB(m.dateOfBirth, asOf) + n, n))
+      .join();
+  };
+  // The years the kept pass was solved for, against the years it then answers with.
+  const solvedFor = later === third ? second.yearsToRegular : today.yearsToRegular;
+  if (
+    Number.isFinite(third.yearsToRegular) &&
+    (npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
+      npsRuleAt(second.yearsToRegular) !== npsRuleAt(third.yearsToRegular))
+  ) {
+    const first = Math.floor(Math.min(second.yearsToRegular, third.yearsToRegular));
+    for (let n = first; n <= Math.floor(later.yearsToRegular); n++) {
+      const run = at(n);
+      if (!(run.yearsToRegular < n + 1)) continue;
+      const years = Math.max(run.yearsToRegular, n);
+      if (years > later.yearsToRegular) break;
+      if (years === run.yearsToRegular) return run;
+      return withChanges(run, {
+        yearsToRegular: years,
+        salaryStops: salaryStopsThatMatter(run.salaryStops, years),
+        corpusOnlyYearsToRegular: Math.min(run.corpusOnlyYearsToRegular, years),
+        householdFireAge: run.anchorAge + Math.floor(years),
+        expectedFireAgeBasis: run.expectedYearsToRegular < years ? run.expectedFireAgeBasis : null,
+      });
+    }
+  }
   // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
   // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
   // Lean, Fat and the hike date keep the cautious locked figures.
