@@ -13,13 +13,14 @@ import {
 } from "chart.js";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { formatINRCompact } from "@/lib/formatters";
+import { cashflowSteps } from "@/lib/cashflow-steps";
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale);
 
 const fire = useFireDerive();
 const household = useHouseholdStore();
 
-// 8c — Monthly cashflow waterfall: Income → -Expenses → -Investments → Net Saved
+// 8c — Monthly cashflow waterfall: Income → -Tax → -Expenses → Left to save (or Short)
 // Implemented as a stacked-floating-bar trick: the "transparent" base series
 // positions each bar at the cumulative running total; the "value" series renders the bar.
 const chartData = computed(() => {
@@ -35,30 +36,28 @@ const chartData = computed(() => {
     : (fire.annualSavings.value || 0) / 12;
   // For one adult it is what their income leaves after tax, spending and what the plan saves.
   const kept = household.data.expenses.notInvestedMonthly ?? 0;
+  const monthlyTax = fh.annualTax / 12;
   const notInvested =
     !fh.isMemberView || !kept
       ? kept
-      : Math.min(kept, Math.max(0, (fh.annualIncome - fh.annualTax - fh.annualExpenses) / 12 - monthlySavings));
-  const monthlyInvestments = Math.max(0, monthlyIncome - monthlyExpenses - monthlySavings - notInvested);
-  const monthlyNet = monthlyIncome - monthlyExpenses - monthlyInvestments - notInvested;
+      : Math.min(kept, Math.max(0, monthlyIncome - monthlyTax - monthlyExpenses - monthlySavings));
 
-  // Each step's [base, value] for floating bar effect
-  // Income starts at 0 going up; Expenses descend from income; Investments descend further;
-  // Net is the leftover (positive) shown as a separate bar from 0
-  const steps = [
-    { label: "Income", base: 0, value: monthlyIncome, color: "#0a8f66" },
-    { label: "Expenses", base: monthlyIncome - monthlyExpenses, value: monthlyExpenses, color: "#ef4444" },
-    {
-      label: "Investments",
-      base: monthlyIncome - monthlyExpenses - monthlyInvestments,
-      value: monthlyInvestments,
-      color: "#4338ca",
-    },
-    ...(notInvested > 0
-      ? [{ label: "Not invested", base: monthlyNet, value: notInvested, color: "#8f9dbd" }]
-      : []),
-    { label: "Net Saved", base: 0, value: Math.max(0, monthlyNet), color: "#1550d8" },
-  ];
+  const colors = {
+    Income: "#0a8f66",
+    Tax: "#b45309",
+    Expenses: "#ef4444",
+    "Not invested": "#8f9dbd",
+    "Covers the family": "#4338ca",
+    "Left to save": "#1550d8",
+    Short: "#b91c1c",
+  };
+  const steps = cashflowSteps({
+    income: monthlyIncome,
+    tax: monthlyTax,
+    expenses: monthlyExpenses,
+    notInvested,
+    saved: monthlySavings,
+  }).map((s) => ({ ...s, color: colors[s.label] }));
 
   return {
     labels: steps.map((s) => s.label),
@@ -128,7 +127,7 @@ const isEmpty = computed(
     <div class="cashflow-card__header">
       <h3 class="cashflow-card__title">Monthly Cashflow</h3>
       <div class="cashflow-card__sub">
-        Where your money goes each month · Income → Expenses → Investments → Net Saved
+        Where your money goes each month · income, tax, spending, then what is left
       </div>
     </div>
     <div v-if="isEmpty" class="cashflow-card__empty">

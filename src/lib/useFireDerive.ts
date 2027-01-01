@@ -222,6 +222,9 @@ export function useFireDerive() {
       annualExpenses,
       surplus,
       monthlySurplus: Math.round(surplus / 12),
+      // Spending beyond take-home, which `surplus` floors to nothing. A member's is carried by
+      // the household, so only the household view has one.
+      annualShortfall: adult ? 0 : Math.max(0, annualExpenses + notInvested - annualTakeHome),
       // Split-scoped lists for the NetWorth/Banking breakdowns (one convention with the ratios).
       scopedInvestments,
       scopedLiabilities,

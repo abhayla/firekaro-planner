@@ -24,6 +24,8 @@ const monthlyExpenses = computed(() => Math.round(annualExpenses.value / 12));
 const monthlyTax = computed(() => Math.round(annualTax.value / 12));
 const monthlySurplus = computed(() => fh.value.monthlySurplus);
 
+const annualShortfall = computed(() => fh.value.annualShortfall);
+
 // Savings rate reads the CANONICAL (take-home-denominator) figure from the resolver, so it matches
 // the FireHero headline + Health Score + Reports app-wide — not a screen-local gross-income variant
 // (FinTech #81 Phase-3 MED-1).
@@ -35,7 +37,7 @@ const savingsRate = computed(() => fh.value.savingsRatePercent);
     <LeafPageHeader
       eyebrow="Financial Health · Cash Flow"
       title="Cash Flow"
-      description="Annual income vs tax vs expenses vs surplus. The waterfall below shows exactly where each rupee lands."
+      description="Annual income, tax, spending and what is left. The chart below shows where each rupee goes."
     >
       <template #actions>
         <MemberLensBadge />
@@ -59,10 +61,15 @@ const savingsRate = computed(() => fh.value.savingsRatePercent);
         <MetricCard label="Annual expenses" :value="formatINRCompact(annualExpenses)" value-color="error" min-height="124px" :footnote="`${formatINRCompact(monthlyExpenses)} /mo`" />
       </v-col>
       <v-col cols="12" md="3">
-        <MetricCard label="Annual surplus" :value="formatINRCompact(annualSurplus)" value-color="primary" min-height="124px">
+        <MetricCard
+          :label="annualShortfall > 0 ? 'Short each year' : 'Annual surplus'"
+          :value="formatINRCompact(annualShortfall > 0 ? annualShortfall : annualSurplus)"
+          :value-color="annualShortfall > 0 ? 'error' : 'primary'"
+          min-height="124px"
+        >
           <template #footer>
             <div class="d-flex align-center justify-space-between mt-1">
-              <span class="text-caption text-medium-emphasis font-mono">{{ formatINRCompact(monthlySurplus) }} /mo</span>
+              <span class="text-caption text-medium-emphasis font-mono">{{ formatINRCompact(annualShortfall > 0 ? Math.round(annualShortfall / 12) : monthlySurplus) }} /mo</span>
               <v-chip size="x-small" color="primary" variant="tonal" class="font-mono">{{ savingsRate }}% rate</v-chip>
             </div>
           </template>

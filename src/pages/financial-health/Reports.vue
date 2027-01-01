@@ -92,6 +92,7 @@ function printReport() {
       <div class="report-row"><span>Annual tax</span><span><span class="text-currency">{{ formatINRCompact(fire.householdAnnualTax.value) }}</span> <span class="font-mono text-medium-emphasis">({{ formatPercent(ui.viewingMemberId && fire.householdAnnualIncome.value > 0 ? (fire.householdAnnualTax.value / fire.householdAnnualIncome.value) * 100 : fire.fyTax.value.effectiveRate, 1) }})</span></span></div>
       <div class="report-row"><span>Annual expenses</span><span class="text-currency">{{ formatINRCompact(fire.annualExpensesToday.value) }}</span></div>
       <div class="report-row"><span>Savings rate</span><span class="font-mono">{{ Math.round(fire.savingsRate.value) }}%</span></div>
+      <div v-if="fire.memberFinancials.value.annualShortfall > 0" class="report-row"><span>Spent beyond take-home each month</span><span class="font-mono text-error">{{ formatINRCompact(Math.round(fire.memberFinancials.value.annualShortfall / 12)) }}</span></div>
     </PanelCard>
 
     <PanelCard title="Household investments &amp; loans" icon="mdi-scale-balance" icon-color="info" class="mb-4">
