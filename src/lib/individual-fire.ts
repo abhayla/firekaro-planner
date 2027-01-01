@@ -469,6 +469,7 @@ export function computeIndividualFire(
         unsaved: householdTax.unsaved && { ...householdTax.unsaved, ownerShares: [1] },
         pensionAnnual: 0,
         otherTaxableAnnual: 0,
+        rentNetAnnual: 0,
       })
     : calculateFIRENumber(attributableAnnualExpenses, effectiveSWR, anchorAge);
   // gh #162 part 1 — the individual target must carry the SAME healthcare corpus reservation the

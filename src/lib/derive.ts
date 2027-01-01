@@ -40,6 +40,7 @@ import { JOINT_DEDUCTION_OWNER, jointShareFor } from "@/lib/tax-deductions";
 import {
   corpusFor,
   drawFor,
+  taxOnIncomeAlone,
   profileMoney,
   saleTaxGrossUp,
   withdrawalBucket,
@@ -1645,12 +1646,24 @@ function deriveWithNpsExit(
     equityShiftedToDeposits: glideShift,
     unsaved: { held: shownToday, owners: newOwners },
   };
+  // Rent goes on after work stops. A let property still counted in the money already gives its
+  // share of the withdrawals, so only the rent above that share is added (never both).
+  const rentKept =
+    householdOtherIncome
+      .filter((o) => o.type === "Rental")
+      .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }) - (o.municipalTaxes ?? 0), 0) -
+    taxOnIncomeAlone(rentTaxable * (1 - SEC_24A_DEDUCTION_RATE), lens.currentFY);
+  const letPropertyToday =
+    retirementHoldings.reduce((s, h, i) => (taxedHoldings[i]!.type === "RealEstate" ? s + h.value : s), 0) /
+    (1 + resolveHouseholdBasket(assumptions)) ** yearsToStop;
+  const rentNetAnnual = Math.max(0, Math.round(rentKept - letPropertyToday * effectiveSWR));
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
       ...shown,
       retirementAge: taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge,
     }),
     pensionAnnual: npsAnnuityIncome,
+    rentNetAnnual,
     otherTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,
     fy: lens.currentFY,
