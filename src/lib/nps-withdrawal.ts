@@ -162,7 +162,7 @@ export function calculateHouseholdNps(
 /**
  * Estimated tax on the taxable part of the lump sum. A planning estimate: the
  * larger of (a) the new-regime slab tax on that amount and (b) that
- * amount at the household's marginal rate. No rebate, cess or surcharge.
+ * amount at the household's marginal rate, plus cess. No rebate or surcharge.
  */
 export function npsLumpSumTax(
   taxableLumpSum: number,
@@ -171,8 +171,8 @@ export function npsLumpSumTax(
 ): number {
   const amount = Math.max(0, taxableLumpSum);
   const r = Math.min(Math.max(marginalRate, 0), 1);
-  const slabTax = calculateSlabTax(amount, getTaxConfigForFY(fy).newRegime.slabs);
-  return Math.round(Math.max(slabTax, amount * r));
+  const { cessRate, newRegime } = getTaxConfigForFY(fy);
+  return Math.round(Math.max(calculateSlabTax(amount, newRegime.slabs), amount * r) * (1 + cessRate));
 }
 
 /**
