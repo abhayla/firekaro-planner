@@ -110,13 +110,13 @@ const isAddValid = computed(() =>
   !!draft.value.name?.trim() &&
   draft.value.outstandingBalance !== null && draft.value.outstandingBalance > 0 &&
   draft.value.monthlyEMI !== null && draft.value.monthlyEMI > 0 &&
-  draft.value.interestRate >= 0 && draft.value.interestRate <= 50,
+  String(draft.value.interestRate) !== "" && draft.value.interestRate >= 0 && draft.value.interestRate <= 50,
 );
 const isEditValid = computed(() =>
   !!editing.value && !!editing.value.name?.trim() &&
   editing.value.outstandingBalance > 0 && editing.value.monthlyEMI > 0 &&
   !neverEnds(editing.value.outstandingBalance, editing.value.monthlyEMI, editing.value.interestRate) &&
-  editing.value.interestRate >= 0 && editing.value.interestRate <= 50,
+  String(editing.value.interestRate) !== "" && editing.value.interestRate >= 0 && editing.value.interestRate <= 50,
 );
 
 function addLoan() {

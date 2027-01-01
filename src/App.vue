@@ -79,6 +79,18 @@ function reloadPage() {
       </template>
     </v-snackbar>
 
+    <!-- Stays up until a save succeeds, so nobody keeps typing into a plan that is not being kept. -->
+    <v-snackbar
+      :model-value="saveStatus === 'error'"
+      :timeout="-1"
+      color="error"
+      location="bottom"
+      data-testid="save-failed"
+    >
+      Your latest changes are not saved. Keep this page open while we try again. If this message
+      stays, check the last figure you entered before typing more.
+    </v-snackbar>
+
     <!-- v4 Stage E — Cmd-K command palette (global; opens on Cmd-K / Ctrl-K / `/`) -->
     <CommandPalette v-model="cmdkOpen" />
   </v-app>
