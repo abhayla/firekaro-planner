@@ -13,6 +13,7 @@ export default defineConfig({
     globals: true,
     environment: "node", // math libs are pure functions — no DOM needed
     include: ["src/**/*.spec.ts"],
+    setupFiles: ["./src/test-clock.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
