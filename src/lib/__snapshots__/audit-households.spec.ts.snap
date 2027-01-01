@@ -1,0 +1,106 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`audit households > records every household's FIRE age, months to it and FIRE number (thousands) 1`] = `
+{
+  "P16 business40": [
+    55,
+    180,
+    35567,
+  ],
+  "P17 parents33": [
+    55,
+    259,
+    37881,
+  ],
+  "P18 dual36": [
+    54,
+    205,
+    55585,
+  ],
+  "P19 fdOnly45": [
+    71,
+    302,
+    40294,
+  ],
+  "P20 mix42": [
+    60,
+    205,
+    57574,
+  ],
+  "Q01 single30": [
+    59,
+    347,
+    44002,
+  ],
+  "Q02 couple35+kid": [
+    64,
+    339,
+    94607,
+  ],
+  "Q03 nosavings32": [
+    132,
+    1200,
+    40942,
+  ],
+  "Q04 onlyPF40": [
+    140,
+    1200,
+    36981,
+  ],
+  "Q05 onlyDeposits45": [
+    72,
+    322,
+    26546,
+  ],
+  "Q06 pastGoal50": [
+    54,
+    37,
+    94018,
+  ],
+  "Q07 age25": [
+    56,
+    372,
+    27808,
+  ],
+  "Q08 age58": [
+    76,
+    211,
+    60499,
+  ],
+  "Q09 homeloan38": [
+    68,
+    351,
+    67361,
+  ],
+  "Q10 goalBefore35": [
+    63,
+    325,
+    63454,
+  ],
+  "Q11 goalAfter50": [
+    65,
+    169,
+    85368,
+  ],
+  "Q12 highEarner35": [
+    59,
+    277,
+    211698,
+  ],
+  "Q13 lowIncome28": [
+    68,
+    469,
+    13212,
+  ],
+  "Q14 couple45rich": [
+    65,
+    233,
+    104086,
+  ],
+  "Q15 early40": [
+    45,
+    171,
+    83831,
+  ],
+}
+`;
