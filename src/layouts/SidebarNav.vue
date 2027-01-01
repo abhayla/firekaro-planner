@@ -20,7 +20,15 @@ interface NavSection {
   children: NavChild[];
 }
 
+const DASHBOARD_PATH = "/fire-goals/dashboard";
+
 const sections: NavSection[] = [
+  {
+    title: "Dashboard",
+    icon: "mdi-home-outline",
+    path: DASHBOARD_PATH,
+    children: [],
+  },
   {
     title: "Income",
     icon: "mdi-currency-inr",
@@ -94,7 +102,6 @@ const sections: NavSection[] = [
     icon: "mdi-fire",
     path: "/fire-goals",
     children: [
-      { title: "Dashboard", path: "/fire-goals/dashboard" },
       { title: "Goals", path: "/fire-goals/goals" },
       { title: "Can I retire?", path: "/fire-goals/readiness" },
       { title: "After you retire", path: "/fire-goals/drawdown" },
@@ -116,6 +123,8 @@ const sections: NavSection[] = [
 ];
 
 function isSectionActive(section: NavSection): boolean {
+  // The dashboard has its own item, though its address is under the FIRE section's.
+  if (route.path === DASHBOARD_PATH) return section.path === DASHBOARD_PATH;
   return (
     route.path === section.path ||
     route.path.startsWith(section.path + "/") ||
@@ -139,6 +148,8 @@ const opened = ref<string[]>([]);
 const lastOpened = ref<string | null>(null);
 
 const activeParentTitle = computed(() => {
+  // On the dashboard the FIRE pages stay one tap away, without the group being highlighted.
+  if (route.path === DASHBOARD_PATH) return "FIRE";
   const found = sections.find((s) => s.children.length > 0 && isSectionActive(s));
   return found?.title ?? null;
 });
@@ -172,10 +183,10 @@ function navigateTo(path: string) {
 
 <template>
   <div class="sidebar-nav">
-    <div class="brand d-flex align-center pa-4">
+    <router-link :to="DASHBOARD_PATH" class="brand d-flex align-center pa-4" aria-label="FIREKaro dashboard">
       <span class="brand__tile mr-3"><v-icon icon="mdi-fire" color="white" size="22" /></span>
       <span class="text-h6 font-weight-bold">FIREKaro</span>
-    </div>
+    </router-link>
     <v-divider />
 
     <nav aria-label="Primary navigation">
@@ -218,6 +229,8 @@ function navigateTo(path: string) {
   height: 100%;
 }
 .brand {
+  color: inherit;
+  text-decoration: none;
   letter-spacing: -0.01em;
 }
 .brand__tile {
