@@ -475,7 +475,12 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
       if (acc.illiquid && !Number.isFinite(acc.unlockAge)) {
         lockedCorpus += Math.max(0, projected.value);
       } else if (acc.unlockAge <= retAge) {
-        reachableCorpus += net;
+        const held = net * (acc.heldBack?.share ?? 0);
+        reachableCorpus += net - held;
+        if (acc.heldBack && held > 0) {
+          lockedCorpus += held;
+          tranches.push({ age: acc.heldBack.unlockAge, netAmount: held, label: asset.label ?? asset.type });
+        }
       } else {
         lockedCorpus += net;
         tranches.push({ age: acc.unlockAge, netAmount: net, label: asset.label ?? asset.type });
