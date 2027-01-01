@@ -19,16 +19,25 @@ export interface StopAgePlan {
   regularTargetComponentsRealAt: (t: number) => Parts;
 }
 
-export function stopAgeVariants(plan: StopAgePlan, parts: Parts, leanMultiplier: number, fatMultiplier: number) {
+/** The same pricing for many stop ages: the lifestyle parts do not change with the age, so work them out once. */
+export function stopAgeVariantPricer(plan: StopAgePlan, leanMultiplier: number, fatMultiplier: number) {
   const today = plan.regularTargetComponentsRealAt(0);
-  const drift = today.base > 0 ? parts.base / today.base : 1;
-  const fixed = parts.total - parts.base;
   // Re-worked rather than scaled: less spending also means a smaller share goes in tax (ADR-0009).
   const lifestyle = (multiplier: number) =>
-    corpusFor(plan.retirementAnnualExpensesToday * multiplier, plan.effectiveSWR, plan.taxProfile) * drift;
-  return {
-    lean: lifestyle(leanMultiplier) + fixed - parts.healthPremium + parts.leanHealthPremium,
-    regular: parts.total,
-    fat: lifestyle(fatMultiplier) + fixed,
+    corpusFor(plan.retirementAnnualExpensesToday * multiplier, plan.effectiveSWR, plan.taxProfile);
+  const leanLifestyle = lifestyle(leanMultiplier);
+  const fatLifestyle = lifestyle(fatMultiplier);
+  return (parts: Parts) => {
+    const drift = today.base > 0 ? parts.base / today.base : 1;
+    const fixed = parts.total - parts.base;
+    return {
+      lean: leanLifestyle * drift + fixed - parts.healthPremium + parts.leanHealthPremium,
+      regular: parts.total,
+      fat: fatLifestyle * drift + fixed,
+    };
   };
+}
+
+export function stopAgeVariants(plan: StopAgePlan, parts: Parts, leanMultiplier: number, fatMultiplier: number) {
+  return stopAgeVariantPricer(plan, leanMultiplier, fatMultiplier)(parts);
 }

@@ -674,6 +674,7 @@ export function useFireDerive() {
     dateCondition: condition,
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
+    chartStopAge: computed(() => d.value.chartStopAge),
     projection: computed(() => d.value.projection),
     // #139 — chart-owned real/nominal toggle. The chart passes its local `showRealTerms`
     // ref; OFF returns the projection byte-identical, ON returns today's-₹ values. Deflator

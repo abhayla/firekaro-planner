@@ -1,5 +1,5 @@
 // Indian techie household persona for "Explore with sample data" (D20a).
-// Tuned so Lean FIRE is comfortably crossed and Regular FIRE is approached in ~17 years.
+// Tuned so Regular FIRE is approached in ~17 years.
 import type { useHouseholdStore } from "@/stores/household";
 import type { useAssumptionsStore } from "@/stores/assumptions";
 import { genId } from "@/lib/id";
