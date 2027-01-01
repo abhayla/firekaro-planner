@@ -41,7 +41,8 @@ export function householdLifeCover(
     target += need;
     covered += Math.min(own, need);
   }
-  return { target, covered, adequate: covered >= target };
+  // No earner judged ⇒ nothing is known, which is not the same as covered.
+  return { target, covered, adequate: needs.length > 0 && covered >= target };
 }
 
 export function healthCoverAdequacy(sumAssured: number, target: number): AdequacyResult {

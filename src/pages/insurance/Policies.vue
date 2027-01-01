@@ -8,7 +8,7 @@ import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
     <LeafPageHeader
       eyebrow="Insurance · Policies"
       title="Policies"
-      description="Life, Health, Vehicle covers. Adequacy bars show whether each policy meets the advisor benchmarks — Life ≥ 10× income, Health ≥ ₹5L metro floor."
+      description="Life, Health, Vehicle covers. Each chip compares all of a person's cover with our estimate of what the family would need."
     />
     <InsurancePolicyForm />
   </v-container>

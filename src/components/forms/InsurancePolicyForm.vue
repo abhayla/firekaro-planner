@@ -91,22 +91,21 @@ function addPolicy() {
   resetAfterAdd();
 }
 
-const { needOf, healthTarget } = useCoverNeed();
+const { needs, health } = useCoverNeed();
 
 // Judged on all of a person's policies together, not one at a time.
 function adequacyFor(policy: InsurancePolicy) {
-  const total = (type: string, who?: string) =>
-    household.data.insurance
-      .filter((p) => p.type === type && (!who || p.insuredPersonId === who))
-      .reduce((s, p) => s + p.sumAssured, 0);
   if (policy.type === "Life") {
-    const insured = household.members.find((m) => m.id === policy.insuredPersonId);
-    if (!insured?.salary?.annualCTC) {
-      return { status: "advisory" as const, message: "Life insurance for non-earners is uncommon — consider term life on the household's earner." };
+    const need = needs.value.find((n) => n.memberId === policy.insuredPersonId);
+    if (!need) {
+      return { status: "advisory" as const, message: "No need estimated for this person: it takes their income and the family's spending." };
     }
-    return lifeCoverAdequacy(total("Life", insured.id), needOf(insured.id));
+    const total = household.data.insurance
+      .filter((p) => p.type === "Life" && p.insuredPersonId === policy.insuredPersonId)
+      .reduce((s, p) => s + p.sumAssured, 0);
+    return lifeCoverAdequacy(total, need.need);
   }
-  if (policy.type === "Health") return healthCoverAdequacy(total("Health"), healthTarget.value);
+  if (policy.type === "Health") return healthCoverAdequacy(health.value.covered, health.value.target);
   return null;
 }
 

@@ -99,20 +99,20 @@ const liabilitiesSub = computed(() => {
 });
 
 // Insurance roll-up
-const { needs: coverNeeds, healthTarget } = useCoverNeed();
+const { needs: coverNeeds, health: coverHealth } = useCoverNeed();
 const insuranceStatus = computed<"ok" | "warn">(() => {
   const policies = fire.lensedInsurance.value;
   if (policies.length === 0) return "warn";
-  const health = policies.filter((p) => p.type === "Health").reduce((s, p) => s + p.sumAssured, 0);
+  const lensed = coverNeeds.value.filter((n) => fire.lensedEarners.value.some((e) => e.id === n.memberId));
   const anyUnder =
-    !householdLifeCover(coverNeeds.value, household.data.insurance).adequate ||
-    healthCoverAdequacy(health, healthTarget.value).status === "under";
+    !householdLifeCover(lensed, household.data.insurance).adequate ||
+    healthCoverAdequacy(coverHealth.value.covered, coverHealth.value.target).status === "under";
   return anyUnder ? "warn" : "ok";
 });
 
 const insuranceHeadline = computed(() => {
   if (fire.lensedInsurance.value.length === 0) return "No policies";
-  return insuranceStatus.value === "ok" ? "✓ Adequate" : "⚠ Under-insured";
+  return insuranceStatus.value === "ok" ? "✓ Adequate" : "⚠ Check cover";
 });
 const insuranceSub = computed(
   () => `${fire.lensedInsurance.value.length} polic${fire.lensedInsurance.value.length === 1 ? "y" : "ies"}`,

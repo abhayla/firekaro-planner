@@ -22,14 +22,14 @@ const totalLifeCover = computed(() => lifePolicies.value.reduce((s, p) => s + p.
 const totalHealthCover = computed(() => healthPolicies.value.reduce((s, p) => s + p.sumAssured, 0));
 const annualPremium = computed(() => fire.lensedInsurance.value.reduce((s, p) => s + p.annualPremium, 0));
 
-const { needs, healthTarget } = useCoverNeed();
+const { needs, health } = useCoverNeed();
 const lensedNeeds = computed(() => needs.value.filter((n) => fire.lensedEarners.value.some((e) => e.id === n.memberId)));
 const life = computed(() => householdLifeCover(lensedNeeds.value, fire.lensedInsurance.value));
 const lifeAdequacy = computed(() =>
   life.value.target > 0 ? { status: life.value.adequate ? "adequate" : "under" } : null,
 );
 const healthAdequacy = computed(() =>
-  totalHealthCover.value > 0 ? healthCoverAdequacy(totalHealthCover.value, healthTarget.value) : null,
+  totalHealthCover.value > 0 ? healthCoverAdequacy(health.value.covered, health.value.target) : null,
 );
 
 const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
@@ -73,7 +73,7 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
               :format-value="formatINRCompact"
             />
             <v-chip v-else size="small" variant="tonal" color="info" class="mt-2">
-              {{ lensedNeeds.length ? "No term cover needed on what is entered" : "Add salary on Income → Salary to estimate the need" }}
+              {{ lensedNeeds.length ? "No term cover needed on what is entered" : "Add income and spending to estimate the need" }}
             </v-chip>
           </template>
         </MetricCard>
@@ -92,8 +92,8 @@ const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);
               v-if="healthAdequacy"
               class="mt-3"
               label="Cover vs commonly advised"
-              :used="totalHealthCover"
-              :limit="healthTarget"
+              :used="health.covered"
+              :limit="health.target"
               :color="healthAdequacy.status === 'adequate' ? 'success' : 'warning'"
               :format-value="formatINRCompact"
             />

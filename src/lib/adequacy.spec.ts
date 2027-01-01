@@ -159,6 +159,9 @@ describe("householdLifeCover", () => {
       adequate: false,
     });
   });
+  it("is not adequate when nobody could be judged", () => {
+    expect(householdLifeCover([], []).adequate).toBe(false);
+  });
   it("is adequate when each earner meets their own need", () => {
     expect(householdLifeCover(needs, [life("a", 2_00_00_000), life("b", 1_00_00_000)]).adequate).toBe(true);
   });
