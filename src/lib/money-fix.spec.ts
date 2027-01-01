@@ -102,14 +102,17 @@ describe("trying a suggested change", () => {
       const a = useAssumptionsStore();
       load(h, a);
       const snapshot = JSON.parse(JSON.stringify(h.data)) as typeof h.data;
+      let offered = 0;
       for (const stopAge of [40, 45, 50, 55]) {
         const input = { snapshot, assumptions: a.values, lens: LENS, currentYear: YEAR, stopAge };
         for (const fix of moneyFixes(input)) {
+          offered++;
           const after = previewFix(input, fix);
           expect(after.status).toBe("ok");
           expect(after.steadyRunsOutAge, `${fix.kind} at ${stopAge}`).toBeNull();
         }
       }
+      expect(offered).toBeGreaterThan(0);
     });
   }
 });

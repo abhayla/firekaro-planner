@@ -20,7 +20,7 @@ import { formatINRCompact } from "@/lib/formatters";
 
 const fire = useFireDerive();
 // The verdict is about reaching an age; this is about the money after it.
-const { line: lastsLine } = useMoneyLasts();
+const { line: lastsLine, atFire } = useMoneyLasts();
 
 const verdict = computed(() =>
   computeReadiness({
@@ -85,7 +85,7 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     color: "info",
     alertType: "info",
     headline: `Not yet. At your current pace you get there at age ${readyAtAge.value}.`,
-    detail: "That is the first age your savings support stopping work.",
+    detail: "That is the first age you reach your FIRE number, which keeps a cushion for bad years.",
     lever: "A higher savings rate, lower expenses, or stronger returns would shorten the gap.",
   }),
   unplannable: () => ({
@@ -95,7 +95,10 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     alertType: "info",
     headline: "We can't tell you whether you can stop yet.",
     detail: "Your plan doesn't reach a FIRE number at a plannable age yet — there's no date to give.",
-    lever: "Add your income, expenses and investments so we can compute your FIRE number first.",
+    // With figures entered there is an answer about the money below, so do not ask for them again.
+    lever: lastsLine.value
+      ? "Spending less or earning more is what would bring a date into view."
+      : "Add your income, expenses and investments so we can compute your FIRE number first.",
   }),
 };
 
@@ -145,6 +148,7 @@ const isUnplannable = computed(() => verdict.value.state === "unplannable");
       <div class="text-body-2 mt-1">{{ p.detail }}</div>
     </v-alert>
 
+    <div v-if="lastsLine && !atFire" class="text-caption text-medium-emphasis">At the stop age in your plan</div>
     <router-link
       v-if="lastsLine"
       to="/fire-goals/drawdown"

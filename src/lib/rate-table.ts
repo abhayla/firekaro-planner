@@ -26,14 +26,15 @@ export interface RateTable {
 export type RateTableInput = MoneyAtStopInput &
   Pick<RequiredContributionInput, "extraContributionSegments">;
 
-export function rateTable(input: RateTableInput): RateTable {
+/** `usedOnly` works out the rate in use alone, for a caller that wants no other row. */
+export function rateTable(input: RateTableInput, { usedOnly = false } = {}): RateTable {
   const money = moneyAtStop(input);
   const planToAge = money.anchorAge + money.endYear;
   const rate = resolveEffectiveSWRByHorizon(input.assumptions, input.stopAge, planToAge);
   // With nothing invested there is no mix to hold the row's amount in.
   const invested = input.snapshot.investments.some((i) => (i.value ?? 0) > 0);
 
-  const rows = [rate, ...[0.03, 0.04].filter((r) => Math.abs(r - rate) > 0.00005)]
+  const rows = [rate, ...(usedOnly ? [] : [0.03, 0.04].filter((r) => Math.abs(r - rate) > 0.00005))]
     .sort((a, b) => a - b)
     .map((r): RateRow => {
       const used = r === rate;

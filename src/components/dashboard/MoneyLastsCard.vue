@@ -11,13 +11,8 @@ import { moneyLastsSentence } from "@/lib/money-lasts-line";
 import { rateTable } from "@/lib/rate-table";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 
-const { stopAge, input, money, lasts, home } = useMoneyLasts();
+const { atFire, stopAge, input, money, lasts, home } = useMoneyLasts();
 
-// The FIRE number may be called a cushion only when that amount itself lasts, both ways.
-const numberKeepsCushion = computed(() => {
-  const used = rateTable(input.value).rows.find((r) => r.used);
-  return used?.lasts != null && used.lasts.steady === null && used.lasts.badStart === null;
-});
 
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
 const shortAt = computed(() => lasts.value.steadyRunsOutAge);
@@ -57,6 +52,25 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => clearTimeout(timer));
+
+// The FIRE number may be called a cushion only when that amount itself lasts, both ways.
+// It runs the plan again, so it waits until the card is on screen.
+const numberKeepsCushion = ref(false);
+let cushionTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => (state.value === "lasts" || state.value === "short" ? JSON.stringify(input.value) : null),
+  (key) => {
+    clearTimeout(cushionTimer);
+    numberKeepsCushion.value = false;
+    if (key === null) return;
+    cushionTimer = setTimeout(() => {
+      const used = rateTable(input.value, { usedOnly: true }).rows.find((r) => r.used);
+      numberKeepsCushion.value = used?.lasts != null && used.lasts.steady === null && used.lasts.badStart === null;
+    }, 50);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(cushionTimer));
 
 const monthlySpend = computed(() => money.value.spendAt(money.value.workStopsYear) / 12);
 /** Shown only when the money is priced at the stop, not followed there year by year. */
@@ -113,7 +127,7 @@ const preview = computed(() => {
   return moneyLastsSentence({
     stopAge: fix.kind === "stop-later" ? fix.age : stopAge.value,
     planToAge: planToAge.value,
-    stopNow: false,
+    stopNow: atFire.value && fix.kind !== "stop-later",
     steadyRunsOutAge: result.steadyRunsOutAge,
     badStartRunsOutAge: result.badStartRunsOutAge,
   });
