@@ -3,7 +3,7 @@
  * where it is, a monthly amount typed against a holding goes into it (never more than is saved), and
  * saving beyond those amounts goes half to share funds, half to deposits. PURE.
  */
-import { blendPortfolioReturn, type PortfolioReturnWeights } from "@/lib/assumption-math";
+import { blendPortfolioReturn, cashRate, type PortfolioReturnWeights } from "@/lib/assumption-math";
 import { PPF_ANNUAL_CONTRIBUTION_CAP } from "@/lib/bridge";
 import { returnBucketKey } from "@/lib/investment-traits";
 import { CESS_RATE } from "@/lib/liquidation-tax";
@@ -11,9 +11,16 @@ import type { Assumptions } from "@/types/assumptions";
 import type { Investment } from "@/types/household";
 
 /** Deposit interest is taxed at the slab rate every year, so it compounds after tax. */
-export function afterInterestTax(assumptions: Assumptions, marginalSlabRate: number): Assumptions {
+export function afterInterestTax(
+  assumptions: Assumptions,
+  marginalSlabRate: number,
+): Assumptions & { cashReturn: number } {
   const rate = Math.min(1, Math.max(0, marginalSlabRate) * (1 + CESS_RATE));
-  return { ...assumptions, debtReturn: assumptions.debtReturn * (1 - rate) };
+  return {
+    ...assumptions,
+    debtReturn: assumptions.debtReturn * (1 - rate),
+    cashReturn: cashRate(assumptions) * (1 - rate),
+  };
 }
 
 /** Share of the typed monthly amounts that the saving can pay for, 0 to 1. */
@@ -30,7 +37,7 @@ export function typedMonthly(investment: Investment, grown = 1): number {
 export function emptyWeights(): PortfolioReturnWeights {
   return {
     equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
+    international: 0, reit: 0, crypto: 0, other: 0, cash: 0,
   };
 }
 

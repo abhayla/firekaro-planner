@@ -35,6 +35,7 @@ const TYPES: { value: InvestmentType; label: string; placeholder: string; allowJ
   { value: "NPS", label: "NPS", placeholder: "NPS Tier-I", allowJoint: false },
   { value: "RealEstate", label: "Real Estate", placeholder: "Mumbai apartment", allowJoint: true },
   { value: "Gold", label: "Gold", placeholder: "SGB / physical / ETF", allowJoint: true },
+  { value: "Cash", label: "Cash & savings account", placeholder: "Savings account", allowJoint: true },
   { value: "FD", label: "FD / Bonds", placeholder: "Emergency fund FD", allowJoint: true },
   { value: "Crypto", label: "Crypto / Other", placeholder: "Crypto wallet", allowJoint: true },
   { value: "EPF_VPF", label: "EPF · VPF (auto)", placeholder: "EPF", allowJoint: false },
@@ -50,6 +51,7 @@ function valueLabel(t: InvestmentType): string {
     case "EPF_VPF":
     case "NPS":
       return "Balance at FY start";
+    case "Cash":
     case "FD":
       return "Current balance";
     case "ESOP":
@@ -262,7 +264,7 @@ function addInvestment() {
     const inv = household.data.investments.find(
       (i) => i.type === "EPF_VPF" && i.ownerId === memberId,
     );
-    if (inv) inv.value = Number(draft.value.value);
+    if (inv) household.updateInvestment(inv.id, { value: Number(draft.value.value) });
   } else {
     // Q9 v3 — for tradables prefer derived value (qty × price) when available; fall back
     // to the user-entered `value` so legacy add path still works.
@@ -542,6 +544,8 @@ function saveEdit() {
             prefix="₹"
             density="compact"
             :rules="positiveRules"
+          :hint="draft.type === 'Cash' ? 'Counted as earning 3% a year, and taxed like deposit interest.' : undefined"
+            :persistent-hint="draft.type === 'Cash'"
           />
         </v-col>
         <v-col cols="6" md="2" v-else>

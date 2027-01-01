@@ -21,6 +21,10 @@ const holdings = computed(() => fire.memberFinancials.value.scopedInvestments);
 const buckets = computed(() => {
   const out = { equity: 0, debt: 0, realEstate: 0, gold: 0, cash: 0 };
   for (const i of holdings.value) {
+    if (i.type === "Cash") {
+      out.cash += i.value;
+      continue;
+    }
     switch (assetClass(i)) {
       case "equity":
         out.equity += i.value;

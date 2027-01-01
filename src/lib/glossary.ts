@@ -65,7 +65,7 @@ export const TERM_GLOSSARY = {
   "net-worth": {
     label: "Net Worth",
     explanation:
-      "All you own (investments, gold, property) minus loans and card balances. Savings-account balances and cash cannot be added yet.",
+      "All you own (investments, gold, property) minus loans and card balances.",
   },
   ctc: {
     label: "CTC (Cost to Company)",

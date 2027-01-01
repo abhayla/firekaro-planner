@@ -74,6 +74,7 @@ const SPREAD_OVER: ReadonlySet<Investment["type"]> = new Set([
   "REIT",
   "Gold",
   "FD",
+  "Cash",
 ]);
 
 const total = (rows: Investment[]) => rows.reduce((sum, i) => sum + i.value, 0);
