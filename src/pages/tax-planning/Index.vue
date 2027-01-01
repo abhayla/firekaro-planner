@@ -198,15 +198,22 @@ const totalTaxable = computed(() =>
 // below, the same helper derive.ts uses (gh-issue #65, #87).
 
 // Phase 4 Stage J — marginal-relief band detection (audit Entry #13 A13.2-4).
-// The MR band is a NEW-regime 87A rebate-cliff construct, so test it against the actual
-// new-regime taxable income (gross − standard deduction − 80CCD(2) employer NPS), which
-// newResult already computes — not an old-regime totalDeductions proxy (gh-issue #2 review).
-const marginalReliefActive = computed(() =>
-  isInMarginalReliefBand(newResult.value.taxableIncome, selectedFY.value),
+// Judged return by return, as tax is filed: only an adult on the new regime whose own taxable
+// income is in the band. Two salaries added together say nothing about either.
+const marginalReliefFilers = computed(() =>
+  perAssessee.value.perAssessee.filter(
+    (a) => a.regime === "NEW" && isInMarginalReliefBand(a.taxableIncome, selectedFY.value),
+  ),
 );
-const marginalReliefSuggestions = computed(() =>
-  marginalReliefMitigations(newResult.value.taxableIncome, selectedFY.value),
-);
+const marginalReliefActive = computed(() => marginalReliefFilers.value.length > 0);
+const marginalReliefSuggestions = computed(() => {
+  const several = perAssessee.value.perAssessee.length > 1;
+  return marginalReliefFilers.value.flatMap((a) =>
+    marginalReliefMitigations(a.taxableIncome, selectedFY.value).map((line) =>
+      several ? `${a.name}: ${line}` : line,
+    ),
+  );
+});
 
 // Decision rule-of-thumb (audit Entry #12 A12.5), corrected to the research rule:
 //   deductions ≥ ₹5L  → OLD regime usually wins (deduction value beats the
