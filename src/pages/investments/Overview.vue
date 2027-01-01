@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { ALL_YOU_OWN, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
+import { ALL_YOU_OWN, npsLeftOut, USABLE, useMoneyTotals } from "@/lib/useMoneyTotals";
 import { formatINRCompact } from "@/lib/formatters";
 import { allocationByAge } from "@/lib/adequacy";
 import { assetClass } from "@/lib/investment-traits";
@@ -76,7 +76,7 @@ const rollupTotal = computed(() => rollup.value.reduce((s, r) => s + r.value, 0)
 const notUsable = computed(() =>
   [
     money.value.home > 0 ? `your home ${formatINRCompact(money.value.home)}` : "",
-    money.value.npsLocked > 0 ? `NPS (locked until 60) and the tax on it, ${formatINRCompact(money.value.npsLocked)}` : "",
+    money.value.npsLocked > 0 ? npsLeftOut(money.value.npsLocked, money.value.nps) : "",
   ]
     .filter(Boolean)
     .join(", "),
