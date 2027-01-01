@@ -1,0 +1,65 @@
+/**
+ * A cleared number box holds "" (Vuetify with `v-model.number`). The server rejects the whole
+ * document for one such value, so it is tidied before saving: an optional field is removed, a
+ * required one takes the fallback (or zero, or the lowest value allowed).
+ */
+import { z } from "zod";
+
+function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) return unwrap(schema.unwrap());
+  if (schema instanceof z.ZodDefault) return unwrap(schema.removeDefault());
+  if (schema instanceof z.ZodEffects) return unwrap(schema.innerType());
+  return schema;
+}
+
+function isNumber(schema: z.ZodTypeAny): boolean {
+  const s = unwrap(schema);
+  if (s instanceof z.ZodNumber) return true;
+  if (s instanceof z.ZodLiteral) return typeof s.value === "number";
+  if (s instanceof z.ZodUnion) return (s.options as z.ZodTypeAny[]).every(isNumber);
+  return false;
+}
+
+function lowestAllowed(schema: z.ZodTypeAny): number {
+  if (schema.safeParse(0).success) return 0;
+  const s = unwrap(schema);
+  const min = s instanceof z.ZodNumber ? s._def.checks.find((c) => c.kind === "min") : undefined;
+  return min && "value" in min ? min.value : 0;
+}
+
+/** Tidies `value` in place against `schema`. */
+export function tidyBlankNumbers(value: unknown, schema: z.ZodTypeAny, fallback?: unknown): void {
+  if (value === null || typeof value !== "object") return;
+  const s = unwrap(schema);
+  if (s instanceof z.ZodArray) {
+    for (const item of value as unknown[]) tidyBlankNumbers(item, s.element);
+    return;
+  }
+  if (s instanceof z.ZodRecord) {
+    for (const item of Object.values(value)) tidyBlankNumbers(item, s.valueSchema);
+    return;
+  }
+  if (s instanceof z.ZodUnion || s instanceof z.ZodDiscriminatedUnion) {
+    for (const option of s.options as z.ZodTypeAny[]) tidyBlankNumbers(value, option);
+    return;
+  }
+  if (!(s instanceof z.ZodObject)) return;
+  const row = value as Record<string, unknown>;
+  const back = (fallback ?? {}) as Record<string, unknown>;
+  for (const [key, field] of Object.entries(s.shape as Record<string, z.ZodTypeAny>)) {
+    if (!(key in row)) continue;
+    const held = row[key];
+    if (!isNumber(field)) {
+      tidyBlankNumbers(held, field, back[key]);
+      continue;
+    }
+    const blank = held === "" || (typeof held === "number" && !Number.isFinite(held)) || (held === null && !field.isNullable());
+    // A number box without `.number` leaves the digits as text.
+    const typed = !blank && typeof held === "string" && Number.isFinite(Number(held)) ? Number(held) : undefined;
+    if (typed !== undefined) row[key] = typed;
+    else if (blank) {
+      if (field.isOptional()) delete row[key];
+      else row[key] = typeof back[key] === "number" ? back[key] : lowestAllowed(field);
+    }
+  }
+}

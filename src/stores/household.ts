@@ -17,6 +17,8 @@ import type {
 } from "@/types/household";
 import { todayIso } from "@/lib/value-date";
 import { genId } from "@/lib/id";
+import { tidyBlankNumbers } from "@/lib/blank-numbers";
+import { householdSchema } from "@/types/household";
 import { esopCountedValue } from "@/lib/esop-tax";
 import { dobFromAge } from "@/lib/age";
 import { monthlyEpfContributionFor, reDeriveRetiredAutoEpfRows } from "@/lib/salary-cash";
@@ -359,6 +361,7 @@ export const useHouseholdStore = defineStore("household", () => {
   }
 
   function persist() {
+    tidyBlankNumbers(data.value, householdSchema);
     adapter.set(ENTITY_KEY, data.value);
     lastSavedAt.value = Date.now();
   }
