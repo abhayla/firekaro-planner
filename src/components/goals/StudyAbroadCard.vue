@@ -33,6 +33,7 @@ onMounted(() => {
 const added = ref("");
 const more = ref(false);
 const replace = ref(false);
+const keepBoth = ref(false);
 const year = new Date().getFullYear();
 const pct = (v: number) => Math.round(v * 1000) / 10;
 
@@ -132,6 +133,7 @@ function edit(g: PlannedFutureLine) {
 function cancel() {
   Object.assign(form, blank());
   replace.value = false;
+  keepBoth.value = false;
   editingId.value = null;
 }
 watch(
@@ -156,14 +158,24 @@ const clash = computed(() => {
 });
 const replaceId = computed(() => editingId.value ?? (replace.value ? (clash.value?.id ?? null) : null));
 
-// A tick belongs to the goal it was made for.
+// An answer belongs to the goal it was given for.
 watch(
   () => clash.value?.id,
-  () => (replace.value = false),
+  () => {
+    replace.value = false;
+    keepBoth.value = false;
+  },
+);
+/**
+ * A goal naming the same child may be this course or another one (school fees, a first degree), so
+ * nothing is counted or removed until the user says which.
+ */
+const mustChoose = computed(
+  () => !editingId.value && !!sameChild.value && clash.value?.id === sameChild.value.id && !replace.value && !keepBoth.value,
 );
 const clock = () => ({ today: todayIsoLocal(), year, fy: getCurrentFinancialYear() });
 const effect = computed(() =>
-  open.value && ready.value
+  open.value && ready.value && !mustChoose.value
     ? studyGoalEffect(household.data, assumptions.values, line.value, clock(), replaceId.value)
     : null,
 );
@@ -206,9 +218,10 @@ const effectText = computed(() => {
 });
 
 function add() {
-  if (!ready.value || !keepCost.value) return;
+  if (!ready.value || mustChoose.value || !keepCost.value) return;
   const said = costText(keepCost.value);
-  added.value = `${editingId.value ? "Saved" : "Added"} “${line.value.label}”. ${effectText.value} ${said}`.trim();
+  const removed = !editingId.value && replaceId.value ? ` Removed “${clash.value?.label}”.` : "";
+  added.value = `${editingId.value ? "Saved" : "Added"} “${line.value.label}”.${removed} ${effectText.value} ${said}`.trim();
   if (editingId.value) {
     household.updatePlannedFuture(editingId.value, line.value);
   } else {
@@ -281,15 +294,29 @@ const assumed = computed<Array<[Key, string]>>(() => [
         Your goals already hold {{ educationGoals.map((g) => `“${g.label}”`).join(", ") }}. If one of
         these is this course, delete it, or it is counted twice.
       </p>
+      <div v-if="!editingId && clash && sameChild && clash.id === sameChild.id" class="mt-2" data-testid="abroad-choose">
+        <p class="text-body-2 mb-1">You already have “{{ clash.label }}”. Is this the same course?</p>
+        <v-btn-toggle
+          :model-value="replace ? 'replace' : keepBoth ? 'both' : undefined"
+          color="primary"
+          variant="outlined"
+          density="compact"
+          divided
+          @update:model-value="(v: string | undefined) => { replace = v === 'replace'; keepBoth = v === 'both'; }"
+        >
+          <v-btn value="replace" data-testid="abroad-replace">Replace it</v-btn>
+          <v-btn value="both" data-testid="abroad-keep">Keep both</v-btn>
+        </v-btn-toggle>
+      </div>
       <v-checkbox
-        v-if="!editingId && clash"
+        v-else-if="!editingId && clash"
         v-model="replace"
         :label="`Replace “${clash.label}” (otherwise both are counted)`"
         density="compact"
         hide-details
         data-testid="abroad-replace"
       />
-      <div v-if="ready" class="mt-3" data-testid="abroad-result">
+      <div v-if="ready && !mustChoose" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
         <p v-if="!keepCost" class="text-body-2 text-medium-emphasis">Working out what this costs you…</p>
         <p v-else-if="costText(keepCost)" class="text-body-2" data-testid="abroad-cost">{{ costText(keepCost) }}</p>
@@ -303,7 +330,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
           falling rupee {{ pct(cost.rupeeFall) }}%.
         </p>
       </div>
-      <v-btn class="mt-2" color="primary" :disabled="!ready || !keepCost" data-testid="abroad-add" @click="add">
+      <v-btn class="mt-2" color="primary" :disabled="!ready || mustChoose || !keepCost" data-testid="abroad-add" @click="add">
         {{ editingId ? "Save changes" : "Add to my goals" }}
       </v-btn>
       <v-btn v-if="editingId" class="mt-2 ml-2" variant="text" data-testid="abroad-cancel" @click="cancel">
