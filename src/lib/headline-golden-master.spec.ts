@@ -11,7 +11,7 @@
  * IMPORTANT: a snapshot update here is a SIGNAL, not a chore — when it fails, confirm the new
  * number is still plausible (rule 31) and intended BEFORE running `vitest -u`.
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -20,6 +20,10 @@ import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
+
+// Pinned wall clock: seeds/kernel read `new Date()` (ages via dobFromAge); a live clock broke this on 2027-01-01.
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-29T06:00:00Z")); });
+afterAll(() => { vi.useRealTimers(); });
 
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 

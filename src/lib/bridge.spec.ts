@@ -6,7 +6,7 @@
  * Pins the two DoD cases: a fully-liquid household is covered (no headline move),
  * a locked-heavy early-retiree fails the bridge (effective FIRE age moves later).
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -30,6 +30,10 @@ import {
   ASSUMED_PROPERTY_SALE_LAG_YEARS,
   REAL_ESTATE_ILLIQUIDITY_HAIRCUT,
 } from "./accessibility";
+
+// Pinned wall clock: seeds/kernel read `new Date()` (ages via dobFromAge); a live clock broke this on 2027-01-01.
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-29T06:00:00Z")); });
+afterAll(() => { vi.useRealTimers(); });
 
 const DOB_1986 = "1986-01-01"; // age 40 as of ASOF
 const ASOF = new Date("2026-01-01T00:00:00Z");
