@@ -10,9 +10,17 @@ import { useFireDerive } from "@/lib/useFireDerive";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
 import { isAdultRole } from "@/types/household";
+import { formatINRCompact } from "@/lib/formatters";
 
 export const ALL_YOU_OWN = "All you own";
 export const USABLE = "Usable for retirement";
+
+/** What is left out for NPS: the pension share and the tax, not the whole balance. */
+export function npsLeftOut(npsLocked: number, nps: number): string {
+  return npsLocked <= nps
+    ? `${formatINRCompact(npsLocked)} of your ${formatINRCompact(nps)} NPS (the part that must buy a pension, and tax)`
+    : `${formatINRCompact(npsLocked)} of locked money and tax`;
+}
 
 export function useMoneyTotals() {
   const fire = useFireDerive();
@@ -41,6 +49,7 @@ export function useMoneyTotals() {
         .reduce((s, i) => s + i.value, 0),
       // A person's own figure does not take the NPS lock off, so there is nothing to name there.
       npsLocked: adult ? 0 : Math.max(0, allYouOwn - home - usable),
+      nps: mf.scopedInvestments.filter((i) => i.type === "NPS").reduce((s, i) => s + i.value, 0),
       holdsNps: mf.scopedInvestments.some((i) => i.type === "NPS" && i.value > 0),
       /** Money in a child's (or other dependant's) name: in the household total, in no adult's view. */
       dependantsOwn: household.data.investments

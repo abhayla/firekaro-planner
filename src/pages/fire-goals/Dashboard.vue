@@ -360,6 +360,8 @@ onMounted(() => {
 
       <!-- One row to the three questions whose cards sit far down the page. -->
       <nav class="dash-jump d-flex flex-wrap align-center mb-2" aria-label="More questions" data-testid="dash-jump">
+        <v-btn variant="text" size="small" color="primary" class="px-1" to="/financial-health/net-worth" data-testid="jump-net-worth">Net worth</v-btn>
+        <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.own-or-rent')">Own or rent</v-btn>
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Study abroad</v-btn>
