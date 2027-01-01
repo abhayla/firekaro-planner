@@ -10,7 +10,7 @@
   </div>
   <nav v-if="tabs" aria-label="Main">
     <button v-for="t in TABS" :key="t.id" :aria-current="screen === t.id || (more && t.id === 'more') ? 'page' : undefined" @click="go(t.id)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.id === "retire" ? (trial.state.mode === "family" ? `Can ${trial.household.data.members[0]?.name ?? "they"} stop?` : "Can you stop?") : t.id === "plan" && trial.state.mode === "family" ? "Their plan" : t.id === "own" && trial.state.mode === "family" ? "What they own" : t.name }}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>{{ t.id === "retire" ? (trial.state.mode === "family" ? `Can ${trial.household.data.members[0]?.name ?? "they"} stop?` : "Can you stop?") : t.id === "own" && trial.state.mode === "family" ? "What they own" : t.name }}
     </button>
   </nav>
 </template>
@@ -27,7 +27,7 @@ import MoreScreen from "./mockup/MoreScreen.vue";
 
 const trial = useTrial();
 const TABS = [
-  { id: "plan", name: "Your plan", icon: "M4 11l8-7 8 7v9H4z" },
+  { id: "plan", name: "Dashboard", icon: "M4 11l8-7 8 7v9H4z" },
   { id: "own", name: "What you own", icon: "M4 7h16v12H4zM15 13h5" },
   { id: "goals", name: "Goals", icon: "M6 21V4h11l-2 4 2 4H6" },
   { id: "retire", name: "Can you stop?", icon: "M12 3a9 9 0 100 18 9 9 0 100-18zM8 12l3 3 5-6" },
