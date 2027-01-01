@@ -28,6 +28,30 @@ function lowestAllowed(schema: z.ZodTypeAny): number {
   return min && "value" in min ? min.value : 0;
 }
 
+/**
+ * A figure typed past a limit keeps to that limit, so the plan does not drop to a default that
+ * flatters it. Nothing is returned where the default is the safer figure: a zero (a cleared box),
+ * a year below its range, or a plan-to age below it.
+ */
+function nearestAllowed(key: string, held: unknown, schema: z.ZodTypeAny): number | undefined {
+  const s = unwrap(schema);
+  if (!(s instanceof z.ZodNumber) || typeof held !== "number" || !(held > 0)) return undefined;
+  const limit = (kind: "min" | "max") => {
+    const check = s._def.checks.find((c) => c.kind === kind);
+    return check && "value" in check ? check.value : undefined;
+  };
+  // A longer life and an earlier stop are the cautious ways to round.
+  let near = s.isInt ? (key === "planToAge" ? Math.ceil(held) : Math.floor(held)) : held;
+  const min = limit("min");
+  const max = limit("max");
+  if (max !== undefined && near > max) near = max;
+  if (min !== undefined && near < min) {
+    if (key === "planToAge" || min >= 1900) return undefined;
+    near = min;
+  }
+  return schema.safeParse(near).success ? near : undefined;
+}
+
 /** Tidies `value` in place against `schema`. */
 export function tidyBlankNumbers(value: unknown, schema: z.ZodTypeAny, fallback?: unknown): void {
   if (value === null || typeof value !== "object") return;
@@ -63,6 +87,10 @@ export function tidyBlankNumbers(value: unknown, schema: z.ZodTypeAny, fallback?
       else if (field.isOptional()) delete row[key];
       else row[key] = lowestAllowed(field);
     }
-    if (field.isOptional() && key in row && !field.safeParse(row[key]).success) delete row[key];
+    if (field.isOptional() && key in row && !field.safeParse(row[key]).success) {
+      const near = nearestAllowed(key, row[key], field);
+      if (near === undefined) delete row[key];
+      else row[key] = near;
+    }
   }
 }

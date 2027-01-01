@@ -92,6 +92,19 @@ describe("cleared number boxes", () => {
     expect(result.success).toBe(true);
   });
 
+  it("keeps a typed age to its limit instead of dropping to the default", () => {
+    const row = { planToAge: 115, targetRetirementAge: 55.5 };
+    const schema = z.object({
+      planToAge: z.number().int().min(50).max(110).optional(),
+      targetRetirementAge: z.number().int().min(30).max(80).optional(),
+    });
+    tidyBlankNumbers(row, schema);
+    expect(row).toEqual({ planToAge: 110, targetRetirementAge: 55 });
+    const other = { planToAge: 95.5, targetRetirementAge: 28 };
+    tidyBlankNumbers(other, schema);
+    expect(other).toEqual({ planToAge: 96, targetRetirementAge: 30 });
+  });
+
   it("gives a cleared assumption its default back", () => {
     const values = { ...DEFAULT_ASSUMPTIONS, inflation: "" as unknown as number };
     tidyBlankNumbers(values, assumptionsSchema, DEFAULT_ASSUMPTIONS);
