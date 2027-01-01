@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, keepsInvestChoice, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
 import { derive } from "./derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -174,6 +174,15 @@ describe("the confirmed spending line on /quick", () => {
       );
     }
     expect(quickSpending(r.household, { ...base, sip, spend: 80_000, spendFixed: true }).leftover).toBe(0);
+  });
+
+  it('"I invest it" holds only for the money it was said about', () => {
+    const opened = { ...base, spend: 80_000 };
+    expect(keepsInvestChoice(opened, { ...opened }, false)).toBe(true);
+    for (const change of [{ income: 300_000 }, { spend: 40_000 }, { sip: 20_000 }, { hasLoan: true, emi: 25_000 }]) {
+      expect(keepsInvestChoice(opened, { ...opened, ...change }, false)).toBe(false);
+    }
+    expect(keepsInvestChoice(opened, { ...opened }, true)).toBe(false);
   });
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {

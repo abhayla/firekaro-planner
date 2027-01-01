@@ -138,6 +138,13 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     expect(body.data.expenses.notInvestedMonthly).toBeUndefined();
   });
 
+  it("keeps zero for money not invested, which records the choice to invest it", async () => {
+    const expenses = { ...sampleHousehold.expenses, notInvestedMonthly: 0 };
+    await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify({ ...sampleHousehold, expenses }) });
+    const body: any = await (await app.request("/api/planner/household", { headers: H })).json();
+    expect(body.data.expenses.notInvestedMonthly).toBe(0);
+  });
+
   it("PUT /household is idempotent (no duplicate rows)", async () => {
     await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify(sampleHousehold) });
     await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify(sampleHousehold) });

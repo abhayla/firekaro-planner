@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -73,6 +73,8 @@ const answers = ref<QuickAnswersDraft>(
  * answers pre-filled in the cards and decides for themselves whether to press through.
  */
 const openedFromShare = shared !== null;
+/** The answers as the page opened, to tell an unchanged re-save from new money. */
+const opened = { ...answers.value };
 const autoShowSharedResult = openedFromShare && !getAuthProvider().isAuthenticated();
 /** Set when the user tries to finish without the one answer the whole number rests on. */
 const blockedReason = ref("");
@@ -224,6 +226,9 @@ function finish() {
     return;
   }
   blockedReason.value = "";
+  if (!keepsInvestChoice(opened, answers.value, openedFromShare)) {
+    delete household.data.expenses.notInvestedMonthly;
+  }
   applyAnswers();
   showResult.value = true;
   // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number

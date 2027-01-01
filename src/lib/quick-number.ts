@@ -711,6 +711,23 @@ export function applyQuickAnswers(
   };
 }
 
+type QuickMoney = Pick<QuickAnswersDraft, "income" | "spend" | "sip" | "emi" | "hasLoan">;
+
+/**
+ * Whether "I invest it" still holds. It was said about the money left over then, so a changed
+ * money answer, or someone else's shared answers, asks again.
+ */
+export function keepsInvestChoice(opened: QuickMoney, now: QuickMoney, fromShare: boolean): boolean {
+  const emi = (a: QuickMoney) => (a.hasLoan ? a.emi ?? 0 : 0);
+  return (
+    !fromShare &&
+    (opened.income ?? 0) === (now.income ?? 0) &&
+    (opened.spend ?? 0) === (now.spend ?? 0) &&
+    (opened.sip ?? 0) === (now.sip ?? 0) &&
+    emi(opened) === emi(now)
+  );
+}
+
 /**
  * The spending behind the number, as the result shows it: what the calculator asked about, what
  * was added in the planner since, and what is left of the take-home. EMIs are in neither.
