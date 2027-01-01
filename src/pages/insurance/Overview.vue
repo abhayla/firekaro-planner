@@ -12,8 +12,8 @@ import LimitMeter from "@/components/shared/LimitMeter.vue";
 const fire = useFireDerive();
 
 // gh #66: policy splits + premium are member-lensed (selected member + "Joint"); equal the full
-// household.data.insurance on the default "Whole household" view. The life-adequacy benchmark uses
-// the lensed primary earner so the "cover vs 10× income" ratio is member-scoped under a lens.
+// household.data.insurance on the default "Whole household" view. Term cover need follows the lens;
+// health cover is the household's, since a floater covers the family.
 const lifePolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Life"));
 const healthPolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Health"));
 const vehiclePolicies = computed(() => fire.lensedInsurance.value.filter((p) => p.type === "Vehicle"));
@@ -29,7 +29,7 @@ const lifeAdequacy = computed(() =>
   life.value.target > 0 ? { status: life.value.adequate ? "adequate" : "under" } : null,
 );
 const healthAdequacy = computed(() =>
-  totalHealthCover.value > 0 ? healthCoverAdequacy(health.value.covered, health.value.target) : null,
+  health.value.covered > 0 ? healthCoverAdequacy(health.value.covered, health.value.target) : null,
 );
 
 const noPolicies = computed(() => fire.lensedInsurance.value.length === 0);

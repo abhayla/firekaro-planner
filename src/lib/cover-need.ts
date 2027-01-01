@@ -38,9 +38,10 @@ function kin(m: Member, to: Member): "partner" | "child" | "parent" | "other" {
     return "parent";
   }
   if (/\b(spouse|wife|husband|partner)\b/i.test(relation)) return "partner";
-  const younger = born(m) - born(to) >= PARENT_AGE_GAP;
-  if (younger || (m.role === "DEPENDENT" && /\b(child|son|daughter)\b/i.test(relation))) return "child";
-  return m.role === "ADULT" ? "partner" : "other";
+  if (/\b(child|son|daughter)\b/i.test(relation)) return "child";
+  // An unlabelled adult is read as the partner: that can only ask for more cover, never less.
+  if (m.role === "ADULT") return "partner";
+  return born(m) - born(to) >= PARENT_AGE_GAP ? "child" : "other";
 }
 
 export function lifeCoverNeeds(household: Household, today: Date, fy: string): CoverNeed[] {

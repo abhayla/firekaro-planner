@@ -56,6 +56,16 @@ describe("lifeCoverNeeds", () => {
     const r = need(home([me, father, sister]));
     expect(r).toMatchObject({ someoneDepends: true, years: 10, need: 6_00_000 * 10 });
   });
+  it("reads an unlabelled much younger adult as the partner", () => {
+    const r = need(home([me, person("b", "", "2004-01-01")]));
+    expect(r.someoneDepends).toBe(true);
+  });
+  it("takes PF and professional tax off the partner's pay too", () => {
+    const working = person("b", "Spouse", "1987-01-01", { salary: { annualCTC: 5_00_000 } });
+    const pf = { type: "EPF_VPF", ownerId: "b", monthlyContribution: 2_000, value: 0 };
+    const without = need(home([me, working])).need;
+    expect(need(home([me, working], { investments: [pf] })).need).toBeGreaterThan(without);
+  });
   it("leaves out the premium on the earner's own life", () => {
     const line = { source: "auto-insurance", sourceRefId: "t", amount: 3_000, frequency: "M" };
     const h = home([me, spouse], { insurance: [{ id: "t", type: "Life", insuredPersonId: "a" }] }, { recurring: [line] });
