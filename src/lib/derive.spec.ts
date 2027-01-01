@@ -687,8 +687,8 @@ describe("derive() — pure kernel", () => {
     loadSeedPersona(h, a);
     const k = derive(h.data, a.values, { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" });
     expect(k.npsAnnuityIncome).toBeGreaterThan(0);
-    // 20% annuity (₹80k of today's ₹4L) plus 30% tax on the lump above the 60% exemption (₹24k).
-    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 104_000);
+    // 20% annuity (₹80k of today's ₹4L) plus 30% tax and cess on the lump above the 60% exemption (₹24,960).
+    expect(k.fireWithdrawableCorpus).toBe(k.totalCorpus - 104_960);
   });
 
   it("A14.2 — an NPS corpus above ₹8L lowers the required FIRE number vs the same household without NPS", () => {
@@ -1062,8 +1062,8 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // Per-person PF limit on own money only: 22.83y -> 22.33y.
     // PF above the limit as pay rises: 22.33y -> 22.42y.
     expect(k.yearsToRegular).toBeCloseTo(22.42, 2);
-    expect(Math.round(k.fireNumber / 1e3)).toBe(95_204);
-    expect(Math.round(k.healthPremiumReserve)).toBe(4_541_983); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
+    expect(Math.round(k.fireNumber / 1e3)).toBe(95_205); // cess on the NPS lump tax
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_542_120); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
   });
 });
 

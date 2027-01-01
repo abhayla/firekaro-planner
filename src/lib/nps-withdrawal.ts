@@ -162,7 +162,7 @@ export function calculateHouseholdNps(
 /**
  * Estimated tax on the taxable part of the lump sum. A planning estimate: the
  * larger of (a) the new-regime slab tax on that amount and (b) that
- * amount at the household's marginal rate. No rebate, cess or surcharge.
+ * amount at the household's marginal rate, plus cess. No rebate or surcharge.
  */
 export function npsLumpSumTax(
   taxableLumpSum: number,
@@ -171,8 +171,8 @@ export function npsLumpSumTax(
 ): number {
   const amount = Math.max(0, taxableLumpSum);
   const r = Math.min(Math.max(marginalRate, 0), 1);
-  const slabTax = calculateSlabTax(amount, getTaxConfigForFY(fy).newRegime.slabs);
-  return Math.round(Math.max(slabTax, amount * r));
+  const { cessRate, newRegime } = getTaxConfigForFY(fy);
+  return Math.round(Math.max(calculateSlabTax(amount, newRegime.slabs), amount * r) * (1 + cessRate));
 }
 
 /**
@@ -191,13 +191,17 @@ export function levelPensionRealFactor(inflation: number, years: number): number
 /**
  * Post-tax annual annuity income — the NPS annuity is slab-taxable
  * (see {@link NpsWithdrawalSplit.annuityIncomeTaxable}). Returns the gross
- * annuity net of the retiree's marginal slab rate, so consumers that offset
+ * annuity net of the retiree's marginal slab rate and cess on it, so consumers that offset
  * retirement expenses with the pension use the honest (smaller) figure rather
  * than the gross amount. `marginalRate` is a decimal (e.g. 0.3) and is clamped
  * into [0, 1] defensively.
  */
-export function postTaxAnnuityIncome(grossAnnuityIncome: number, marginalRate: number): number {
-  const r = Math.min(Math.max(marginalRate, 0), 1);
+export function postTaxAnnuityIncome(
+  grossAnnuityIncome: number,
+  marginalRate: number,
+  fy: string = getCurrentFinancialYear(),
+): number {
+  const r = Math.min(Math.max(marginalRate, 0) * (1 + getTaxConfigForFY(fy).cessRate), 1);
   return Math.round(grossAnnuityIncome * (1 - r));
 }
 

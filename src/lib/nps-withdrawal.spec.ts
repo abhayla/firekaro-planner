@@ -109,18 +109,18 @@ describe("npsLumpSumTax", () => {
   });
 
   it("uses the marginal rate when that is higher than the slab tax on the amount", () => {
-    expect(npsLumpSumTax(200_000, 0.3, "2026-27")).toBe(60_000);
+    expect(npsLumpSumTax(200_000, 0.3, "2026-27")).toBe(62_400);
   });
 
   it("uses the slab tax for a large lump of a low-rate household", () => {
-    expect(npsLumpSumTax(2_000_000, 0, "2026-27")).toBe(200_000);
+    expect(npsLumpSumTax(2_000_000, 0, "2026-27")).toBe(208_000);
   });
 });
 
 describe("postTaxAnnuityIncome (A2 — annuity is slab-taxable, #7)", () => {
   it("haircuts the gross annuity by the marginal slab rate", () => {
-    // ₹2.4L gross annuity at a 30% retirement slab → ₹1.68L net.
-    expect(postTaxAnnuityIncome(240_000, 0.3)).toBe(168_000);
+    // ₹2.4L gross annuity at a 30% retirement slab plus cess → ₹1,65,120 net.
+    expect(postTaxAnnuityIncome(240_000, 0.3)).toBe(165_120);
   });
 
   it("returns the gross amount at a 0% rate (annuity below the exemption)", () => {
