@@ -769,7 +769,8 @@ describe("government-earner preview === headline behaviour lock (gh-issue #157 â
       regime: "OLD",
       fy,
       deductions: 0,
-      employerNpsByMember: headlineDeductions.employerNpsByMember,
+      // The employer PF exemption is its own rule; leave it out to see the NPS cap alone.
+      employerNpsByMember: headlineDeductions.employerNpsByMember.map((m) => ({ ...m, employerPf: 0 })),
     });
     const headlineOldNoNps = computeTax({ grossIncome: 2_000_000, regime: "OLD", fy, deductions: 0 });
     const headlineNpsDeducted = headlineOldNoNps.taxableIncome - headlineOld.taxableIncome;
