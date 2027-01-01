@@ -191,13 +191,17 @@ export function levelPensionRealFactor(inflation: number, years: number): number
 /**
  * Post-tax annual annuity income — the NPS annuity is slab-taxable
  * (see {@link NpsWithdrawalSplit.annuityIncomeTaxable}). Returns the gross
- * annuity net of the retiree's marginal slab rate, so consumers that offset
+ * annuity net of the retiree's marginal slab rate and cess on it, so consumers that offset
  * retirement expenses with the pension use the honest (smaller) figure rather
  * than the gross amount. `marginalRate` is a decimal (e.g. 0.3) and is clamped
  * into [0, 1] defensively.
  */
-export function postTaxAnnuityIncome(grossAnnuityIncome: number, marginalRate: number): number {
-  const r = Math.min(Math.max(marginalRate, 0), 1);
+export function postTaxAnnuityIncome(
+  grossAnnuityIncome: number,
+  marginalRate: number,
+  fy: string = getCurrentFinancialYear(),
+): number {
+  const r = Math.min(Math.max(marginalRate, 0) * (1 + getTaxConfigForFY(fy).cessRate), 1);
   return Math.round(grossAnnuityIncome * (1 - r));
 }
 
