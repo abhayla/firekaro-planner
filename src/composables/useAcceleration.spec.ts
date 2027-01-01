@@ -118,6 +118,8 @@ describe("useAcceleration — Iyers seed (bridge-binding honesty, gh-48 HIGH 202
   });
 
   it("says the date waits for an age when the money is enough sooner than work can stop", () => {
+    // A fifth more held, so the money is enough shortly before 60.
+    for (const i of useHouseholdStore().data.investments) i.value *= 1.2;
     const accel = useAcceleration();
     const fire = useFireDerive();
     // Iyers: stopping before 60 takes more (locks and tax), so the date waits for 60.

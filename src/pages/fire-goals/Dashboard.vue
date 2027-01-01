@@ -162,31 +162,22 @@ const showBridge = computed(() => {
 });
 // An estimate that moves the date a lot is said next to the date, not only further down.
 const health = useHealthEffect();
+const healthFigure = computed(() =>
+  health.fromOwn.value ? "the health premium you pay now" : "a health premium we estimated",
+);
 const healthMoves = computed(() => {
   // A member view shows that adult's own age, which this household figure does not describe.
   const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
   if (!e) return "";
   if (e.unreachable && !e.alreadyUnreachable)
-    return "With a health premium we estimated, the plan does not reach FIRE yet.";
+    return `With ${healthFigure.value}, the plan does not reach FIRE yet.`;
   return e.months != null && e.months >= 24
-    ? `The FIRE age includes a health premium we estimated: ${aboutHowLong(e.months)} later than without it.`
+    ? `The FIRE age includes ${healthFigure.value}: ${aboutHowLong(e.months)} later than without it.`
     : "";
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
 const moneyLasts = useMoneyLasts();
-const lastsLine = computed(() => {
-  const { status, steadyRunsOutAge: steady, badStartRunsOutAge: bad } = moneyLasts.lasts.value;
-  if (status !== "ok" || memberLensActive.value) return "";
-  const money = moneyLasts.money.value;
-  const stop = moneyLasts.atFire.value ? "Stop now" : `Stop at ${moneyLasts.stopAge.value}`;
-  if (steady !== null && steady < moneyLasts.stopAge.value)
-    return `Your money runs out at ${steady}, while you are still working.`;
-  if (steady !== null) return `${stop}: your money runs out at ${steady}.`;
-  const planTo = money.anchorAge + money.endYear;
-  return bad === null
-    ? `${stop}: your money lasts to ${planTo}, even after a bad start.`
-    : `${stop}: your money lasts to ${planTo}; after a bad start, only to ${bad}.`;
-});
+const lastsLine = computed(() => (memberLensActive.value ? "" : moneyLasts.line.value));
 function showCard(selector: string) {
   const reveal = () => window.dispatchEvent(new CustomEvent("fire:reveal", { detail: selector }));
   reveal();
@@ -203,7 +194,7 @@ onMounted(() => {
 
 const healthNote = computed(() =>
   fire.healthPremiumReserve.value > 0
-    ? "Your FIRE number counts health cover after the job (an estimate unless you typed one)."
+    ? `Your FIRE number counts health cover after the job (${health.fromOwn.value ? "what you pay now" : "an estimate unless you typed one"}).`
     : "Health cover after the job is not counted in your FIRE number.",
 );
 const freedomScore = useFreedomScore();

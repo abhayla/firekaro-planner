@@ -224,12 +224,18 @@ function chartTotal(people: Insured[], years: number): number {
   return gross * (1 - memberDiscount(on.length));
 }
 
+/** What the chart alone gives for the family today, per year. */
+export function chartFamilyPremium(household: Household, year: number): number {
+  return Math.round(chartTotal(insuredPeople(household, year), 0));
+}
+
 /** A starting figure for a family that has not typed one: the chart, person by person. */
 export function estimatedFamilyPremium(household: Household, year: number): number {
   const { expenses } = household;
   // Nothing to plan for yet: an estimate alone must not create a FIRE number.
   if (!(expenses.avgMonthly > 0) && !expenses.recurring.length) return 0;
-  return Math.round(chartTotal(insuredPeople(household, year), 0));
+  // A family already paying more than the chart starts from what it pays.
+  return Math.round(Math.max(chartFamilyPremium(household, year), ownHealthPremiums(household, year)));
 }
 
 export interface PremiumInput {

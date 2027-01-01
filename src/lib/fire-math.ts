@@ -230,7 +230,7 @@ export function calculateFIREVariants(
  */
 export type TargetSchedule = number | ((yearIndex: number) => number);
 
-function resolveTarget(schedule: TargetSchedule, yearIndex: number): number {
+export function resolveTarget(schedule: TargetSchedule, yearIndex: number): number {
   const t = typeof schedule === "function" ? schedule(yearIndex) : schedule;
   // Defensive (defensive-coding.md): a non-finite target would either return 0 years
   // ("already at FIRE") or loop to the cap — both are user-visible lies. Fall back to
@@ -379,7 +379,7 @@ function resolveReturn(schedule: ReturnSchedule, yearIndex: number): number {
  */
 export type ContributionSchedule = number | ((yearIndex: number) => number);
 
-function resolveContribution(schedule: ContributionSchedule, yearIndex: number): number {
+export function resolveContribution(schedule: ContributionSchedule, yearIndex: number): number {
   const c = typeof schedule === "function" ? schedule(yearIndex) : schedule;
   // Defensive (defensive-coding.md): a non-finite contribution would poison the corpus
   // path — fall back to 0 for that year, never NaN.

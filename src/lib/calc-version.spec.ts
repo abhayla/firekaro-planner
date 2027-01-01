@@ -15,6 +15,7 @@ import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { CALC_VERSION } from "@/lib/calc-version";
+import { pinClock } from "@/test-clock";
 
 const TODAY = "2026-12-31";
 const AS_OF = new Date(2026, 3, 1);
@@ -43,14 +44,14 @@ function figures() {
   );
 }
 
-const EXPECTED = { version: 8, figures: {
+const EXPECTED = { version: 11, figures: {
   // years to FIRE, FIRE number (thousands), years to Lean, years to Fat, net worth (thousands),
   // monthly contribution, yearly expenses
-  iyers: [22.75, 102388, 13, 24.08, 13800, 139602, 1942992],
-  mehtas: [10.25, 117104, 0, 14.08, 80600, 279819, 2534996],
-  ravi: [44.17, 11543, 32.25, 44.17, 0, 3126, 249996],
-  sharmas: [25.25, 100266, 11.42, 30.5, 7200, 193872, 2076996],
-  vermas: [21.92, 98885, 14.08, 29.08, 22850, 116771, 2006000],
+  iyers: [24.75, 106046, 19.42, 29.25, 13800, 139602, 1942992],
+  mehtas: [10.08, 119119, 1.08, 17.5, 80600, 279819, 2534996],
+  ravi: [43, 11605, 39.5, 46.42, 0, 3126, 249996],
+  sharmas: [24, 101272, 19.92, 28.92, 7200, 193872, 2076996],
+  vermas: [20.42, 104963, 15.75, 25, 22850, 116771, 2006000],
 } };
 
 describe("calculation version", () => {
@@ -58,7 +59,7 @@ describe("calculation version", () => {
     vi.useFakeTimers({ now: new Date(`${TODAY}T06:00:00Z`) });
   });
   afterAll(() => {
-    vi.useRealTimers();
+    pinClock();
   });
 
   it("is raised whenever the calculation's figures move", () => {

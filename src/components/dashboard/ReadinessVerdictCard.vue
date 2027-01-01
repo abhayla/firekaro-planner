@@ -13,11 +13,14 @@
  */
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
+import { useMoneyLasts } from "@/lib/useMoneyLasts";
 import { dateConditionText } from "@/lib/date-condition";
 import { computeReadiness, type ReadinessState } from "@/lib/readiness";
 import { formatINRCompact } from "@/lib/formatters";
 
 const fire = useFireDerive();
+// The verdict is about reaching an age; this is about the money after it.
+const { line: lastsLine, atFire } = useMoneyLasts();
 
 const verdict = computed(() =>
   computeReadiness({
@@ -28,7 +31,6 @@ const verdict = computed(() =>
 );
 
 const readyAtAge = computed(() => verdict.value.readyAtAge);
-const gapYears = computed(() => verdict.value.gapYears);
 
 // Liquid (spendable-at-FIRE) vs locked, lifted straight from the bridge for the
 // confirmation line — never recomputed here.
@@ -64,7 +66,7 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     icon: "mdi-flag-checkered",
     color: "success",
     alertType: "success",
-    headline: `Your plan supports stopping at age ${readyAtAge.value} — ${gapYears.value} ${gapYears.value === 1 ? "year" : "years"} away.`,
+    headline: `Your plan supports stopping at age ${readyAtAge.value}.`,
     detail: "You're on track to reach a sustainable FIRE by your target age on your current pace.",
     lever: "A higher savings rate, lower expenses, or stronger returns would pull the date earlier.",
   }),
@@ -74,7 +76,7 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     color: "warning",
     alertType: "warning",
     headline: "Your corpus is there, but early-years liquidity sets your date.",
-    detail: `Sustainable from age ${readyAtAge.value} (${gapYears.value} ${gapYears.value === 1 ? "year" : "years"} away). About ${formatINRCompact(locked.value)} is locked past the start — see the bridge below.`,
+    detail: `Sustainable from age ${readyAtAge.value}. About ${formatINRCompact(locked.value)} is locked past the start — see the bridge below.`,
     lever: "Freeing or rebalancing locked money (PPF / NPS) would move the date earlier — saving more would not.",
   }),
   "corpus-short": () => ({
@@ -82,8 +84,8 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     icon: "mdi-trending-up",
     color: "info",
     alertType: "info",
-    headline: `Not yet — about ${gapYears.value} ${gapYears.value === 1 ? "year" : "years"} to go at your current pace.`,
-    detail: `On your current pace you reach a sustainable FIRE at age ${readyAtAge.value}.`,
+    headline: `Not yet. At your current pace you get there at age ${readyAtAge.value}.`,
+    detail: "The date comes from how fast your savings reach your FIRE number.",
     lever: "A higher savings rate, lower expenses, or stronger returns would shorten the gap.",
   }),
   unplannable: () => ({
@@ -93,7 +95,10 @@ const PRESENTATION: Record<ReadinessState, () => StatePresentation> = {
     alertType: "info",
     headline: "We can't tell you whether you can stop yet.",
     detail: "Your plan doesn't reach a FIRE number at a plannable age yet — there's no date to give.",
-    lever: "Add your income, expenses and investments so we can compute your FIRE number first.",
+    // With figures entered there is an answer about the money below, so do not ask for them again.
+    lever: lastsLine.value
+      ? "Spending less or earning more is what would bring a date into view."
+      : "Add your income, expenses and investments so we can compute your FIRE number first.",
   }),
 };
 
@@ -143,6 +148,16 @@ const isUnplannable = computed(() => verdict.value.state === "unplannable");
       <div class="text-body-2 mt-1">{{ p.detail }}</div>
     </v-alert>
 
+    <div v-if="lastsLine && !atFire" class="text-caption text-medium-emphasis">At the stop age you are looking at</div>
+    <router-link
+      v-if="lastsLine"
+      to="/fire-goals/drawdown"
+      class="readiness-card__lasts d-block text-body-2 mb-3"
+      data-testid="readiness-money-lasts"
+    >
+      {{ lastsLine }} ›
+    </router-link>
+
     <div class="readiness-card__lever d-flex align-start">
       <v-icon
         :icon="isUnplannable ? 'mdi-arrow-right-circle-outline' : 'mdi-lightbulb-on-outline'"
@@ -174,6 +189,10 @@ const isUnplannable = computed(() => verdict.value.state === "unplannable");
 </template>
 
 <style scoped>
+.readiness-card__lasts {
+  color: inherit;
+  font-weight: 600;
+}
 .readiness-card {
   border-color: var(--border-subtle);
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
@@ -17,9 +18,11 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
  * confidence band (#18) non-removable; bridge-gated headline subline (#15); the
  * household-primary headline (#22/#66) — same useFireDerive fields as before.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
+import { createReusableTemplate } from "@vueuse/core";
+import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
@@ -46,6 +49,8 @@ import {
 import InfoTip from "@/components/shared/InfoTip.vue";
 import SavingsPathChart from "@/components/dashboard/viz/SavingsPathChart.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
+import RateTable from "@/components/dashboard/RateTable.vue";
+import WhatChangesNumber from "@/components/dashboard/WhatChangesNumber.vue";
 import SalaryStopNotes from "@/components/dashboard/SalaryStopNotes.vue";
 
 const fire = useFireDerive();
@@ -84,6 +89,7 @@ const unpaidGoal = computed(() => (hh.value.isMember ? undefined : fire.goalShor
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
 const { xs } = useDisplay();
+const [DefineAgeSlider, AgeSlider] = createReusableTemplate();
 const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
@@ -122,6 +128,13 @@ const memberWhy = computed(() => {
 const returnShown = computed(() => {
   const own = fire.individualFireByMember.value.find((m) => m.memberId === ui.viewingMemberId);
   return hh.value.isMember && own ? own.nominalReturn : fire.blendedReturn.value;
+});
+
+// The plan's own assumption about where unentered saving goes matters to the date, so it is said.
+const savingNotPlaced = computed(() => {
+  if (hh.value.isMember) return false;
+  const entered = h.data.investments.reduce((s, i) => s + typedMonthly(i), 0);
+  return fire.monthlyContribution.value > entered + 500;
 });
 
 // ---- #18 Monte Carlo confidence band (NON-REMOVABLE honesty surface) ----
@@ -378,12 +391,6 @@ const unreachableAtAssumptions = computed(
 const pensionShareMonthly = computed(() =>
   Math.round(h.data.members.reduce((sum, m) => sum + epsShareAnnualFor(m), 0) / 12),
 );
-const dateNote = computed(() => {
-  const pace = withinPlan(req.value.paceFireAge);
-  const planned = fire.targetRetirementAge.value;
-  if (hh.value.isMember || pace == null || pace === planned || !(pace > fire.anchorAge.value)) return "";
-  return `Age ${pace} is worked out for stopping at ${pace}, not at your planned ${planned}: the age you stop changes the amount you need and how long your money stays in growth.`;
-});
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(
   () =>
@@ -412,6 +419,7 @@ const feasibilityNote = computed<string | null>(() =>
     requiredMonthlyReal: req.value.requiredMonthlyReal,
     feasibleMonthlyCeilingReal: req.value.feasibleMonthlyCeilingReal,
     monthlyTakeHome: hh.value.monthlyTakeHome,
+    monthlyPfSaved: req.value.monthlyPfSavedReal,
     mustInvestMore: mustInvestMore.value,
     formatCurrency: formatINRCompact,
   }),
@@ -493,10 +501,51 @@ function setAsMyTarget() {
   const targets = hh.value.isMember
     ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
     : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
+  const saved = {
+    age,
+    slider: ui.whatIfTargetAge,
+    delayOn: ui.whatIfLevers.includes("delay-3"),
+    targets: targets.map((m) => ({ id: m.id, targetRetirementAge: m.targetRetirementAge })),
+    viewing: ui.viewingMemberId,
+  };
   for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
   ui.setWhatIfTargetAge(null); // follow the plan again now that the plan IS this age
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.
-  if (ui.whatIfLevers.includes("delay-3")) ui.toggleWhatIfLever("delay-3");
+  if (saved.delayOn) ui.toggleWhatIfLever("delay-3");
+  undo.value = saved;
+  focusLater('[data-testid="hero-undo-target"]');
+}
+/** What "Set as my target" replaced, until something it would put back is changed. */
+const undo = ref<TargetUndo | null>(null);
+function undoSetTarget() {
+  const saved = undo.value;
+  if (!saved) return;
+  undo.value = null;
+  for (const t of saved.targets) h.updateMember(t.id, { targetRetirementAge: t.targetRetirementAge });
+  if (saved.delayOn && !ui.whatIfLevers.includes("delay-3")) ui.toggleWhatIfLever("delay-3");
+  ui.setWhatIfTargetAge(saved.slider, HERO_AGE_MIN.value);
+  focusLater('[data-testid="hero-age-slider"] [role="slider"]');
+}
+watch(
+  () =>
+    !undo.value ||
+    undoStillApplies(undo.value, {
+      slider: ui.whatIfTargetAge,
+      delayOn: ui.whatIfLevers.includes("delay-3"),
+      viewing: ui.viewingMemberId,
+      members: h.data.members,
+    }),
+  (applies) => {
+    if (!applies) undo.value = null;
+  },
+);
+function focusLater(selector: string) {
+  void nextTick(() => document.querySelector<HTMLElement>(selector)?.focus());
+}
+function stepAge(by: number) {
+  // A saved age can already sit outside the slider's limits: a button at its limit does nothing.
+  if (by < 0 ? sliderAge.value <= HERO_AGE_MIN.value : sliderAge.value >= HERO_AGE_MAX) return;
+  ui.setWhatIfTargetAge(sliderAge.value + by, HERO_AGE_MIN.value);
 }
 function resetTargetAge() {
   ui.setWhatIfTargetAge(null);
@@ -527,12 +576,99 @@ function yearsLabel(years: number): string {
   return `${abs.toFixed(1)} yr${abs >= 2 ? "s" : ""}`;
 }
 
+// The workings sit at the foot of the card; this opens them from beside the number.
+const openWhy = ref<number | undefined>(undefined);
+function showWhy() {
+  openWhy.value = 0;
+  void nextTick(() =>
+    document.querySelector('[data-testid="hero-explainer-panel"]')?.scrollIntoView({ behavior: "smooth" }),
+  );
+}
+
 function showStopToday() {
   document.querySelector('[data-testid="income-today"]')?.scrollIntoView({ behavior: "smooth" });
 }
 </script>
 
 <template>
+  <!-- One age control, drawn beside the chart on wide screens and under the amount on phones. -->
+  <DefineAgeSlider>
+      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
+      <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">
+        <div class="hero-slider__row">
+          <span>Drag your retirement age</span>
+          <span class="d-inline-flex align-center">
+            <v-btn
+              icon="mdi-minus"
+              size="x-small"
+              variant="outlined"
+              aria-label="One year earlier"
+              data-testid="hero-age-minus"
+              :aria-disabled="sliderAge <= HERO_AGE_MIN"
+              :class="{ 'opacity-50': sliderAge <= HERO_AGE_MIN }"
+              @click="stepAge(-1)"
+            />
+            <b class="font-mono mx-2" data-testid="hero-target-age" aria-live="polite">{{ sliderAge }}</b>
+            <v-btn
+              icon="mdi-plus"
+              size="x-small"
+              variant="outlined"
+              aria-label="One year later"
+              data-testid="hero-age-plus"
+              :aria-disabled="sliderAge >= HERO_AGE_MAX"
+              :class="{ 'opacity-50': sliderAge >= HERO_AGE_MAX }"
+              @click="stepAge(1)"
+            />
+          </span>
+        </div>
+        <v-slider
+          :model-value="sliderAge"
+          :min="HERO_AGE_MIN"
+          @start="dragging = true"
+          @update:model-value="onSliderInput"
+          @end="commitSliderAge"
+          :max="HERO_AGE_MAX"
+          :step="1"
+          density="compact"
+          color="fire-gold"
+          track-color="white"
+          hide-details
+          aria-label="Target retirement age"
+          data-testid="hero-age-slider"
+        />
+        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
+        <div v-if="sliderMoved" class="mt-2">
+          <v-btn
+            size="small"
+            color="white"
+            variant="flat"
+            prepend-icon="mdi-target"
+            data-testid="hero-set-target"
+            @click="setAsMyTarget"
+          >
+            Set {{ targetAge }} as my target
+          </v-btn>
+          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
+            Reset
+          </v-btn>
+          <div class="fire-hero__when mt-1">
+            this is a what-if — nothing is saved until you set it as your target
+          </div>
+        </div>
+        <div v-if="undo" class="mt-2" role="status" data-testid="hero-undo">
+          <span class="text-body-2 mr-2">Your target is now {{ undo.age }}.</span>
+          <v-btn
+            size="small"
+            variant="outlined"
+            data-testid="hero-undo-target"
+            :aria-label="`Undo: put back the target before ${undo.age}`"
+            @click="undoSetTarget"
+          >
+            Undo
+          </v-btn>
+        </div>
+      </div>
+  </DefineAgeSlider>
   <v-card
     id="lifecycle-digest"
     ref="heroEl"
@@ -584,6 +720,7 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <AgeSlider v-if="xs" />
       <p v-if="quickDepositRecheck && !quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-fd">
         This plan came from the quick calculator, which then counted any bank FDs as PPF, so the date may be
         too early. If you have FDs, <RouterLink to="/quick">open your answers</RouterLink> and say how much.
@@ -605,15 +742,21 @@ function showStopToday() {
           explained above. Your progress counts them: {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
         </template>
         <template v-else>
-          The amount above is what you need left on the day you stop. Goals due before then (about
-          {{ formatINRCompact(goalsOnWayAmount) }} in today's rupees) are paid from your savings first, so you
-          have to save for both, and your progress is measured against both:
-          {{ formatINRCompact(hh.fireTargetForProgress) }}. Stopping later puts more goals behind you, so the
-          amount needed on that day can be smaller even though the age is later.
+          Plus {{ formatINRCompact(goalsOnWayAmount) }} of goals paid before you stop. Save for
+          {{ formatINRCompact(hh.fireTargetForProgress) }} in all.
         </template>
         <RouterLink to="/fire-goals/goals">See the goals</RouterLink>
       </p>
       <slot name="under-need" />
+      <button
+        v-if="!hh.isMember && req.hasTarget"
+        type="button"
+        class="fire-hero__stop-link mr-4"
+        data-testid="fire-hero-why-link"
+        @click="showWhy"
+      >
+        Why is the number so big ›
+      </button>
       <button type="button" class="fire-hero__stop-link" data-testid="fire-hero-stop-link" @click="showStopToday">
         If work stopped today ›
       </button>
@@ -675,8 +818,6 @@ function showStopToday() {
 
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
-      <!-- The date and the plan can name different ages; say why in one line. -->
-      <p v-if="dateNote" class="fire-hero__frame-note" data-testid="fire-hero-date-note">{{ dateNote }}</p>
 
       <p
         v-if="req.hasTarget"
@@ -827,47 +968,7 @@ function showStopToday() {
             :need-real="chartNeed"
             :max-age="HERO_AGE_MAX"
           />
-      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
-      <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">
-        <div class="hero-slider__row">
-          <span>Drag your retirement age</span>
-          <b class="font-mono" data-testid="hero-target-age">{{ sliderAge }}</b>
-        </div>
-        <v-slider
-          :model-value="sliderAge"
-          :min="HERO_AGE_MIN"
-          @start="dragging = true"
-          @update:model-value="onSliderInput"
-          @end="commitSliderAge"
-          :max="HERO_AGE_MAX"
-          :step="1"
-          density="compact"
-          color="fire-gold"
-          track-color="white"
-          hide-details
-          aria-label="Target retirement age"
-          data-testid="hero-age-slider"
-        />
-        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
-        <div v-if="sliderMoved" class="mt-2">
-          <v-btn
-            size="small"
-            color="white"
-            variant="flat"
-            prepend-icon="mdi-target"
-            data-testid="hero-set-target"
-            @click="setAsMyTarget"
-          >
-            Set {{ targetAge }} as my target
-          </v-btn>
-          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
-            Reset
-          </v-btn>
-          <div class="fire-hero__when mt-1">
-            dragging is a what-if — nothing is saved until you set it as your target
-          </div>
-        </div>
-      </div>
+      <AgeSlider v-if="!xs" />
 
         </div>
       </div>
@@ -900,6 +1001,9 @@ function showStopToday() {
         <RouterLink to="/preferences#pref-section-inflation">spending basket</RouterLink>
         ({{ basketPct }}%/yr), a little faster than the {{ generalPct }}% general inflation we
         deflate by.
+      </p>
+      <p v-if="req.hasTarget && savingNotPlaced" class="fire-hero__frame-note" data-testid="fire-hero-saving-mix">
+        Saving you haven't entered against a holding is counted half in share funds, half in deposits.
       </p>
       <!-- Gut-feel comparison (only when the /quick path recorded a guess). -->
       <p v-if="guessLine" class="fire-hero__guess" data-testid="fire-hero-guess">{{ guessLine }}</p>
@@ -1043,11 +1147,13 @@ function showStopToday() {
     <!-- T-378 (QN-4) — the same "why so big / how we got this" explainer the /quick result shows,
          collapsed here so the dashboard stays a verdict and the reasoning is one click away.
          Hidden under a member lens: the explainer narrates the HOUSEHOLD plan's numbers. -->
-    <v-expansion-panels v-if="!hh.isMember && req.hasTarget" variant="accordion" flat class="mt-4">
+    <v-expansion-panels v-if="!hh.isMember && req.hasTarget" v-model="openWhy" variant="accordion" flat class="mt-4">
       <v-expansion-panel data-testid="hero-explainer-panel">
         <v-expansion-panel-title>Why is the number so big, and how did we get it?</v-expansion-panel-title>
         <v-expansion-panel-text>
+          <WhatChangesNumber />
           <QuickExplainer dense />
+          <RateTable />
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

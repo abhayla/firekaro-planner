@@ -169,8 +169,10 @@ describe("A7.1 kernel invariants — per-persona metamorphic (fast-check)", () =
             // Relative epsilon: baseFireNumber is in the crores, so an absolute 1e-9 EPS is
             // tighter than float64 rounding on this scale of arithmetic (observed spurious
             // failures at the 8th significant digit with the fixed EPS).
-            const relEps = Math.max(EPS, beforeNeed * 1e-9);
-            expect(after.baseFireNumber).toBeLessThanOrEqual(beforeNeed + relEps);
+            // The spending the corpus must fund never rises. The corpus itself may move a little,
+            // because saving less changes which money it is made of, and so its tax (release 22).
+            expect(after.retirementAnnualExpensesToday).toBeLessThanOrEqual(before.retirementAnnualExpensesToday + EPS);
+            expect(after.baseFireNumber).toBeLessThanOrEqual(beforeNeed * 1.03);
           },
         ),
         { numRuns: 40 },

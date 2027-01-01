@@ -42,6 +42,7 @@
  * pessimistic in ONE frame instead of optimistic in a mixed one. Revisit the zero-return half on
  * its own numbers if ever, and never re-flatten the expense line to "restore the pair".
  */
+import type { HeldLater } from "@/lib/money-pots";
 import type { Investment } from "@/types/household";
 import { accessibleAtAge, type AssumptionNote } from "@/lib/accessibility";
 import { accessibilityClass } from "@/lib/investment-traits";
@@ -123,6 +124,11 @@ export interface BridgeInput {
  * frame, because the bridge's expense side is in today's rupees.
  */
 export interface BridgeProjection {
+  /**
+   * Today's-rupee value of each holding, and of saving not typed against any, after `years`.
+   * Given, it replaces the sizing to `targetReal` below (the planner always gives it).
+   */
+  heldAt?: (years: number) => HeldLater;
   /**
    * The household's DRIFTED REAL corpus target at the retirement age — the same figure the
    * adequacy leg solved to. The liquid pool absorbs `targetReal − Σ(locked projections)` so the
@@ -267,6 +273,7 @@ interface CoverageVerdict {
 }
 
 const FREE_SAVINGS_ID = "bridge-free-savings";
+const FREE_DEPOSITS_ID = "bridge-free-deposits";
 
 export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
   const asOf = input.asOf ?? new Date();
@@ -275,15 +282,20 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
 
   // Savings not tied to a holding are free cash. With only property or provident funds there is no
   // row to carry it, and the cash would vanish: adding ₹1 of funds then moved the date by years.
+  const heldAt = input.projection?.heldAt;
   const needsCashRow =
     input.projection !== undefined &&
     !input.holdings.some((h) => accessibilityClass(h.asset) === "liquid");
-  const holdings: BridgeHolding[] = needsCashRow
-    ? [
-        ...input.holdings,
-        { asset: { id: FREE_SAVINGS_ID, type: "MutualFunds", value: 0, ownerId: "Joint" }, ownerDob: null },
-      ]
-    : input.holdings;
+  const cashRow = (id: string, type: Investment["type"]): BridgeHolding => ({
+    asset: { id, type, value: 0, ownerId: "Joint" },
+    ownerDob: null,
+  });
+  // With separate pots, saving beyond typed amounts is always its own money, half in each.
+  const holdings: BridgeHolding[] = heldAt
+    ? [...input.holdings, cashRow(FREE_SAVINGS_ID, "MutualFunds"), cashRow(FREE_DEPOSITS_ID, "FD")]
+    : needsCashRow
+      ? [...input.holdings, cashRow(FREE_SAVINGS_ID, "MutualFunds")]
+      : input.holdings;
 
   /**
    * #212 — the projected REAL value of every holding at the retirement age, by its own rule.
@@ -334,6 +346,14 @@ export function computeBridgeCoverage(input: BridgeInput): BridgeCoverage {
 
   function buildProjectedValues(retAge: number): Map<string, number> | null {
     const base = input.projection;
+    if (base?.heldAt) {
+      const held = base.heldAt(base.yearsToRetirement + (retAge - R));
+      const out = new Map(held.byHolding);
+      out.set(FREE_SAVINGS_ID, held.savedShares);
+      out.set(FREE_DEPOSITS_ID, held.savedDeposits);
+      if (retAge === R) preTaxTotalAtR = [...out.values()].reduce((a, b) => a + b, 0);
+      return out;
+    }
     if (!base || !Number.isFinite(base.targetReal) || base.targetReal <= 0) return null;
     // Extra years past the requested retirement age extend every holding's own accumulation.
     const p: BridgeProjection = {

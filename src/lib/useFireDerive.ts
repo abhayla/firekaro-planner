@@ -389,6 +389,11 @@ export function useFireDerive() {
   const activePlan = computed<PlanInputs>(() =>
     applyPlanLevers(planBase.value, planLevers.value, new Set(ui.whatIfLevers)),
   );
+  /** The switched-on moves stacked on a changed household. */
+  const withMoves = (snapshot: typeof h.data) => {
+    const plan = applyPlanLevers({ ...planBase.value, snapshot }, planLevers.value, new Set(ui.whatIfLevers));
+    return { snapshot: plan.snapshot, assumptions: plan.assumptions, extraContributionSegments: plan.extraSegments };
+  };
   /** Each lever ALONE vs today's plan — one full solve per available lever (memoised by Vue). */
   const planLeverEffects = computed(() =>
     evaluatePlanLevers(planBase.value, solverLens.value, planLevers.value),
@@ -551,6 +556,7 @@ export function useFireDerive() {
     planLevers,
     planBase,
     activePlan,
+    withMoves,
     planLeverEffects,
     solverLens,
     // #81 Phase 3 — the centralized same-scope Financial-Health resolver (member or household).
@@ -674,6 +680,7 @@ export function useFireDerive() {
     dateCondition: condition,
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
+    chartStopAge: computed(() => d.value.chartStopAge),
     projection: computed(() => d.value.projection),
     // #139 — chart-owned real/nominal toggle. The chart passes its local `showRealTerms`
     // ref; OFF returns the projection byte-identical, ON returns today's-₹ values. Deflator

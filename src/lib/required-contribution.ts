@@ -184,6 +184,11 @@ export interface RequiredContributionResult {
    * It is 0 when there is no feasible headroom (and `requiredMonthlyReal` is then Infinity).
    */
   feasibleMonthlyCeilingReal: number;
+  /**
+   * PF already going into savings, ₹/month, less the pension share. It is inside
+   * `requiredMonthlyReal` but never reaches the bank, so "left to live on" adds it back.
+   */
+  monthlyPfSavedReal: number;
   /** Savings year by year from today to the target age. Empty without a target. */
   savingsPath: SavingsPathPoint[];
 }
@@ -222,6 +227,7 @@ export function requiredMonthlyContributionFor(
     const k = derive(snapshot, assumptions, lens, extraOverride);
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
+      monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
       needReal: 0,
@@ -353,7 +359,7 @@ export function requiredMonthlyContributionFor(
   // ADR-0006: NOMINAL returns + a CPI-grown inflow, then deflate the endpoint at CPI — the exact
   // path the kernel's own solver walks, so "what you'll have" cannot drift from "when you get
   // there" through a second, differently-framed projection.
-  const returns = atTargetAdult ? atTargetAdult.nominalReturn : atTarget.expectedReturnSchedule;
+  const returns = atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule;
   const wholeYears = Math.max(0, Math.round(yearsToTarget));
   // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
   // forced a minimum of 1, inventing returns that have not happened (code-review H1).
@@ -452,10 +458,8 @@ export function requiredMonthlyContributionFor(
   const scopeEps = snapshot.members
     .filter((m) => !atTargetAdult || m.id === atTargetAdult.memberId)
     .reduce((sum, m) => sum + epsShareAnnualFor(m), 0);
-  const hi = Math.max(
-    0,
-    monthlyTakeHome + Math.round((ceilingPf - Math.min(ceilingPf, scopeEps)) / 12) - livingFloor,
-  );
+  const monthlyPfSavedReal = Math.round((ceilingPf - Math.min(ceilingPf, scopeEps)) / 12);
+  const hi = Math.max(0, monthlyTakeHome + monthlyPfSavedReal - livingFloor);
 
   let requiredMonthlyReal: number;
   const solve = input.solve !== false;
@@ -497,6 +501,7 @@ export function requiredMonthlyContributionFor(
   return {
     requiredMonthlyReal,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
+    monthlyPfSavedReal,
     gapReal: needRealRounded - haveAtTargetReal,
     needReal: needRealRounded,
     haveAtTargetReal,

@@ -659,12 +659,14 @@ const featuresBySection = computed(() => {
             density="compact"
             class="mt-2"
           >
-            Portfolio-weighted return on your current mix:
+            Average yearly return until your planned stop:
             <strong data-testid="pref-return-nominal">{{ weightedNominalPct }}% nominal</strong>
             ·
             <strong data-testid="pref-return-real">{{ weightedRealPct }}% real</strong>
-            after {{ generalInflationPct }}% general inflation — <em>this is the real return your
-            plan is solved with</em>, and the same one the Coast card and the projection chart use.
+            after {{ generalInflationPct }}% general inflation. Your plan works out each year from
+            where the money sits: what you hold stays where it is, a monthly amount entered against a
+            holding goes into it, and saving not entered against any goes half to share funds, half
+            to deposits.
             <br />
             For information: against your own {{ blendedInflationPct }}% spending basket it is
             <strong data-testid="pref-return-real-basket">{{ weightedRealVsBasketPct }}%</strong>.
@@ -683,7 +685,7 @@ const featuresBySection = computed(() => {
         <section id="pref-section-variants" class="pref-section">
           <SectionHeader title="FIRE variants" :on-reset="() => resetSection('variants')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Lean / Fat FIRE as a multiple of your Regular target (audit Entry #2
+            Lean / Fat FIRE as a multiple of your lifestyle spending (audit Entry #2
             A2.4). Regular is always 1.0× (the headline number); Lean trims the
             lifestyle, Fat pads it. These feed the milestone chips on the Dashboard.
           </p>

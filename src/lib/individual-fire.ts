@@ -49,15 +49,14 @@ import {
   type SurplusPathInput,
 } from "@/lib/income-path";
 import { todayIsoLocal } from "@/lib/as-of-date";
-import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget } from "@/lib/fire-math";
+import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution } from "@/lib/fire-math";
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
 import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
-import { returnBucketKey } from "@/lib/investment-traits";
+import { afterInterestTax, moneyPots } from "@/lib/money-pots";
 import {
   resolveEffectiveSWRByHorizon,
-  blendPortfolioReturn,
   resolveHouseholdBasket,
 } from "@/lib/assumption-math";
 
@@ -83,6 +82,8 @@ export interface IndividualFireResult {
   realReturn: number;
   /** ADR-0006: the NOMINAL blended return this member's FIRE age was solved at. */
   nominalReturn: number;
+  /** The same, year by year: what the solvers use. */
+  returnSchedule: (yearIndex: number) => number;
   yearsToIndividualFire: number;
   /** anchorAge + yearsToIndividualFire (Infinity → anchorAge unchanged sentinel handled by caller). */
   individualFireAge: number;
@@ -332,30 +333,12 @@ export function computeIndividualFire(
     (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
   );
   let attributableCorpus = 0;
-  const returnWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
-  // gh #194 — the member-lens CONTRIBUTION-weighted fallback mix, mirroring derive.ts's household
-  // `contributionWeights` (l.686-693 there). Without this, `blendPortfolioReturn` below fell back to
-  // its OWN truly-empty debt default whenever this member's attributed VALUE weights totalled zero —
-  // which is every member whose only holding is an auto-flowed EPF line at `value: 0` (Ravi) — instead
-  // of using what this member is actually FUNDING, same as the household path does. Attributed by the
-  // SAME ownership share as the corpus value weights below (own full / joint complementary).
-  const contributionWeights = {
-    equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-    international: 0, reit: 0, crypto: 0, other: 0,
-  };
   let attributableEpfAnnualContribution = 0;
   for (const inv of fireInvestments) {
     const contribWeight = ownedShare(inv.ownerId);
-    if (contribWeight > 0) {
-      contributionWeights[returnBucketKey(inv)] += (inv.monthlyContribution ?? 0) * contribWeight;
-    }
     const w = contribWeight * inv.value;
     if (w <= 0) continue;
     attributableCorpus += w;
-    returnWeights[returnBucketKey(inv)] += w;
     if (inv.type === "EPF_VPF") {
       // EPF contribution is attributed the same way as its corpus weight (own full / joint split).
       attributableEpfAnnualContribution += (inv.monthlyContribution ?? 0) * 12 * contribWeight;
@@ -443,19 +426,32 @@ export function computeIndividualFire(
     marginalSlabRate: marginalRate,
     epfRate: assumptions.epfReturn,
   });
-  const blendedReturn = blendPortfolioReturn(
-    assumptions,
-    returnWeights,
-    epfAfterTaxReturn,
-    contributionWeights,
-  );
+  // The same rule for where money goes as the household path (release 22).
+  const saving = afterInterestTax(assumptions, marginalRate);
+  const salaryYears = (ownerId: string): number => {
+    const stopAge = conservation?.salaryStopAges?.get(ownerId);
+    const owner = household.members.find((m) => m.id === ownerId);
+    return stopAge === undefined || !owner ? Infinity : stopAge - ageFromDOB(owner.dateOfBirth, asOf);
+  };
+  const pots = moneyPots({
+    saving,
+    epfReturn: epfAfterTaxReturn,
+    holdings: fireInvestments
+      .map((investment) => ({
+        investment,
+        share: ownedShare(investment.ownerId),
+        yearsLeft: salaryYears(investment.ownerId),
+      }))
+      .filter((h) => h.share > 0),
+    savedMonthly: monthlyContribution,
+    owners: [{ share: 1, yearsLeft: salaryYears(memberId) }],
+  });
   const generalInflation = assumptions.inflation;
   // ADR-0006: `realReturn` is still the CPI-deflated return every DISPLAY surface (and the
   // solver's have-by-target projection) reads, but the individual FIRE age itself is now solved
   // in the SAME nominal frame as the household path below. If this site kept the old fixed-target
   // real frame, the same person's household and individual FIRE ages would drift apart — the
   // cross-screen incoherence class `feedback_cross_screen_figure_coherence` names.
-  const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   // The CREEP-INCLUSIVE basket (`resolveHouseholdBasket`), identical to the one `derive()` grows the
   // household target at (ADR-0007 (d)). The creep-free blend here would have grown this member's
   // individual target more slowly than the household target it is a share of — the same
@@ -470,6 +466,7 @@ export function computeIndividualFire(
     ? corpusFor(attributableAnnualExpenses, effectiveSWR, {
         ...householdTax,
         ownerShares: [1],
+        unsaved: householdTax.unsaved && { ...householdTax.unsaved, ownerShares: [1] },
         pensionAnnual: 0,
         otherTaxableAnnual: 0,
       })
@@ -556,6 +553,13 @@ export function computeIndividualFire(
             Math.pow(1 + generalInflation, yearIndex)
         : (yearIndex: number) =>
             (memberAnnualSurplusAt(yearIndex) / 12) * Math.pow(1 + generalInflation, yearIndex);
+  // Each year earns what this member's separate pots earn with this saving, as the household's do.
+  const returnSchedule = pots.yearlyReturns((y) => resolveContribution(nominalContribution, y));
+  const quotedYears = Math.max(1, Math.round((member.targetRetirementAge ?? 50) - ageFromDOB(member.dateOfBirth, asOf)));
+  let grown = 1;
+  for (let y = 0; y < quotedYears; y++) grown *= 1 + returnSchedule(y);
+  const blendedReturn = Math.pow(grown, 1 / quotedYears) - 1;
+  const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   const rawYearsToFire = hasTarget
     ? calculateYearsToTarget(
         attributableCorpus,
@@ -563,7 +567,7 @@ export function computeIndividualFire(
         // reservation leg rides medical inflation, so the target the solver chases is steeper.
         memberTargetNominalAt,
         nominalContribution,
-        blendedReturn,
+        returnSchedule,
       )
     : Number.POSITIVE_INFINITY;
   const reachable = Number.isFinite(rawYearsToFire) && anchorAge + rawYearsToFire <= planToAge;
@@ -587,6 +591,7 @@ export function computeIndividualFire(
     realReturn,
     /** ADR-0006: the NOMINAL blended return this member's FIRE age was solved at. */
     nominalReturn: blendedReturn,
+    returnSchedule,
     yearsToIndividualFire,
     individualFireAge,
     targetNominalAt: memberTargetNominalAt,

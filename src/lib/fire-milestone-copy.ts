@@ -18,12 +18,14 @@ export function baristaFireBlurb(
   baristaCorpusFormatted: string,
   partTimeIncomeFormatted: string,
   reachableShort = false,
+  stopAge?: number,
 ): string {
+  const age = stopAge ? String(stopAge) : "your target age";
   if (hasFireTarget && reachableShort) {
-    return `Part-time alternative — you would need ${baristaCorpusFormatted} saved, with part-time income of ${partTimeIncomeFormatted} a year (half of today's), and enough of it where you can reach it before retiring.`;
+    return `${baristaCorpusFormatted} saved now, enough of it within reach before you retire: earn part-time income of ${partTimeIncomeFormatted} a year (half of today's) until ${age}, save nothing more, and still stop at ${age}.`;
   }
   return hasFireTarget
-    ? `Part-time alternative — with ${baristaCorpusFormatted} saved, part-time income of ${partTimeIncomeFormatted} a year (half of today's) plus your savings covers spending, and you can still retire at your target age.`
+    ? `${baristaCorpusFormatted} saved now: earn part-time income of ${partTimeIncomeFormatted} a year (half of today's) until ${age}, save nothing more, and still stop at ${age}.`
     : "Add your income and expenses to see your Barista FIRE point — the corpus where part-time income would cover the rest.";
 }
 
@@ -93,6 +95,8 @@ export function feasibilityNoteCopy(input: {
   feasibleMonthlyCeilingReal: number;
   /** ₹/month — the CASH take-home, net of PF and professional tax. */
   monthlyTakeHome: number;
+  /** ₹/month of PF already going into savings: part of the prescription, never part of take-home. */
+  monthlyPfSaved?: number;
   /** True only when the prescription exceeds today's pace; else there is nothing to caveat. */
   mustInvestMore: boolean;
   formatCurrency: (amount: number) => string;
@@ -110,7 +114,8 @@ export function feasibilityNoteCopy(input: {
   }
   // Inside the ceiling: what is left to LIVE on is a cash question, so it is quoted off cash. It
   // can be negative for an amount funded partly out of PF — a real, honest squeeze, not an error.
-  const left = monthlyTakeHome - requiredMonthlyReal;
+  // PF cannot be spent, so what is left to live on is never more than the take-home.
+  const left = monthlyTakeHome - Math.max(0, requiredMonthlyReal - (input.monthlyPfSaved ?? 0));
   if (left < 0) {
     return `That is within reach, but it would take ${input.formatCurrency(-left)}/month more than your bank credit — some of it is already going to PF. Spending less also lowers the number above, which this figure does not yet credit you for.`;
   }

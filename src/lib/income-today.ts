@@ -3,8 +3,9 @@
  *
  * Only money that can be drawn today is counted: no property, no NPS, no ESOP without an entered
  * vested value, and no PPF or EPF while its owner is under 60.
- * Loans, planned goals and six months of spending are set aside first. What is left goes through the
- * same method as the public withdrawal page. PURE.
+ * Loans, planned goals and six months of spending are set aside first. The card's monthly figure is
+ * the most that `howLongItLasts` carries to the plan-to age; `monthlyAfterTax` is the rate-based
+ * figure that decides the status. PURE.
  */
 import type { Assumptions } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
@@ -175,7 +176,7 @@ export function incomeIfYouStopToday(
         rise == null
           ? 1
           : Math.max(1, (1 + rise) / (1 + assumptions.debtReturn)) **
-            Math.max(0, g.targetYear - clock.year);
+            Math.max(0, g.targetYear - k.planYear);
       return s + Math.max(0, g.todayAmount || 0) * behind;
     }, 0) * saleTax;
   const setAside = {
@@ -215,7 +216,7 @@ export function incomeIfYouStopToday(
     profile: k.taxProfile,
     sharesShare: held > 0 ? sum(drawable.filter((i) => SHARE_TYPES.has(i.type))) / held : 0,
     realReturn: (year) => {
-      const s = k.realReturnSchedule;
+      const s = k.realDrawdownSchedule;
       return (1 + (typeof s === "function" ? s(year) : s)) * priceGap - 1;
     },
   };
@@ -296,3 +297,29 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
   return { steadyUntil, badStartUntil };
 }
 
+
+/**
+ * The most that can be spent each month with the money still lasting to the plan-to age, in today's
+ * rupees: after a bad start, and if markets behave. Solved with `howLongItLasts`, so typing the
+ * figure into the spending box gives the promised answer.
+ */
+export function largestMonthlySpend(basis: RunwayBasis): { badStart: number; steady: number } {
+  const solve = (lasts: (monthly: number) => boolean) => {
+    let low = 0;
+    let high = Math.max(1, basis.money / 12);
+    for (let i = 0; i < 40 && lasts(high); i++) high *= 2;
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (lasts(mid)) low = mid;
+      else high = mid;
+    }
+    // Down to the step the screens show (₹1.70 L, ₹1.01 Cr): a figure rounded up would not last.
+    const step = low >= 10_000_000 ? 100_000 : low >= 100_000 ? 1_000 : 100;
+    return Math.floor(low / step) * step;
+  };
+  if (!(basis.money > 0) || !(basis.planToAge > basis.age)) return { badStart: 0, steady: 0 };
+  return {
+    badStart: solve((m) => howLongItLasts(basis, m).badStartUntil == null),
+    steady: solve((m) => howLongItLasts(basis, m).steadyUntil == null),
+  };
+}

@@ -309,9 +309,9 @@ export function howWeGotThis(input: ExplainerInput): string[] {
     )}. Every planned purchase counts, not just the ones we label.${paidClause}`,
     `Plus ${formatINRCompact(
       input.healthcareReservation - (input.healthPremium ?? 0),
-    )} reserved purely for medical shocks — 20% of the base, because health is the one cost that reliably outruns everything else.` +
+    )} reserved purely for medical shocks — 20% of today's living part, grown at medical prices to age ${input.targetAge}, because health is the one cost that reliably outruns everything else.` +
       ((input.healthPremium ?? 0) > 0
-        ? ` And about ${formatINRCompact(input.healthPremium!)} for your family's health insurance from age ${input.targetAge}, when you stop, once no employer pays it (an estimate unless you typed a premium).`
+        ? ` And about ${formatINRCompact(input.healthPremium!)} for your family's health insurance from age ${input.targetAge}, when you stop, once no employer pays it (an estimate, unless you typed a premium or already pay more).`
         : ""),
     // #207: the monthly figure is a STARTING amount that rises with income, not a flat one held
     // for `yearsToTarget` years. "X a month ... for 17 years" read as flat; the one exported clause
