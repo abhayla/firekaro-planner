@@ -24,7 +24,8 @@ describe("tax on withdrawals uses the date the plan reaches, not the hoped-for a
     // 607 before the withdrawal rate stepped down gradually.
     // 616 before release 22: money not yet saved is taxed half as shares, half as deposits.
     // 645 before rent stopped being taxed beside a flat the plan sells.
-    expect(Math.round(k.baseFireNumber / 1e5)).toBe(633);
+    // 633 before the PF tax limit became per person, own money only.
+    expect(Math.round(k.baseFireNumber / 1e5)).toBe(634);
   });
 
   it("a target past 60 that is reached before 60 keeps the locked money out of what is sold", () => {

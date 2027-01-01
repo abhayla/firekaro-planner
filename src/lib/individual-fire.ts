@@ -53,7 +53,7 @@ import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resol
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
-import { epfBucketAfterTaxReturn } from "@/lib/epf-vpf";
+import { epfBucketAfterTaxReturn, epfExcessOverLimit } from "@/lib/epf-vpf";
 import { afterInterestTax, moneyPots } from "@/lib/money-pots";
 import {
   resolveEffectiveSWRByHorizon,
@@ -437,6 +437,10 @@ export function computeIndividualFire(
   const marginalRate = marginalSlabRate(fyTax.taxableIncome, slabs);
   const epfAfterTaxReturn = epfBucketAfterTaxReturn({
     annualContribution: attributableEpfAnnualContribution,
+    taxableContribution: epfExcessOverLimit(
+      household.investments.filter((i) => i.ownerId === member.id),
+      household.members,
+    ),
     marginalSlabRate: marginalRate,
     epfRate: assumptions.epfReturn,
   });
