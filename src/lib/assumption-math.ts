@@ -112,6 +112,17 @@ export function resolveEffectiveSWRByHorizon(
   return getHorizonSWR({ retirementAge, planToAge });
 }
 
+/** Savings-account interest, a year, before tax. */
+export const CASH_RETURN = 0.03;
+
+/**
+ * What cash earns: never more than deposits, whatever the deposit assumption is. `cashReturn` is not
+ * a saved assumption; only `afterInterestTax` sets it, to carry the rate net of tax.
+ */
+export function cashRate(v: { cashReturn?: number; debtReturn: number }): number {
+  return v.cashReturn ?? Math.min(CASH_RETURN, v.debtReturn);
+}
+
 export interface PortfolioReturnWeights {
   equity: number;
   debt: number;
@@ -124,6 +135,7 @@ export interface PortfolioReturnWeights {
   reit: number;
   crypto: number;
   other: number;
+  cash: number;
 }
 
 function portfolioWeightTotal(weights: PortfolioReturnWeights): number {
@@ -138,7 +150,8 @@ function portfolioWeightTotal(weights: PortfolioReturnWeights): number {
     weights.international +
     weights.reit +
     weights.crypto +
-    weights.other
+    weights.other +
+    weights.cash
   );
 }
 
@@ -183,7 +196,7 @@ function resolvePortfolioWeights(
 
 const ZERO_PORTFOLIO_WEIGHTS: PortfolioReturnWeights = {
   equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-  international: 0, reit: 0, crypto: 0, other: 0,
+  international: 0, reit: 0, crypto: 0, other: 0, cash: 0,
 };
 
 /**
@@ -214,7 +227,8 @@ export function blendPortfolioReturn(
     w.international * v.internationalReturn +
     w.reit * v.reitReturn +
     w.crypto * v.cryptoReturn +
-    w.other * v.debtReturn; // treat "other" as debt-like
+    w.other * v.debtReturn + // treat "other" as debt-like
+    w.cash * cashRate(v);
   return weighted / total;
 }
 
@@ -250,6 +264,7 @@ export function blendPortfolioVolatility(
     w.international * RETURN_BUCKET_VOLATILITY.international +
     w.reit * RETURN_BUCKET_VOLATILITY.reit +
     w.crypto * RETURN_BUCKET_VOLATILITY.crypto +
-    w.other * RETURN_BUCKET_VOLATILITY.other;
+    w.other * RETURN_BUCKET_VOLATILITY.other +
+    w.cash * RETURN_BUCKET_VOLATILITY.cash;
   return weighted / total;
 }
