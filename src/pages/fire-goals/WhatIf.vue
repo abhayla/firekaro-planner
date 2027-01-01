@@ -302,17 +302,13 @@ const defaultTargetAge = computed(() => {
   return Math.min(ageCeiling, Math.max(ageFloor.value, Math.round(raw)));
 });
 
-// T-377 (QN-2): the retirement age is now ONE shared session-only field (`ui.whatIfTargetAge`)
-// read/written by BOTH this slider and the dashboard gap-hero slider — two controls for the same
-// idea must never drift (#64 class). null = follow the household's saved target. Clamped to this
+// T-377 (QN-2): the retirement age is ONE shared session-only field (`ui.whatIfTargetAge`), set by
+// the dashboard slider and read here. null = follow the household's saved target. Clamped to this
 // page's own floor/ceiling so a hero value outside them can never render an impossible age here.
-const targetAge = computed<number>({
-  get: () => {
+const targetAge = computed<number>(() => {
     const shared = ui.whatIfTargetAge;
     if (shared == null || !Number.isFinite(shared)) return defaultTargetAge.value;
     return Math.min(ageCeiling, Math.max(ageFloor.value, Math.round(shared)));
-  },
-  set: (next: number) => ui.setWhatIfTargetAge(next, ageFloor.value),
 });
 
 const solved = computed(() =>
@@ -631,8 +627,7 @@ function resetTargetAge() {
             />
           </div>
           <p class="text-caption text-medium-emphasis mb-3">
-            Pick a target retirement age — see the monthly SIP it takes to get there, and how much more
-            than today's saving that is.
+            The monthly SIP it takes to stop at this age, and how much more than today's saving that is.
           </p>
 
           <div class="d-flex align-center justify-space-between mb-1">
@@ -644,18 +639,15 @@ function resetTargetAge() {
               {{ retireByAge.yearsToTarget }} yr{{ retireByAge.yearsToTarget === 1 ? "" : "s" }} from now
             </span>
           </div>
-          <v-slider
-            v-model="targetAge"
-            :min="ageFloor"
-            :max="ageCeiling"
-            :step="1"
-            thumb-label="always"
-            density="compact"
-            color="primary"
-            hide-details
-            aria-label="Target retirement age"
-            data-testid="retire-age-slider"
-          />
+          <v-btn
+            variant="outlined"
+            size="small"
+            to="/fire-goals/dashboard"
+            prepend-icon="mdi-tune-variant"
+            data-testid="retire-age-change"
+          >
+            Change the age on the dashboard
+          </v-btn>
 
           <div v-if="hasFireTarget && retireByAge.reachable" class="retire-grid mt-3">
             <div class="retire-cell">

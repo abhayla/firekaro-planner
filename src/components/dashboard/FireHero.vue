@@ -20,6 +20,7 @@ import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
+import { createReusableTemplate } from "@vueuse/core";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
@@ -86,6 +87,7 @@ const unpaidGoal = computed(() => (hh.value.isMember ? undefined : fire.goalShor
 // Household view only: a member's own plan does not stop another salary.
 // Nothing to say once the money is already enough.
 const { xs } = useDisplay();
+const [DefineAgeSlider, AgeSlider] = createReusableTemplate();
 const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
@@ -380,12 +382,6 @@ const unreachableAtAssumptions = computed(
 const pensionShareMonthly = computed(() =>
   Math.round(h.data.members.reduce((sum, m) => sum + epsShareAnnualFor(m), 0) / 12),
 );
-const dateNote = computed(() => {
-  const pace = withinPlan(req.value.paceFireAge);
-  const planned = fire.targetRetirementAge.value;
-  if (hh.value.isMember || pace == null || pace === planned || !(pace > fire.anchorAge.value)) return "";
-  return `Age ${pace} is worked out for stopping at ${pace}, not at your planned ${planned}: the age you stop changes the amount you need and how long your money stays in growth.`;
-});
 /** True when the unreachable block already says that today's pace never gets there. */
 const paceAlreadySaid = computed(
   () =>
@@ -496,10 +492,41 @@ function setAsMyTarget() {
   const targets = hh.value.isMember
     ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
     : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
+  const saved = {
+    age,
+    slider: ui.whatIfTargetAge,
+    delayOn: ui.whatIfLevers.includes("delay-3"),
+    targets: targets.map((m) => ({ id: m.id, targetRetirementAge: m.targetRetirementAge })),
+    viewing: ui.viewingMemberId,
+  };
   for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
   ui.setWhatIfTargetAge(null); // follow the plan again now that the plan IS this age
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.
-  if (ui.whatIfLevers.includes("delay-3")) ui.toggleWhatIfLever("delay-3");
+  if (saved.delayOn) ui.toggleWhatIfLever("delay-3");
+  undo.value = saved;
+}
+/** What "Set as my target" replaced, until the slider moves or another person is viewed. */
+const undo = ref<{
+  age: number;
+  slider: number | null;
+  delayOn: boolean;
+  targets: { id: string; targetRetirementAge: number | undefined }[];
+  viewing: string | null;
+} | null>(null);
+function undoSetTarget() {
+  const saved = undo.value;
+  if (!saved) return;
+  undo.value = null;
+  for (const t of saved.targets) h.updateMember(t.id, { targetRetirementAge: t.targetRetirementAge });
+  if (saved.delayOn && !ui.whatIfLevers.includes("delay-3")) ui.toggleWhatIfLever("delay-3");
+  ui.setWhatIfTargetAge(saved.slider, HERO_AGE_MIN.value);
+}
+watch([() => ui.whatIfTargetAge, () => ui.viewingMemberId], ([slider, viewing]) => {
+  if (undo.value && (slider != null || viewing !== undo.value.viewing)) undo.value = null;
+});
+function stepAge(by: number) {
+  const next = Math.min(HERO_AGE_MAX, Math.max(HERO_AGE_MIN.value, sliderAge.value + by));
+  ui.setWhatIfTargetAge(next, HERO_AGE_MIN.value);
 }
 function resetTargetAge() {
   ui.setWhatIfTargetAge(null);
@@ -545,6 +572,74 @@ function showStopToday() {
 </script>
 
 <template>
+  <!-- One age control, drawn beside the chart on wide screens and under the amount on phones. -->
+  <DefineAgeSlider>
+      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
+      <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">
+        <div class="hero-slider__row">
+          <span>Drag your retirement age</span>
+          <span class="d-inline-flex align-center">
+            <v-btn
+              icon="mdi-minus"
+              size="x-small"
+              variant="outlined"
+              aria-label="One year earlier"
+              data-testid="hero-age-minus"
+              :disabled="sliderAge <= HERO_AGE_MIN"
+              @click="stepAge(-1)"
+            />
+            <b class="font-mono mx-2" data-testid="hero-target-age">{{ sliderAge }}</b>
+            <v-btn
+              icon="mdi-plus"
+              size="x-small"
+              variant="outlined"
+              aria-label="One year later"
+              data-testid="hero-age-plus"
+              :disabled="sliderAge >= HERO_AGE_MAX"
+              @click="stepAge(1)"
+            />
+          </span>
+        </div>
+        <v-slider
+          :model-value="sliderAge"
+          :min="HERO_AGE_MIN"
+          @start="dragging = true"
+          @update:model-value="onSliderInput"
+          @end="commitSliderAge"
+          :max="HERO_AGE_MAX"
+          :step="1"
+          density="compact"
+          color="fire-gold"
+          track-color="white"
+          hide-details
+          aria-label="Target retirement age"
+          data-testid="hero-age-slider"
+        />
+        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
+        <div v-if="sliderMoved" class="mt-2">
+          <v-btn
+            size="small"
+            color="white"
+            variant="flat"
+            prepend-icon="mdi-target"
+            data-testid="hero-set-target"
+            @click="setAsMyTarget"
+          >
+            Set {{ targetAge }} as my target
+          </v-btn>
+          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
+            Reset
+          </v-btn>
+          <div class="fire-hero__when mt-1">
+            this is a what-if — nothing is saved until you set it as your target
+          </div>
+        </div>
+        <div v-if="undo" class="mt-2" data-testid="hero-undo">
+          <span class="text-body-2 mr-2">Your target is now {{ undo.age }}.</span>
+          <v-btn size="small" variant="outlined" data-testid="hero-undo-target" @click="undoSetTarget">Undo</v-btn>
+        </div>
+      </div>
+  </DefineAgeSlider>
   <v-card
     id="lifecycle-digest"
     ref="heroEl"
@@ -596,6 +691,7 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <AgeSlider v-if="xs" />
       <p v-if="quickDepositRecheck && !quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-fd">
         This plan came from the quick calculator, which then counted any bank FDs as PPF, so the date may be
         too early. If you have FDs, <RouterLink to="/quick">open your answers</RouterLink> and say how much.
@@ -693,8 +789,6 @@ function showStopToday() {
 
       <!-- DEMOTED: the current-pace FIRE age (what the headline used to claim) + the
            NON-REMOVABLE #18 confidence band + the "since you were away" delta. -->
-      <!-- The date and the plan can name different ages; say why in one line. -->
-      <p v-if="dateNote" class="fire-hero__frame-note" data-testid="fire-hero-date-note">{{ dateNote }}</p>
 
       <p
         v-if="req.hasTarget"
@@ -845,47 +939,7 @@ function showStopToday() {
             :need-real="chartNeed"
             :max-age="HERO_AGE_MAX"
           />
-      <!-- Live what-if on the retirement age — the SAME field /fire-goals/what-if writes. -->
-      <div v-if="req.hasTarget" class="hero-slider" :style="{ '--slider-inset': sliderInset }">
-        <div class="hero-slider__row">
-          <span>Drag your retirement age</span>
-          <b class="font-mono" data-testid="hero-target-age">{{ sliderAge }}</b>
-        </div>
-        <v-slider
-          :model-value="sliderAge"
-          :min="HERO_AGE_MIN"
-          @start="dragging = true"
-          @update:model-value="onSliderInput"
-          @end="commitSliderAge"
-          :max="HERO_AGE_MAX"
-          :step="1"
-          density="compact"
-          color="fire-gold"
-          track-color="white"
-          hide-details
-          aria-label="Target retirement age"
-          data-testid="hero-age-slider"
-        />
-        <div class="hero-slider__hint" data-testid="hero-slider-hint">{{ plus3Hint }}</div>
-        <div v-if="sliderMoved" class="mt-2">
-          <v-btn
-            size="small"
-            color="white"
-            variant="flat"
-            prepend-icon="mdi-target"
-            data-testid="hero-set-target"
-            @click="setAsMyTarget"
-          >
-            Set {{ targetAge }} as my target
-          </v-btn>
-          <v-btn size="small" variant="outlined" class="ml-2" data-testid="hero-reset-target" @click="resetTargetAge">
-            Reset
-          </v-btn>
-          <div class="fire-hero__when mt-1">
-            dragging is a what-if — nothing is saved until you set it as your target
-          </div>
-        </div>
-      </div>
+      <AgeSlider v-if="!xs" />
 
         </div>
       </div>
