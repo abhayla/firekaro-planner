@@ -81,7 +81,11 @@ function clearOtherPlan(): boolean {
   return true;
 }
 
+/** Without spending there is no plan to put in the old one's place. */
+const canKeep = computed(() => (answers.value.spend ?? 0) > 0);
+
 function keepShared() {
+  if (!canKeep.value) return;
   useSharedAnswers(answers.value);
 }
 
@@ -290,7 +294,7 @@ onMounted(() => {
   }
   // #44 — funnel event 1 of 5. Fire-and-forget; a dropped counter never blocks the page.
   void reportActivationEvent("quick_opened", ui.ensureAnonId());
-  if (!chosen) return;
+  if (!chosen || !((chosen.spend ?? 0) > 0)) return;
   // The visitor chose these shared answers: they replace whatever was saved, after a yes.
   if (hasEntries(household.data)) {
     if (!window.confirm(REPLACE_PLAN_QUESTION)) {
@@ -318,7 +322,7 @@ function editAnswers() {
           This is a plan someone shared with you. Nothing here is saved, and anything you saved is
           unchanged.
           <div class="d-flex flex-wrap ga-2 mt-3">
-            <v-btn variant="flat" color="primary" size="small" data-testid="quick-shared-keep" @click="keepShared">
+            <v-btn variant="flat" color="primary" size="small" :disabled="!canKeep" data-testid="quick-shared-keep" @click="keepShared">
               Use these answers as my plan
             </v-btn>
             <v-btn variant="outlined" size="small" data-testid="quick-shared-back" @click="backToOwnPlan">

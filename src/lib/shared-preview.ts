@@ -32,9 +32,12 @@ export const isSharedPreview = () => previewing;
 export function installSharedPreview(
   location: { pathname: string; search: string },
   historyState: unknown,
+  base = "/",
 ): boolean {
   previewing = false;
-  if (!location.pathname.replace(/\/$/, "").endsWith("/quick")) return false;
+  // The router matches paths in any capitals, so this must too; no other path counts.
+  const path = location.pathname.replace(/\/$/, "").toLowerCase();
+  if (path !== `${base}quick`.toLowerCase()) return false;
   if ((historyState as Record<string, unknown> | null)?.[CHOSEN]) return false;
   if (!decodeQuickAnswers(new URLSearchParams(location.search).get("r") ?? undefined)) return false;
   setAdapter(new MemoryAdapter());

@@ -16,11 +16,19 @@ describe("shared result preview", () => {
     expect(getAdapter()).toBeInstanceOf(MemoryAdapter);
   });
 
+  it("matches the address in any capitals, as the router does", () => {
+    for (const pathname of ["/Quick", "/QUICK/"]) {
+      expect(installSharedPreview({ pathname, search: url.search }, null), pathname).toBe(true);
+    }
+    expect(installSharedPreview({ pathname: "/app/quick", search: url.search }, null, "/app/")).toBe(true);
+  });
+
   it("leaves the visitor's own store for a plain visit, a broken link or another page", () => {
     for (const location of [
       { pathname: "/quick", search: "" },
       { pathname: "/quick", search: "?r=nonsense" },
       { pathname: "/", search: url.search },
+      { pathname: "/wizard/quick", search: url.search },
     ]) {
       expect(installSharedPreview(location, null), location.pathname + location.search).toBe(false);
       expect(getAdapter()).toBeNull();

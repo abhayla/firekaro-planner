@@ -104,7 +104,7 @@ async function installServerAdapter(): Promise<void> {
 async function bootstrap(): Promise<void> {
   await installServerAdapter();
   // Before any store is created: a shared result link must not touch the visitor's saved plan.
-  installSharedPreview(window.location, window.history.state);
+  installSharedPreview(window.location, window.history.state, import.meta.env.BASE_URL);
 
   const app = createApp(App);
   app.use(createPinia());
