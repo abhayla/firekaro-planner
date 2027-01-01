@@ -33,6 +33,7 @@ import {
   calculateFireTarget,
   sustainableWithdrawalRate,
   type TargetSchedule,
+  spendingRate,
 } from "@/lib/fire-math";
 import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
 import { marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
@@ -228,6 +229,7 @@ type PlannedDerive = ReturnType<typeof deriveAtPlannedAge>;
 export interface DatePlanFields {
   fireNumber: number;
   effectiveSWR: number;
+  tableSWR: number;
   sharesShare: number;
   blendedReturn: number;
   effectiveTargetGrowthNominal: number;
@@ -440,7 +442,8 @@ function heldToStopAge(
   overrides: DeriveOverrides | undefined,
 ): PlannedDerive {
   const at = stopAgeSolver(entered, assumptions, lens, overrides);
-  const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+  const rate = (age: number) =>
+    spendingRate(resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge), planned.planToAge - age);
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = planYearOf(entered, lens.asOfDate, overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)));
   const sameNeed = (age: number, plannedAge: number, anchorAge: number) =>
@@ -1470,9 +1473,14 @@ function deriveWithNpsExit(
   // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
   // the plan-to age, which answers "when could we stop if the money stays invested as it is".
   const horizonSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  const effectiveSWR = overrides?.atTodaysMix
+  // `tableSWR` sizes the medical reserve and the health premium; `effectiveSWR` prices spending, and
+  // is higher when the years left are few (`spendingRate`). Today's mix is held to its own rate.
+  const tableSWR = overrides?.atTodaysMix
     ? Math.min(horizonSWR, sustainableWithdrawalRate(realLivingReturn, planToAge - targetRetirementAge))
     : horizonSWR;
+  const effectiveSWR = overrides?.atTodaysMix
+    ? tableSWR
+    : spendingRate(tableSWR, planToAge - targetRetirementAge);
 
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
@@ -1696,8 +1704,13 @@ function deriveWithNpsExit(
   // The medical buffer is sized on the whole spending: rent can stop, and a hospital bill cannot
   // be paid out of next month's.
   const needWithoutRent =
-    rentNetAnnual > 0 ? corpusNeeded(retirementAnnualExpensesToday, withoutRent(taxProfile)) : null;
+    rentNetAnnual > 0 ? corpusFor(retirementAnnualExpensesToday, tableSWR, withoutRent(taxProfile)) : null;
   const baseFireNumber = baseCorpusFor(retirementAnnualExpensesToday, effectiveSWR, taxProfile);
+  /** The same base at the table rate: what the medical reserve and the premium are sized on. */
+  const tableBaseFireNumber =
+    effectiveSWR === tableSWR
+      ? baseFireNumber
+      : baseCorpusFor(retirementAnnualExpensesToday, tableSWR, taxProfile);
 
   // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
   // (general/education/marriage/medical/undefined kind) enters the lump — not just
@@ -1744,7 +1757,7 @@ function deriveWithNpsExit(
   // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
   // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
   // path, because both legs are explicit schedules rather than one blended rate.
-  const shockBuffer = (needWithoutRent ?? baseFireNumber) * healthcareReservationPercent;
+  const shockBuffer = (needWithoutRent ?? tableBaseFireNumber) * healthcareReservationPercent;
 
   // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
   const premiumInput: PremiumInput = {
@@ -1756,16 +1769,16 @@ function deriveWithNpsExit(
     generalInflation: assumptions.inflation,
     householdInflation: resolveHouseholdBasket(assumptions),
   };
-  const premiumRate = impliedRealRate(effectiveSWR, planToAge - targetRetirementAge);
+  const premiumRate = impliedRealRate(tableSWR, planToAge - targetRetirementAge);
   // Tax on drawing the premium, at the margin above the household's spending.
   const premiumGrossUp = (() => {
     const p = premiumInput.premiumToday;
-    if (!(p > 0) || !(effectiveSWR > 0)) return 1;
+    if (!(p > 0) || !(tableSWR > 0)) return 1;
     // Premiums grow with age, so tax is taken at the margin of the largest one (the cautious end).
     const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge, 0));
     const ratio =
-      (corpusNeeded(retirementAnnualExpensesToday + largest) - baseFireNumber) /
-      (largest / effectiveSWR);
+      (corpusFor(retirementAnnualExpensesToday + largest, tableSWR, taxProfile) - tableBaseFireNumber) /
+      (largest / tableSWR);
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
@@ -2546,7 +2559,7 @@ function deriveWithNpsExit(
     assumptions.withdrawalRule === "FloorCeiling"
       ? {
           retirementAge: targetRetirementAge,
-          config: { ...DEFAULT_FLOOR_CEILING, swr: effectiveSWR, inflation: householdInflation },
+          config: { ...DEFAULT_FLOOR_CEILING, swr: tableSWR, inflation: householdInflation },
           retirementIncomeAnnual: npsAnnuityLevel,
         }
       : undefined;
@@ -2571,7 +2584,7 @@ function deriveWithNpsExit(
     fatTargetSchedule: fatTargetSchedule,
     annualExpensesToday: annualExpensesToday,
     startAge: anchorAge,
-    swr: effectiveSWR,
+    swr: tableSWR,
     horizonYears: projectionHorizonYears,
     decumulation,
   });
@@ -2731,6 +2744,7 @@ function deriveWithNpsExit(
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     savingsRate,
     effectiveSWR,
+    tableSWR,
     planToAge,
     fireNumber,
     baseFireNumber,

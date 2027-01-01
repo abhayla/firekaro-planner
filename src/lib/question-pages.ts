@@ -229,6 +229,7 @@ export function monthlyWithdrawal(
   for (let i = 0; usable && i < 5; i++) {
     low = spendSupportedBy(total - k.healthPremiumReserve, {
       rate: k.effectiveSWR,
+      healthRate: k.tableSWR,
       profile: k.taxProfile,
       contingency: contingencyOf(k, spend),
       healthcarePercent: k.healthcareReservationPercent,
@@ -242,6 +243,7 @@ export function monthlyWithdrawal(
   if (usable && low > 0) {
     const again = spendSupportedBy(total - k.healthPremiumReserve, {
       rate: k.effectiveSWR,
+      healthRate: k.tableSWR,
       profile: k.taxProfile,
       contingency: contingencyOf(k, spend),
       healthcarePercent: k.healthcareReservationPercent,

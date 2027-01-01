@@ -49,7 +49,7 @@ import {
   type SurplusPathInput,
 } from "@/lib/income-path";
 import { todayIsoLocal } from "@/lib/as-of-date";
-import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution } from "@/lib/fire-math";
+import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution, spendingRate } from "@/lib/fire-math";
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
@@ -476,12 +476,15 @@ export function computeIndividualFire(
   // cross-screen incoherence the comment above names, with creep > 0 as the trigger.
   const householdBasket = resolveHouseholdBasket(assumptions);
 
-  const effectiveSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
+  // Spending is priced as derive() prices it; the health reserve stays on the table rate.
+  const tableSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
+  const effectiveSWR = spendingRate(tableSWR, planToAge - targetRetirementAge);
   // One taxpayer, on the household's mix of money. Pension, rent and EPS are left out: the member
   // view never netted them off the spending either.
   const householdTax = conservation?.taxProfile;
-  const individualBaseFireNumber = householdTax
-    ? corpusFor(attributableAnnualExpenses, effectiveSWR, {
+  const baseAt = (rate: number): number =>
+    householdTax
+    ? corpusFor(attributableAnnualExpenses, rate, {
         ...householdTax,
         ownerShares: [1],
         unsaved: householdTax.unsaved && { ...householdTax.unsaved, ownerShares: [1] },
@@ -489,7 +492,9 @@ export function computeIndividualFire(
         otherTaxableAnnual: 0,
         rentNetAnnual: 0,
       })
-    : calculateFIRENumber(attributableAnnualExpenses, effectiveSWR, anchorAge);
+    : calculateFIRENumber(attributableAnnualExpenses, rate, anchorAge);
+  const individualBaseFireNumber = baseAt(effectiveSWR);
+  const tableBaseFireNumber = effectiveSWR === tableSWR ? individualBaseFireNumber : baseAt(tableSWR);
   // gh #162 part 1 — the individual target must carry the SAME healthcare corpus reservation the
   // household path adds (derive.ts, `healthcareCorpusReservationPercent`, default 20%), through the
   // SAME shared `calculateFireTarget` helper — one formula, not a second one drifting from it.
@@ -508,7 +513,9 @@ export function computeIndividualFire(
       baseFireNumber: individualBaseFireNumber,
       familyLayerCorpus: 0,
       healthcareReservationPercent,
-    }) + premiumToday,
+    }) +
+      (tableBaseFireNumber - individualBaseFireNumber) * healthcareReservationPercent +
+      premiumToday,
   );
   /**
    * gh #162 part 2 §4.4 — THE TWO LEGS THE TARGET IS MADE OF, kept as components instead of
@@ -531,7 +538,7 @@ export function computeIndividualFire(
    * `familyLayerCorpus: 0` keeps this at exactly two legs (ring-3 exclusion, contract §3); a
    * member-owned dated goal would make it three, which is why they are summed rather than hard-coded.
    */
-  const targetReservationToday = individualBaseFireNumber * healthcareReservationPercent;
+  const targetReservationToday = tableBaseFireNumber * healthcareReservationPercent;
   const targetBaseToday = individualFireNumber - targetReservationToday - premiumToday;
   /** NOMINAL ₹ in the member's target at fractional year `t` — base at the basket, reservation at
    *  medical inflation. Mirrors `derive.ts`'s `regularTargetSchedule`, on member quantities. */

@@ -30,7 +30,7 @@ const parts = computed(() =>
   atFire.value ? datePlan.value.regularTargetComponentsRealAt(0) : planParts.value,
 );
 const fireNumber = computed(() => parts.value.total ?? 0);
-const swr = computed(() => (atFire.value ? datePlan.value : planRun.value).effectiveSWR ?? 0);
+const swr = computed(() => (atFire.value ? datePlan.value : planRun.value).tableSWR ?? 0);
 /** Today's pace gets there later than the age these amounts are priced at. */
 const laterDate = computed(() => {
   const age = home.value.householdFireAge;
