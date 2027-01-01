@@ -75,7 +75,7 @@ const showCard = computed(
     <v-card-text>
       <HouseholdFigureTag />
       <p class="text-body-2 text-medium-emphasis mb-3">
-        Sandwich-gen commitments routed to the correct inflation bucket.
+        Money set aside for parents, children and relatives.
       </p>
       <div class="family-layer-grid">
         <div v-if="family.parentsRecurring.length">
@@ -84,7 +84,7 @@ const showCard = computed(
             {{ family.parentsRecurring.length }}
             line{{ family.parentsRecurring.length === 1 ? "" : "s" }}
           </div>
-          <div class="layer-detail">healthcare inflation</div>
+          <div class="layer-detail">grows with your other spending</div>
         </div>
         <div v-if="family.educationGoals.length">
           <div class="layer-label">Education targets</div>
