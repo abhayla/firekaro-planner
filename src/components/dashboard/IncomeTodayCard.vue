@@ -148,6 +148,7 @@ const shortAndSpent = computed(() => {
     ]),
   };
 });
+const hasEpf = computed(() => household.data.investments.some((i) => i.type === "EPF_VPF"));
 const hasEsop = computed(() =>
   household.data.investments.some((i) => i.type === "ESOP" && (i.vestedValueINR ?? i.vestedPercent ?? 0) > 0),
 );
@@ -284,6 +285,9 @@ const leftOut = computed(() =>
       <summary class="text-body-2">Details</summary>
       <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
       <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
+      <p v-if="hasEpf" class="text-caption text-medium-emphasis" data-testid="income-today-pf-tax">
+        PF taken out before five years of service is taxable; that tax is not counted here.
+      </p>
       <p v-if="hasEsop" class="text-caption text-medium-emphasis">
         Vested ESOP only. Options count the gain over the exercise price after about 31% tax; RSUs and shares you own count in full, before tax on selling.
       </p>
