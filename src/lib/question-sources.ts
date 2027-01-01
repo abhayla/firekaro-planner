@@ -64,7 +64,7 @@ export const INFLATION: SourceRow = {
 
 export const BUFFERS: SourceRow = {
   what: "Money kept aside on top of spending",
-  value: `Family emergencies ${pct(DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT)} of yearly spending; medical shocks ${pct(DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT)} of the base amount`,
+  value: `Family emergencies ${pct(DEFAULT_EXTENDED_FAMILY_CONTINGENCY_PERCENT)} of yearly spending; medical shocks ${pct(DEFAULT_HEALTHCARE_CORPUS_RESERVATION_PERCENT)} of today's living part of the amount, grown at medical prices`,
   source: OURS,
   date: "In the planner on 24 Dec 2026",
 };
