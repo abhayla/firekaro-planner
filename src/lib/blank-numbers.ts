@@ -1,7 +1,8 @@
 /**
  * A cleared number box holds "" (Vuetify with `v-model.number`). The server rejects the whole
- * document for one such value, so it is tidied before saving: an optional field is removed, a
- * required one takes the fallback (or zero, or the lowest value allowed).
+ * document for one such value, so it is tidied before saving: the fallback is restored where there
+ * is one, else an optional field is removed and a required one takes zero or the lowest allowed.
+ * An optional number outside its limits (a cleared year read as 0) is removed too.
  */
 import { z } from "zod";
 
@@ -58,8 +59,10 @@ export function tidyBlankNumbers(value: unknown, schema: z.ZodTypeAny, fallback?
     const typed = !blank && typeof held === "string" && Number.isFinite(Number(held)) ? Number(held) : undefined;
     if (typed !== undefined) row[key] = typed;
     else if (blank) {
-      if (field.isOptional()) delete row[key];
-      else row[key] = typeof back[key] === "number" ? back[key] : lowestAllowed(field);
+      if (typeof back[key] === "number") row[key] = back[key];
+      else if (field.isOptional()) delete row[key];
+      else row[key] = lowestAllowed(field);
     }
+    if (field.isOptional() && key in row && !field.safeParse(row[key]).success) delete row[key];
   }
 }

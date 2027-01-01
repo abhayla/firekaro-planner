@@ -82,6 +82,16 @@ describe("cleared number boxes", () => {
     expect("exercisePrice" in esop).toBe(false);
   });
 
+  it("removes a cleared year that a form read as 0", async () => {
+    const store = useHouseholdStore();
+    loadVermasSeed(store, useAssumptionsStore());
+    store.addInvestment({ type: "PPF", value: 100, ownerId: "arjun", openingYear: 0 });
+    await nextTick();
+    await nextTick();
+    const result = householdSchema.safeParse(JSON.parse(saved.get("household")!));
+    expect(result.success).toBe(true);
+  });
+
   it("gives a cleared assumption its default back", () => {
     const values = { ...DEFAULT_ASSUMPTIONS, inflation: "" as unknown as number };
     tidyBlankNumbers(values, assumptionsSchema, DEFAULT_ASSUMPTIONS);
