@@ -27,7 +27,7 @@ async function typeBack(p,tag,fail){
 // Until they fix the spending figure, left-over money is spending; after, it is not counted at all.
 async function spendLine(p,fail){
  await p.goto(URL_);await p.evaluate(()=>localStorage.clear());await p.reload();await p.click('text=Start with my numbers');
- const v={age:'32',targetAge:'50',income:'150000',spend:'60000',market:'1500000',safe:'0',sip:'30000'};
+ const v={age:'32',targetAge:'50',income:'150000',spend:'60000',market:'5000000',safe:'0',sip:'30000'};
  for(let q=1;q<=6;q++){await p.waitForSelector(`text=${q} of 6`);if(q===2)await p.locator('input[name=pf]').first().check();for(const el of await p.locator('input[name]:not([type=radio])').all())await el.fill(v[await el.getAttribute('name')]??'');await p.click('.btn');await p.waitForTimeout(40)}
  const age=async()=>+((await p.locator('.wrap').innerText()).match(/\n(\d\d)\n/)||[])[1];await p.waitForSelector('nav');const before=await age();
  await p.locator('button.row:visible:has-text("you need")').first().click();await p.locator('.sheet button:has-text("Change")').click();await p.locator('input[name=spendFix]').fill('60000');await p.click('text=Use this');

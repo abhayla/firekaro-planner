@@ -5,6 +5,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { derive } from "@/lib/derive";
+import { latestStopAge } from "@/lib/latest-stop-age";
 import { applyQuickAnswers, quickPfInSip } from "@/lib/quick-number";
 import { runStressScenarios } from "@/lib/stress-test";
 import { loadSeed } from "@/seeds";
@@ -192,6 +193,7 @@ export function useTrial() {
       }
       return { amount: hi * 1000, age: await reach(patch(hi * 1000), latest) };
     };
+    const latest = latestStopAge(at(head.value.goal).planToAge);
     const typed = base.sip ?? 0;
     const income = base.income ?? 0;
     // The app counts provident fund cut from pay even when it is more than what was typed: start from what is counted.
@@ -210,7 +212,7 @@ export function useTrial() {
       const pay = await least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }), goal);
       if (pay && !extra) out.push(`Take home ${money(pay.amount)} more a month and invest it. You could stop at ${pay.age}.`);
       if (out.length) return out;
-      const all = left >= 1000 ? await reach({ sip: sip + left }, 75) : null;
+      const all = left >= 1000 ? await reach({ sip: sip + left }, latest) : null;
       return [all != null ? `No single change reaches ${goal}. Investing all ${money(left)} left over gives age ${all}.` : `No single change reaches ${goal}. ${base.spendFixed ? "Spending less helps. Earning more helps only if you invest it." : "Spending less or earning more helps only if you invest the difference."}${h.data.expenses.plannedFuture.length ? " Smaller goals help too." : ""}`];
     }
     const spare = await least(left, (c) => ({ sip: sip + c }));
@@ -219,7 +221,7 @@ export function useTrial() {
       return [`${what} You could stop at ${spare.age}.`];
     }
     // Before asking anyone to spend less or earn more: does what is left over do it by 75?
-    const late = await least(left, (c) => ({ sip: sip + c }), 75);
+    const late = await least(left, (c) => ({ sip: sip + c }), latest);
     if (late) {
       const what = pf > typed ? `Invest ${total(late.amount)}.` : `Invest ${money(late.amount)} more a month from what is left.`;
       return [`${what} You could stop at ${late.age}.`];
@@ -236,17 +238,17 @@ export function useTrial() {
     const both = await least(100_000, (p) => {
       const f = p / 100_000;
       return { spend: base.spend - cut(f), income: income + add(f), sip: sip + cut(f) + add(f) };
-    }, 75);
+    }, latest);
     if (both) {
       const f = both.amount / 100_000;
       return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest ${pf > typed ? total(cut(f) + add(f)) : "both"}. You could stop at ${both.age}.`];
     }
     // A far deeper cut, with everything not spent invested.
     const spare70 = (c: number) => ({ spend: base.spend - c, sip: income - (base.emi ?? 0) - (base.spend - c) + pf });
-    const deep = await least(base.spend * 0.7, spare70, 75);
+    const deep = await least(base.spend * 0.7, spare70, latest);
     if (deep)
       return [`Spend ${money(deep.amount)} less a month, which is ${Math.round((deep.amount / base.spend) * 100)}% of spending, and invest everything left over. You could stop at ${deep.age}.${deep.amount > base.spend * 0.25 ? " That is a very large cut." : ""}`];
-    return ["Even spending 70% less and investing everything left over is not enough by 75."];
+    return [`Even spending 70% less and investing everything left over is not enough by ${latest}.`];
   }
 
 
