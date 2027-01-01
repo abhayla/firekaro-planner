@@ -15,6 +15,7 @@ import type {
   RecurringExpenseLine,
   PlannedFutureLine,
 } from "@/types/household";
+import { todayIso } from "@/lib/value-date";
 import { genId } from "@/lib/id";
 import { dobFromAge } from "@/lib/age";
 import { monthlyEpfContributionFor, reDeriveRetiredAutoEpfRows } from "@/lib/salary-cash";
@@ -437,13 +438,15 @@ export const useHouseholdStore = defineStore("household", () => {
 
   // ---------- Investments ----------
   function addInvestment(inv: Omit<Investment, "id">): Investment {
-    const i: Investment = { ...inv, id: genId("inv") };
+    const i: Investment = { ...inv, id: genId("inv"), valueUpdatedOn: todayIso() };
     data.value.investments.push(i);
     return i;
   }
   function updateInvestment(id: string, patch: Partial<Investment>) {
     const i = data.value.investments.find((x) => x.id === id);
-    if (i) Object.assign(i, patch);
+    if (!i) return;
+    const changed = patch.value !== undefined && patch.value !== i.value;
+    Object.assign(i, patch, changed ? { valueUpdatedOn: todayIso() } : {});
   }
   function removeInvestment(id: string) {
     data.value.investments = data.value.investments.filter((i) => i.id !== id);

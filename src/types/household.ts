@@ -208,6 +208,7 @@ export const investmentTypeSchema = z.enum([
   "RealEstate",
   "Gold",
   "FD",
+  "Cash", // money in a savings account or in hand
   "Crypto",
   "EPF_VPF",
   "ESOP",
@@ -272,6 +273,8 @@ export const investmentSchema = z.object({
   subtype: goldSubtypeSchema.optional(),
   grams: z.number().min(0).optional(),
   pricePerGram: z.number().min(0).optional(),
+  // Day the value was last entered (YYYY-MM-DD). Absent on holdings saved before it was recorded.
+  valueUpdatedOn: z.string().max(10).optional(),
   // FD (Q9 v3)
   principal: z.number().min(0).optional(),
   interestRate: z.number().min(0).max(20).optional(),

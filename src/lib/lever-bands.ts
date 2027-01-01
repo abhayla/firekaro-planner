@@ -33,7 +33,7 @@ export function volatilityAfterEquityNotch(
 ): number | null {
   const total = Object.values(weights).reduce((s, v) => s + v, 0);
   if (total <= 0 || notchPoints <= 0) return null;
-  const defensiveTotal = weights.debt + weights.ppf + weights.epf + weights.gold + weights.other;
+  const defensiveTotal = weights.debt + weights.ppf + weights.epf + weights.gold + weights.other + weights.cash;
   if (defensiveTotal <= 0) return null;
   const shiftAmt = Math.min((notchPoints / 100) * total, defensiveTotal);
   const factor = Math.max(0, (defensiveTotal - shiftAmt) / defensiveTotal);
@@ -44,6 +44,7 @@ export function volatilityAfterEquityNotch(
     epf: weights.epf * factor,
     gold: weights.gold * factor,
     other: weights.other * factor,
+    cash: weights.cash * factor,
     // equity-like + crypto sleeves untouched (funding equity from them would not raise σ).
     realEstate: weights.realEstate,
     nps: weights.nps,

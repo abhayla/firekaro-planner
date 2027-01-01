@@ -65,7 +65,7 @@ function ownerNameFor(id: string): string {
         >
           <template #leading>
             <v-chip size="x-small" variant="tonal" :color="i.type === 'FD' ? 'info' : 'secondary'">
-              {{ i.type === "FD" ? "FD/Bonds" : "Cash/Other" }}
+              {{ i.type === "FD" ? "FD/Bonds" : i.type === "Cash" ? "Cash & savings" : "Other" }}
             </v-chip>
           </template>
           <template #meta>Owner: {{ ownerNameFor(i.ownerId) }}</template>
