@@ -356,6 +356,7 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     inflationWeights: { general: 60, healthcare: 20, education: 10, housing: 10 },
     leanMultiplier: 0.6, fatMultiplier: 1.5, withdrawalRule: "Constant",
     householdSplitPercent: 50, householdSavingsStepUpPercent: 0,
+    salaryGrowthRealPercent: 2, salaryGrowthTaperAge: 50, expenseGrowthAboveInflationPercent: 0,
   };
   const sampleBaseline = {
     capturedAt: "2026-06-10T00:00:00.000Z",
