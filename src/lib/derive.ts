@@ -1672,6 +1672,7 @@ function deriveWithNpsExit(
     }),
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
+    medicalBufferShare: household.healthcareCorpusReservationPercent ?? 0.2,
     rentTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE),
     otherTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,

@@ -51,6 +51,7 @@ const input = computed<ExplainerInput>(() => ({
   annualExpensesToday: req.value.netAnnualExpensesReal,
   withdrawalTaxAnnual: req.value.withdrawalTaxAnnualReal,
   rentAnnual: req.value.rentAnnualReal,
+  rentCoversSpending: req.value.rentCoversSpending,
   baseCorpus: req.value.needBaseReal,
   swrUsed: req.value.swrUsed,
   targetAge: fire.heroTargetAge.value,

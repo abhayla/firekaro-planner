@@ -182,16 +182,13 @@ export interface StressRunArgs extends StressBaseline {
  */
 const MAX_ROUNDING_GAP_YEARS = 0.25;
 
-/** The planner's default medical buffer, used only to scale the target for a household with rent. */
-const MEDICAL_BUFFER_SHARE = 0.2;
-
 /** The corpus for a scenario's spending and rate, with the withdrawal tax when a profile is given. */
 function standaloneTarget(args: StressRunArgs, b: StressBaseline): number {
   if (!args.taxProfile) return calculateFIRENumber(b.annualExpenses, b.swr);
   const base = baseCorpusFor(b.annualExpenses, b.swr, args.taxProfile);
   if (!((args.taxProfile.rentNetAnnual ?? 0) > 0)) return base;
   // With rent the medical buffer does not move with what is left to draw, so it is scaled apart.
-  return base + MEDICAL_BUFFER_SHARE * corpusFor(b.annualExpenses, b.swr, withoutRent(args.taxProfile));
+  return base + (args.taxProfile.medicalBufferShare ?? 0.2) * corpusFor(b.annualExpenses, b.swr, withoutRent(args.taxProfile));
 }
 
 /** How much the scenario moves the headline target, as a multiple of it. */

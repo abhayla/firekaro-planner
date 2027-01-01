@@ -171,6 +171,7 @@ export interface RequiredContributionResult {
   withdrawalTaxAnnualReal: number;
   /** Rent that goes on after work stops, netted from the spending above. */
   rentAnnualReal?: number;
+  rentCoversSpending?: boolean;
   /**
    * gh #218 round 2 — the INVESTABLE CEILING the solver itself used, ₹/month in today's money:
    * `cash take-home + PF/12 − livingFloor`. Exported because every "can they actually afford
@@ -535,6 +536,9 @@ export function requiredMonthlyContributionFor(
       Math.round(safe(atTargetComponents.healthcareReservation)),
     ),
     rentAnnualReal: atTarget.taxProfile.rentNetAnnual ?? 0,
+    rentCoversSpending:
+      (atTarget.taxProfile.rentNetAnnual ?? 0) > 0 &&
+      (atTarget.taxProfile.rentNetAnnual ?? 0) >= atTarget.retirementAnnualExpensesToday,
     // The draw the base corpus pays for: spending after pension, PLUS the tax on drawing it.
     netAnnualExpensesReal: Math.max(
       0,

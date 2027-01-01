@@ -52,6 +52,8 @@ export interface WithdrawalTaxProfile {
   rentNetAnnual?: number;
   /** The part of `otherTaxableAnnual` that is that rent. */
   rentTaxableAnnual?: number;
+  /** The household's medical buffer, for a scenario that has to size it apart. */
+  medicalBufferShare?: number;
   /** Rent after the 30% deduction and EPS pension: they only fill slabs. */
   otherTaxableAnnual: number;
   depositReturn: number;
