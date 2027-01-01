@@ -10,7 +10,8 @@
  * Service counts from TODAY to the year work stops. The joining date at the current employer
  * is not recorded, and a whole career with one employer over-states the money (job changers).
  * The statutory amount is capped at ₹20L; anything above it is the employer's choice, so it is
- * not counted.
+ * not counted. The cap is a fixed rupee figure, so in today's money it shrinks with prices until
+ * the stop; a future increase in the law is not assumed.
  *
  * Current formula (Payment of Gratuity Act):
  *   gratuity = 15/26 × last-drawn monthly basic (incl. DA) × completed years
@@ -42,6 +43,8 @@ export interface GratuityInput {
   monthlyBasic: number;
   /** Completed years of continuous service. */
   yearsOfService: number;
+  /** The ₹20L ceiling in the same rupees as `monthlyBasic`. Absent ⇒ ₹20L. */
+  ceiling?: number;
 }
 
 export interface GratuityResult {
@@ -78,7 +81,7 @@ export function calculateGratuity(input: GratuityInput): GratuityResult {
   }
 
   const formula = Math.round((GRATUITY_NUMERATOR / GRATUITY_DENOMINATOR) * monthlyBasic * yearsOfService);
-  const gross = Math.min(formula, GRATUITY_STATUTORY_CAP);
+  const gross = Math.min(formula, Math.round(input.ceiling ?? GRATUITY_STATUTORY_CAP));
 
   // The ₹20L exemption is a LIFETIME cumulative ceiling across employers — we
   // assume it is fully available (no prior gratuity claimed). If the user has,
@@ -108,13 +111,15 @@ export function calculateGratuity(input: GratuityInput): GratuityResult {
 export function deriveGratuityForMember(
   member: Member,
   yearsUntilWorkStops: number,
+  inflationRate: number,
 ): GratuityResult | null {
   // gh #67: gratuity is a salaried-employment benefit — gate on adult + actual salary, not a flag.
   if (member.role !== "ADULT" || !member.salary) return null;
 
-  const yearsOfService = Number.isFinite(yearsUntilWorkStops)
-    ? Math.max(0, Math.floor(yearsUntilWorkStops))
-    : 0;
+  const yearsAhead = Number.isFinite(yearsUntilWorkStops) ? Math.max(0, yearsUntilWorkStops) : 0;
+  const yearsOfService = Math.floor(yearsAhead);
+  // Basic is in today's money, and the ₹20L paid at the stop buys less by then.
+  const ceiling = GRATUITY_STATUTORY_CAP / Math.pow(1 + Math.max(0, inflationRate || 0), yearsAhead);
 
   const basicAnnual = member.salary.basicAnnual;
   const basicKnown = basicAnnual != null && Number.isFinite(basicAnnual);
@@ -122,7 +127,7 @@ export function deriveGratuityForMember(
     ? (basicAnnual as number) / 12
     : (member.salary.annualCTC * ASSUMED_BASIC_FRACTION_OF_CTC) / 12;
 
-  const result = calculateGratuity({ monthlyBasic, yearsOfService });
+  const result = calculateGratuity({ monthlyBasic, yearsOfService, ceiling });
 
   // Disclose the service-derivation assumption (principle 1).
   result.assumptions.unshift({
@@ -145,7 +150,7 @@ export function deriveGratuityForMember(
   // Conservative: we use TODAY's basic, not the (higher) last-drawn basic at
   // exit after future hikes — so the modelled gratuity is a floor. Disclosed for
   // parity with principle 1 (the real figure is likely higher).
-  if (result.gross > 0) {
+  if (result.gross > 0 && result.gross < Math.round(ceiling)) {
     result.assumptions.push({
       id: `gratuity-basic-not-projected:${member.id}`,
       assetId: member.id,

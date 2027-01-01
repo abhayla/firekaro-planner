@@ -71,13 +71,14 @@ describe("deriveGratuityForMember — derives basic + service, conservative + di
     const r = deriveGratuityForMember(
       earner({ salary: { annualCTC: 3_000_000, hikePercent: 8, basicAnnual: 1_440_000 } }),
       12.7,
+      0,
     );
     // basic ₹14.4L/yr = ₹120,000/mo; 12 completed years from today to the stop.
     expect(r!.gross).toBe(Math.round((15 / 26) * 120_000 * 12));
   });
 
   it("conservatively estimates basic as a LOW fraction of CTC when basic is unknown + discloses", () => {
-    const r = deriveGratuityForMember(earner(), 12);
+    const r = deriveGratuityForMember(earner(), 12, 0.06);
     const monthlyBasic = (3_000_000 * ASSUMED_BASIC_FRACTION_OF_CTC) / 12;
     expect(r!.gross).toBe(Math.round((15 / 26) * monthlyBasic * 12));
     expect(r!.assumptions.some((a) => /basic|CTC|fraction/i.test(a.assumed + a.why))).toBe(true);
@@ -87,11 +88,17 @@ describe("deriveGratuityForMember — derives basic + service, conservative + di
   });
 
   it("returns null for a non-earner / no salary (no gratuity)", () => {
-    expect(deriveGratuityForMember(earner({ role: "DEPENDENT", salary: undefined }), 12)).toBeNull();
+    expect(deriveGratuityForMember(earner({ role: "DEPENDENT", salary: undefined }), 12, 0.06)).toBeNull();
   });
 
   it("counts no gratuity when work stops within 5 years, however long the career", () => {
-    expect(deriveGratuityForMember(earner(), 4.9)!.net).toBe(0);
+    expect(deriveGratuityForMember(earner(), 4.9, 0.06)!.net).toBe(0);
+  });
+
+  it("shrinks the ₹20L ceiling by prices until the stop", () => {
+    const rich = earner({ salary: { annualCTC: 12_000_000, hikePercent: 8, basicAnnual: 4_800_000 } });
+    expect(deriveGratuityForMember(rich, 20, 0.06)!.net).toBe(Math.round(2_000_000 / 1.06 ** 20));
+    expect(deriveGratuityForMember(rich, 20, 0)!.net).toBe(2_000_000);
   });
 
   it("GRATUITY_MIN_SERVICE_YEARS is the current 5-year floor", () => {

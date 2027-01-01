@@ -2283,6 +2283,7 @@ function deriveWithNpsExit(
       const grat = deriveGratuityForMember(
         m,
         Math.min(corpusOnlyYearsToRegular, salaryYearsLeft(m.id)),
+        assumptions.inflation,
       );
       if (grat) gratuityNet += grat.net;
     }
