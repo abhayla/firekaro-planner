@@ -109,7 +109,7 @@ export const TOUR_STEPS: Partial<Record<SeedName, TourStepDef[]>> = {
       target: ".family-layer-card",
       title: "Family layer breakdown",
       copy:
-        "Parents bucket, kids' education target, marriage event, extended-family contingency — each routes to the correct inflation bucket (healthcare 8%, education 10%, general 6%).",
+        "Parents bucket, kids' education target, marriage event, extended-family contingency. Dated goals grow at their own rate; everyday costs grow at your spending basket rate.",
       placement: "bottom",
     },
     {
