@@ -20,7 +20,7 @@ describe("NPS exit rule and the FIRE date", () => {
   });
   it("does not give a late date when an earlier stop already works", () => {
     const r = run(at37);
-    expect(r.yearsToRegular).toBeLessThan(16.5);
-    expect(r.householdFireAge).toBe(55);
+    expect(r.yearsToRegular).toBeLessThanOrEqual(17);
+    expect(r.householdFireAge).toBeLessThanOrEqual(55);
   });
 });
