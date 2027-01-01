@@ -25,7 +25,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -113,7 +113,9 @@ const pfAboveSip = computed(() =>
 
 const sanity = computed(() =>
   sanityLine(
-    answers.value.spend ?? 0,
+    (answers.value.spend ?? 0) +
+      // Once fixed, what was added in the planner is spending too, not money left over.
+      (answers.value.spendFixed ? quickSpending(household.data, answers.value, assumptions.values).added : 0),
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,

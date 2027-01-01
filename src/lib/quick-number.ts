@@ -718,7 +718,8 @@ export function quickSpending(
   );
   const pf = Math.abs(booked - implied) <= implied * 0.02 ? booked : implied;
   const sip = n(answers.sip);
-  const emi = answers.hasLoan ? n(answers.emi) : 0;
+  // Every loan's EMI, the calculator's and any added in the planner.
+  const emi = lines.filter((r) => r.source === "auto-loan").reduce((sum, r) => sum + perMonth(r), 0);
   const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
   // Under ₹1,000 is rounding, not money to point at.
   return { monthly, extra, added, leftover: left >= 1000 ? left : 0 };

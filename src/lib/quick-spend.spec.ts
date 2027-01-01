@@ -79,6 +79,18 @@ describe("the confirmed spending line on /quick", () => {
     expect(more.leftover).toBe(plain.leftover - 10_000);
   });
 
+  it("an EMI added in the planner is not shown as money left to invest", () => {
+    const a = { ...base, spend: 80_000, spendFixed: true };
+    const r = run(a);
+    const plain = quickSpending(r.household, a);
+    r.household.expenses.recurring.push({
+      id: "auto-loan-car", label: "EMI — Car", amount: 25_000, frequency: "M", source: "auto-loan", sourceRefId: "car", ownerId: "Household",
+    });
+    const withLoan = quickSpending(r.household, a);
+    expect(withLoan.monthly).toBe(plain.monthly);
+    expect(withLoan.leftover).toBe(plain.leftover - 25_000);
+  });
+
   it("a shared link keeps the confirmation, so it shows the same number", () => {
     expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);
     expect(decodeQuickAnswers(encodeQuickAnswers(base))?.spendFixed).toBeUndefined();

@@ -68,6 +68,9 @@ function save(value: number) {
     </p>
     <div v-if="editing" class="mt-3">
       <LakhInput v-model="draft" label="Monthly spending, not counting EMI" testid="quick-spend-line-input" />
+      <p v-if="added > 0 && draft <= added" class="text-caption mt-1">
+        Must be more than the {{ formatINRCompact(added) }} added in the planner.
+      </p>
       <div class="d-flex ga-2 mt-2">
         <v-btn
           size="small"
