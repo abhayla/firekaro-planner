@@ -57,7 +57,15 @@ const hasFigure = computed(() => r.value.status === "ok" || goalsDropped.value);
 const afterLoans = computed(() => r.value.basisAfterLoans.money);
 const showSpend = computed(() => hasFigure.value || (r.value.status === "all-set-aside" && afterLoans.value >= 1));
 // The same two figures as the live card, so that typing one into the box gives what it promises.
-const largest = computed(() => largestMonthlySpend(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis));
+// Cut down to what money() prints, so that typing the printed figure back never asks for more.
+const down = (v: number) => {
+  const step = v >= 10_000_000 ? 100_000 : v >= 100_000 ? 10_000 : 1;
+  return Math.floor(v / step) * step;
+};
+const largest = computed(() => {
+  const l = largestMonthlySpend(goalsDropped.value ? r.value.basisWithoutGoals : r.value.basis);
+  return { badStart: down(l.badStart), steady: down(l.steady) };
+});
 const text = ref("");
 const spend = computed(() => amount(text.value) ?? Math.round(r.value.monthlySpendToday));
 const unread = computed(() => !!text.value.trim() && amount(text.value) == null);
