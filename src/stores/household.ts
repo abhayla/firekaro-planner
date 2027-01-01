@@ -389,13 +389,28 @@ export const useHouseholdStore = defineStore("household", () => {
   }
   function removeMember(id: string) {
     data.value.members = data.value.members.filter((m) => m.id !== id);
-    // Owner cleanup — re-assign to first remaining member or remove orphaned
-    const first = data.value.members[0];
+    // Owner cleanup: what the family still owns moves to the first adult. What ended with the
+    // person does not: their pay's PF and NPS payments stop (the balance stays), and their own
+    // life cover is never counted as someone else's.
+    const first = data.value.members.find((m) => m.role === "ADULT") ?? data.value.members[0];
     if (!first) return;
     const reassign = (mid: string) => (mid === id ? first.id : mid);
+    const ownPf = data.value.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === first.id);
+    data.value.investments = data.value.investments.filter((i) => {
+      if (i.ownerId !== id || (i.type !== "EPF_VPF" && i.type !== "NPS")) return true;
+      // Folded into the adult's own PF row, so there is still one row their salary writes to.
+      if (i.type === "EPF_VPF" && ownPf) {
+        ownPf.value += i.value;
+        return false;
+      }
+      i.monthlyContribution = 0;
+      return true;
+    });
     data.value.investments.forEach((i) => (i.ownerId = reassign(i.ownerId)));
     data.value.liabilities.forEach((l) => (l.ownerId = reassign(l.ownerId)));
-    data.value.insurance.forEach((p) => (p.insuredPersonId = reassign(p.insuredPersonId)));
+    data.value.insurance.forEach((p) => {
+      if (p.type !== "Life") p.insuredPersonId = reassign(p.insuredPersonId);
+    });
     data.value.businesses.forEach((b) => (b.ownerId = reassign(b.ownerId)));
     data.value.otherIncome.forEach((o) => (o.ownerId = reassign(o.ownerId)));
     // #81 Phase 1 — an itemised expense owned by the removed member becomes a shared
