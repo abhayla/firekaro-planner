@@ -35,7 +35,7 @@ import { useFireDerive, deflateProjectionPoints } from "@/lib/useFireDerive";
 import { calculateYearsToTarget } from "@/lib/fire-math";
 import { computeIndividualFire } from "@/lib/individual-fire";
 import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
-import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
+import { employerNpsOf, pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { buildContributionResolver } from "@/lib/contribution-schedule";
 import { runMonteCarloFire, headlineBandInputs } from "@/lib/monte-carlo";
 import { captureSnapshot, milestoneBandFor } from "@/lib/lifecycle-digest";
@@ -993,6 +993,7 @@ describe("gh #218 — the cash figure is net of PF, and savings did not move", (
         Math.round(
           (postTaxGross -
             pfFromInvestmentRows(h.data, null) -
+            employerNpsOf(h.data.members) -
             k.lensedEarners.length * PROFESSIONAL_TAX_ANNUAL_PER_EARNER) /
             12,
         ),
