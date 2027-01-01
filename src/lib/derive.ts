@@ -1104,7 +1104,8 @@ function deriveWithNpsExit(
       slabs,
     );
 
-    const annualSavings = Math.max(0, annualIncome.total - annualTax - annualExpensesToday);
+    const annualNotInvested = (household.expenses.notInvestedMonthly ?? 0) * 12;
+    const annualSavings = Math.max(0, annualIncome.total - annualTax - annualExpensesToday - annualNotInvested);
     // gh-issue #11: the monthly amount flowing to the corpus is the savings residual ALONE. The
     // expense input EXCLUDES SIPs (UI contract: /expenses "Exclude rent, EMIs, insurance, and SIPs"),
     // so investments[].monthlyContribution is ALREADY inside annualSavings — adding it again
@@ -1258,6 +1259,7 @@ function deriveWithNpsExit(
           nonSalaryIncome0,
           effectiveTaxRate0,
           annualExpenses0: annualExpensesToday,
+          annualNotInvested0: annualNotInvested,
           realExpenseDrift,
           annualNonCorpusPf: annualEpsShare,
         },
@@ -1622,7 +1624,20 @@ function deriveWithNpsExit(
       owners: [{ id: o.id, share: 1 }],
     })),
   );
-  const shownHoldings = [...retirementHoldings, ...(unassignedAtStop > 0 ? newSaving : [])];
+  // For the tax mix only, cash is sized as a deposit: a smaller pot would leave more of the target
+  // to new money, half of it in lightly taxed shares, and so lower the target (PR 341 review).
+  const forMix = retirementHoldings.map((h, i) => {
+    const inv = taxedHoldings[i]!;
+    if (inv.type !== "Cash") return h;
+    const value = atStop(
+      inv.value,
+      saving.debtReturn,
+      (y) => typedMonthly(inv, priceGrowth ** y) * taxedFunded,
+      salaryYearsLeft(inv.ownerId),
+    );
+    return { ...h, value };
+  });
+  const shownHoldings = [...forMix, ...(unassignedAtStop > 0 ? newSaving : [])];
   /** Today's money, so it can be set against the corpus the plan needs. */
   const shownToday =
     shownHoldings.reduce((s, h) => s + Math.max(0, h.value), 0) /

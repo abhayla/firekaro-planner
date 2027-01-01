@@ -65,7 +65,7 @@ function ownerNameFor(id: string): string {
         >
           <template #leading>
             <v-chip size="x-small" variant="tonal" :color="i.type === 'FD' ? 'info' : 'secondary'">
-              {{ i.type === "FD" ? "FD/Bonds" : "Cash/Other" }}
+              {{ i.type === "FD" ? "FD/Bonds" : i.type === "Cash" ? "Cash & savings" : "Other" }}
             </v-chip>
           </template>
           <template #meta>Owner: {{ ownerNameFor(i.ownerId) }}</template>
@@ -77,7 +77,7 @@ function ownerNameFor(id: string): string {
       v-else
       icon="mdi-bank-outline"
       title="No liquid assets yet"
-      copy="Add FDs, savings, or money-market entries on Investments → Holdings. They feed your emergency-fund coverage and FIRE liquidity buffer."
+      copy="Add FDs, savings and cash (a liquid fund too, under Cash & savings) on Investments → Holdings. They feed your emergency-fund coverage and FIRE liquidity buffer."
       cta-label="Open Holdings"
       cta-route="/investments/holdings"
     />

@@ -21,6 +21,7 @@
  *   - withdrawalRule(inv): stub interface — bodies in Phase 2 Stage C
  */
 
+import { cashRate } from "@/lib/assumption-math";
 import type { Investment, InvestmentType } from "@/types/household";
 
 // ---------- Trait return types ----------
@@ -102,6 +103,8 @@ export interface ReturnAssumptions {
   cryptoReturn?: number;
   /** FD nominal — typically prevailing 1-yr deposit rate. */
   fdReturn?: number;
+  /** Savings-account interest; left out, see `cashRate`. */
+  cashReturn?: number;
 }
 
 // ---------- Trait functions (single dispatch on inv.type) ----------
@@ -133,6 +136,8 @@ export function liquidity(inv: Investment): Liquidity {
     case "Gold":
       // ETF/SGB are liquid; Physical is moderate (assay + buyer needed).
       return inv.subtype === "Physical" ? "moderate" : "liquid";
+    case "Cash":
+      return "liquid";
     case "FD":
       // FDs are breakable but with a yield penalty — treat as moderate.
       return "moderate";
@@ -167,6 +172,8 @@ export function expectedReturn(inv: Investment, a: ReturnAssumptions): number {
       return a.realEstateReturn;
     case "Gold":
       return a.goldReturn;
+    case "Cash":
+      return cashRate(a);
     case "FD":
       // Fallback to debt return when FD-specific rate not set.
       return a.fdReturn ?? a.debtReturn;
@@ -206,6 +213,7 @@ export function taxBucket(inv: Investment): TaxBucket {
     case "International":
     case "RealEstate":
     case "Gold":
+    case "Cash":
     case "FD":
     case "Crypto":
       return "slab";
@@ -233,6 +241,7 @@ export function inflationRoute(inv: Investment): InflationRoute {
     case "NPS":
     case "EPF_VPF":
     case "Gold":
+    case "Cash":
     case "FD":
     case "Crypto":
       return "general";
@@ -266,7 +275,7 @@ export function withdrawalRule(inv: Investment): WithdrawalRule {
   return {
     kind: "stub-phase-2",
     description: `withdrawalRule for ${inv.type}: Phase 2 Stage C implements Floor/Ceiling rules ` +
-      `(Constant + adjust band) per audit Entry #9. Income-bucket method deferred to MVP-2 (Q5).`,
+      `(Constant + adjust band).`,
   };
 }
 
@@ -295,6 +304,7 @@ export function assetClass(inv: Investment): AssetClass {
     case "PPF":
     case "NPS":
     case "EPF_VPF":
+    case "Cash":
     case "FD":
       return "debt";
     case "Gold":
@@ -308,21 +318,12 @@ export function assetClass(inv: Investment): AssetClass {
 }
 
 /**
- * Predicate — true when the type contributes to "emergency fund liquidity"
- * for the financial-health emergency-fund score. The old inline checks in
- * EmergencyFund.vue + Banking.vue did `type === 'FD' || type === 'Crypto'`
- * — incorrect because Crypto isn't a stable emergency-fund vehicle and other
- * liquid types (savings via FD with sweep-out, Liquid MF) were missed. The
- * audit-grounded rule: liquid + non-volatile counts as emergency-fund stack.
+ * Money that counts as an emergency fund: there within days and does not swing. Crypto does
+ * neither. A liquid fund cannot be told from other mutual funds, so it counts only when entered
+ * as cash. PURE.
  */
 export function isEmergencyFundEligible(inv: Investment): boolean {
-  // v5 contract Decision 7 ("Inherit v4 UI/UX fully — only audit-mandated
-  // changes apply") — preserve the v4 rule (FD || Crypto) until Phase 4 Stage M
-  // /financial-health rework, where the audit-grounded refinement applies
-  // (FD || Liquid MF; Crypto removed as it's a volatile non-emergency vehicle).
-  if (inv.type === "FD") return true;
-  if (inv.type === "Crypto") return true;
-  return false;
+  return inv.type === "FD" || inv.type === "Cash";
 }
 
 /**
@@ -344,13 +345,16 @@ export type ReturnBucketKey =
   | "international"
   | "reit"
   | "crypto"
-  | "other";
+  | "other"
+  | "cash";
 
 export function returnBucketKey(inv: Investment): ReturnBucketKey {
   switch (inv.type) {
     case "Stocks":
     case "MutualFunds":
       return "equity";
+    case "Cash":
+      return "cash";
     case "FD":
       return "debt";
     case "PPF":
@@ -399,6 +403,7 @@ export function accessibilityClass(inv: Investment): AccessibilityClass {
   switch (inv.type) {
     case "Stocks":
     case "MutualFunds":
+    case "Cash":
     case "FD":
     case "Gold":
     case "Crypto":
@@ -459,6 +464,7 @@ export function liquidationTaxTreatment(inv: Investment): LiquidationTaxTreatmen
       return "ltcg-no-exemption";
     case "Crypto":
       return "vda-flat";
+    case "Cash":
     case "FD":
       return "pass-through";
   }
@@ -484,6 +490,8 @@ export function typeLabel(type: InvestmentType): string {
       return "Real Estate";
     case "Gold":
       return "Gold";
+    case "Cash":
+      return "Cash & savings";
     case "FD":
       return "Fixed Deposit";
     case "Crypto":
@@ -515,6 +523,7 @@ export function typeColor(type: InvestmentType): string {
       return "secondary";
     case "PPF":
     case "NPS":
+    case "Cash":
     case "FD":
     case "EPF_VPF":
       return "info";

@@ -12,7 +12,7 @@ import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/types/assumptions";
 const v = DEFAULT_ASSUMPTIONS;
 const zero: PortfolioReturnWeights = {
   equity: 0, debt: 0, realEstate: 0, gold: 0, nps: 0, ppf: 0, epf: 0,
-  international: 0, reit: 0, crypto: 0, other: 0,
+  international: 0, reit: 0, crypto: 0, other: 0, cash: 0,
 };
 
 describe("blendPortfolioReturn — Intl/REIT/Crypto first-class buckets (B-3)", () => {

@@ -27,6 +27,7 @@ const verdict = computed(() =>
     bridge: fire.bridgeCoverage.value,
     currentAge: fire.anchorAge.value,
     targetRetirementAge: fire.targetRetirementAge.value,
+    planToAge: fire.planToAge.value,
   }),
 );
 

@@ -143,6 +143,7 @@ export const RETURN_BUCKET_VOLATILITY = {
   reit: 0.2,
   crypto: 0.6,
   other: 0.05,
+  cash: 0.005,
 } as const;
 
 /**

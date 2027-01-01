@@ -10,6 +10,7 @@
  *
  * Severity color mapping: alert → error, warning → warning, info → info.
  */
+import { answerYearsLeft } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
@@ -133,13 +134,13 @@ const stressRun = computed(() =>
     contributionSchedule: fire.datePlan.value.nominalContributionSchedule,
     expectedReturnSchedule: fire.datePlan.value.expectedReturnSchedule,
     headlineYears: fire.yearsToRegular.value,
-    planYears: fire.planToAge.value - fire.anchorAge.value,
+    planYears: answerYearsLeft(fire.anchorAge.value, fire.planToAge.value),
   }),
 );
 const stressSummary = computed(() => stressRun.value.summary);
 // A plan that never gets there is not "failing under stress"; the FIRE screen says that itself.
 const stressBaselineReached = computed(() =>
-  isReached(stressRun.value.baselineYears, fire.planToAge.value - fire.anchorAge.value),
+  isReached(stressRun.value.baselineYears, answerYearsLeft(fire.anchorAge.value, fire.planToAge.value)),
 );
 
 interface SuggestionEntry {

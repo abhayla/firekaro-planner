@@ -189,7 +189,7 @@ const crossoverChips = computed(() => {
       <template v-if="showRealTerms">
         — corpus &amp; targets deflated to today's purchasing power at general inflation. The target
         line still rises: your spending basket grows faster than general inflation, so the number
-        you're chasing creeps up even in today's rupees (ADR-0006).
+        you're chasing creeps up even in today's rupees.
       </template>
       <template v-else> — nominal future rupees; ₹1 in {{ labels[labels.length - 1] }} buys far less than today.</template>
     </p>

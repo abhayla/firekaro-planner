@@ -11,6 +11,7 @@
  * whether years-to-FIRE breaches a tolerance (default: +5 years over
  * baseline).
  */
+import { answerYearsLeft, latestStopAge } from "@/lib/latest-stop-age";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
@@ -30,7 +31,8 @@ const fire = useFireDerive();
 // The 10 audit scenarios + pass/fail math live in lib/stress-test so the
 // Dashboard red-flag chip (A27.3) computes the same "fails X of 10" with no
 // duplicated scenario list.
-const planYears = computed(() => fire.planToAge.value - fire.anchorAge.value);
+// Years left before the latest age quoted as an answer: a later date is not reached.
+const planYears = computed(() => answerYearsLeft(fire.anchorAge.value, fire.planToAge.value));
 const runArgs = computed(() => ({
   annualExpenses: fire.annualExpensesToday.value,
   swr: fire.datePlan.value.effectiveSWR,
@@ -83,7 +85,7 @@ const summary = computed(() => run.value.summary);
         <v-card variant="outlined" class="pa-3">
           <div class="text-overline">Baseline</div>
           <div class="text-h5 font-weight-bold font-mono">
-            {{ reached(baselineYears) ? formatYearsMonths(baselineYears) : `Not by age ${fire.planToAge.value}` }}
+            {{ reached(baselineYears) ? formatYearsMonths(baselineYears) : planYears > 0 ? `Not by age ${latestStopAge(fire.planToAge.value)}` : "Not reached" }}
           </div>
           <div class="text-caption text-medium-emphasis">Current plan years-to-FIRE</div>
         </v-card>
@@ -125,7 +127,7 @@ const summary = computed(() => run.value.summary);
         <template #meta>
           {{ r.scenario.description }} ·
           New target to stop at {{ fire.stopAge.value }}, in today's money, {{ formatINRCompact(r.fireNumber * atStopAge) }} ·
-          {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached by age ${fire.planToAge.value} under scenario` }}
+          {{ reached(r.yearsToFire) ? `${formatYearsMonths(r.yearsToFire)} to FIRE under scenario` : `FIRE not reached${planYears > 0 ? ` by age ${latestStopAge(fire.planToAge.value)}` : ""} under scenario` }}
           <div v-if="!r.passed" class="remediation mt-1">
             <strong>Mitigation:</strong> {{ r.scenario.remediation }}
           </div>

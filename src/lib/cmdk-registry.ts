@@ -2,6 +2,9 @@
 import type { Router } from "vue-router";
 import { TERM_GLOSSARY, glossaryCategory } from "@/lib/glossary";
 import { loadSeed, SEED_META, type SeedName } from "@/seeds";
+import { useHouseholdStore } from "@/stores/household";
+import { isSharedPreview } from "@/lib/shared-preview";
+import { hasEntries, SAMPLE_QUESTION } from "@/lib/start-over";
 import { isServerMode } from "@/lib/runtime-mode";
 
 export type CmdCategory = "Navigate" | "Actions" | "Glossary";
@@ -120,7 +123,7 @@ export function buildCommands(): CmdItem[] {
     // DEMO-ONLY: seed-switch commands call loadSeed(), which overwrites the
     // household — they MUST NOT exist in server/authenticated mode (gh #36), else
     // a logged-in user could destroy their real account via Cmd-K.
-    ...(isServerMode()
+    ...(isServerMode() || isSharedPreview()
       ? []
       : seedNames.map((s) => ({
           id: `act-seed-${s}`,
@@ -130,6 +133,9 @@ export function buildCommands(): CmdItem[] {
           icon: SEED_META[s].icon,
           keywords: `seed switch persona ${s}`,
           run: ({ router }: CmdContext) => {
+            const household = useHouseholdStore();
+            household.hydrate();
+            if (hasEntries(household.data) && !window.confirm(SAMPLE_QUESTION)) return;
             loadSeed(s);
             const path = s === "empty" ? "/wizard" : "/fire-goals/dashboard";
             router.push(path).then(() => setTimeout(() => window.location.reload(), 50));

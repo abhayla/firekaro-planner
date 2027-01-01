@@ -45,7 +45,7 @@ const CHECKLIST: ChecklistItem[] = [
   {
     key: "powerOfAttorney",
     title: "Power of Attorney",
-    description: "Financial + medical POA naming a trusted family member. Critical for incapacitation events; routes around weeks-of-paperwork.",
+    description: "Lets a trusted family member handle money matters for you, for example while you are away or in hospital. In India it ends if you lose mental capacity, so it does not replace a will or joint accounts.",
     terms: ["power-of-attorney"],
   },
   {
@@ -126,9 +126,9 @@ const completionPct = computed(
 <template>
   <v-container fluid class="py-6 estate-page">
     <LeafPageHeader
-      eyebrow="Planning · Estate"
-      title="Estate planning"
-      description="Track wills, nominations, power of attorney and succession docs — a 7-step checklist for sandwich-gen households (audit Entry #35 · research Ch 05 §5.7)."
+      eyebrow="Protect your family"
+      title="Will and nominees"
+      description="Up to seven things to set up so your family can get your money if something happens to you. Tick each one when it is done."
     />
 
     <!-- Progress summary -->
@@ -176,7 +176,7 @@ const completionPct = computed(
               {{ findItem(item.key)?.date }}
             </v-chip>
           </v-list-item-title>
-          <v-list-item-subtitle class="text-wrap">
+          <v-list-item-subtitle class="text-wrap d-block">
             {{ item.description }}
           </v-list-item-subtitle>
           <!-- A35.3 — glossary definition links per checklist item. -->

@@ -268,6 +268,7 @@ export async function readHousehold(
     ),
     expenses: {
       avgMonthly: config.expensesAvgMonthly,
+      notInvestedMonthly: config.expensesNotInvestedMonthly ?? undefined,
       recurring: recurring.map(
         (r): RecurringExpenseLine => ({
           id: r.entityId,
@@ -333,6 +334,7 @@ function configData(config: HouseholdConfigScalars) {
     profileComplete: config.profileComplete,
     wizardCompleted: config.wizardCompleted,
     expensesAvgMonthly: config.expensesAvgMonthly,
+    expensesNotInvestedMonthly: config.expensesNotInvestedMonthly ?? null,
     extendedFamilyContingencyPercent: config.extendedFamilyContingencyPercent ?? null,
     healthcareCorpusReservationPercent: config.healthcareCorpusReservationPercent ?? null,
     healthPremiumAfterJob: config.healthPremiumAfterJob ?? null,

@@ -17,6 +17,7 @@
  * model is the flat `types/assumptions.ts` store — the layered resolver was
  * retired in Stage-T0b (see docs/adr/0002-retire-layered-assumption-resolver.md).
  */
+import BoundedField from "@/components/BoundedField.vue";
 import { computed, ref, watch } from "vue";
 import { useFeaturesStore } from "@/stores/features";
 import { featureRegistry } from "@/lib/features";
@@ -113,9 +114,7 @@ const generalInflationPct = computed(() => (v.value.inflation * 100).toFixed(2))
 // percentages; blendedInflation() normalizes by their sum, but the UI validates
 // to exactly 100 so the displayed weighting reads cleanly.
 type InflationBucketKey = "general" | "healthcare" | "education" | "housing";
-function setInflationWeight(bucket: InflationBucketKey, val: string) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return;
+function setInflationWeight(bucket: InflationBucketKey, n: number) {
   assumptions.set("inflationWeights", { ...v.value.inflationWeights, [bucket]: n });
 }
 const weightSum = computed(() => {
@@ -340,80 +339,80 @@ const featuresBySection = computed(() => {
           <SectionHeader title="Core FIRE assumptions" :on-reset="() => resetSection('core')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
             Safe Withdrawal Rate (SWR), Plan-to age and how fast your savings grow.
-            Research-grounded defaults per Ch 04 §4.3. Per-member Plan-to age lives on
+            Research-grounded defaults. Per-member Plan-to age lives on
             <router-link to="/profile">Profile</router-link>.
           </p>
           <v-row>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="SWR override (%)"
-                type="number"
-                :model-value="v.swrOverride != null ? (v.swrOverride * 100).toFixed(2) : ''"
+              <BoundedField
+                label="Share of savings withdrawn each year (%)"
+                :value="v.swrOverride != null ? v.swrOverride * 100 : undefined"
                 hint="Leave empty to use the age table: the rate then depends on how long the money must last."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => assumptions.set('swrOverride', val ? Number(val) / 100 : undefined as never)"
+                :min="1" :max="10" :decimals="2" allow-empty
+                @commit="(n) => assumptions.set('swrOverride', n === undefined ? (undefined as never) : n / 100)"
               />
             </v-col>
             <!-- ADR-0006 — the savings step-up became a defaulted assumption (0 -> 2% real), so it
                  needs a home where a user can see it and deliberately set it back to 0. -->
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Savings step-up (% real per year)"
-                type="number"
-                :model-value="v.householdSavingsStepUpPercent"
+              <BoundedField
+                label="Yearly rise in savings, after prices (%)"
+                :value="v.householdSavingsStepUpPercent"
                 hint="No longer used for your FIRE date — we now grow your income instead (see below). Still used by the What-If levers that model 'save more each year'."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-savings-stepup"
-                @update:model-value="(val: string) => assumptions.set('householdSavingsStepUpPercent', Math.min(15, Math.max(0, Number(val) || 0)))"
+                :min="0" :max="15"
+                @commit="(n) => assumptions.set('householdSavingsStepUpPercent', n!)"
               />
             </v-col>
             <!-- ADR-0007 / gh #185 — the income path. These three knobs replace the savings
                  step-up on the HEADLINE path: we grow each earner's income and let the savings
                  residual fall out year by year. Deep-link: #pref-section-income-path. -->
             <v-col cols="12" md="6" id="pref-section-income-path">
-              <v-text-field
-                label="Salary growth (% real per year)"
-                type="number"
-                :model-value="v.salaryGrowthRealPercent"
+              <BoundedField
+                label="Yearly salary rise, after prices (%)"
+                :value="v.salaryGrowthRealPercent"
                 :hint="incomePathHint('salaryGrowth')"
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 :disabled="incomePathKnobsReadOnly"
                 data-testid="pref-salary-growth"
-                @update:model-value="(val: string) => assumptions.set('salaryGrowthRealPercent', Math.min(10, Math.max(0, Number(val) || 0)))"
+                :min="0" :max="10"
+                @commit="(n) => assumptions.set('salaryGrowthRealPercent', n!)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
+              <BoundedField
                 label="Salary growth stops at age"
-                type="number"
-                :model-value="v.salaryGrowthTaperAge"
+                :value="v.salaryGrowthTaperAge"
                 :hint="incomePathHint('taperAge')"
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 :disabled="incomePathKnobsReadOnly"
                 data-testid="pref-salary-taper-age"
-                @update:model-value="(val: string) => assumptions.set('salaryGrowthTaperAge', Math.min(65, Math.max(40, Number(val) || 50)))"
+                :min="40" :max="65"
+                @commit="(n) => assumptions.set('salaryGrowthTaperAge', n!)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Lifestyle creep (% above inflation per year)"
-                type="number"
-                :model-value="v.expenseGrowthAboveInflationPercent"
+              <BoundedField
+                label="Yearly rise in lifestyle, above prices (%)"
+                :value="v.expenseGrowthAboveInflationPercent"
                 :hint="incomePathHint('creep')"
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 :disabled="incomePathKnobsReadOnly"
                 data-testid="pref-expense-creep"
-                @update:model-value="(val: string) => assumptions.set('expenseGrowthAboveInflationPercent', Math.min(5, Math.max(0, Number(val) || 0)))"
+                :min="0" :max="5"
+                @commit="(n) => assumptions.set('expenseGrowthAboveInflationPercent', n!)"
               />
             </v-col>
           </v-row>
@@ -440,7 +439,7 @@ const featuresBySection = computed(() => {
             we found for an individual path. It <strong>assumes continuous employment; real wage
             growth for this band was ~0% in FY22-24</strong>. Your own hike % (Income page) moves a
             second number beside the headline, never the headline itself — an optimistic FIRE date
-            makes you save too little. Sources and the full reasoning: ADR-0007.
+            makes you save too little. 
             <br /><br />
             <strong>Lifestyle creep is an unsourced assumption, so we ship it OFF.</strong> We found
             no India-specific study to size it. When we wired it up honestly — it raises both your
@@ -456,10 +455,10 @@ const featuresBySection = computed(() => {
         <section id="pref-section-inflation" class="pref-section">
           <SectionHeader title="Inflation (4-bucket model)" :on-reset="() => resetSection('inflation')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Four rates, one blend. Recurring expense lines route to a bucket via the
-            <code>inflationBucket</code> field, and the weighted blend below is
+            Four rates, one blend, by the shares set below (not by how each expense is
+            tagged). The weighted blend is
             <strong>the rate your FIRE target grows at</strong> — the single most important
-            assumption on this page after your returns. Defaults (ADR-0006):
+            assumption on this page after your returns. Defaults:
             general CPI <strong>6%</strong> · healthcare <strong>9%</strong> ·
             education <strong>9%</strong> · housing <strong>6%</strong>.
           </p>
@@ -480,47 +479,51 @@ const featuresBySection = computed(() => {
           </v-alert>
           <v-row>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="General CPI (%)"
-                type="number"
-                :model-value="(v.inflation * 100).toFixed(1)"
+              <BoundedField
+                step="0.1"
+                label="Everyday prices rise (% a year)"
+                :value="v.inflation * 100"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-general"
-                @update:model-value="(val: string) => assumptions.set('inflation', Number(val) / 100)"
+                :min="0" :max="15" :decimals="1"
+                @commit="(n) => assumptions.set('inflation', n! / 100)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Healthcare (%)"
-                type="number"
-                :model-value="(v.healthcareInflation * 100).toFixed(1)"
+              <BoundedField
+                step="0.1"
+                label="Health costs rise (% a year)"
+                :value="v.healthcareInflation * 100"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-healthcare"
-                @update:model-value="(val: string) => assumptions.set('healthcareInflation', Number(val) / 100)"
+                :min="0" :max="20" :decimals="1"
+                @commit="(n) => assumptions.set('healthcareInflation', n! / 100)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Education (%)"
-                type="number"
-                :model-value="(v.educationInflation * 100).toFixed(1)"
+              <BoundedField
+                step="0.1"
+                label="Education costs rise (% a year)"
+                :value="v.educationInflation * 100"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-education"
-                @update:model-value="(val: string) => assumptions.set('educationInflation', Number(val) / 100)"
+                :min="0" :max="20" :decimals="1"
+                @commit="(n) => assumptions.set('educationInflation', n! / 100)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Housing (%)"
-                type="number"
-                :model-value="(v.housingInflation * 100).toFixed(1)"
+              <BoundedField
+                step="0.1"
+                label="Housing costs rise (% a year)"
+                :value="v.housingInflation * 100"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-housing"
-                @update:model-value="(val: string) => assumptions.set('housingInflation', Number(val) / 100)"
+                :min="0" :max="20" :decimals="1"
+                @commit="(n) => assumptions.set('housingInflation', n! / 100)"
               />
             </v-col>
           </v-row>
@@ -536,47 +539,47 @@ const featuresBySection = computed(() => {
           </p>
           <v-row>
             <v-col cols="6" md="3">
-              <v-text-field
+              <BoundedField
                 label="General (%)"
-                type="number"
-                :model-value="v.inflationWeights.general"
+                :value="v.inflationWeights.general"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-weight-general"
-                @update:model-value="(val: string) => setInflationWeight('general', val)"
+                :min="0" :max="100"
+                @commit="(n) => setInflationWeight('general', n!)"
               />
             </v-col>
             <v-col cols="6" md="3">
-              <v-text-field
+              <BoundedField
                 label="Healthcare (%)"
-                type="number"
-                :model-value="v.inflationWeights.healthcare"
+                :value="v.inflationWeights.healthcare"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-weight-healthcare"
-                @update:model-value="(val: string) => setInflationWeight('healthcare', val)"
+                :min="0" :max="100"
+                @commit="(n) => setInflationWeight('healthcare', n!)"
               />
             </v-col>
             <v-col cols="6" md="3">
-              <v-text-field
+              <BoundedField
                 label="Education (%)"
-                type="number"
-                :model-value="v.inflationWeights.education"
+                :value="v.inflationWeights.education"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-weight-education"
-                @update:model-value="(val: string) => setInflationWeight('education', val)"
+                :min="0" :max="100"
+                @commit="(n) => setInflationWeight('education', n!)"
               />
             </v-col>
             <v-col cols="6" md="3">
-              <v-text-field
+              <BoundedField
                 label="Housing (%)"
-                type="number"
-                :model-value="v.inflationWeights.housing"
+                :value="v.inflationWeights.housing"
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-inflation-weight-housing"
-                @update:model-value="(val: string) => setInflationWeight('housing', val)"
+                :min="0" :max="100"
+                @commit="(n) => setInflationWeight('housing', n!)"
               />
             </v-col>
           </v-row>
@@ -631,25 +634,65 @@ const featuresBySection = computed(() => {
         <section id="pref-section-returns" class="pref-section">
           <SectionHeader title="Expected returns (per investment type)" :on-reset="() => resetSection('returns')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Annual nominal expected return per investment type per audit Entry #4.
+            Annual nominal expected return per investment type.
             PPF and EPF are statutory rates (set by the Government) — see
-            §Statutory reference; they are not editable here (R1.4).
+            §Statutory reference; they are not editable here.
           </p>
           <v-row>
             <v-col cols="12" md="6">
-              <ReturnField label="Equity" :pct="v.equityReturn" @update="assumptions.set('equityReturn', $event)" />
+              <BoundedField
+                step="0.1"
+                label="Equity (% a year)"
+                :value="v.equityReturn * 100"
+                :min="0" :max="20" :decimals="1"
+                variant="outlined"
+                density="comfortable"
+                @commit="(n) => assumptions.set('equityReturn', n! / 100)"
+              />
             </v-col>
             <v-col cols="12" md="6">
-              <ReturnField label="Debt" :pct="v.debtReturn" @update="assumptions.set('debtReturn', $event)" />
+              <BoundedField
+                step="0.1"
+                label="Debt (% a year)"
+                :value="v.debtReturn * 100"
+                :min="0" :max="20" :decimals="1"
+                variant="outlined"
+                density="comfortable"
+                @commit="(n) => assumptions.set('debtReturn', n! / 100)"
+              />
             </v-col>
             <v-col cols="12" md="6">
-              <ReturnField label="Real Estate" :pct="v.realEstateReturn" @update="assumptions.set('realEstateReturn', $event)" />
+              <BoundedField
+                step="0.1"
+                label="Real Estate (% a year)"
+                :value="v.realEstateReturn * 100"
+                :min="0" :max="20" :decimals="1"
+                variant="outlined"
+                density="comfortable"
+                @commit="(n) => assumptions.set('realEstateReturn', n! / 100)"
+              />
             </v-col>
             <v-col cols="12" md="6">
-              <ReturnField label="Gold" :pct="v.goldReturn" @update="assumptions.set('goldReturn', $event)" />
+              <BoundedField
+                step="0.1"
+                label="Gold (% a year)"
+                :value="v.goldReturn * 100"
+                :min="0" :max="20" :decimals="1"
+                variant="outlined"
+                density="comfortable"
+                @commit="(n) => assumptions.set('goldReturn', n! / 100)"
+              />
             </v-col>
             <v-col cols="12" md="6">
-              <ReturnField label="NPS" :pct="v.npsReturn" @update="assumptions.set('npsReturn', $event)" />
+              <BoundedField
+                step="0.1"
+                label="NPS (% a year)"
+                :value="v.npsReturn * 100"
+                :min="0" :max="20" :decimals="1"
+                variant="outlined"
+                density="comfortable"
+                @commit="(n) => assumptions.set('npsReturn', n! / 100)"
+              />
             </v-col>
           </v-row>
           <!-- A4.2/A4.9 — weighted nominal + real return on the household's actual mix. -->
@@ -685,37 +728,36 @@ const featuresBySection = computed(() => {
         <section id="pref-section-variants" class="pref-section">
           <SectionHeader title="FIRE variants" :on-reset="() => resetSection('variants')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Lean / Fat FIRE as a multiple of your lifestyle spending (audit Entry #2
-            A2.4). Regular is always 1.0× (the headline number); Lean trims the
+            Lean / Fat FIRE as a multiple of your lifestyle spending. Regular is always 1.0× (the headline number); Lean trims the
             lifestyle, Fat pads it. These feed the milestone chips on the Dashboard.
           </p>
           <v-row>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Lean FIRE multiplier (×)"
-                type="number"
+              <BoundedField
                 step="0.05"
-                :model-value="v.leanMultiplier"
+                label="Lean plan: times your spending"
+                :value="v.leanMultiplier"
                 hint="Default 0.6 — a leaner lifestyle than your baseline."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-lean-multiplier"
-                @update:model-value="(val: string) => assumptions.set('leanMultiplier', Number(val))"
+                :min="0.3" :max="1"
+                @commit="(n) => assumptions.set('leanMultiplier', n!)"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Fat FIRE multiplier (×)"
-                type="number"
+              <BoundedField
                 step="0.05"
-                :model-value="v.fatMultiplier"
+                label="Fat plan: times your spending"
+                :value="v.fatMultiplier"
                 hint="Default 1.5 — a padded, more comfortable lifestyle."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-fat-multiplier"
-                @update:model-value="(val: string) => assumptions.set('fatMultiplier', Number(val))"
+                :min="1" :max="3"
+                @commit="(n) => assumptions.set('fatMultiplier', n!)"
               />
             </v-col>
           </v-row>
@@ -726,45 +768,45 @@ const featuresBySection = computed(() => {
           <SectionHeader title="Family layer" :on-reset="() => resetSection('family')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
             Extended-family contingency buffer + healthcare corpus
-            reservation. Audit Entry #6 + #10.
+            reservation.
           </p>
           <v-row>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Extended-family contingency (%)"
-                type="number"
-                :model-value="((household.data?.extendedFamilyContingencyPercent ?? 0.075) * 100).toFixed(1)"
+              <BoundedField
+                label="Extra for family emergencies (% of yearly spending)"
+                :value="(household.data?.extendedFamilyContingencyPercent ?? 0.075) * 100"
                 hint="Default: 7.5% of annual expenses"
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => { if (household.data) household.data.extendedFamilyContingencyPercent = Number(val) / 100 }"
+                :min="0" :max="50" :decimals="1"
+                @commit="(n) => { if (household.data) household.data.extendedFamilyContingencyPercent = n! / 100 }"
               />
             </v-col>
             <v-col cols="12" md="6">
-              <v-text-field
-                label="Healthcare corpus reservation (%)"
-                type="number"
-                :model-value="((household.data?.healthcareCorpusReservationPercent ?? 0.2) * 100).toFixed(1)"
+              <BoundedField
+                label="Share of FIRE savings kept for health (%)"
+                :value="(household.data?.healthcareCorpusReservationPercent ?? 0.2) * 100"
                 hint="Default: 20% of FIRE corpus"
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => { if (household.data) household.data.healthcareCorpusReservationPercent = Number(val) / 100 }"
+                :min="0" :max="50" :decimals="1"
+                @commit="(n) => { if (household.data) household.data.healthcareCorpusReservationPercent = n! / 100 }"
               />
             </v-col>
             <!-- #81 Phase 2 — the household split % for the per-adult INDIVIDUAL FIRE view. -->
             <v-col cols="12" md="6">
-              <v-text-field
+              <BoundedField
                 label="Household split: first earning adult's share (%)"
-                type="number"
-                :model-value="v.householdSplitPercent"
+                :value="v.householdSplitPercent"
                 hint="In the individual-FIRE view the first earning adult carries this % of every shared cost, asset, income and loan; the other adult carries the rest. Default 50. Does NOT affect the household FIRE number."
                 persistent-hint
                 variant="outlined"
                 density="comfortable"
                 data-testid="pref-household-split"
-                @update:model-value="(val: string) => assumptions.set('householdSplitPercent', Number(val))"
+                :min="0" :max="100"
+                @commit="(n) => assumptions.set('householdSplitPercent', n!)"
               />
             </v-col>
           </v-row>
@@ -797,12 +839,11 @@ const featuresBySection = computed(() => {
         <section id="pref-section-glide" class="pref-section">
           <SectionHeader title="Glide path" :on-reset="() => resetSection('glide')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Pfau-Kitces rising-equity glide path per audit Entry #7. When enabled, your equity
+            Pfau-Kitces rising-equity glide path. When enabled, your equity
             allocation tapers from the start % to the end % over the taper window. The FIRE
             projection starts from your blended return today and de-risks it over the taper —
             each percentage point of equity you shed lowers the projected return by the
-            equity-vs-debt gap — so a glide produces a more conservative corpus and a later (never
-            earlier) FIRE date (gh-issue #9).
+            equity-vs-debt gap — so a glide produces a more conservative corpus and a later (never earlier) FIRE date.
           </p>
           <v-switch
             :model-value="glide.enabled"
@@ -814,33 +855,33 @@ const featuresBySection = computed(() => {
           />
           <v-row v-if="glide.enabled">
             <v-col cols="12" md="4">
-              <v-text-field
-                label="Start equity (%)"
-                type="number"
-                :model-value="glide.startEquityPercent"
+              <BoundedField
+                label="Shares at the start (%)"
+                :value="glide.startEquityPercent"
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => { glide = { ...glide, startEquityPercent: Number(val) } }"
+                :min="0" :max="100"
+                @commit="(n) => { glide = { ...glide, startEquityPercent: n! } }"
               />
             </v-col>
             <v-col cols="12" md="4">
-              <v-text-field
-                label="End equity (%)"
-                type="number"
-                :model-value="glide.endEquityPercent"
+              <BoundedField
+                label="Shares at the end (%)"
+                :value="glide.endEquityPercent"
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => { glide = { ...glide, endEquityPercent: Number(val) } }"
+                :min="0" :max="100"
+                @commit="(n) => { glide = { ...glide, endEquityPercent: n! } }"
               />
             </v-col>
             <v-col cols="12" md="4">
-              <v-text-field
-                label="Taper window (years)"
-                type="number"
-                :model-value="glide.taperWindowYears"
+              <BoundedField
+                label="Years to move from start to end"
+                :value="glide.taperWindowYears"
                 variant="outlined"
                 density="comfortable"
-                @update:model-value="(val: string) => { glide = { ...glide, taperWindowYears: Number(val) } }"
+                :min="0" whole :max="40"
+                @commit="(n) => { glide = { ...glide, taperWindowYears: n! } }"
               />
             </v-col>
           </v-row>
@@ -850,7 +891,7 @@ const featuresBySection = computed(() => {
         <section id="pref-section-withdrawal" class="pref-section">
           <SectionHeader title="Withdrawal strategy" :on-reset="() => assumptions.set('withdrawalRule', DEFAULT_ASSUMPTIONS.withdrawalRule)" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            How your corpus is drawn down in retirement (audit Entry #9 A9.2).
+            How your corpus is drawn down in retirement.
             This shapes the post-retirement portion of your projection chart.
           </p>
           <v-radio-group
@@ -903,7 +944,7 @@ const featuresBySection = computed(() => {
           </div>
           <p class="text-body-2 text-medium-emphasis mb-3">
             These values are set by the Government of India and are NEVER
-            user-editable (R1.4). Updates ship via app updates when budgets
+            user-editable. Updates ship via app updates when budgets
             land.
           </p>
           <v-card variant="outlined" class="pa-3">
@@ -1088,36 +1129,8 @@ const SectionHeader = defineComponent({
   },
 });
 
-// ReturnField — labelled percentage input.
-const ReturnField = defineComponent({
-  name: "ReturnField",
-  props: {
-    label: { type: String, required: true },
-    pct: { type: Number, required: true },
-  },
-  emits: ["update"],
-  setup(props, { emit }) {
-    return () =>
-      h("label", { class: "d-block" }, [
-        h("span", { class: "d-block text-body-2 mb-1" }, `${props.label} (% a year)`),
-        h("input", {
-          class: "v-field__input",
-          style: "width:100%; padding: 12px; border: 1px solid rgba(var(--v-theme-on-surface), 0.22); border-radius: 6px;",
-          type: "number",
-          step: "0.1",
-          value: (props.pct * 100).toFixed(1),
-          "aria-label": `${props.label} expected return percent`,
-          onInput: (e: Event) => {
-            const v = Number((e.target as HTMLInputElement).value);
-            if (!Number.isNaN(v)) emit("update", v / 100);
-          },
-        }),
-      ]);
-  },
-});
-
 export default {
-  components: { SectionHeader, ReturnField },
+  components: { SectionHeader },
 };
 </script>
 

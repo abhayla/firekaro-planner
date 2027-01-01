@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadSeedPersona } from "@/lib/seed-persona";
+import { START_OVER_QUESTION, hasEntries } from "@/lib/start-over";
 import TrustPill from "@/components/shared/TrustPill.vue";
 import PublicFooter from "@/components/public/PublicFooter.vue";
 
@@ -23,7 +24,11 @@ const assumptions = useAssumptionsStore();
 household.hydrate();
 assumptions.hydrate();
 
+/** Every start below erases the household. */
+const mayStartOver = () => !hasEntries(household.data) || window.confirm(START_OVER_QUESTION);
+
 function exploreWithSample() {
+  if (!mayStartOver()) return;
   household.resetAll();
   assumptions.reset();
   loadSeedPersona(household, assumptions);
@@ -33,11 +38,13 @@ function exploreWithSample() {
 // T-378 (QN-1): "start my own plan" now means the ten-card express path. The seven-step wizard
 // stays as "refine your plan" — reachable from the link below and from the quick result.
 function startMyOwnPlan() {
+  if (!mayStartOver()) return;
   household.resetAll();
   router.push({ name: "quick" });
 }
 
 function startDetailedWizard() {
+  if (!mayStartOver()) return;
   household.resetAll();
   router.push({ name: "wizard", params: { step: "profile" } });
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stampValueDates } from "@/lib/value-date";
 /**
  * T-378 (QN-1) — `/quick`, the express front door: ten conversational cards, then one honest
  * number. Design SSOT: docs/design/2026-08-27-quick-number-gap-hero/option-c-merged.html.
@@ -25,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -36,6 +37,8 @@ import { getAuthProvider } from "@/lib/auth-provider";
 import { derive } from "@/lib/derive";
 import { formatINRCompact } from "@/lib/formatters";
 import { decodeQuickAnswers } from "@/lib/quick-share";
+import { isSharedPreview, takeChosenAnswers, useSharedAnswers } from "@/lib/shared-preview";
+import { hasEntries, REPLACE_PLAN_QUESTION } from "@/lib/start-over";
 import { reportActivationEvent } from "@/lib/activation-events";
 
 const router = useRouter();
@@ -55,30 +58,49 @@ const CR = 1e7;
 // overwrite it with zeros (code-review H2). Everything the express path wrote carries a stable
 // `quick-` id, so the previous answers are recoverable from the household itself.
 /**
- * #187 — a SHARED link (`/quick?r=<token>`) wins over whatever is in this browser: the recipient
- * came to see the sender's number, not their own half-finished run. A malformed or tampered token
- * decodes to null and we fall through to the normal precedence (own plan → blank cards).
+ * #187 — a SHARED link (`/quick?r=<token>`) shows the sender's number. It runs on an in-memory
+ * store (`shared-preview.ts`), so the visitor's own plan is changed only if they choose to use
+ * the shared answers. A malformed token decodes to null and we fall through to the normal order.
  */
-const shared = decodeQuickAnswers(route.query.r as string | undefined);
+const preview = isSharedPreview();
+const chosen = takeChosenAnswers();
+const shared = chosen ? null : decodeQuickAnswers(route.query.r as string | undefined);
 const answers = ref<QuickAnswersDraft>(
-  shared ??
+  chosen ??
+    shared ??
     quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values, ui.quick) ??
     emptyQuickAnswers(),
 );
-/**
- * A recipient of a shared link lands straight on the result, not on card 1 — but ONLY when they are
- * signed OUT. `finish()` writes real household data, so auto-running it for a SIGNED-IN recipient
- * would overwrite their own plan with the sender's answers. A signed-in recipient gets the sender's
- * answers pre-filled in the cards and decides for themselves whether to press through.
- */
-const openedFromShare = shared !== null;
-const autoShowSharedResult = openedFromShare && !getAuthProvider().isAuthenticated();
+
+/** Writing over a plan that the quick questions did not build needs a yes; it is then replaced. */
+function clearOtherPlan(): boolean {
+  const own = household.data;
+  if (!hasEntries(own) || own.members.some((m) => m.id === "quick-self")) return true;
+  if (!window.confirm(REPLACE_PLAN_QUESTION)) return false;
+  household.replaceAll({} as typeof own);
+  return true;
+}
+
+/** Without spending there is no plan to put in the old one's place. */
+const canKeep = computed(() => (answers.value.spend ?? 0) > 0);
+
+function keepShared() {
+  if (!canKeep.value) return;
+  useSharedAnswers(answers.value);
+}
+
+function backToOwnPlan() {
+  window.location.assign(router.resolve("/").href);
+}
+
+/** The answers as the page opened, to tell an unchanged re-save from new money. */
+const opened = { ...answers.value };
+/** Someone else's answers, previewed or taken as one's own. */
+const fromShare = shared !== null || chosen !== null;
 /** Set when the user tries to finish without the one answer the whole number rests on. */
 const blockedReason = ref("");
 const step = ref(0);
 const showResult = ref(false);
-/** Set once the visitor goes back into the cards, so a later result is their own. */
-const answersEdited = ref(false);
 /** Recomputed only on card change — the preview must never cost a kernel run per keystroke. */
 const soFar = ref(SO_FAR_PLACEHOLDER);
 
@@ -127,6 +149,7 @@ const sanity = computed(() =>
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
     pfMonthly.value,
     answers.value.spendFixed,
+    household.data.expenses.notInvestedMonthly === 0,
   ),
 );
 
@@ -222,11 +245,15 @@ function finish() {
     return;
   }
   blockedReason.value = "";
+  if (!preview && !clearOtherPlan()) return;
+  if (!keepsInvestChoice(opened, answers.value, fromShare)) {
+    delete household.data.expenses.notInvestedMonthly;
+  }
   applyAnswers();
   showResult.value = true;
   // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number
   // is not a calculation this visitor completed.
-  if (!autoShowSharedResult || answersEdited.value) {
+  if (!preview) {
     void reportActivationEvent("quick_completed", ui.ensureAnonId());
   }
   window.scrollTo({ top: 0 });
@@ -235,6 +262,8 @@ function finish() {
 /** The spending line on the result: the figure given there is all they spend from now on. */
 function onSpend(spend: number) {
   answers.value = { ...answers.value, spend, spendFixed: true };
+  // A new spending figure leaves new money over, which they have not said they invest.
+  delete household.data.expenses.notInvestedMonthly;
   applyAnswers();
 }
 
@@ -243,7 +272,10 @@ function applyAnswers() {
     assumptions: assumptions.values,
     previousCreatedIds: ui.quick?.createdIds,
   });
-  household.replaceAll(result.household);
+  household.replaceAll({
+    ...result.household,
+    investments: stampValueDates(result.household.investments, household.data.investments),
+  });
   // The store owns these two effects; re-running them over rows we already wrote is a no-op
   // (same ids), and it keeps the express path on exactly one auto-flow implementation.
   household.autoFlowEMIToRecurring();
@@ -267,14 +299,26 @@ function applyAnswers() {
 }
 
 onMounted(() => {
+  if (preview) {
+    finish();
+    return;
+  }
   // #44 — funnel event 1 of 5. Fire-and-forget; a dropped counter never blocks the page.
   void reportActivationEvent("quick_opened", ui.ensureAnonId());
-  // #187 — a shared link renders the sender's result immediately (no ten clicks to see it).
-  if (autoShowSharedResult) finish();
+  if (!chosen || !((chosen.spend ?? 0) > 0)) return;
+  // The visitor chose these shared answers: they replace whatever was saved, after a yes.
+  if (hasEntries(household.data)) {
+    if (!window.confirm(REPLACE_PLAN_QUESTION)) {
+      backToOwnPlan();
+      return;
+    }
+    household.replaceAll({} as typeof household.data);
+  }
+  void router.replace({ query: {} });
+  finish();
 });
 
 function editAnswers() {
-  answersEdited.value = true;
   showResult.value = false;
   step.value = 0;
   refreshSoFar();
@@ -285,6 +329,18 @@ function editAnswers() {
   <v-container tag="main" aria-label="Quick FIRE number" class="quick-page" fluid>
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8" xl="7">
+        <v-alert v-if="preview" type="info" variant="tonal" class="mb-4" data-testid="quick-shared-note">
+          This is a plan someone shared with you. Nothing here is saved, and anything you saved is
+          unchanged.
+          <div class="d-flex flex-wrap ga-2 mt-3">
+            <v-btn variant="flat" color="primary" size="small" :disabled="!canKeep" data-testid="quick-shared-keep" @click="keepShared">
+              Use these answers as my plan
+            </v-btn>
+            <v-btn variant="outlined" size="small" data-testid="quick-shared-back" @click="backToOwnPlan">
+              Back to my own
+            </v-btn>
+          </div>
+        </v-alert>
         <template v-if="!showResult">
           <header class="mb-4">
             <h1 class="text-h5 font-weight-bold font-display">Let's find your number</h1>

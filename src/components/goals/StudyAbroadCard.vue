@@ -25,9 +25,11 @@ const assumptions = useAssumptionsStore();
 const fire = useFireDerive();
 const route = useRoute();
 const card = ref<{ $el?: HTMLElement } | null>(null);
-const open = ref(route?.query.open === "abroad");
+/** The home link "Child's education", and the older "abroad" links. */
+const linked = route?.query.open === "abroad" || route?.query.open === "education";
+const open = ref(linked);
 onMounted(() => {
-  if (route?.query.open === "abroad") card.value?.$el?.scrollIntoView?.();
+  if (linked) card.value?.$el?.scrollIntoView?.();
 });
 /** What the last save did, said once it is in the goals. */
 const added = ref("");
@@ -257,9 +259,12 @@ const assumed = computed<Array<[Key, string]>>(() => [
       data-testid="abroad-open"
       @click="open = !open"
     >
-      Add study abroad
+      Add a child's course
     </v-btn>
     <div v-if="open" class="pb-2">
+      <p class="text-body-2">
+        Studying in India? <router-link to="/expenses/planned?add=education">Add it here</router-link>. Abroad, fill in below.
+      </p>
       <div v-if="children.length" class="d-flex flex-wrap ga-2 mt-1">
         <v-chip v-for="c in children" :key="c.id" @click="pickChild(c.name, c.dateOfBirth)">{{ c.name }}</v-chip>
       </div>

@@ -38,7 +38,7 @@ const statusColor = computed(() =>
     <LeafPageHeader
       eyebrow="Financial Health · Emergency Fund"
       title="Emergency Fund"
-      description="Standard advisor benchmark is 6 months of monthly burn parked in liquid assets you can reach in a week."
+      description="Aim for at least 6 months of spending in savings and deposits you can reach in a week. Enter a liquid fund under Cash & savings for it to count."
     >
       <template #actions>
         <MemberLensBadge />
@@ -67,7 +67,7 @@ const statusColor = computed(() =>
             :format-value="formatINRCompact"
           />
           <div class="d-flex justify-space-between mb-2">
-            <span class="text-medium-emphasis">Liquid assets (FD + Cash)</span>
+            <span class="text-medium-emphasis">Savings and deposits (FD + Cash)</span>
             <span class="font-weight-medium text-currency">{{ formatINRCompact(liquidAssets) }}</span>
           </div>
           <div class="d-flex justify-space-between mb-2">

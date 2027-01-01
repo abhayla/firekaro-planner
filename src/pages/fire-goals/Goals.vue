@@ -147,10 +147,10 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
       eyebrow="FIRE · Goals"
       title="Life-event Goals"
     />
+    <StudyAbroadCard />
     <DateCondition />
-    <p class="text-body-2 text-medium-emphasis mb-6" style="max-width: 760px; margin-top: -16px">
-      Roadmap of every major financial event. Retirement is auto-included from your FIRE math.
-      Other goals come from <router-link to="/expenses/planned">Expenses → Planned</router-link> — same data, two views.
+    <p class="text-body-2 text-medium-emphasis mb-4" style="max-width: 760px">
+      Retirement is added for you. Change other goals in <router-link to="/expenses/planned">Planned expenses</router-link>.
     </p>
 
     <v-alert
@@ -170,8 +170,6 @@ const allGoals = computed<GoalCard[]>(() => [retirementCard.value, ...lifeEventC
         At today's pace it gets there at {{ memberCaveat.householdFireAge }}.</template>
       Switch to <b>Whole household</b> above for the family goal.
     </v-alert>
-
-    <StudyAbroadCard />
 
     <v-row dense>
       <v-col v-for="g in allGoals" :key="g.id" cols="12" sm="6" md="4">
