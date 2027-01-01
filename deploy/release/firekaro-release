@@ -2,8 +2,12 @@
 # Server side of a FireKaro release. Root-owned copy at /usr/local/sbin/firekaro-release;
 # it is NOT run from the app folder, so a commit cannot change the gate that releases it.
 #
-#   release <40-hex commit> [migrate]   the only thing the GitHub key can ask for
-#   mark <40-hex commit>                record a release made by hand (root login only)
+# What the GitHub key can ask for, and nothing else:
+#   status                              read-only: versions, health, counts of errors
+#   release <40-hex commit> [migrate]
+#   rollback [migrate]                  back to the version before the last release
+# Root login only:
+#   mark <40-hex commit>|auto           record which commit is live
 #
 # This output ends up in the logs of a PUBLIC repository: print only fixed messages.
 # Everything else goes to the log file on the server.
@@ -28,28 +32,94 @@ PM2_NAME=firekaro-api
 API_BASE=http://127.0.0.1:3100
 SITE_HOST=firekaro.com                          # empty = skip the nginx check
 MIN_FREE_KB=3000000
+NGINX_LOG=/var/log/nginx/access.log
 HEALTH_TRIES=30
 # shellcheck source=/dev/null
 [[ -f $CONF ]] && source "$CONF"
 
 REQUIRED_CHECKS=("Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)")
 STAGE=$LIVE.next
-PREVIOUS=$LIVE.previous
+PREVIOUS=$LIVE.previous # the version before the last release, kept for rollback
+OLDER=$LIVE.older       # held only while a release is being verified
+LEAVING=$LIVE.leaving   # held only while a rollback is being verified
 REPO=$STATE_DIR/repo.git
 
+ONLY="only 'status', 'release <commit> [migrate]' or 'rollback [migrate]' is allowed"
 die_early() { echo "REFUSED: $1"; exit 2; }
 
 if [[ -n "${SSH_ORIGINAL_COMMAND+x}" ]]; then
   REQUEST=$SSH_ORIGINAL_COMMAND
-  [[ $REQUEST == release\ * ]] || die_early "only 'release <commit> [migrate]' is allowed"
+  [[ $REQUEST != mark* ]] || die_early "$ONLY"
 else
   REQUEST="$*"
 fi
-[[ $REQUEST =~ ^(release|mark)\ ([0-9a-f]{40})(\ migrate)?$ ]] ||
-  die_early "only 'release <commit> [migrate]' is allowed"
-ACTION=${BASH_REMATCH[1]}
-SHA=${BASH_REMATCH[2]}
-ALLOW_MIGRATE=${BASH_REMATCH[3]:+yes}
+SHA=
+if [[ $REQUEST == status ]]; then
+  ACTION=status ALLOW_MIGRATE=
+elif [[ $REQUEST =~ ^rollback(\ migrate)?$ ]]; then
+  ACTION=rollback ALLOW_MIGRATE=${BASH_REMATCH[1]:+yes}
+elif [[ $REQUEST =~ ^release\ ([0-9a-f]{40})(\ migrate)?$ ]]; then
+  ACTION=release SHA=${BASH_REMATCH[1]} ALLOW_MIGRATE=${BASH_REMATCH[2]:+yes}
+elif [[ $REQUEST =~ ^mark\ ([0-9a-f]{40}|auto)$ ]]; then
+  ACTION=mark SHA=${BASH_REMATCH[1]} ALLOW_MIGRATE=
+else
+  die_early "$ONLY"
+fi
+
+env_value() { # env_value NAME: first match in the app's env files, quotes removed
+  grep -hE "^$1=" "$LIVE/server/.env" "$LIVE/.env.production" 2>/dev/null |
+    head -n1 | cut -d= -f2- | tr -d "\"'\r" || true
+}
+
+app_field() { # app_field <javascript expression on the PM2 entry `a`>
+  pm2 jlist 2>/dev/null | node -e '
+    let body = "";
+    process.stdin.on("data", (d) => (body += d)).on("end", () => {
+      const a = JSON.parse(body.slice(body.indexOf("[{"))).find((x) => x.name === process.argv[1]);
+      if (!a) process.exit(1);
+      console.log(eval(process.argv[2]));
+    });
+  ' "$PM2_NAME" "$1"
+}
+
+count_in_tail() { # count_in_tail <pattern> <file...>: matching lines among each file's last 2000
+  local pattern=$1 file n=0 c
+  shift
+  for file in "$@"; do
+    [[ -r $file ]] || continue
+    c=$(tail -n 2000 "$file" | grep -cE "$pattern" || true)
+    n=$((n + c))
+  done
+  echo "$n"
+}
+
+# Only versions, numbers and fixed words: this is printed into a public log.
+status() {
+  local current previous state restarts out err body
+  current=$(head -c 12 "$STATE_DIR/current" 2>/dev/null || true)
+  previous=$(head -c 12 "$STATE_DIR/previous" 2>/dev/null || true)
+  echo "live version: ${current:-not recorded}"
+  echo "previous version: ${previous:-none}"
+  state=$(app_field a.pm2_env.status || echo missing)
+  restarts=$(app_field a.pm2_env.restart_time || echo unknown)
+  [[ $state =~ ^[a-z\ ]+$ ]] || state=unknown
+  echo "api: $state, restarts: $restarts"
+  body=$(curl -fsS --max-time 5 "$API_BASE/api/health" 2>/dev/null || true)
+  if [[ $body == *'"database":"connected"'* ]]; then echo "health: ok, database connected"; else echo "health: FAILING"; fi
+  echo "disk used: $(df -Pk "$(dirname "$LIVE")" 2>/dev/null | awk 'NR==2 {print $5}')"
+  echo "memory available: $(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo) MB"
+  out=$(app_field a.pm2_env.pm_out_log_path || true)
+  err=$(app_field a.pm2_env.pm_err_log_path || true)
+  echo "app errors in recent log lines: $(count_in_tail '"level":(50|60|"error"|"fatal")' "$out" "$err")"
+  echo "app crashes or uncaught errors in recent log lines: $(count_in_tail 'Uncaught|Unhandled|^([0-9T: +-]+)?(Type|Reference|Syntax|Range)?Error' "$out" "$err")"
+  echo "web server 5xx answers in recent requests: $(count_in_tail '" 5[0-9][0-9] ' "$NGINX_LOG")"
+  echo "last release or rollback: $(cat "$STATE_DIR/last" 2>/dev/null || echo none)"
+}
+
+if [[ $ACTION == status ]]; then
+  status
+  exit 0
+fi
 
 # A dropped SSH connection must not leave a release half done.
 trap '' HUP PIPE
@@ -62,16 +132,20 @@ LOG="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$ACTION-${SHA:0:12}.log"
 exec 3>&1
 exec >>"$LOG" 2>&1
 say() { echo "== $*"; echo "$*" >&3 2>/dev/null || true; }
-fail() { say "FAILED: $1"; say "Details are in the release log on the server."; exit 1; }
+record() { echo "$(date -u '+%Y-%m-%d %H:%M UTC') $ACTION ${SHA:0:12} $1" >"$STATE_DIR/last"; }
+fail() {
+  [[ $ACTION == mark ]] || record "failed: $1"
+  say "FAILED: $1"
+  say "Details are in the release log on the server."
+  exit 1
+}
 trap 'say "FAILED: unexpected error. Details are in the release log on the server."' ERR
 
 SWAPPED=no
 VERIFIED=no
-
-env_value() { # env_value NAME: first match in the app's env files, quotes removed
-  grep -hE "^$1=" "$LIVE/server/.env" "$LIVE/.env.production" 2>/dev/null |
-    head -n1 | cut -d= -f2- | tr -d "\"'\r" || true
-}
+DATABASE_CHANGED=no
+INCOMING=
+OUTGOING=
 
 fetch_main() {
   [[ -d $REPO ]] || git init -q --bare "$REPO"
@@ -85,16 +159,19 @@ export_commit() { # export_commit <commit> <dir>
   git -C "$REPO" archive --format=tar "$1" | tar -x -C "$2"
 }
 
-# Every file of <commit> must be present and identical in the live folder (CR ignored,
-# because a release from the Windows laptop may carry CRLF line endings).
-live_matches() {
-  local tmp differences
-  tmp=$(mktemp -d "$STATE_DIR/compare.XXXXXX")
-  export_commit "$1" "$tmp"
-  differences=$({ diff -rq --strip-trailing-cr --no-dereference "$tmp" "$LIVE" || true; } |
-    { grep -v "^Only in $LIVE" || true; })
+# Every file of <commit> must be present and identical in <folder> (CR ignored, because a
+# release from the Windows laptop may carry CRLF line endings). Any doubt counts as "no":
+# this is called where `set -e` is off, so each step is checked by hand.
+matches() { # matches <commit> <folder>
+  local tmp out code=0
+  [[ -d $2 ]] || return 1
+  tmp=$(mktemp -d "$STATE_DIR/compare.XXXXXX") || return 1
+  export_commit "$1" "$tmp" || { rm -rf "$tmp"; return 1; }
+  out=$(diff -rq --strip-trailing-cr --no-dereference "$tmp" "$2") || code=$?
   rm -rf "$tmp"
-  [[ -z $differences ]] || { echo "$differences"; return 1; }
+  ((code < 2)) || return 1
+  out=$(grep -vE "^Only in $2(/|:)" <<<"$out" || true)
+  [[ -z $out ]] || { echo "$out"; return 1; }
 }
 
 checks_are_green() {
@@ -138,14 +215,7 @@ healthy() {
 }
 
 restarts() {
-  pm2 jlist | node -e '
-    let body = "";
-    process.stdin.on("data", (d) => (body += d)).on("end", () => {
-      const app = JSON.parse(body.slice(body.indexOf("[{"))).find((a) => a.name === process.argv[1]);
-      if (!app || app.pm2_env.status !== "online") process.exit(1);
-      console.log(app.pm2_env.restart_time);
-    });
-  ' "$PM2_NAME"
+  [[ $(app_field a.pm2_env.status) == online ]] && app_field a.pm2_env.restart_time
 }
 
 stays_up() {
@@ -166,50 +236,143 @@ site_serves_new_build() {
     grep -F "$bundle" >/dev/null
 }
 
-roll_back() {
-  say "Putting the previous code back"
-  rm -rf "$LIVE.failed"
-  mv "$LIVE" "$LIVE.failed"
-  mv "$PREVIOUS" "$LIVE"
+# The switch is two renames. Signals are ignored so nothing can stop between them.
+swap_in() { # swap_in <new folder> <where the live folder goes>
+  trap '' INT TERM
+  rm -rf "$2"
+  INCOMING=$1 OUTGOING=$2
+  mv "$LIVE" "$OUTGOING"
+  SWAPPED=yes
+  mv "$INCOMING" "$LIVE"
+  trap 'exit 143' INT TERM
+}
+
+swap_back() {
+  say "Putting the version that was running back"
+  rm -rf "$INCOMING"
+  if [[ -d $LIVE ]]; then mv "$LIVE" "$INCOMING"; fi
+  mv "$OUTGOING" "$LIVE"
   pm2 reload "$PM2_NAME" || true
   if healthy; then
-    say "ROLLED BACK: the previous version is running and healthy"
-    rm -rf "$LIVE.failed"
+    say "ROLLED BACK: the version from before is running and healthy"
+    # A release throws the failed build away; a rollback keeps the older version.
+    if [[ $ACTION == release ]]; then rm -rf "$INCOMING"; fi
   else
-    say "URGENT: the previous version was put back but the health check still fails"
+    say "URGENT: the version from before was put back but the health check still fails"
   fi
+  if [[ $DATABASE_CHANGED == yes ]]; then say "NOTE: the database change stays; it is not undone"; fi
 }
 
 on_exit() {
   local code=$?
+  trap '' INT TERM
   trap - ERR
   set +e
-  if [[ $SWAPPED == yes && $VERIFIED == no ]]; then roll_back; fi
+  if [[ $SWAPPED == yes && $VERIFIED == no ]]; then swap_back; fi
+  # The previous version from before this release is only dropped after a success.
+  if [[ -d $OLDER ]]; then
+    if [[ $VERIFIED == yes || -d $PREVIOUS ]]; then rm -rf "$OLDER"; else mv "$OLDER" "$PREVIOUS"; fi
+  fi
   rm -rf "$STAGE" "$STATE_DIR"/compare.* "$STATE_DIR/auth-header"
   exit "$code"
 }
 trap on_exit EXIT
 trap 'exit 143' INT TERM
 
-# --- checks that change nothing ---------------------------------------------
-say "Checking commit ${SHA:0:12}"
-fetch_main || fail "could not fetch main from GitHub"
-on_main "$SHA" || fail "that commit has never been the tip of main"
+verify_switch() {
+  pm2 reload "$PM2_NAME" || fail "restart failed"
+  healthy || fail "health check failed after the switch"
+  stays_up || fail "the API keeps restarting"
+  site_serves_new_build || fail "the web server is not serving the new page"
+  VERIFIED=yes
+}
 
-if [[ $ACTION == mark ]]; then
-  live_matches "$SHA" || fail "the live folder does not match that commit"
-  echo "$SHA" >"$STATE_DIR/current"
-  say "OK: recorded as the live version"
+back_up() { # back_up <commit that is live>
+  say "Backing up code and database"
+  STAMP=$(date +%Y%m%d-%H%M%S)
+  CODE_BACKUP="$BACKUP_DIR/gh-code-$STAMP-${1:0:12}.tar.gz"
+  tar -czf "$CODE_BACKUP" --exclude=node_modules -C "$(dirname "$LIVE")" "$(basename "$LIVE")" ||
+    fail "code backup failed"
+  [[ -s $CODE_BACKUP ]] || fail "code backup is empty"
+  node "$LIB_DIR/export-tables.cjs" "$LIVE/server" "$BACKUP_DIR/gh-db-$STAMP.jsonl.gz" ||
+    fail "database export failed"
+}
+
+# Backups hold user data and server secrets, so they are not kept for ever: at most ten of
+# each, and beyond the newest three nothing older than 30 days. Only this script's own files.
+prune() { # prune <folder> <file pattern> <most> <keep even if old>
+  local files old
+  files=$(find "$1" -maxdepth 1 -type f -name "$2" -printf '%T@ %p\n' | sort -rn | cut -d' ' -f2-)
+  echo "$files" | tail -n +$(($3 + 1)) | while IFS= read -r old; do [[ -z $old ]] || rm -f "$old"; done
+  echo "$files" | tail -n +$(($4 + 1)) | while IFS= read -r old; do
+    [[ -z $old || ! -f $old ]] || find "$old" -mtime +30 -delete
+  done
+}
+tidy() {
+  prune "$BACKUP_DIR" 'gh-code-*.tar.gz' 10 3 || true
+  prune "$BACKUP_DIR" 'gh-db-*.jsonl.gz' 10 3 || true
+  prune "$LOG_DIR" '*.log' 200 20 || true
+}
+
+# --- checks that change nothing ---------------------------------------------
+CURRENT=$(cat "$STATE_DIR/current" 2>/dev/null || true)
+
+if [[ $ACTION == rollback ]]; then
+  BEFORE=$(cat "$STATE_DIR/previous" 2>/dev/null || true)
+  SHA=$BEFORE
+  [[ -n $CURRENT && -n $BEFORE && -d $PREVIOUS ]] || fail "there is no previous version to go back to"
+  say "Going back to ${BEFORE:0:12}"
+  matches "$CURRENT" "$LIVE" || fail "the live code differs from the record (changed by hand?)"
+  matches "$BEFORE" "$PREVIOUS" || fail "the kept previous version is not complete"
+  if [[ -n $(git -C "$REPO" diff --no-renames --name-only "$BEFORE" "$CURRENT" -- server/prisma/migrations) ]]; then
+    [[ -n $ALLOW_MIGRATE ]] ||
+      fail "the live version changed the database and that change stays; tick 'database_change' to go back anyway"
+    DATABASE_CHANGED=yes
+  fi
+  back_up "$CURRENT"
+  # Settings edited on the server since the last release must survive going back.
+  for settings in server/.env .env.production; do
+    if [[ -f $LIVE/$settings ]]; then cp -p "$LIVE/$settings" "$PREVIOUS/$settings"; fi
+  done
+  say "Switching to the previous version"
+  swap_in "$PREVIOUS" "$LEAVING"
+  verify_switch
+  echo "$BEFORE" >"$STATE_DIR/current"
+  rm -f "$STATE_DIR/previous"
+  rm -rf "$LEAVING"
+  record "done"
+  say "ROLLBACK DONE: ${BEFORE:0:12} is live, health and page checks passed"
   exit 0
 fi
 
-CURRENT=$(cat "$STATE_DIR/current" 2>/dev/null || true)
+if [[ $SHA == auto ]]; then say "Looking for the live version"; else say "Checking ${SHA:0:12}"; fi
+fetch_main || fail "could not fetch main from GitHub"
+
+if [[ $ACTION == mark ]]; then
+  if [[ $SHA == auto ]]; then
+    SHA=
+    for candidate in $(git -C "$REPO" rev-list --first-parent --max-count=150 refs/heads/main); do
+      if matches "$candidate" "$LIVE" >/dev/null; then SHA=$candidate; break; fi
+    done
+    [[ -n $SHA ]] || fail "no commit on main matches the live folder"
+  else
+    on_main "$SHA" || fail "that commit has never been the tip of main"
+    matches "$SHA" "$LIVE" || fail "the live folder does not match that commit"
+  fi
+  # A release made by hand leaves the kept previous version out of date.
+  if [[ $SHA != "$CURRENT" ]]; then rm -f "$STATE_DIR/previous"; fi
+  echo "$SHA" >"$STATE_DIR/current"
+  say "OK: ${SHA:0:12} recorded as the live version"
+  exit 0
+fi
+
+on_main "$SHA" || fail "that commit has never been the tip of main"
 [[ -n $CURRENT ]] || fail "no record of the live version (run 'mark' once)"
 if [[ $SHA == "$CURRENT" ]]; then say "OK: that commit is already live"; exit 0; fi
 git -C "$REPO" merge-base --is-ancestor "$CURRENT" "$SHA" ||
-  fail "that commit is older than the live version (go back only by hand)"
+  fail "that commit is older than the live version (use rollback to go back one release)"
 checks_are_green || fail "the required checks on that commit are not all green"
-live_matches "$CURRENT" || fail "the live code differs from the record (released by hand? run 'mark')"
+matches "$CURRENT" "$LIVE" || fail "the live code differs from the record (released by hand? run 'mark')"
 
 CHANGED=$(git -C "$REPO" diff --no-renames --name-status "$CURRENT" "$SHA" -- server/prisma/migrations)
 if grep -E '^[^A].*migration\.sql$' <<<"$CHANGED" >/dev/null; then
@@ -225,14 +388,7 @@ free_kb=$(df -Pk "$(dirname "$LIVE")" | awk 'NR==2 {print $4}')
 healthy || say "NOTE: the live site is not healthy before this release"
 
 # --- backups ------------------------------------------------------------------
-say "Backing up code and database"
-STAMP=$(date +%Y%m%d-%H%M%S)
-CODE_BACKUP="$BACKUP_DIR/code-$STAMP-${CURRENT:0:12}.tar.gz"
-tar -czf "$CODE_BACKUP" --exclude=node_modules -C "$(dirname "$LIVE")" "$(basename "$LIVE")" ||
-  fail "code backup failed"
-[[ -s $CODE_BACKUP ]] || fail "code backup is empty"
-node "$LIB_DIR/export-tables.cjs" "$LIVE/server" "$BACKUP_DIR/db-$STAMP.jsonl.gz" ||
-  fail "database export failed"
+back_up "$CURRENT"
 
 # --- build next to the live folder --------------------------------------------
 say "Building the new version beside the live one"
@@ -244,6 +400,9 @@ mkdir -p "$STAGE"
 tar -cf - -C "$LIVE" --exclude=./node_modules --exclude=./server/node_modules --exclude=./dist . |
   tar -xpf - -C "$STAGE"
 export_commit "$SHA" "$STAGE"
+# Files that the new commit removed from git must not live on in the build.
+git -C "$REPO" diff --no-renames --diff-filter=D -z --name-only "$CURRENT" "$SHA" |
+  (cd "$STAGE" && xargs -0 -r rm -f --)
 (cd "$STAGE/server" && npm ci && npm run prisma:generate) || fail "server install failed (nothing changed)"
 (cd "$STAGE" && npm ci && npm run build) || fail "build failed (nothing changed)"
 [[ -f $STAGE/dist/index.html ]] || fail "build made no page (nothing changed)"
@@ -253,6 +412,7 @@ if ! (cd "$STAGE/server" && npx --no-install prisma migrate status); then
   [[ -n $ALLOW_MIGRATE ]] ||
     fail "the database is not up to date (or cannot be reached) and 'database_change' is not ticked"
   say "Applying database changes"
+  DATABASE_CHANGED=yes
   (cd "$STAGE/server" && npm run prisma:migrate:deploy) ||
     fail "database change failed; the old code is still running. Check the database before retrying"
   (cd "$STAGE/server" && npx --no-install prisma migrate status) ||
@@ -260,15 +420,14 @@ if ! (cd "$STAGE/server" && npx --no-install prisma migrate status); then
 fi
 
 # --- switch over ----------------------------------------------------------------
+# The build takes minutes: make sure nobody changed the live folder meanwhile.
+matches "$CURRENT" "$LIVE" || fail "the live code changed while the new version was being built"
 say "Switching to the new version"
-rm -rf "$PREVIOUS"
-mv "$LIVE" "$PREVIOUS"
-SWAPPED=yes
-mv "$STAGE" "$LIVE"
-pm2 reload "$PM2_NAME" || fail "restart failed"
-healthy || fail "health check failed after the switch"
-stays_up || fail "the API keeps restarting"
-site_serves_new_build || fail "the web server is not serving the new page"
-VERIFIED=yes
+if [[ -d $PREVIOUS ]]; then rm -rf "$OLDER"; mv "$PREVIOUS" "$OLDER"; fi
+swap_in "$STAGE" "$PREVIOUS"
+verify_switch
 echo "$SHA" >"$STATE_DIR/current"
+echo "$CURRENT" >"$STATE_DIR/previous"
+record "done"
+tidy
 say "RELEASED ${SHA:0:12}: health, database and page checks passed"

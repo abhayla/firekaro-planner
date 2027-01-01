@@ -40,7 +40,7 @@ cat >"$T/bin/npx" <<EOF
 EOF
 cat >"$T/bin/pm2" <<EOF
 #!/bin/bash
-[[ \$1 == jlist ]] && echo '[{"name":"firekaro-api","pm2_env":{"status":"online","restart_time":1}}]'
+[[ \$1 == jlist ]] && echo '[{"name":"firekaro-api","pm2_env":{"status":"online","restart_time":1,"pm_out_log_path":"$T/app.log"}}]'
 exit 0
 EOF
 cat >"$T/bin/curl" <<EOF
@@ -83,9 +83,12 @@ mkdir -p "$T/live/server"
 git archive HEAD | tar -x -C "$T/live"
 printf 'DATABASE_URL=x\nDIRECT_URL=x\nSMOKE_TOKEN=x\n' >"$T/live/server/.env"
 echo keep >"$T/live/untracked.txt"
+mkdir "$T/live/dist" && echo assets/index-1.js >"$T/live/dist/index.html"
 
 echo 2 >version
+echo gone >dropped.txt
 B=$(commit B)
+rm dropped.txt
 touch BREAK_BUILD
 BADBUILD=$(commit badbuild)
 rm BREAK_BUILD
@@ -119,6 +122,7 @@ REPO_URL=$T/origin
 API_URL=https://api.invalid/repo
 TOKEN_FILE=$T/no-token
 MIN_FREE_KB=1000
+NGINX_LOG=$T/access.log
 HEALTH_TRIES=2
 EOF
 export FIREKARO_RELEASE_CONF=$T/conf
@@ -128,19 +132,32 @@ live_version() { cat "$T/live/version"; }
 
 # --- what may be asked ------------------------------------------------------------
 for bad in "" "id" "bash -i" "release" "release main" "release ${A:0:12}" "release $A; id" \
-  "release $A"$'\n'"id" "release $A migrate now" "mark $A"; do
+  "release $A"$'\n'"id" "release $A migrate now" "status; id" "rollback $A" "mark $A" "mark auto"; do
   expect "refuses over SSH: ${bad//$'\n'/\\n}" 2 "REFUSED" -- over_ssh "$bad"
 done
 expect "no release before the live version is recorded" 1 "no record" -- gate release "$B"
 expect "mark rejects a commit that is not what is live" 1 "does not match" -- gate mark "$B"
-expect "mark records the live commit" 0 "recorded" -- gate mark "$A"
+expect "mark finds the live commit by itself" 0 "${A:0:12} recorded" -- gate mark auto
+expect "no rollback before a first release" 1 "no previous version" -- over_ssh rollback
 
 # --- releases -------------------------------------------------------------------------
 expect "releases a good commit" 0 "RELEASED" -- over_ssh "release $B"
 check "new code is live" '[[ $(live_version) == 2 ]]'
 check "env file and other server files are kept" '[[ -f $T/live/server/.env && -f $T/live/untracked.txt ]]'
 check "built page is readable by the web server" '[[ $(stat -c %a "$T/live/dist/index.html") == 644 ]]'
-check "a code backup was made" 'ls "$T"/backups/code-*.tar.gz >/dev/null'
+check "a code backup was made" 'ls "$T"/backups/gh-code-*.tar.gz >/dev/null'
+expect "rolls back one release" 0 "ROLLBACK DONE" -- over_ssh rollback
+check "previous code live after rollback" '[[ $(live_version) == 1 && $(cat "$T/state/current") == "$A" ]]'
+expect "cannot roll back twice" 1 "no previous version" -- over_ssh rollback
+expect "releases the same commit again" 0 "RELEASED" -- gate release "$B"
+printf '{"level":50,"msg":"secret user@example.com"}\n' >"$T/app.log"
+printf '1.2.3.4 - - [x] "GET /a HTTP/1.1" 500 1 "-" "-"\n' >"$T/access.log"
+expect "status shows versions" 0 "live version: ${B:0:12}" -- over_ssh status
+expect "status counts app errors" 0 "app errors in recent log lines: 1" -- over_ssh status
+expect "status counts server errors" 0 "5xx answers in recent requests: 1" -- over_ssh status
+check "status prints no log content or addresses" '! over_ssh status | grep -qE "secret|example|1\.2\.3\.4"'
+expect "marking the live commit again" 0 "recorded" -- gate mark auto
+check "keeps the way back" '[[ $(cat "$T/state/previous") == "$A" ]]'
 expect "same commit again does nothing" 0 "already live" -- gate release "$B"
 expect "refuses an older commit" 1 "older" -- gate release "$A"
 expect "a failed build changes nothing" 1 "build failed" -- gate release "$BADBUILD"
@@ -148,6 +165,7 @@ check "old code still live" '[[ $(live_version) == 2 && ! -e $T/live.next ]]'
 expect "a failed health check rolls back" 1 "ROLLED BACK" -- gate release "$BADHEALTH"
 check "old code live after rollback" '[[ $(live_version) == 2 && ! -e $T/live/BREAK_HEALTH ]]'
 check "record unchanged after rollback" '[[ $(cat "$T/state/current") == "$B" ]]'
+check "the version before is still kept after a failed release" '[[ $(cat "$T/live.previous/version") == 1 ]]'
 touch "$T/flags/red"
 expect "refuses red checks" 1 "not all green" -- gate release "$C"
 rm "$T/flags/red"
@@ -155,6 +173,7 @@ echo edit >>"$T/live/version"
 expect "refuses when the live code was changed by hand" 1 "differs" -- gate release "$C"
 echo 2 >"$T/live/version"
 expect "releases the next good commit" 0 "RELEASED" -- gate release "$C"
+check "a file removed from git is removed from the server" '[[ ! -e $T/live/dropped.txt && -f $T/live/untracked.txt ]]'
 expect "a database change needs the explicit choice" 1 "database_change" -- gate release "$MIGRATION"
 touch "$T/flags/pending"
 expect "a failed database change stops before the switch" 1 "database change failed" -- \
@@ -168,7 +187,23 @@ touch "$T/flags/pending"
 expect "an unapplied database change stops without the choice" 1 "not up to date" -- gate release "$TIP"
 rm "$T/flags/pending"
 expect "releases a merge commit on main" 0 "RELEASED" -- gate release "$TIP"
-check "lock is free and nothing left behind" '[[ ! -e $T/live.next && ! -e $T/live.failed ]]'
+check "nothing left behind" '[[ ! -e $T/live.next && ! -e $T/live.older && ! -e $T/live.leaving ]]'
+expect "going back over a database change needs the choice" 0 "ROLLBACK DONE" -- gate rollback
+for i in $(seq 1 14); do touch -d "-$i day" "$T/backups/gh-db-2000$i.jsonl.gz"; done
+touch -d "-90 day" "$T/backups/gh-db-old.jsonl.gz" "$T/backups/manual.dump"
+expect "release tidies old backups" 0 "RELEASED" -- gate release "$TIP"
+check "at most ten exports, none over 30 days, other files untouched" \
+  '[[ $(ls "$T"/backups/gh-db-* | wc -l) -le 10 && ! -e $T/backups/gh-db-old.jsonl.gz && -e $T/backups/manual.dump ]]'
+
+cd "$T/origin" || exit 1
+echo 5 >version
+LAST=$(commit last)
+cat >"$T/bin/npm" <<EOF2
+#!/bin/bash
+case "\$*" in "run build") mkdir -p dist; echo x >dist/index.html; echo hotfix >>$T/live/version ;; esac
+EOF2
+expect "a hand change during the build stops the release" 1 "changed while" -- gate release "$LAST"
+check "the hand change survives" 'grep -q hotfix "$T/live/version"'
 
 # --- the workflow and the server must ask for the same checks that CI produces -------
 for name in "Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)"; do

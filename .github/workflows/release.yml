@@ -1,18 +1,24 @@
 name: Release
 
-# Puts one commit of main live. Started by hand only: never add a push, pull_request,
-# schedule or workflow_run trigger. No third-party actions and no checkout: the job only
-# asks the server to release a commit, and the server fetches and re-checks it itself.
-# Setup and limits: docs/RELEASE-FROM-GITHUB.md
+# Asks the server for one of three things: its status, a release of one commit of main, or
+# going back one release. Started by hand only: never add a push, pull_request, schedule or
+# workflow_run trigger. No third-party actions and no checkout: the server fetches and
+# re-checks the commit itself. Setup and limits: docs/RELEASE-FROM-GITHUB.md
 on:
   workflow_dispatch:
     inputs:
-      commit:
-        description: Full 40-character commit on main
+      action:
+        description: What to do
         required: true
+        default: status
+        type: choice
+        options: [status, release, rollback]
+      commit:
+        description: "release only: full 40-character commit on main"
+        required: false
         type: string
       database_change:
-        description: This release changes the database
+        description: "This release (or rollback) involves a database change"
         required: false
         default: false
         type: boolean
@@ -26,61 +32,78 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  server:
+    name: ${{ inputs.action }} ${{ inputs.commit }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # The three secrets live only in this environment, which accepts only the main branch.
+    # The secret lives only in this environment, which accepts only the main branch.
     environment: production
     env:
+      ACTION: ${{ inputs.action }}
       COMMIT: ${{ inputs.commit }}
     steps:
       - name: Check the commit is on main with green checks
+        if: inputs.action == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "Give the full 40-character commit."; exit 1; }
+          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the full 40-character commit."; exit 1; }
           status=$(gh api "repos/$REPO/compare/main...$COMMIT" --jq .status)
-          [[ $status == identical || $status == behind ]] || { echo "That commit is not on main."; exit 1; }
+          [[ $status == identical || $status == behind ]] || { echo "::error::That commit is not on main."; exit 1; }
           for name in "Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)"; do
             result=$(gh api "repos/$REPO/commits/$COMMIT/check-runs?per_page=100" |
               jq -r --arg n "$name" '[.check_runs[] | select(.name == $n and .app.slug == "github-actions")]
                 | length > 0 and all(.conclusion == "success")')
-            [[ $result == true ]] || { echo "Check not green: $name"; exit 1; }
+            [[ $result == true ]] || { echo "::error::Check not green: $name"; exit 1; }
           done
 
-      - name: Release on the server
+      - name: Ask the server
         env:
-          SSH_KEY: ${{ secrets.FIREKARO_SSH_KEY }}
-          HOST: ${{ secrets.FIREKARO_HOST }}
-          HOST_KEY: ${{ secrets.FIREKARO_HOST_KEY }}
+          CONNECTION: ${{ secrets.FIREKARO_CONNECTION }}
           MIGRATE: ${{ inputs.database_change && ' migrate' || '' }}
         run: |
-          [[ -n $SSH_KEY && -n $HOST && -n $HOST_KEY ]] || { echo "Release secrets are not set."; exit 1; }
+          [[ -n $CONNECTION ]] || { echo "::error::The FIREKARO_CONNECTION secret is not set."; exit 1; }
+          case $ACTION in
+            status) request=status ;;
+            rollback) request="rollback$MIGRATE" ;;
+            release) request="release $COMMIT$MIGRATE" ;;
+            *) exit 1 ;;
+          esac
           cd "$RUNNER_TEMP"
           umask 077
-          printf '%s\n' "$SSH_KEY" | tr -d '\r' > key
-          printf 'firekaro-server %s\n' "$HOST_KEY" | tr -d '\r' > known_hosts
-          trap 'rm -f key known_hosts ssh-errors' EXIT
+          trap 'rm -f connection key known_hosts ssh-errors reply' EXIT
+          # One value holds the address, the server's host key and the login key.
+          printf '%s' "$CONNECTION" | tr -d ' \r\n\t' | base64 -d > connection 2>/dev/null ||
+            { echo "::error::FIREKARO_CONNECTION is incomplete. Copy it again."; exit 1; }
+          [[ $(sed -n 1p connection) == FK1 ]] || { echo "::error::FIREKARO_CONNECTION is not the expected value."; exit 1; }
+          host=$(sed -n 2p connection)
+          echo "::add-mask::$host"
+          printf 'firekaro-server %s\n' "$(sed -n 3p connection)" > known_hosts
+          sed -n '4,$p' connection > key
+          ssh-keygen -y -f key > /dev/null 2>&1 || { echo "::error::FIREKARO_CONNECTION is incomplete. Copy it again."; exit 1; }
           code=0
+          set -o pipefail
           # ssh's own errors can name the server, so they are never printed.
           ssh -F /dev/null -i key -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile=known_hosts \
               -o GlobalKnownHostsFile=/dev/null -o HostKeyAlias=firekaro-server \
               -o HostKeyAlgorithms=ssh-ed25519 -o LogLevel=ERROR \
               -o ConnectTimeout=20 -o ServerAliveInterval=30 \
-              "root@$HOST" "release $COMMIT$MIGRATE" 2> ssh-errors || code=$?
+              "root@$host" "$request" 2> ssh-errors | tee reply || code=$?
+          # The same lines as a note on the run, readable without opening the log.
+          note=$(sed 's/%/%25/g' reply | awk '{printf "%s%%0A", $0}')
+          [[ -z $note ]] || echo "::notice title=Server::$note"
           if [[ $code == 255 ]]; then
-            echo "Could not connect to the server, or the connection dropped."
-            echo "If it dropped mid-release the server carries on: check the site before retrying."
+            echo "::error::Could not connect to the server, or the connection dropped. A release already started carries on: run 'status' before retrying."
           fi
           exit "$code"
 
       - name: Check the public site
         run: |
           failed=0
-          check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; failed=1; fi; }
+          check() { if eval "$2"; then echo "ok    $1"; else echo "::error::Public check failed: $1"; failed=1; fi; }
           get() { curl -fsS --max-time 30 --retry 3 "$@"; }
           check "health, database connected" 'get https://firekaro.com/api/health | grep -q "\"database\":\"connected\""'
           check "home page" 'get https://firekaro.com/ | grep -q "assets/index-"'
