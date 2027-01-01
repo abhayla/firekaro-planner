@@ -142,8 +142,8 @@ describe("buyVersusRent", () => {
   const at = (fireNumber: number, fireAge: number | null) => ({ fireNumber, fireAge });
 
   it("states the difference without a verdict", () => {
-    expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more; FIRE comes 1 year later\.$/);
-    expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less; FIRE comes 2 years earlier\.$/);
+    expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more than renting; FIRE comes 1 year later\.$/);
+    expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less than renting; FIRE comes 2 years earlier\.$/);
     expect(buyVersusRent(at(5e7, 50), at(5e7, null))).toMatch(/not reached if you buy/);
   });
 });
@@ -186,12 +186,19 @@ describe("buying set against staying put", () => {
     expect(low.buy).toEqual(least.buy);
   });
 
-  it("shows the main screen's age for Rent when the rent is what the family pays", () => {
-    const h = household();
-    h.expenses.recurring = h.expenses.recurring.filter((r) => !/rent/i.test(r.label));
-    const r = ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, rentInSpending: true }, CLOCK);
-    expect(r.anchored).toBe(true);
-    expect(r.rent.fireAge).toBe(r.mainAge);
-    expect(ownOrRent(h, DEFAULT_ASSUMPTIONS, { ...input, rentInSpending: false }, CLOCK).anchored).toBe(false);
+  it("never moves this card's ages onto the main screen's for the family's own rent", () => {
+    loadSeed("iyers");
+    const store = useHouseholdStore();
+    store.hydrate();
+    const h = store.data;
+    const own = { ...input, monthlyRent: 32_000, price: 6_000_000, downPayment: 1_200_000 };
+    const a = useAssumptionsStore().values;
+    const r = ownOrRent(h, a, own, CLOCK);
+    // A rent two rupees off is not "own rent": the same sums, with nothing hidden or moved.
+    const other = ownOrRent(h, a, { ...own, monthlyRent: 32_002 }, CLOCK);
+    expect(r.anchored).toBe(false);
+    expect(r.buy?.fireAge).toBe(other.buy?.fireAge);
+    expect(r.gapOnly).toBe(r.rent.fireAge !== r.mainAge);
+    expect(ownOrRent(h, a, { ...own, rentRise: 0.1 }, CLOCK).gapOnly).toBe(false);
   });
 });

@@ -170,19 +170,24 @@ const differsFromMain = computed(() => {
   return !!r && !r.anchored && r.mainAge != null && r.rent.fireAge != null && r.rent.fireAge !== r.mainAge;
 });
 
-/** What the purchase does to the month: saving before and after, and how much goes to loans. */
+/**
+ * What the purchase does to the month, in cash: PF is saved but cannot pay a loan. Nothing is
+ * floored before the subtraction, so a shortfall cannot read as money left over.
+ */
 const monthly = computed(() => {
   const rent = asNow.value ? 0 : num(form.monthlyRent);
-  // Rent that today's spending does not hold comes out of what is saved today.
-  const onTop = !rentNow && !form.rentInSpending ? rent : 0;
-  const before = Math.max(0, fire.requiredContribution.value.currentMonthlyReal - onTop);
-  const after = before + rent - monthlyIfBought.value;
+  const rentPaid = asNow.value ? 0 : rentNow || rent;
+  const spendingHoldsRent = !asNow.value && (rentNow > 0 || form.rentInSpending);
+  const saving = result.value?.saving ?? 0;
+  const pf = fire.requiredContribution.value.monthlyPfSavedReal;
+  const before = saving - pf - (spendingHoldsRent ? 0 : rentPaid);
+  const after = before + rentPaid - monthlyIfBought.value;
   const emi = monthlyIfBought.value - (num(form.price) * rate(form.upkeep, OWN_OR_RENT_DEFAULTS.upkeep)) / 12;
   const loans = household.data.liabilities.reduce((s, l) => s + (l.monthlyEMI || 0), 0) + emi;
   const pay = fire.monthlyTakeHome.value;
-  return { before, after, share: pay > 0 ? loans / pay : 0 };
+  // The planner never counts saving below zero, so at zero the real figure is not known.
+  return { known: saving > 0, before, after, pf, share: pay > 0 ? loans / pay : 0 };
 });
-
 const columns = computed(() => {
   const r = result.value;
   if (!r) return [];
@@ -247,13 +252,18 @@ const columns = computed(() => {
           {{ formatINRCompact(monthlyIfBought) }} a month (loan and upkeep)<template v-if="!asNow">,
           instead of {{ formatINRCompact(num(form.monthlyRent)) }} rent</template>.
         </p>
-        <p v-if="!ui.viewingMemberId" class="text-body-2 mb-2" data-testid="own-or-rent-monthly">
-          <template v-if="monthly.after > 0">
-            Your monthly saving goes from {{ formatINRCompact(monthly.before) }} to {{ formatINRCompact(monthly.after) }}.
-          </template>
+        <p v-if="!ui.viewingMemberId && result.buy" class="text-body-2 mb-2" data-testid="own-or-rent-monthly">
+          <span v-if="!monthly.known" class="text-warning">
+            Your plan saves nothing today, so these payments have nothing to come from.
+          </span>
+          <span v-else-if="monthly.after > 0">
+            Money left to save each month{{ monthly.pf > 0 ? ", outside PF," : "" }} goes from
+            {{ formatINRCompact(Math.max(0, monthly.before)) }} to {{ formatINRCompact(monthly.after) }}.
+          </span>
           <span v-else class="text-warning">
-            The payments take all of your monthly saving of {{ formatINRCompact(monthly.before) }} and
-            {{ formatINRCompact(-monthly.after) }} more a month.
+            After buying you would be {{ formatINRCompact(-monthly.after) }} a month short{{
+              monthly.pf > 0 ? ", not counting PF, which cannot pay a loan" : ""
+            }}.
           </span>
           <span v-if="monthly.share > 0.5" class="text-warning">
             Loan payments would be {{ Math.round(monthly.share * 100) }}% of take-home pay; banks commonly
@@ -271,10 +281,11 @@ const columns = computed(() => {
           Banks usually need at least {{ formatINRCompact(result.downPayment) }} down for this price, so
           buying is worked out with that.
         </p>
-        <v-row dense>
+        <v-row v-if="!result.gapOnly || !result.buy" dense>
           <v-col v-for="[name, side] in columns" :key="name" cols="6">
             <div class="text-subtitle-2">{{ name }}</div>
-            <div v-if="side" class="text-body-2">
+            <div v-if="side && result.gapOnly" class="text-body-2">See the note below.</div>
+            <div v-else-if="side" class="text-body-2">
               {{ side.fireAge == null ? "Not reached in your plan" : `FIRE at age ${side.fireAge}` }}
             </div>
             <div v-else class="text-body-2">
@@ -285,11 +296,17 @@ const columns = computed(() => {
         </v-row>
         <p class="text-caption text-medium-emphasis mt-2" data-testid="own-or-rent-vs-headline">
           <template v-if="result.anchored && result.mainAge != null">
-            "{{ asNow ? "As you are now" : "Rent" }}" is the age on your main screen; buying is counted from it.
+            "As you are now" is the age on your main screen; buying is counted from it.
+          </template>
+          <template v-else-if="result.gapOnly">
+            {{ result.mainAge != null ? `Your main screen says ${result.mainAge}.` : "Your main screen does not reach FIRE yet." }}
+            This card counts rent year by year as its own cost, so its ages differ from that one; use it
+            only for the gap between renting and buying.
           </template>
           <template v-else-if="differsFromMain">
             Your main screen says {{ result.mainAge }} for the plan as it is; Rent here tries
-            {{ formatINRCompact(num(form.monthlyRent)) }} a month<template v-if="!rentNow && !form.rentInSpending">
+            {{ formatINRCompact(num(form.monthlyRent)) }} a month rising {{ pct(rate(form.rentRise, OWN_OR_RENT_DEFAULTS.rentRise)) }}%
+            a year<template v-if="!rentNow && !form.rentInSpending">
             on top of your spending (tick the box above if your figures already hold it)</template>. Compare
             the two columns with each other.
           </template>
