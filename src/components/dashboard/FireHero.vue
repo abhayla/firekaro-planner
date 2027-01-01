@@ -23,6 +23,7 @@ import { useDisplay } from "vuetify";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
+import { quickPlanMayCountPfTwice, quickPlanMayHoldDepositsAsPpf } from "@/lib/quick-number";
 import { isAdultRole } from "@/types/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore, SHARED_TARGET_AGE_MIN, SHARED_TARGET_AGE_MAX } from "@/stores/ui";
@@ -73,6 +74,8 @@ const otherProperty = computed(() =>
 const hh = computed(() => fire.heroHeadline.value);
 // ADR-0010: say when goals come out of the savings before the age shown, and when they cannot.
 const goalsOnWayAmount = computed(() => req.value.progressNeedReal - req.value.needReal);
+const quickPfRecheck = computed(() => quickPlanMayCountPfTwice(h.data));
+const quickDepositRecheck = computed(() => quickPlanMayHoldDepositsAsPpf(h.data));
 const goalsInProgressTarget = computed(
   () => !hh.value.isMember && req.value.progressNeedReal > req.value.needReal,
 );
@@ -409,6 +412,7 @@ const feasibilityNote = computed<string | null>(() =>
     requiredMonthlyReal: req.value.requiredMonthlyReal,
     feasibleMonthlyCeilingReal: req.value.feasibleMonthlyCeilingReal,
     monthlyTakeHome: hh.value.monthlyTakeHome,
+    monthlyPfSaved: req.value.monthlyPfSavedReal,
     mustInvestMore: mustInvestMore.value,
     formatCurrency: formatINRCompact,
   }),
@@ -581,6 +585,16 @@ function showStopToday() {
         <span class="fire-hero__sep">·</span> that's
         <b class="text-currency">{{ formatINRCompact(req.needNominal) }}</b> in {{ needYear }}
       </div>
+      <p v-if="quickDepositRecheck && !quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-fd">
+        This plan came from the quick calculator, which then counted any bank FDs as PPF, so the date may be
+        too early. If you have FDs, <RouterLink to="/quick">open your answers</RouterLink> and say how much.
+      </p>
+      <p v-if="quickPfRecheck" class="fire-hero__frame-note" data-testid="fire-hero-quick-pf">
+        This plan came from the quick calculator before a fix and may count your PF twice, which shows the
+        date too early. <RouterLink to="/quick">Open your answers</RouterLink>, check your take-home (enter
+        it if blank)<template v-if="quickDepositRecheck">, say how much is in bank FDs (they were counted as
+        PPF)</template> and save again.
+      </p>
       <p v-if="unpaidGoal" class="fire-hero__frame-note" data-testid="fire-hero-goal-short">
         Your savings will not cover <b>{{ unpaidGoal.label }}</b> in {{ unpaidGoal.year }}: short by about
         {{ formatINRCompact(unpaidGoal.shortToday) }} in today's rupees. The date assumes you borrow that and

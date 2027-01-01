@@ -22,9 +22,10 @@ import {
   QUICK_CARDS,
   sanityLine,
   overCommitmentWarning,
+  pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -60,7 +61,7 @@ const CR = 1e7;
  */
 const shared = decodeQuickAnswers(route.query.r as string | undefined);
 const answers = ref<QuickAnswersDraft>(
-  shared ?? quickAnswersFromHousehold(household.data, ui.quick?.guess) ?? emptyQuickAnswers(),
+  shared ?? quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values) ?? emptyQuickAnswers(),
 );
 /**
  * A recipient of a shared link lands straight on the result, not on card 1 — but ONLY when they are
@@ -96,12 +97,25 @@ const DIRECT_CHIPS: readonly [boolean | null, string][] = [
   [null, "Not sure"],
 ];
 
+/** PF cut from pay, which the investing figure holds and the take-home does not. */
+const pfMonthly = computed(() =>
+  quickPfInSip(answers.value, assumptions.values, household.data),
+);
+
+const pfAboveSip = computed(() =>
+  pfAboveSipNote(
+    answers.value.sip ?? 0,
+    quickPfFromPay(answers.value, assumptions.values, household.data),
+  ),
+);
+
 const sanity = computed(() =>
   sanityLine(
     answers.value.spend ?? 0,
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
+    pfMonthly.value,
   ),
 );
 
@@ -115,6 +129,7 @@ const overCommitted = computed(() =>
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
+    pfMonthly.value,
   ),
 );
 
@@ -347,7 +362,7 @@ function editAnswers() {
             <div v-else-if="card.key === 'corpus'">
               <LakhInput v-model="answers.corpus" label="Total investments" testid="quick-corpus" />
               <div class="text-body-2 mt-4 mb-1">
-                Roughly how much of that is in EPF, PPF, NPS or FDs?
+                Roughly how much of that is in EPF, PPF or NPS?
               </div>
               <div class="text-caption text-medium-emphasis mb-2">
                 They grow slower (~7%) than the rest (~12%) — leave at 0% if none of it applies.
@@ -364,6 +379,29 @@ function editAnswers() {
                 hide-details
                 data-testid="quick-debt-share"
               />
+              <div class="text-body-2 mt-4 mb-1">And how much is in bank FDs or RDs?</div>
+              <div class="text-caption text-medium-emphasis mb-2">
+                Their interest is taxable, and you can use them before 60.
+              </div>
+              <v-text-field
+                v-model.number="answers.depositSharePercent"
+                type="number"
+                min="0"
+                max="100"
+                step="5"
+                suffix="%"
+                variant="outlined"
+                density="comfortable"
+                hide-details
+                data-testid="quick-deposit-share"
+              />
+              <div
+                v-if="(answers.debtSharePercent || 0) + (answers.depositSharePercent || 0) > 100"
+                class="text-caption text-error mt-1"
+                data-testid="quick-share-over"
+              >
+                These two add up to more than 100%. We count the FDs first, and PF, PPF and NPS from what is left.
+              </div>
               <div class="text-body-2 mt-4 mb-2">Are your mutual funds direct plans?</div>
               <div class="d-flex flex-wrap ga-2">
                 <v-chip
@@ -380,12 +418,19 @@ function editAnswers() {
             </div>
 
             <!-- 5 · monthly investing -->
-            <LakhInput
-              v-else-if="card.key === 'sip'"
-              v-model="answers.sip"
-              label="Invested every month"
-              testid="quick-sip"
-            />
+            <div v-else-if="card.key === 'sip'">
+              <LakhInput v-model="answers.sip" label="Invested every month" testid="quick-sip" />
+              <v-alert
+                v-if="pfAboveSip"
+                type="info"
+                variant="tonal"
+                density="compact"
+                class="mt-4"
+                data-testid="quick-pf-above-sip"
+              >
+                {{ pfAboveSip }}
+              </v-alert>
+            </div>
 
             <!-- 6 · spouse -->
             <div v-else-if="card.key === 'spouse'">

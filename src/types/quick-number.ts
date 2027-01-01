@@ -35,8 +35,10 @@ export const quickAnswersSchema = z.object({
   corpus: z.number().min(0).optional(),
   /** Card 4 — true ONLY when the user says their mutual funds are direct plans (gates the QN-5 TER lever). */
   directPlans: z.boolean().nullable().optional(),
+  /** Card 4: share (0-100) of `corpus` in bank FDs or RDs. Taxed every year and not locked, unlike PF. */
+  depositSharePercent: z.number().min(0).max(100).optional(),
   /**
-   * Card 4 — gh #169. Roughly what share (0-100) of `corpus` sits in EPF/PPF/NPS/FDs rather than
+   * Card 4 — gh #169. Roughly what share (0-100) of `corpus` sits in EPF/PPF/NPS rather than
    * market-linked equity. Default 0 (absent ⇒ 0) so an unanswered card behaves exactly as before —
    * the whole corpus booked as one equity line at the equity return.
    */
@@ -121,6 +123,7 @@ export function emptyQuickAnswers(currentAge = 35): QuickAnswersDraft {
     corpus: 0,
     directPlans: null,
     debtSharePercent: 0,
+    depositSharePercent: 0,
     sip: 0,
     includeSpouse: false,
     spouseCorpus: 0,

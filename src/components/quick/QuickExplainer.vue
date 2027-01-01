@@ -21,6 +21,7 @@ import {
   type ExplainerInput,
 } from "@/lib/quick-number-copy";
 import { familyLines, numberParts } from "@/lib/number-parts";
+import { QUICK_UNACCOUNTED_ID } from "@/lib/quick-number";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -40,7 +41,7 @@ const plannedGoalsLumpToday = computed(() =>
 
 /** Take-home the quick visitor did not account for, counted as spending. */
 const unaccountedAnnual = computed(
-  () => 12 * (h.data.expenses.recurring.find((r) => r.id === "quick-unaccounted")?.amount ?? 0),
+  () => 12 * (h.data.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID || r.id === "quick-unaccounted")?.amount ?? 0),
 );
 
 const input = computed<ExplainerInput>(() => ({

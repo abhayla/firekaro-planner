@@ -215,7 +215,7 @@ export function incomeIfYouStopToday(
     profile: k.taxProfile,
     sharesShare: held > 0 ? sum(drawable.filter((i) => SHARE_TYPES.has(i.type))) / held : 0,
     realReturn: (year) => {
-      const s = k.realReturnSchedule;
+      const s = k.realDrawdownSchedule;
       return (1 + (typeof s === "function" ? s(year) : s)) * priceGap - 1;
     },
   };

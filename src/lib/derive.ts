@@ -233,6 +233,8 @@ export interface DatePlanFields {
   bandContributionSchedule: ContributionSchedule;
   expectedReturnSchedule: ReturnSchedule;
   realReturnSchedule: ReturnSchedule;
+  /** The same for years in which money is drawn: before the tax on deposit interest. */
+  realDrawdownSchedule: ReturnSchedule;
   realBlendedReturn: number;
   /** Today's mix after stopping: nominal, and above the household's own price rise. */
   retirementReturn: number;
@@ -1209,7 +1211,8 @@ function deriveWithNpsExit(
     const realExpenseDrift = (1 + basketWithCreep) / (1 + generalInflationForPath) - 1;
     const income0 = conservativePaths.reduce((sum, p) => sum + p.annualAmount, 0);
     const nonSalaryIncome0 = Math.max(0, annualIncome.total - income0);
-    const effectiveTaxRate0 = income0 > 0 ? annualTax / (income0 + nonSalaryIncome0) : 0;
+    // Business and rent are taxed with or without a salary beside them.
+    const effectiveTaxRate0 = income0 + nonSalaryIncome0 > 0 ? annualTax / (income0 + nonSalaryIncome0) : 0;
     /**
      * REAL ₹/month flowing to the corpus at `yearIndex` — the surplus RESIDUAL, now time-varying
      * because INCOME grows and expenses creep, rather than because the residual was stepped up.
@@ -1381,7 +1384,7 @@ function deriveWithNpsExit(
     payTotal > 0
       ? earnerPay.map((e) => ({ id: e.id, share: e.pay / payTotal }))
       : [{ id: fallbackOwnerId, share: 1 }];
-  const pots = moneyPots({
+  const potsInput = {
     saving,
     epfReturn: epfAfterTaxReturn,
     holdings: fireCorpusInvestments.map((investment) => ({
@@ -1391,7 +1394,8 @@ function deriveWithNpsExit(
     })),
     savedMonthly: monthlyContribution,
     owners: newOwners.map((o) => ({ share: o.share, yearsLeft: householdScope.salaryYearsLeft(o.id) })),
-  });
+  };
+  const pots = moneyPots(potsInput);
   const pinnedReturn = usableOverride(overrides?.blendedReturnPinned, 0);
   // One return for the whole plan: it reaches what the separate pots reach by the age the household
   // entered. Trying another stop age must not change it, or a date would move with the question.
@@ -1433,11 +1437,17 @@ function deriveWithNpsExit(
         return value;
       }
     : blendedReturn;
+  // Once money is being drawn, the tax on deposit interest is charged on each year's withdrawal,
+  // so the return here is the one before that tax. Taking it off the return too would charge it twice.
+  const interestTax =
+    pinnedReturn === undefined
+      ? Math.max(0, moneyPots({ ...potsInput, saving: assumptions }).returnOver(enteredStopAge - anchorAge) - blendedReturn)
+      : 0;
+  const drawdownReturnAt = (year: number): number =>
+    (typeof expectedReturnSchedule === "function" ? expectedReturnSchedule(year) : expectedReturnSchedule) +
+    interestTax;
   // What the holdings, left as they are, earn in retirement.
-  const retirementReturn =
-    typeof expectedReturnSchedule === "function"
-      ? expectedReturnSchedule(glideYearsToRetirement)
-      : expectedReturnSchedule;
+  const retirementReturn = drawdownReturnAt(glideYearsToRetirement);
   const realLivingReturn = (1 + retirementReturn) / (1 + resolveHouseholdBasket(assumptions)) - 1;
 
   // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
@@ -1678,7 +1688,7 @@ function deriveWithNpsExit(
   const premiumInput: PremiumInput = {
     // Blank means "estimate it for us"; a typed 0 means "do not count it".
     premiumToday: household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, currentCalendarYear),
-    ownPremiums: ownHealthPremiums(household),
+    ownPremiums: ownHealthPremiums(household, currentYear),
     insured: insuredPeople(household, currentCalendarYear),
     premiumRise: household.healthPremiumRise ?? DEFAULT_PREMIUM_RISE,
     generalInflation: assumptions.inflation,
@@ -1800,6 +1810,10 @@ function deriveWithNpsExit(
     typeof expectedReturnSchedule === "function"
       ? (yearIndex: number) => toRealReturn(expectedReturnSchedule(yearIndex))
       : toRealReturn(expectedReturnSchedule);
+  const realDrawdownSchedule: ReturnSchedule =
+    typeof expectedReturnSchedule === "function"
+      ? (yearIndex: number) => toRealReturn(drawdownReturnAt(yearIndex))
+      : toRealReturn(drawdownReturnAt(0));
   // The REAL drift of the FIRE target: how fast the target rises in TODAY's rupees. 0 exactly
   // when all four buckets equal general CPI (the positive control in
   // `inflation-frame-invariant.spec.ts`), in which case every headline field collapses to the
@@ -2651,6 +2665,7 @@ function deriveWithNpsExit(
     // uses — exposed so the #18 Monte Carlo band can taper its per-year MEAN identically
     // and the MC p50 converges to the headline for glide-ON households (#24 Part 1).
     realReturnSchedule,
+    realDrawdownSchedule,
     // T-377: the ACTUAL corpus-inflow schedule the headline was solved with (scalar by default,
     // step-up-resolved when householdSavingsStepUpPercent > 0). Exposed so the solver projects
     // "what you will have" with the SAME inflow the kernel used, never a parallel schedule.

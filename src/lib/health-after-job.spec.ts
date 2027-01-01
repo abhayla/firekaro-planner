@@ -167,6 +167,19 @@ describe("health premium after the job ends (F10)", () => {
     expect(extraPremiumAt(family, 35)).toBeCloseTo(74_002, -1);
     expect(estimatedFamilyPremium(emptyHousehold(), 2026)).toBe(0);
   });
+
+  it("starts from what a family pays when that is more than the chart", () => {
+    const paying = (annualPremium: number) =>
+      ({
+        ...emptyHousehold(),
+        members: [{ id: "a", name: "a", dateOfBirth: "1996-01-01", role: "ADULT" }],
+        insurance: [{ id: "p", type: "Health", insuredPersonId: "a", annualPremium }],
+        expenses: { ...emptyHousehold().expenses, avgMonthly: 50_000 },
+      }) as unknown as Household;
+    const chartOnly = estimatedFamilyPremium(paying(0), 2026);
+    expect(estimatedFamilyPremium(paying(chartOnly - 1_000), 2026)).toBe(chartOnly);
+    expect(estimatedFamilyPremium(paying(chartOnly + 20_000), 2026)).toBe(chartOnly + 20_000);
+  });
 });
 
 describe("premiums typed as spending", () => {
