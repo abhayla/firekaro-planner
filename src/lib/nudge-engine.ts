@@ -263,7 +263,7 @@ export function evaluateNudges(ctx: NudgeContext): Nudge[] {
       kind: "emergency-fund-shortfall",
       severity: "warning",
       title: "Emergency fund below 6 months",
-      body: `Liquid emergency fund covers about ${monthsCovered.toFixed(1)} months of expenses. The audit-grounded minimum is 6 months; sandwich-gen households should target 12 months given parents + child obligations.`,
+      body: `Liquid emergency fund covers about ${monthsCovered.toFixed(1)} months of expenses. Aim for at least 6 months, and more if parents or children depend on one income.`,
       routes: ["fire-dashboard", "fh-emergency-fund"],
     });
   }
