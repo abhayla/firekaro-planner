@@ -11,9 +11,10 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { derive } from "@/lib/derive";
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal, ageAsOf } from "@/lib/as-of-date";
+import { pinClock } from "@/test-clock";
 
 describe("todayIsoLocal — local calendar date, not UTC", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => pinClock());
 
   it("returns the LOCAL date even when UTC has already rolled to the next day", () => {
     // 2026-09-29T23:30 in a UTC+5:30 zone (e.g. IST) is 2026-09-29T18:00Z — UTC is still the
@@ -97,7 +98,7 @@ describe("#198 — displayed age === kernel anchorAge, same member, same asOfDat
 
       expect(profileDisplayedAge).toBe(k.anchorAge);
     } finally {
-      vi.useRealTimers();
+      pinClock();
     }
   });
 });

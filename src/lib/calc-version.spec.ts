@@ -15,6 +15,7 @@ import { loadVermasSeed } from "@/seeds/vermas";
 import { loadRaviSeed } from "@/seeds/ravi";
 import { derive } from "@/lib/derive";
 import { CALC_VERSION } from "@/lib/calc-version";
+import { pinClock } from "@/test-clock";
 
 const TODAY = "2026-12-31";
 const AS_OF = new Date(2026, 3, 1);
@@ -58,7 +59,7 @@ describe("calculation version", () => {
     vi.useFakeTimers({ now: new Date(`${TODAY}T06:00:00Z`) });
   });
   afterAll(() => {
-    vi.useRealTimers();
+    pinClock();
   });
 
   it("is raised whenever the calculation's figures move", () => {
