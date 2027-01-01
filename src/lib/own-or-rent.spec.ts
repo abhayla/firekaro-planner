@@ -145,6 +145,7 @@ describe("buyVersusRent", () => {
     expect(buyVersusRent(at(5e7, 50), at(5.5e7, 51))).toMatch(/more than renting; FIRE comes 1 year later\.$/);
     expect(buyVersusRent(at(5e7, 52), at(4e7, 50))).toMatch(/less than renting; FIRE comes 2 years earlier\.$/);
     expect(buyVersusRent(at(5e7, 50), at(5e7, null))).toMatch(/not reached if you buy/);
+    expect(buyVersusRent(at(5e7, null), at(4e7, 50), false)).toMatch(/less than renting\.$/);
   });
 });
 

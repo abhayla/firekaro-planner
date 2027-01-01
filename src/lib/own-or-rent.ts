@@ -100,12 +100,13 @@ export function withoutRent(household: Household, input: OwnOrRentInput): Househ
 }
 
 /** One line on how buying differs from renting; no verdict. */
-export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome): string {
+export function buyVersusRent(rent: HousingOutcome, buy: HousingOutcome, dates = true): string {
   const extra = buy.fireNumber - rent.fireNumber;
   const need =
     Math.abs(extra) < 1e5
       ? "Buying needs about the same"
       : `Buying needs ${formatINRCompact(Math.abs(extra))} ${extra > 0 ? "more" : "less"} than renting`;
+  if (!dates) return `${need}.`;
   if (rent.fireAge == null && buy.fireAge == null) return `${need}. Neither reaches FIRE in your plan.`;
   if (buy.fireAge == null) return `${need}, and FIRE is not reached if you buy.`;
   if (rent.fireAge == null) return `${need}, and FIRE is reached only if you buy.`;

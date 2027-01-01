@@ -160,7 +160,9 @@ const monthlyIfBought = computed(
 const summary = computed(() => {
   const r = result.value;
   if (!r?.buy) return "";
-  return asNow.value ? buyVersusStaying(r.rent, r.buy) : buyVersusRent(r.rent, r.buy);
+  // Where only the gap is shown, "not reached" by this card's method would contradict the main screen.
+  const dates = !r.gapOnly || (r.rent.fireAge != null && r.buy.fireAge != null);
+  return asNow.value ? buyVersusStaying(r.rent, r.buy) : buyVersusRent(r.rent, r.buy, dates);
 });
 
 const fire = useFireDerive();
@@ -300,8 +302,8 @@ const columns = computed(() => {
           </template>
           <template v-else-if="result.gapOnly">
             {{ result.mainAge != null ? `Your main screen says ${result.mainAge}.` : "Your main screen does not reach FIRE yet." }}
-            This card counts rent year by year as its own cost, so its ages differ from that one; use it
-            only for the gap between renting and buying.
+            This card counts rent year by year as its own cost and dates things differently, so it shows only
+            how buying compares with renting. Do not take that off your main screen's age.
           </template>
           <template v-else-if="differsFromMain">
             Your main screen says {{ result.mainAge }} for the plan as it is; Rent here tries
