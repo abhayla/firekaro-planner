@@ -127,6 +127,36 @@ describe("the confirmed spending line on /quick", () => {
     }
   });
 
+  it.each([80_000, 120_000, 50_000])(
+    "saving again after planner edits keeps the typed take-home (spending %i)",
+    (spend) => {
+      let r = run({ ...base, spend: 80_000, spendFixed: true });
+      r.household.expenses.avgMonthly = spend;
+      r.household.expenses.recurring.push({
+        id: "fees", label: "School fees", amount: 20_000, frequency: "M", source: "manual", ownerId: "Household",
+      });
+      for (let i = 0; i < 2; i += 1) {
+        const back = quickAnswersFromHousehold(r.household, undefined, NOW, undefined, {
+          spendFixed: true, takeHome: base.income,
+        })!;
+        expect(back.income).toBe(base.income);
+        r = applyQuickAnswers(r.household, back, { now: NOW, previousCreatedIds: r.createdIds });
+      }
+    },
+  );
+
+  it("without the saved preferences the money not invested is not turned into spending", () => {
+    const r = run({ ...base, spend: 80_000, spendFixed: true });
+    r.household.expenses.recurring.push({
+      id: "fees", label: "School fees", amount: 20_000, frequency: "M", source: "manual", ownerId: "Household",
+    });
+    const back = quickAnswersFromHousehold(r.household, undefined, NOW)!;
+    expect(back.spendFixed).toBe(true);
+    expect(back.spend).toBe(80_000);
+    // Never more than what was typed (a bill added since is not added to it).
+    expect(back.income!).toBeLessThanOrEqual(base.income + 4_000);
+  });
+
   it("a shared link keeps the confirmation, so it shows the same number", () => {
     expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);
     expect(decodeQuickAnswers(encodeQuickAnswers(base))?.spendFixed).toBeUndefined();

@@ -789,7 +789,9 @@ export function quickAnswersFromHousehold(
   const kept = household.expenses.notInvestedMonthly;
   const leakLine = beforePfFix ? before : (unaccounted ?? (kept ? { amount: kept } : undefined));
   // Nothing outside PF beside a known take-home reads back as nothing typed: PF is added again.
-  const spendFixed = saved?.spendFixed === true;
+  // Money recorded as not invested is only ever written with the spending fixed, so it says so
+  // even where the saved preferences were lost.
+  const spendFixed = saved?.spendFixed === true || Boolean(household.expenses.notInvestedMonthly);
   const takeHomeKnown = Boolean(leakLine) || (spendFixed && n(saved?.takeHome) > 0);
   const sip = outsidePf > 0 || !epf || !takeHomeKnown ? outsidePf + pf : 0;
   const spend = n(household.expenses.avgMonthly);
@@ -805,8 +807,10 @@ export function quickAnswersFromHousehold(
 
   // Take-home = spending + EMI + investing outside PF + the unaccounted line. With no such line
   // no take-home can be told, so it stays blank rather than being made up.
+  // With the spending fixed, the take-home typed is kept as typed: rebuilt from a plan edited since,
+  // it would change the salary on re-saving.
   let income = spendFixed ? n(saved?.takeHome) : 0;
-  if (leakLine) {
+  if (leakLine && !(spendFixed && income > 0)) {
     const beforePf = spend + emi + n(leakLine.amount);
     income = beforePf + (beforePfFix ? sip : outsidePf);
     // Saving took off the PF that take-home implies. Where the booked PF differs (other expenses

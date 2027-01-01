@@ -31,7 +31,7 @@ const chartData = computed(() => {
   const monthlyIncome = fh.annualIncome / 12;
   const monthlyExpenses = fh.annualExpenses / 12;
   const monthlySavings = fh.isMemberView
-    ? Math.max(0, fh.annualIncome - fh.annualTax - fh.annualExpenses) / 12
+    ? Math.max(0, fh.surplus) / 12
     : (fire.annualSavings.value || 0) / 12;
   const notInvested = fh.isMemberView ? 0 : (household.data.expenses.notInvestedMonthly ?? 0);
   const monthlyInvestments = Math.max(0, monthlyIncome - monthlyExpenses - monthlySavings - notInvested);
