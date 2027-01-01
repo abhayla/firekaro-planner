@@ -208,7 +208,8 @@ runs.
 
 > **Do not wait for the laptop.** Releasing, checking health and rolling back from GitHub are described in
 > `docs/RELEASE-FROM-GITHUB.md`; once it is switched on, that is the normal way. After any hand release made
-> after that, run `ssh -i $KEY $VPS 'firekaro-release mark auto'`.
+> after that, hold `/var/lib/firekaro-release/lock` with `flock` while copying and
+> building, then run `ssh -i $KEY $VPS 'firekaro-release mark auto'`.
 
 > **The VPS `/var/www/firekaro` is NOT a git checkout** (no `.git`) — it's a `git archive | tar`
 > extraction of a tracked-files snapshot (the repo is private; no clone/`git pull` on the box). So the

@@ -26,11 +26,11 @@ The log of a public repository is public, so it shows only versions, numbers and
 
 ### Rollback
 
-Checks the same things, takes a fresh backup, puts the kept previous folder back (with today's server settings files) and checks health. If the live version added a migration, tick `database_change` to confirm: **the database change stays** and the older code runs against it. There is only one step back; for anything older, revert on `main` and release.
+Checks the same things, takes a fresh backup (if a backup fails it says so and goes back anyway), puts the kept previous folder back (with today's server settings files) and checks health. If the live version added a migration, tick `database_change` to confirm: **the database change stays** and the older code runs against it. There is only one step back; for anything older, revert on `main` and release. Such a revert must **keep** any migration folder: removing one is refused.
 
 ### Backups
 
-Code archives include the server's settings files and the exports contain user data, so both stay on the server, readable by root only. The script keeps at most ten of each and, beyond the newest three, none older than 30 days. The export holds **data only** (no structure, no sequences) and **there is no restore script; a restore has never been tested.**
+Code archives include the server's settings files and the exports contain user data, so both stay on the server, readable by root only. Each time the script releases or rolls back (successfully or not) it keeps at most ten of each and, beyond the newest three, removes those older than 30 days. The export holds **data only** (no structure, no sequences) and **there is no restore script; a restore has never been tested.**
 
 ## Who can release, and what a stolen key can do
 
@@ -44,16 +44,29 @@ Code archives include the server's settings files and the exports contain user d
 | Message | What to do |
 |---|---|
 | required checks not all green | Wait for CI. A quick second merge cancels the older commit's run: release the newest commit. |
-| live code differs from the record | Someone changed the server by hand. Run the setup again ("Switching it on", step 1) and save the new value. |
+| live code differs from the record | Someone changed the server by hand. See "Files changed by hand" below. |
 | database change failed | The old code is running. On the server, read the release log, then `npx prisma migrate resolve` for the failed migration before retrying. |
-| URGENT: health check still fails | Restore by hand from the code backup (`docs/DEPLOY.md` "Rollback"). |
+| URGENT: health check still fails | See "Restoring a code backup" below. |
 | connection dropped | The server carries on. Run `status`. |
 
-If the server loses power in the second between the two folder renames, restore with `mv /var/www/firekaro.previous /var/www/firekaro`.
+All of the following is typed in the server's web console, so it works from a phone.
 
-A hand release, if one is ever made again: hold the same lock and record it, `flock /var/lib/firekaro-release/lock …` and afterwards `firekaro-release mark auto`.
+**Restoring a code backup.** List the newest, then put one in place (code and settings only, not the database):
 
-A change to `deploy/release/` reaches the server only when the setup is run again.
+```bash
+ls -t /root/backups/firekaro/gh-code-*.tar.gz | head -3
+cd /var/www && mv firekaro firekaro.broken && tar -xzf <file from the list> \
+  && (cd firekaro && npm ci) && (cd firekaro/server && npm ci && npm run prisma:generate) \
+  && pm2 reload firekaro-api && firekaro-release mark auto
+```
+
+**Files changed by hand.** `firekaro-release mark auto` records the live version if the files from git match some commit. If it finds none, paste the setup block again: it stops and names the files that differ. Put each back with `git -C /var/lib/firekaro-release/repo.git show <live commit>:<file> > /var/www/firekaro/<file>` (`status` shows the live commit).
+
+**Power lost during the switch.** If `/var/www/firekaro` is missing: `mv /var/www/firekaro.previous /var/www/firekaro`, then `pm2 reload firekaro-api`.
+
+A hand release, if one is ever made again: run it while holding `/var/lib/firekaro-release/lock` (with `flock`), then `firekaro-release mark auto`.
+
+**A change to `deploy/release/` reaches the server only when the setup block is run again**, and the block installs one pinned commit: whoever changes those files must update the commit and fingerprints in the block (the test suite fails until the fingerprints match).
 
 ## Switching it on (once, from a phone)
 
@@ -68,12 +81,12 @@ Paste this whole block and press Enter. It downloads three files from one exact 
 ```bash
 ( set -e
 cd "$(mktemp -d /root/firekaro-setup.XXXXXX)"
-U=https://raw.githubusercontent.com/abhayla/firekaro-planner/3306df0a4a9261953d55a076e4aa48f90407656f/deploy/release
+U=https://raw.githubusercontent.com/abhayla/firekaro-planner/28ed537cfe30cf92f72151c6f23a9859848d1e48/deploy/release
 for f in firekaro-release export-tables.cjs setup-on-server.sh; do curl -fsSLO "$U/$f"; done
 printf '%s\n' \
-'f077383b5f7f641911bad355c75eb76cf3c012945096155253ffa4d02ba432f2  firekaro-release' \
+'34e3d4395d6891f66ed63375709b01b1a718175181ac277edef8e4461a273b9e  firekaro-release' \
 '64a877e80627eba91f4644eec162f34a30d41a86b83c918f4415f5dcc18b5d22  export-tables.cjs' \
-'e85d42fa7cc1c527410323d77828575487e4f96d45597147066a04f1ee671520  setup-on-server.sh' | sha256sum -c
+'2f41051ec5ef36309cc62d4cff6d94b59bef64742d03a0b6a9b296ca3b31d768  setup-on-server.sh' | sha256sum -c
 bash setup-on-server.sh )
 ```
 
