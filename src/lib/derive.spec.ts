@@ -1059,7 +1059,8 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // against a holding now goes half to share funds instead of following today's mix.
     // RE-ANCHORED (rent goes on after work stops, A0): 24y -> 22.83y. The sample's Rs 15K rent was
     // taxed after stopping but never counted as income.
-    expect(k.yearsToRegular).toBeCloseTo(22.83, 2);
+    // Per-person PF limit on own money only: 22.83y -> 22.33y.
+    expect(k.yearsToRegular).toBeCloseTo(22.33, 2);
     expect(Math.round(k.fireNumber / 1e3)).toBe(95_204);
     expect(Math.round(k.healthPremiumReserve)).toBe(4_541_983); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
   });

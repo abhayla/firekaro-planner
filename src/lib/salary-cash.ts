@@ -58,7 +58,7 @@
  * that is not already inside an existing row, and therefore the only one that can move a
  * downstream figure at all (the solver ceiling, by ≤ ₹208/earner/month).
  */
-import type { Household, Investment } from "@/types/household";
+import type { Household, Investment, Member } from "@/types/household";
 import { DEFAULT_BASIC_PERCENT_OF_CTC, basicAnnualFromPercent } from "./salary-percent";
 
 /** Statutory EPF rate on Basic+DA, both the employee and the employer leg (EPF Act, Sch. IV). */
@@ -135,6 +135,28 @@ export function statutoryPfFor(salary: SalaryLike | undefined | null): Statutory
   const employeePF = basic * EPF_STATUTORY_RATE;
   const topUp = num(salary?.vpfTopUpPercent) / 100;
   return { employeePF, vpf: employeePF * topUp, employerPF: basic * EPF_STATUTORY_RATE };
+}
+
+/**
+ * The part of each EPF row that the employee pays (PF plus VPF). The row carries the employer's
+ * share too, which is not the employee's 80C. A row with no salary behind it is taken as half
+ * each, the statutory split; a row labelled as VPF alone is all the employee's.
+ */
+export function ownPfAnnual(investments: Investment[], members: Member[]): number {
+  const total = investments
+    .filter((i) => i.type === "EPF_VPF")
+    .reduce((sum, i) => {
+      const label = i.label ?? "";
+      if (/vpf/i.test(label) && !/epf/i.test(label)) return sum + (i.monthlyContribution ?? 0) * 12;
+      const salary = members.find((m) => m.id === i.ownerId)?.salary;
+      // "No PF" switched on in a draft salary, before the saved row is removed.
+      if (salary?.hasEpf === false && i.autoFlowSource) return sum;
+      const pf = statutoryPfFor(salary);
+      const own = pf.employeePF + pf.vpf;
+      const share = own > 0 ? own / (own + pf.employerPF) : 0.5;
+      return sum + (i.monthlyContribution ?? 0) * 12 * share;
+    }, 0);
+  return Math.round(total);
 }
 
 /** The whole monthly EPF·VPF contribution an EPF row carries for this earner (₹, rounded). */
