@@ -177,6 +177,8 @@ watch(editing, (now, before) => {
 });
 const editingDerivedYear = computed(() => {
   if (!editing.value?.outstandingBalance || !editing.value?.monthlyEMI) return null;
+  // Unchanged figures keep the saved year, so the dialog and the list agree.
+  if (!figuresChanged()) return household.data.liabilities.find((l) => l.id === editing.value!.id)?.derivedEndYear ?? null;
   return endYearFromToday(
     Number(editing.value.outstandingBalance),
     Number(editing.value.monthlyEMI),
