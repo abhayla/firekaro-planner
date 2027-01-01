@@ -6,12 +6,19 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatINRCompact } from "@/lib/formatters";
+import { planYearOf } from "@/lib/derive";
+import { todayIsoLocal } from "@/lib/as-of-date";
+import { paidGoalWhen } from "@/lib/goal-due";
+import { useHouseholdStore } from "@/stores/household";
+import { useFireDerive } from "@/lib/useFireDerive";
 import { moneyFixes, previewFix, type MoneyFix } from "@/lib/money-fix";
 import { moneyLastsSentence } from "@/lib/money-lasts-line";
 import { rateTable } from "@/lib/rate-table";
 import { useMoneyLasts } from "@/lib/useMoneyLasts";
 
 const { atFire, stopAge, input, money, lasts, home } = useMoneyLasts();
+const fire = useFireDerive();
+const household = useHouseholdStore();
 
 
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
@@ -135,6 +142,8 @@ const preview = computed(() => {
 
 const ageIn = (year: number) => money.value.anchorAge + year;
 const thisYear = new Date().getFullYear();
+// Goal offsets count from the kernel's year.
+const planYear = computed(() => planYearOf(household.data, todayIsoLocal(), thisYear));
 /**
  * The largest one-off goals behind the answer, each at its own cost in today's prices. The amount the
  * calculation takes also holds selling tax and lost growth, so it is not quoted as the goal.
@@ -148,10 +157,10 @@ const bigGoals = computed(() =>
       cost: g.todayAmount ?? 0,
       // One due while still working is counted against this money at the stop.
       when: g.paid
-        ? `due ${thisYear + g.year}, before you stop, and taken from your savings then`
+        ? paidGoalWhen(planYear.value, g.year, fire.goalShortfalls.value)
         : g.year < money.value.workStopsYear
-          ? `due ${thisYear + g.year}, before you stop, and counted against this money`
-          : `due ${thisYear + g.year}, at ${ageIn(g.year)}`,
+          ? `due ${planYear.value + g.year}, before you stop, and counted against this money`
+          : `due ${planYear.value + g.year}, at ${ageIn(g.year)}`,
     })),
 );
 /** Money counted in the total that cannot be spent at the stop, by the age it opens. */
