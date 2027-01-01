@@ -28,7 +28,7 @@ import HealthPanel from "./HealthPanel.vue";
 import Sheet from "./Sheet.vue";
 import { goalName, money, pct, partsThatAdd } from "./format";
 import { useHealthEffect } from "@/composables/useHealthEffect";
-import { useFacts } from "./facts";
+import { countedNow, useFacts } from "./facts";
 import type { Trial } from "./model";
 
 const props = defineProps<{ trial: Trial; age: number }>();
@@ -69,7 +69,8 @@ const parts = computed(() => {
   return list.map((p, i) => ({ ...p, value: rounded[i] }));
 });
 const investing = computed(() => {
-  const { sip } = money_.value;
+  const { sip, left } = money_.value;
+  if (left < 0) return `you typed ${money(sip)} a month. ${countedNow(need.value.investNow, pf.value > 0)}`;
   if (pf.value <= 0) return `${money(sip)} a month, as you typed.`;
   if (pf.value <= sip) return `${money(sip)} a month, as you typed. Provident fund cut from pay is part of it.`;
   return `you typed ${money(sip)} a month. Provident fund cut from pay is more than that, so ${money(pf.value)} a month is counted.`;

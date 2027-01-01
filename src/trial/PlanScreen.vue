@@ -54,7 +54,7 @@ import { goalName, money, pct, printed } from "./format";
 import NeedSheet from "./NeedSheet.vue";
 import StopToday from "./StopToday.vue";
 import FamilySheet from "./FamilySheet.vue";
-import { useFacts } from "./facts";
+import { countedNow, useFacts } from "./facts";
 import { dateConditionText } from "@/lib/date-condition";
 import type { Trial } from "./model";
 
@@ -113,8 +113,14 @@ const warning = computed(() => {
   const atGoal = goalAt.value;
   if ((head.value.age == null || head.value.age > head.value.goal) && head.value.goal < 60 && props.trial.locked.value > 0 && printed(atGoal.have) >= printed(atGoal.need))
     add(`Enough by ${head.value.goal}, but locked until 60.`, `In total there is enough at ${head.value.goal}, but too much of it is in provident funds and pension, which cannot all be drawn before about 60. The money that can be drawn would run out first.`);
-  if (own.value && left < 0)
-    add("You spend more than comes home.", `${money_.value.inSip > 0 ? `Of the ${money(sip)} you invest, ${money(money_.value.inSip)} is provident fund already taken from pay. ` : ""}Your spending, EMI and the rest of your investing are ${money(-left)} a month more than your take-home. Check the figures before you trust the age.`);
+  if (own.value && left < 0) {
+    const { spend, inSip } = money_.value;
+    const alone = sip === 0 || money_.value.overspends;
+    add(
+      alone ? "You spend more than comes home." : "You spend and invest more than comes home.",
+      `${inSip <= 0 ? "" : inSip >= sip ? `All ${money(sip)} you invest is your own provident fund share, already taken from pay. ` : `Your own provident fund share, ${money(inSip)} of the ${money(sip)} you invest, is already taken from pay. `}${inSip > 0 && inSip >= sip ? "Spending and EMI" : "Spending, EMI and investing"} come to ${money(-left)} a month more than your take-home. ${countedNow(need.value?.investNow ?? goalAt.value.investNow, pf.value > 0)} Check the figures before you trust the age.`,
+    );
+  }
   const c = head.value.condition;
   if (c && head.value.age != null) {
     const t = dateConditionText(c);
