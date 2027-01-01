@@ -87,8 +87,11 @@ function clearOtherPlan(): boolean {
   return true;
 }
 
-/** Without spending there is no plan to put in the old one's place. */
-const canKeep = computed(() => (answers.value.spend ?? 0) > 0);
+/** Without spending and both ages there is no plan to put in the old one's place. */
+const canKeep = computed(
+  () =>
+    (answers.value.spend ?? 0) > 0 && !quickAgeProblem(answers.value.age, answers.value.targetAge),
+);
 
 function keepShared() {
   if (!canKeep.value) return;
@@ -183,6 +186,7 @@ const purchaseDelta = computed(() => {
 });
 
 function previewNeed(a: QuickAnswersDraft): number | null {
+  if (quickAgeProblem(a.age, a.targetAge)) return null;
   try {
     const { household: hh } = applyQuickAnswers(
       JSON.parse(JSON.stringify(household.data)),
@@ -318,6 +322,11 @@ onMounted(() => {
   // #44 — funnel event 1 of 5. Fire-and-forget; a dropped counter never blocks the page.
   void reportActivationEvent("quick_opened", ui.ensureAnonId());
   if (!chosen || !((chosen.spend ?? 0) > 0)) return;
+  // Nothing is wiped unless a plan can be written in its place; finish() says what is missing.
+  if (quickAgeProblem(chosen.age, chosen.targetAge)) {
+    finish();
+    return;
+  }
   // The visitor chose these shared answers: they replace whatever was saved, after a yes.
   if (hasEntries(household.data)) {
     if (!window.confirm(REPLACE_PLAN_QUESTION)) {
