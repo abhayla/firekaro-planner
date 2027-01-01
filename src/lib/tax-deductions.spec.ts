@@ -54,7 +54,33 @@ describe("deriveDeductions — 80C cap", () => {
       { id: "i1", type: "EPF_VPF", value: 0, ownerId: "self", monthlyContribution: 2_000 },
     ];
     const result = deriveDeductions(hh);
-    expect(result.section80C).toBe(24_000); // 2000 * 12
+    expect(result.section80C).toBe(12_000); // half of 2000 * 12: the rest is the employer's
+  });
+});
+
+describe("deriveDeductions — what 80C does not count", () => {
+  const row = (id: string, type: "EPF_VPF" | "MutualFunds", monthly: number, label?: string) => ({
+    id, type, label, value: 0, ownerId: "self", monthlyContribution: monthly,
+  });
+
+  it("counts only the employee's PF and VPF, not the employer's share", () => {
+    const hh = emptyHH();
+    hh.members = [
+      { id: "self", name: "A", role: "ADULT", salary: { annualCTC: 500_000, basicAnnual: 200_000, vpfTopUpPercent: 50, hikePercent: 0 } },
+    ] as Household["members"];
+    // Own 24,000 + VPF 12,000 + employer 24,000 = 60,000 a year, 5,000 a month.
+    hh.investments = [row("i1", "EPF_VPF", 5_000)] as Household["investments"];
+    expect(deriveDeductions(hh).section80C).toBeCloseTo(36_000, 6);
+  });
+
+  it("counts a SIP only when the fund is named as tax-saving", () => {
+    const hh = emptyHH();
+    hh.investments = [
+      row("i1", "MutualFunds", 5_000, "Nifty index fund"),
+      row("i2", "MutualFunds", 1_000, "Axis ELSS"),
+      row("i3", "MutualFunds", 500, "Tax saver fund"),
+    ] as Household["investments"];
+    expect(deriveDeductions(hh).section80C).toBe(18_000);
   });
 });
 
