@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
+import { derive } from "./derive";
+import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { emptyQuickAnswers } from "@/types/quick-number";
 import { createPinia, setActivePinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
@@ -12,6 +14,13 @@ function emptyHousehold(): Household {
   return JSON.parse(JSON.stringify(useHouseholdStore().data)) as Household;
 }
 const base = { ...emptyQuickAnswers(), age: 35, targetAge: 50, spend: 60_000, income: 200_000, sip: 60_000, corpus: 3_000_000 };
+const deriveFor = (hh: Household) =>
+  derive(
+    hh,
+    DEFAULT_ASSUMPTIONS,
+    { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-06-01" },
+    { currentYear: 2026 },
+  );
 const run = (a: typeof base & { spendFixed?: boolean }) => applyQuickAnswers(emptyHousehold(), a, { now: NOW });
 const planned = (r: ReturnType<typeof run>) =>
   r.household.expenses.avgMonthly +
@@ -90,6 +99,16 @@ describe("the confirmed spending line on /quick", () => {
     expect(withLoan.monthly).toBe(plain.monthly);
     expect(withLoan.leftover).toBe(plain.leftover - 25_000);
   });
+
+  it.each([0, 5_000, 60_000])(
+    "money shown as not invested is not invested (typed investing %i)",
+    (sip) => {
+      const r = run({ ...base, spend: 80_000, sip, spendFixed: true });
+      const saved = deriveFor(r.household).monthlyContribution;
+      // Only what was typed, or the PF where that is more: never the take-home left over.
+      expect(saved).toBeLessThan(Math.max(sip, 20_000) * 1.02);
+    },
+  );
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {
     expect(decodeQuickAnswers(encodeQuickAnswers({ ...base, spendFixed: true }))?.spendFixed).toBe(true);

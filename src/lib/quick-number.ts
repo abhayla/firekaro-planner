@@ -235,6 +235,9 @@ function currentFinancialYearLabel(now: Date = new Date()): string {
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
 
+const monthlyOf = (r: RecurringExpenseLine) =>
+  n(r.amount) / (r.frequency === "A" ? 12 : r.frequency === "Q" ? 3 : 1);
+
 /** The spending line for take-home that the answers do not account for. */
 export const QUICK_UNACCOUNTED_ID = `${QUICK_ID_PREFIX}unaccounted-net`;
 
@@ -615,11 +618,15 @@ export function applyQuickAnswers(
   } else if (n(answers.income) > 0) {
     // Nothing invested to anchor on — fall back to matching the take-home they DID give us. With
     // no EPF row, take-home collapses to gross − tax (salary-cash.ts), so this invents nothing.
+    // With spending fixed, only what goes out is matched: the kernel saves whatever a salary
+    // leaves over, and the left-over is shown to them as not counted as invested.
+    const goingOut = hh.expenses.recurring.reduce((sum, r) => sum + monthlyOf(r), n(hh.expenses.avgMonthly));
+    const takeHome = answers.spendFixed && goingOut > 0 ? Math.min(n(answers.income), goingOut) : n(answers.income);
     const solved = solveSalary(
       hh,
       self.id,
       assumptions,
-      n(answers.income),
+      takeHome,
       (k) => k.monthlyTakeHome,
       hasEpf,
     );
@@ -702,13 +709,12 @@ export function quickSpending(
   answers: QuickAnswers,
   assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
 ): { monthly: number; extra: number; added: number; leftover: number } {
-  const perMonth = (r: RecurringExpenseLine) => n(r.amount) / (r.frequency === "A" ? 12 : r.frequency === "Q" ? 3 : 1);
   const lines = household.expenses.recurring;
   const extra = n(lines.find((r) => r.id === QUICK_UNACCOUNTED_ID)?.amount);
   const added = Math.round(
     lines
       .filter((r) => r.id !== QUICK_UNACCOUNTED_ID && r.source !== "auto-loan")
-      .reduce((sum, r) => sum + perMonth(r), 0),
+      .reduce((sum, r) => sum + monthlyOf(r), 0),
   );
   const monthly = n(household.expenses.avgMonthly) + extra + added;
   // The same PF rule as the saving: the booked figure where it agrees with the take-home's.
@@ -719,7 +725,7 @@ export function quickSpending(
   const pf = Math.abs(booked - implied) <= implied * 0.02 ? booked : implied;
   const sip = n(answers.sip);
   // Every loan's EMI, the calculator's and any added in the planner.
-  const emi = lines.filter((r) => r.source === "auto-loan").reduce((sum, r) => sum + perMonth(r), 0);
+  const emi = lines.filter((r) => r.source === "auto-loan").reduce((sum, r) => sum + monthlyOf(r), 0);
   const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
   // Under ₹1,000 is rounding, not money to point at.
   return { monthly, extra, added, leftover: left >= 1000 ? left : 0 };
