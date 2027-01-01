@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
 import { derive } from "./derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -100,13 +100,15 @@ describe("the confirmed spending line on /quick", () => {
     expect(withLoan.leftover).toBe(plain.leftover - 25_000);
   });
 
-  it.each([0, 5_000, 60_000])(
-    "money shown as not invested is not invested (typed investing %i)",
+  it.each([0, 5_000, 20_000, 30_000, 60_000])(
+    "saves what was typed or the take-home's PF, never the left-over (typed investing %i)",
     (sip) => {
-      const r = run({ ...base, spend: 80_000, sip, spendFixed: true });
-      const saved = deriveFor(r.household).monthlyContribution;
-      // Only what was typed, or the PF where that is more: never the take-home left over.
-      expect(saved).toBeLessThan(Math.max(sip, 20_000) * 1.02);
+      const a = { ...base, spend: 80_000, sip, spendFixed: true };
+      const saved = deriveFor(run(a).household).monthlyContribution;
+      const expected = Math.max(sip, quickPfFromPay(a, DEFAULT_ASSUMPTIONS, emptyHousehold()));
+      // The pension share of PF is not invested, so it may sit a little under.
+      expect(saved).toBeGreaterThan(expected * 0.95);
+      expect(saved).toBeLessThan(expected * 1.02);
     },
   );
 

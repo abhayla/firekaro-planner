@@ -111,11 +111,17 @@ const pfAboveSip = computed(() =>
   ),
 );
 
+const plannerAdded = computed(() => {
+  if (!answers.value.spendFixed) return 0;
+  const s = quickSpending(household.data, answers.value, assumptions.values);
+  return s.added + s.addedEmi;
+});
+
 const sanity = computed(() =>
   sanityLine(
     (answers.value.spend ?? 0) +
-      // Once fixed, what was added in the planner is spending too, not money left over.
-      (answers.value.spendFixed ? quickSpending(household.data, answers.value, assumptions.values).added : 0),
+      // Once fixed, spending and EMIs added in the planner are not money left over either.
+      plannerAdded.value,
     answers.value.sip ?? 0,
     answers.value.income ?? 0,
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,

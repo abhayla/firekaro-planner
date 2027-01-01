@@ -609,10 +609,13 @@ export function applyQuickAnswers(
   }
   // PF is invested whatever was typed. An investing figure below the PF cut from this take-home
   // cannot set the salary, so the take-home does.
-  if (sip > 0 && sip >= pfFromPay) {
+  // With spending fixed, what is saved is the investing typed, or the PF of their take-home where
+  // that is more: never the left-over. The salary is then the one that explains spending plus that.
+  const saving = answers.spendFixed ? Math.max(sip, pfFromPay) : sip;
+  if (saving > 0 && saving >= pfFromPay) {
     // The stated figure INCLUDES employer PF, so it is matched against savings; the EPS share of it
     // then stays out of the corpus (gh #244).
-    const solved = solveSalary(hh, self.id, assumptions, sip, (k) => k.annualSavings / 12, hasEpf);
+    const solved = solveSalary(hh, self.id, assumptions, saving, (k) => k.annualSavings / 12, hasEpf);
     salaryAnnualCTC = solved.ctc;
     solvedContributionMonthly = solved.value;
   } else if (n(answers.income) > 0) {
@@ -708,7 +711,7 @@ export function quickSpending(
   household: Household,
   answers: QuickAnswers,
   assumptions: Assumptions = DEFAULT_ASSUMPTIONS,
-): { monthly: number; extra: number; added: number; leftover: number } {
+): { monthly: number; extra: number; added: number; addedEmi: number; leftover: number } {
   const lines = household.expenses.recurring;
   const extra = n(lines.find((r) => r.id === QUICK_UNACCOUNTED_ID)?.amount);
   const added = Math.round(
@@ -725,10 +728,14 @@ export function quickSpending(
   const pf = Math.abs(booked - implied) <= implied * 0.02 ? booked : implied;
   const sip = n(answers.sip);
   // Every loan's EMI, the calculator's and any added in the planner.
-  const emi = lines.filter((r) => r.source === "auto-loan").reduce((sum, r) => sum + monthlyOf(r), 0);
+  const loans = lines.filter((r) => r.source === "auto-loan");
+  const emi = loans.reduce((sum, r) => sum + monthlyOf(r), 0);
+  const addedEmi = loans
+    .filter((r) => r.sourceRefId !== `${QUICK_ID_PREFIX}home-loan`)
+    .reduce((sum, r) => sum + monthlyOf(r), 0);
   const left = n(answers.income) > 0 ? Math.round(n(answers.income) - monthly - emi - (sip - Math.min(sip, pf))) : 0;
   // Under ₹1,000 is rounding, not money to point at.
-  return { monthly, extra, added, leftover: left >= 1000 ? left : 0 };
+  return { monthly, extra, added, addedEmi, leftover: left >= 1000 ? left : 0 };
 }
 
 /**
