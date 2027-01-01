@@ -30,12 +30,9 @@ describe("requiredMonthlyContributionFor — solves through the REAL derive() pa
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
-    // ADR-0006 Phase 1c: 52, not 50. With the healthcare reservation drifting at medical
-    // inflation, the Sharmas' need at 50 (₹12.00 Cr in today's ₹) sits above what their
-    // take-home can fund net of the living floor, so the honest answer there is Infinity —
-    // "move the age", not a number. 52 is the first reachable age, and the re-feed proof this
-    // test exists for needs a reachable one. The unreachable branch is covered separately.
-    const targetAge = 52;
+    // Below the age today's saving reaches (52), so the amount is a solved one. The
+    // unreachable branch is covered separately.
+    const targetAge = 51;
 
     const r = requiredMonthlyContributionFor({
       snapshot: h.data,
@@ -752,5 +749,35 @@ describe("savingsPath — the hero chart reads the same figures as the hero", ()
     expect(r.savingsPath[0]?.age).toBe(r.anchorAgeUsed);
     expect(r.savingsPath.at(-1)).toEqual({ age: targetAge, haveReal: r.haveAtTargetReal });
     expect(r.savingsPath.every((p) => Number.isFinite(p.haveReal))).toBe(true);
+  });
+});
+
+describe("an age today's saving already reaches", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  const sharmasAt = (offset: number) => {
+    const h = useHouseholdStore();
+    const a = useAssumptionsStore();
+    loadSeedPersona(h, a);
+    const headline = derive(h.data, a.values, LENS).householdFireAge!;
+    return requiredMonthlyContributionFor({
+      snapshot: h.data,
+      assumptions: a.values,
+      lens: LENS,
+      targetAge: headline + offset,
+    });
+  };
+
+  it("is marked enough as saving, not asked to invest more", () => {
+    const r = sharmasAt(0);
+    expect(r.enoughAsSaving).toBe(true);
+    // The solved amount itself is left as it was: it is what holds without the pay rises.
+    expect(r.requiredMonthlyReal).toBeGreaterThan(r.currentMonthlyReal);
+  });
+
+  it("is not claimed at an age today's saving does not reach", () => {
+    const r = sharmasAt(-3);
+    expect(r.enoughAsSaving).toBe(false);
+    expect(r.requiredMonthlyReal).toBeGreaterThan(r.currentMonthlyReal);
   });
 });
