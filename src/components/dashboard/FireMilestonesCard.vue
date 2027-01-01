@@ -173,8 +173,7 @@ const hasFireTarget = computed(() => fire.fireNumber.value > 0);
 
 // Option-D ladder (contract §3.6): Lean / Regular / Fat pins with amounts on one rail. Regular's age
 // is the kernel-owned householdFireAge (never a re-derived copy; the #33/#65 coherence class).
-// Regular names an age, so its amount is the FIRE number for stopping then. Lean and Fat carry no
-// age: the kernel's Lean/Fat crossover ages are for smaller targets than the amounts here.
+// Regular's amount is the FIRE number for stopping at the planned age. The pins carry no age.
 const ladderMilestones = computed<LadderMilestone[]>(() => {
   // A pin with goals in it is not the named amount, so it says so.
   const suffix = goalsOnTheWay.value > 0 ? " + goals" : "";

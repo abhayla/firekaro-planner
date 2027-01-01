@@ -8,8 +8,9 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { loadSeed } from "@/seeds";
 
 /**
- * One name, one amount: the chart's Lean, Regular and Fat lines at the stop year are the amounts
- * the milestones card and What-If show (both price them with `stopAgeVariants`).
+ * One name, one amount for one stop age: the chart's Lean, Regular and Fat lines at the chart's
+ * stop age are what `stopAgeVariants` (milestones card, What-If) gives for that run. The chart
+ * names the age; when it is the planned age these are the card's own amounts.
  */
 const SEEDS = ["sharmas", "mehtas", "iyers", "vermas", "ravi"] as const;
 const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-30" };
@@ -19,9 +20,13 @@ describe.each(SEEDS)("named amounts for %s", (seed) => {
   loadSeed(seed);
   const assumptions = { ...useAssumptionsStore().values };
   const d = derive(useHouseholdStore().data, assumptions, lens, { currentYear: 2026 });
-  // The run for the stop age, as `useFireDerive.planRun` hands it to the screens.
-  const plan = (d.latePlan ?? d) as typeof d;
-  const stopAge = plan.targetRetirementAge;
+  const stopAge = d.chartStopAge;
+  // The run the chart is drawn from: the one priced for its stop age.
+  const plan = derive(useHouseholdStore().data, assumptions, lens, {
+    currentYear: 2026,
+    targetRetirementAge: stopAge,
+    npsExitYears: Math.max(0, stopAge - d.anchorAge),
+  });
   const years = stopAge - d.anchorAge;
   const card = stopAgeVariants(plan, plan.regularTargetComponentsRealAt(years), assumptions.leanMultiplier, assumptions.fatMultiplier);
   const point = d.projection[years]!;

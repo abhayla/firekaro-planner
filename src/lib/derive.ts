@@ -541,6 +541,8 @@ function heldToStopAge(
     soonerPlan:
       waitsForAge && stopAge != null ? at(stopAge - 1, planned.anchorAge) : null,
     targetRetirementAge: planned.targetRetirementAge,
+    // The chart's target lines and markers are priced for stopping at this age.
+    chartStopAge: (late ?? plan).targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
     get expectedYearsToRegular() {
@@ -1690,8 +1692,7 @@ function deriveWithNpsExit(
     calculateFireTarget({ baseFireNumber, familyLayerCorpus, healthcareReservationPercent }) +
     healthPremiumReserve;
 
-  // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
-  // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
+  // These `variants` are not what any screen shows as Lean or Fat: `stopAgeVariants` is.
   // Lean and Fat are other spending levels, so their tax is worked out on their own figures. They
   // do not net the pension, which only fills slabs here.
   const variantProfile: WithdrawalTaxProfile = {
@@ -2409,8 +2410,6 @@ function deriveWithNpsExit(
     regularTargetSchedule,
     leanTargetSchedule: leanTargetSchedule,
     fatTargetSchedule: fatTargetSchedule,
-    // #176 follow-up (deliberately deferred, see gh good-to-have issue): the chart's Lean/Fat
-    // target lines still use the accumulation total, unchanged by #176's fix (kept narrow).
     annualExpensesToday: annualExpensesToday,
     startAge: anchorAge,
     swr: effectiveSWR,
@@ -2735,6 +2734,8 @@ function deriveWithNpsExit(
     soonerPlan: null as DatePlanFields | null,
     /** Set when the date falls after the planned age: the plan whose smaller need it was solved with. */
     latePlan: null as DatePlanFields | null,
+    /** The stop age the chart's target lines and markers are priced for. */
+    chartStopAge: targetRetirementAge,
   };
 }
 

@@ -683,7 +683,7 @@ const featuresBySection = computed(() => {
         <section id="pref-section-variants" class="pref-section">
           <SectionHeader title="FIRE variants" :on-reset="() => resetSection('variants')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Lean / Fat FIRE as a multiple of your Regular target (audit Entry #2
+            Lean / Fat FIRE as a multiple of your lifestyle spending (audit Entry #2
             A2.4). Regular is always 1.0× (the headline number); Lean trims the
             lifestyle, Fat pads it. These feed the milestone chips on the Dashboard.
           </p>
