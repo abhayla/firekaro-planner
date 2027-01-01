@@ -20,6 +20,7 @@ import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { loadVermasSeed } from "@/seeds/vermas";
 import { derive } from "@/lib/derive";
+import { pinClock } from "@/test-clock";
 
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 
@@ -150,7 +151,7 @@ describe("#176 time-travel — seed headline does not drift with the wall clock"
             retirementAnnualExpensesToday: Math.round(k.retirementAnnualExpensesToday),
           };
         } finally {
-          vi.useRealTimers();
+          pinClock();
         }
       });
 

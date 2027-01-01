@@ -15,6 +15,7 @@ import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import { quickAnswersSchema } from "@/types/quick-number";
 import type { Household } from "@/types/household";
 import QUICK from "@/lib/__fixtures__/audit-households.json";
+import { pinClock } from "@/test-clock";
 
 const TODAY = "2026-12-31";
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: TODAY };
@@ -53,7 +54,7 @@ describe("audit households", () => {
     vi.useFakeTimers({ now: new Date(`${TODAY}T06:00:00Z`) });
   });
   afterAll(() => {
-    vi.useRealTimers();
+    pinClock();
   });
 
   it("records every household's FIRE age, months to it and FIRE number (thousands)", () => {

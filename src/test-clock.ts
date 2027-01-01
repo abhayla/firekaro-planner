@@ -7,5 +7,10 @@ import { vi } from "vitest";
  */
 export const TEST_NOW = new Date("2026-12-30T06:00:00Z");
 
-vi.useFakeTimers({ toFake: ["Date"] });
-vi.setSystemTime(TEST_NOW);
+/** Puts the date back after a test has used the real clock or its own time. */
+export function pinClock(): void {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(TEST_NOW);
+}
+
+pinClock();
