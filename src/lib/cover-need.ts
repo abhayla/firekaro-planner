@@ -1,4 +1,4 @@
-import { basicForNpsCap, employerPfOf } from "@/lib/salary-cash";
+import { basicForNpsCap, employerPfInPay } from "@/lib/salary-cash";
 import { singleEarnerNpsArgs } from "@/lib/tax";
 /**
  * How much term cover each earner's family would need if that earner died, and the health cover
@@ -68,7 +68,7 @@ export function lifeCoverNeeds(household: Household, today: Date, fy: string): C
           m.salary?.employerNpsAnnual ?? 0,
           basicForNpsCap(m.salary),
           m.salary?.employerSector ?? "private",
-          employerPfOf(m.salary),
+          employerPfInPay(m.salary, pfFromInvestmentRows(household, m.id)),
         ),
       }).totalTax,
       professionalTax: PROFESSIONAL_TAX_ANNUAL_PER_EARNER,

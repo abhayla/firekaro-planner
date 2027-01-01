@@ -35,7 +35,7 @@ import {
   basicForNpsCap,
 } from "@/lib/salary-cash";
 import { toAnnual } from "@/lib/cashflow";
-import { employerPfOf, ownPfAnnual } from "@/lib/salary-cash";
+import { employerPfInPay, ownPfAnnual } from "@/lib/salary-cash";
 import { computeTax, singleEarnerNpsArgs } from "@/lib/tax";
 
 // ---------- Statutory limits (audit-grounded, FY 2025-26 onward) ----------
@@ -447,7 +447,7 @@ export function deriveDeductions(
       nps: m.salary?.employerNpsAnnual ?? 0,
       basic: basicForNpsCap(m.salary),
       sector: m.salary?.employerSector ?? "private", // govt → 14% OLD ceiling (gh-issue #4)
-      employerPf: employerPfOf(m.salary),
+      employerPf: employerPfInPay(m.salary, pfFromRows(household.investments, m.id)),
     }))
     .filter((e) => e.nps > 0 || e.basic > 0);
 
@@ -654,7 +654,7 @@ export function computeEarnerTaxCard(
     earnerNps,
     earnerBasic,
     member.salary?.employerSector ?? "private",
-    employerPfOf(member.salary),
+    employerPfInPay(member.salary, annualPf),
   );
   const earnerOld = computeTax({
     grossIncome: gross,

@@ -1,4 +1,4 @@
-import { employerPfOf } from "@/lib/salary-cash";
+import { employerPfInPay, employerPfOf, pfFromInvestmentRows } from "@/lib/salary-cash";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -719,7 +719,7 @@ describe("government-earner preview === headline behaviour lock (gh-issue #157 �
     // so its OLD-regime tax is reconstructed the same way computeIndividualFire builds it
     // internally (same deduction basis, same taxpayerAge/isSalaried) — never re-deriving the
     // 80CCD(2) figure by hand, only calling the same functions each real surface calls.
-    const card = computeEarnerTaxCard(member, fy, deductions.totalDeductions, "OLD");
+    const card = computeEarnerTaxCard(member, fy, deductions.totalDeductions, "OLD", pfFromInvestmentRows(h.data, member.id));
     const headlineOld = computeTax({
       grossIncome: member.salary!.annualCTC,
       regime: "OLD",
@@ -862,7 +862,7 @@ describe("per-earner tax-planning card uses the EARNER's attributed deductions, 
       // two surfaces show the SAME number for the SAME earner (headline uses `taxpayerAge` +
       // `isSalaried` internally; computeEarnerTaxCard's earnerOld/earnerNew do not take those
       // args, so this asserts card.tax against the fixed regime headline used — see fix below).
-      const card = computeEarnerTaxCard(member, fy, attributableDeductions.totalDeductions, "OLD");
+      const card = computeEarnerTaxCard(member, fy, attributableDeductions.totalDeductions, "OLD", pfFromInvestmentRows(h.data, member.id));
       const headlineOld = computeTax({
         grossIncome: member.salary!.annualCTC,
         regime: "OLD",
@@ -972,5 +972,18 @@ describe("employer PF inside CTC is not taxable pay", () => {
   it("is taxable above 7.5 lakh counted together with employer NPS", () => {
     // NPS 1.4L is deductible (14% of basic); only 6.1L of the PF stays inside the 7.5L.
     expect(taxable(700_000, 140_000)).toBe(2_000_000 - 75_000 - 140_000 - 610_000);
+  });
+});
+
+describe("employer PF is tax-free only where it is taken out of pay", () => {
+  const salary = { annualCTC: 2_000_000 };
+
+  it("matches the statutory figure when the PF row carries both shares", () => {
+    expect(employerPfInPay(salary, 240_000)).toBe(120_000);
+  });
+
+  it("is nothing with no PF row, so money counted as spendable stays taxed", () => {
+    expect(employerPfInPay(salary, 0)).toBe(0);
+    expect(employerPfInPay(salary, 120_000)).toBe(60_000);
   });
 });
