@@ -202,6 +202,16 @@ describe("premiums typed as spending", () => {
     expect(unclearPremiumLines(h)).toEqual([]);
   });
 
+  // The two answers the card offers for an unnamed line.
+  it("settles an unnamed line by either answer added to its name", () => {
+    const ours = home([line("Health insurance premium for my family")]);
+    expect(ownHealthPremiums(ours)).toBeGreaterThan(0);
+    expect(unclearPremiumLines(ours)).toEqual([]);
+    const theirs = home([line("Health insurance premium (parents or others)")]);
+    expect(ownHealthPremiums(theirs)).toBe(0);
+    expect(unclearPremiumLines(theirs)).toEqual([]);
+  });
+
   it("leaves a line that does not say who it covers, and names it", () => {
     const h = home([line("Health insurance")]);
     expect(ownHealthPremiums(h)).toBe(0);

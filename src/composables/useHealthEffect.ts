@@ -7,13 +7,6 @@ import { derive } from "@/lib/derive";
 import { chartFamilyPremium, estimatedFamilyPremium } from "@/lib/health-after-job";
 import { todayIsoLocal } from "@/lib/as-of-date";
 
-/** "about 7 months", "about 1 year", "about 5 years". */
-export function aboutHowLong(months: number): string {
-  if (months < 12) return `about ${months} ${months === 1 ? "month" : "months"}`;
-  const years = Math.round(months / 12);
-  return `about ${years} ${years === 1 ? "year" : "years"}`;
-}
-
 export function useHealthEffect() {
   const household = useHouseholdStore();
   const assumptions = useAssumptionsStore();
@@ -46,7 +39,10 @@ export function useHealthEffect() {
     if (!(premium.value > 0)) return null;
     const withIt = kernel(premium.value);
     const without = kernel(0);
-    const years = withIt.yearsToRegular - without.yearsToRegular;
+    // The ages the dashboard prints, and none past the plan-to age.
+    const age = (k: typeof withIt) =>
+      k.householdFireAge != null && k.householdFireAge <= k.planToAge ? k.householdFireAge : null;
+    const [ageWith, ageWithout] = [age(withIt), age(without)];
     // The sum needed on the day work stops, not if it stopped today.
     const stopIn = Number.isFinite(withIt.yearsToRegular)
       ? withIt.yearsToRegular
@@ -57,9 +53,8 @@ export function useHealthEffect() {
       planToAge: withIt.planToAge,
       // Rounded up like the headline age.
       stopAge: withIt.anchorAge + Math.ceil(stopIn),
-      months: Number.isFinite(years) ? Math.max(0, Math.round(years * 12)) : null,
-      unreachable: !Number.isFinite(withIt.yearsToRegular),
-      alreadyUnreachable: !Number.isFinite(without.yearsToRegular),
+      ageWith,
+      ageWithout,
     };
   });
 
