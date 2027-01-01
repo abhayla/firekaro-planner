@@ -6,7 +6,7 @@ import { useRoute } from "vue-router";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { formatINRCompact } from "@/lib/formatters";
-import { childNamedIn, goalMoneyText, studyGoalCost, studyGoalEffect, type GoalCost } from "@/lib/study-abroad-effect";
+import { childNamedIn, goalMoneyText, possibleSameCourse, studyGoalCost, studyGoalEffect, type GoalCost } from "@/lib/study-abroad-effect";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { getCurrentFinancialYear } from "@/lib/expense-history";
@@ -34,8 +34,6 @@ onMounted(() => {
 /** What the last save did, said once it is in the goals. */
 const added = ref("");
 const more = ref(false);
-const replace = ref(false);
-const keepBoth = ref(false);
 const year = new Date().getFullYear();
 const pct = (v: number) => Math.round(v * 1000) / 10;
 
@@ -99,17 +97,6 @@ function pickChild(name: string, dateOfBirth: string) {
   const adultAt = Number(dateOfBirth.slice(0, 4)) + 18;
   form.startYear = adultAt >= year ? adultAt : null;
 }
-/** An education goal that already names the same child, so the course is not counted twice unnoticed. */
-const sameChild = computed(() => {
-  const names = children.value.map((m) => m.name);
-  const child = childNamedIn(form.label, names);
-  if (!child) return null;
-  return (
-    household.data.expenses.plannedFuture.find(
-      (g) => g.kind === "education" && childNamedIn(g.label, names) === child,
-    ) ?? null
-  );
-});
 function edit(g: PlannedFutureLine) {
   open.value = true;
   added.value = "";
@@ -134,8 +121,7 @@ function edit(g: PlannedFutureLine) {
 }
 function cancel() {
   Object.assign(form, blank());
-  replace.value = false;
-  keepBoth.value = false;
+  answer.value = null;
   editingId.value = null;
 }
 watch(
@@ -148,31 +134,26 @@ watch(
 const educationGoals = computed(() =>
   household.data.expenses.plannedFuture.filter((g) => g.kind === "education" && g.id !== editingId.value),
 );
-const clash = computed(() => {
-  if (sameChild.value) return sameChild.value;
-  const only = educationGoals.value.length === 1 ? educationGoals.value[0]! : null;
-  if (!only) return null;
-  // A goal that names a different child is a different course.
-  const names = children.value.map((m) => m.name);
-  const typedFor = childNamedIn(form.label, names);
-  const savedFor = childNamedIn(only.label, names);
-  return typedFor && savedFor && typedFor !== savedFor ? null : only;
-});
-const replaceId = computed(() => editingId.value ?? (replace.value ? (clash.value?.id ?? null) : null));
+const candidates = computed(() =>
+  possibleSameCourse(educationGoals.value, form.label, children.value.map((m) => m.name)),
+);
+/** The goal to replace, "keep" to count all of them, or null until the user says. */
+const answer = ref<string | null>(null);
+const replaced = computed(() => candidates.value.find((g) => g.id === answer.value) ?? null);
+const replaceId = computed(() => editingId.value ?? replaced.value?.id ?? null);
 
-// An answer belongs to the goal it was given for.
+// An answer belongs to the goals and the course it was given for.
 watch(
-  () => clash.value?.id,
-  () => {
-    replace.value = false;
-    keepBoth.value = false;
-  },
+  () => JSON.stringify([candidates.value.map((g) => g.id), childNamedIn(form.label, children.value.map((m) => m.name))]),
+  () => (answer.value = null),
 );
 /**
  * An education goal already there may be this course or another one (school fees, a first degree), so
  * nothing is counted or removed until the user says which.
  */
-const mustChoose = computed(() => !editingId.value && !!clash.value && !replace.value && !keepBoth.value);
+const mustChoose = computed(
+  () => !editingId.value && ready.value && candidates.value.length > 0 && answer.value === null,
+);
 const clock = () => ({ today: todayIsoLocal(), year, fy: getCurrentFinancialYear() });
 const effect = computed(() =>
   open.value && ready.value && !mustChoose.value
@@ -220,7 +201,7 @@ const effectText = computed(() => {
 function add() {
   if (!ready.value || mustChoose.value || !keepCost.value) return;
   const said = costText(keepCost.value);
-  const removed = !editingId.value && replaceId.value ? ` Removed “${clash.value?.label}”.` : "";
+  const removed = !editingId.value && replaced.value ? ` Removed “${replaced.value.label}”.` : "";
   added.value = `${editingId.value ? "Saved" : "Added"} “${line.value.label}”.${removed} ${effectText.value} ${said}`.trim();
   if (editingId.value) {
     household.updatePlannedFuture(editingId.value, line.value);
@@ -293,23 +274,20 @@ const assumed = computed<Array<[Key, string]>>(() => [
         </v-col>
       </v-row>
 
-      <p v-if="ready && !editingId && !clash && educationGoals.length" class="text-body-2 mt-2" data-testid="abroad-others">
-        Your goals already hold {{ educationGoals.map((g) => `“${g.label}”`).join(", ") }}. If one of
-        these is this course, delete it, or it is counted twice.
-      </p>
-      <div v-if="!editingId && clash" class="mt-2" data-testid="abroad-choose">
-        <p class="text-body-2 mb-1">You already have “{{ clash.label }}”. Is this the same course?</p>
-        <v-btn-toggle
-          :model-value="replace ? 'replace' : keepBoth ? 'both' : undefined"
-          color="primary"
-          variant="outlined"
-          density="compact"
-          divided
-          @update:model-value="(v: string | undefined) => { replace = v === 'replace'; keepBoth = v === 'both'; }"
-        >
-          <v-btn value="replace" data-testid="abroad-replace">Replace it</v-btn>
-          <v-btn value="both" data-testid="abroad-keep">Keep both</v-btn>
-        </v-btn-toggle>
+      <div v-if="ready && !editingId && candidates.length" class="mt-2" data-testid="abroad-choose">
+        <p class="text-body-2 mb-1">
+          You already have {{ candidates.map((g) => `“${g.label}”`).join(", ") }}. Is this the same course?
+        </p>
+        <v-radio-group v-model="answer" density="compact" hide-details>
+          <v-radio
+            v-for="g in candidates"
+            :key="g.id"
+            :value="g.id"
+            :label="`Yes, replace “${g.label}”`"
+            data-testid="abroad-replace"
+          />
+          <v-radio value="keep" label="No, count this as well" data-testid="abroad-keep" />
+        </v-radio-group>
       </div>
       <div v-if="ready && !mustChoose" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
