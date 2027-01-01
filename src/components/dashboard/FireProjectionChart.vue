@@ -76,7 +76,7 @@ const chartData = computed(() => ({
       borderWidth: 2,
     },
     {
-      label: "Lean FIRE target",
+      label: `Lean, to stop at ${fire.chartStopAge.value}`,
       data: deflated.value.map((p) => p.targetForLean),
       borderColor: CHART_COLORS.lean,
       borderDash: [4, 4],
@@ -85,7 +85,7 @@ const chartData = computed(() => ({
       pointRadius: 0,
     },
     {
-      label: "Regular FIRE target",
+      label: `Regular, to stop at ${fire.chartStopAge.value}`,
       data: deflated.value.map((p) => p.targetForRegular),
       borderColor: CHART_COLORS.regular,
       borderDash: [4, 4],
@@ -94,7 +94,7 @@ const chartData = computed(() => ({
       pointRadius: 0,
     },
     {
-      label: "Fat FIRE target",
+      label: `Fat, to stop at ${fire.chartStopAge.value}`,
       data: deflated.value.map((p) => p.targetForFat),
       borderColor: CHART_COLORS.fat,
       borderDash: [4, 4],
@@ -192,6 +192,10 @@ const crossoverChips = computed(() => {
         you're chasing creeps up even in today's rupees (ADR-0006).
       </template>
       <template v-else> — nominal future rupees; ₹1 in {{ labels[labels.length - 1] }} buys far less than today.</template>
+    </p>
+    <p v-if="fire.chartStopAge.value !== fire.stopAge.value" class="frame-note" data-testid="fire-projection-stop-note">
+      These lines are for stopping at {{ fire.chartStopAge.value }}. Your FIRE number and milestones are for
+      stopping at {{ fire.stopAge.value }}, so their amounts differ.
     </p>
     <div class="chart-wrap" role="img" aria-label="FIRE corpus projection chart showing your path to financial independence">
       <Line :data="chartData" :options="chartOptions" :plugins="[crossoverMarkersPlugin]" :aria-label="'FIRE corpus projection over time'" />

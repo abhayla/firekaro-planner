@@ -90,6 +90,7 @@ import { deriveGratuityForMember } from "@/lib/gratuity";
 import { afterInterestTax, fundedShare, moneyPots } from "@/lib/money-pots";
 import type { ReturnSchedule, ContributionSchedule } from "@/lib/fire-math";
 import { buildContributionResolver, scalarToSegments } from "@/lib/contribution-schedule";
+import { stopAgeVariantPricer } from "@/lib/stop-age-variants";
 import {
   expectedRealGrowthPercent,
   generalInflationWithCreep,
@@ -566,6 +567,8 @@ function heldToStopAge(
     soonerPlan:
       waitsForAge && stopAge != null ? at(stopAge - 1, planned.anchorAge) : null,
     targetRetirementAge: planned.targetRetirementAge,
+    // The chart's target lines and markers are priced for stopping at this age.
+    chartStopAge: (late ?? plan).targetRetirementAge,
     yearsToRegular,
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
     get expectedYearsToRegular() {
@@ -1743,8 +1746,7 @@ function deriveWithNpsExit(
     calculateFireTarget({ baseFireNumber, familyLayerCorpus, healthcareReservationPercent }) +
     healthPremiumReserve;
 
-  // #176 follow-up (deliberately deferred, see gh good-to-have issue): Lean/Fat FIRE variants
-  // still use the accumulation total. Left on annualExpensesToday to keep #176's fix narrow.
+  // These `variants` are not what any screen shows as Lean or Fat: `stopAgeVariants` is.
   // Lean and Fat are other spending levels, so their tax is worked out on their own figures. They
   // do not net the pension, which only fills slabs here.
   const variantProfile: WithdrawalTaxProfile = {
@@ -2006,9 +2008,6 @@ function deriveWithNpsExit(
           (typeof householdContributionSchedule === "function"
             ? householdContributionSchedule(yearIndex)
             : householdContributionSchedule) * CPI_WITHIN_YEAR_REINDEX;
-  /** Today's-₹ target → the nominal target in year `yearIndex`, growing at the basket. */
-  const toNominalTarget = (todayTarget: number) => (yearIndex: number) =>
-    todayTarget * basketFactor(yearIndex);
 
   // ---------------- ADR-0006 Phase 1c: the REGULAR target is a SUM OF COMPONENT SCHEDULES -------
   // Phase 1 grew the WHOLE target at one rate (the household basket). That is right for the
@@ -2141,13 +2140,22 @@ function deriveWithNpsExit(
     };
   };
 
-  // Lean and Fat carry the same premium on top of their own spending.
-  const withPremium = (schedule: (t: number) => number, premiumAt = premiumReserveNominalAt) =>
-    premiumInput.premiumToday > 0 ? (t: number) => schedule(t) + premiumAt(t) : schedule;
-  // Lean and Fat hold no goals in their number, but the goals are still paid out of the same savings.
-  const withGoalsPaid = (schedule: (t: number) => number) => (t: number) => schedule(t) + goalsPaidNominalAt(t);
-  const leanTargetSchedule = withGoalsPaid(withPremium(toNominalTarget(variants.leanFIRE), leanPremiumNominalAt));
-  const fatTargetSchedule = withGoalsPaid(withPremium(toNominalTarget(variants.fatFIRE)));
+  // Lean and Fat are priced exactly as the milestones card and What-If price them, so one name is
+  // one amount on every screen. They hold no goals, but the goals are paid out of the same savings.
+  const priceVariants = stopAgeVariantPricer(
+    { retirementAnnualExpensesToday, effectiveSWR, taxProfile, regularTargetComponentsRealAt },
+    assumptions.leanMultiplier,
+    assumptions.fatMultiplier,
+  );
+  const variantTargetSchedule = (key: "lean" | "fat") => (t: number) => {
+    const years = Math.max(0, t);
+    return (
+      priceVariants(regularTargetComponentsRealAt(years))[key] * Math.pow(1 + generalInflation, years) +
+      goalsPaidNominalAt(t)
+    );
+  };
+  const leanTargetSchedule = variantTargetSchedule("lean");
+  const fatTargetSchedule = variantTargetSchedule("fat");
 
   const corpusOnlyYearsToRegular = hasFireTarget
     ? calculateYearsToTarget(
@@ -2486,8 +2494,6 @@ function deriveWithNpsExit(
     regularTargetSchedule,
     leanTargetSchedule: leanTargetSchedule,
     fatTargetSchedule: fatTargetSchedule,
-    // #176 follow-up (deliberately deferred, see gh good-to-have issue): the chart's Lean/Fat
-    // target lines still use the accumulation total, unchanged by #176's fix (kept narrow).
     annualExpensesToday: annualExpensesToday,
     startAge: anchorAge,
     swr: effectiveSWR,
@@ -2814,6 +2820,8 @@ function deriveWithNpsExit(
     soonerPlan: null as DatePlanFields | null,
     /** Set when the date falls after the planned age: the plan whose smaller need it was solved with. */
     latePlan: null as DatePlanFields | null,
+    /** The stop age the chart's target lines and markers are priced for. */
+    chartStopAge: targetRetirementAge,
   };
 }
 
