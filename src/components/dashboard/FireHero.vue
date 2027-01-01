@@ -1122,6 +1122,9 @@ function showStopToday() {
           Net worth {{ formatINRCompact(fire.memberFinancials.value.netWorth) }} ›
         </router-link>
         <div class="kpi__sub" data-testid="hero-kpi-corpus-sub">
+          <span v-if="fire.memberFinancials.value.totalLiabilities > 0 && hh.corpusForProgress > fire.memberFinancials.value.netWorth" data-testid="hero-kpi-loans-note">
+            Higher than net worth because loans are not taken off here: their EMIs are in your spending.<br />
+          </span>
           <span v-if="otherProperty > 0" data-testid="hero-kpi-property">
             Includes {{ formatINRCompact(otherProperty) }} of property besides your home, which you
             would have to sell to spend.<br />
