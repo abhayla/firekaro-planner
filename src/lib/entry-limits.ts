@@ -1,10 +1,11 @@
 import { assumptionsSchema, type Assumptions } from "@/types/assumptions";
 
 /** The number typed, or null when it is empty, not a number, or outside the range. */
-export function parseWithin(text: string, min: number, max: number): number | null {
+export function parseWithin(text: string, min: number, max: number, whole = false): number | null {
   if (text.trim() === "") return null;
   const n = Number(text);
-  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return whole && !Number.isInteger(n) ? null : n;
 }
 
 /**

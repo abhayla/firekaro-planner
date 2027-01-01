@@ -12,6 +12,7 @@ const props = defineProps<{
   max: number;
   decimals?: number;
   allowEmpty?: boolean;
+  whole?: boolean;
 }>();
 const emit = defineEmits<{ commit: [value: number | undefined] }>();
 
@@ -36,9 +37,9 @@ watch(
   },
 );
 
-const range = computed(() => `${props.min} to ${props.max}`);
+const range = computed(() => `${props.min} to ${props.max}${props.whole ? ", whole years" : ""}`);
 const unusual = computed(
-  () => props.value !== undefined && parseWithin(String(props.value), props.min, props.max) === null,
+  () => props.value !== undefined && parseWithin(String(props.value), props.min, props.max, props.whole) === null,
 );
 const message = computed(() => {
   if (refused.value) return refused.value;
@@ -46,14 +47,19 @@ const message = computed(() => {
   return "";
 });
 
+let unreadable = false;
+function onRawInput(e: Event) {
+  unreadable = (e.target as HTMLInputElement).validity.badInput;
+}
+
 function onInput(text: string | null) {
   draft.value = text ?? "";
-  if (draft.value === "" && props.allowEmpty) {
+  if (draft.value === "" && props.allowEmpty && !unreadable) {
     refused.value = "";
     emit("commit", undefined);
     return;
   }
-  const n = parseWithin(draft.value, props.min, props.max);
+  const n = parseWithin(draft.value, props.min, props.max, props.whole);
   if (n === null) {
     refused.value = `Use a number from ${range.value}.`;
     return;
@@ -87,6 +93,7 @@ function onBlur() {
     :max="max"
     :model-value="draft"
     :error-messages="message"
+    @input.capture="onRawInput"
     @update:model-value="onInput"
     @focus="onFocus"
     @blur="onBlur"

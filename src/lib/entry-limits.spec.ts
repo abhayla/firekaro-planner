@@ -7,6 +7,10 @@ describe("parseWithin", () => {
     expect(parseWithin("0", 0, 20)).toBe(0);
     expect(parseWithin("20", 0, 20)).toBe(20);
   });
+  it("refuses a fraction where only whole numbers work", () => {
+    expect(parseWithin("2.5", 0, 40, true)).toBeNull();
+    expect(parseWithin("3", 0, 40, true)).toBe(3);
+  });
   it("refuses empty, words and out-of-range entries", () => {
     for (const text of ["", " ", "abc", "200", "-1", "Infinity"]) {
       expect(parseWithin(text, 0, 20), text).toBeNull();

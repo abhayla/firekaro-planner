@@ -480,6 +480,7 @@ const featuresBySection = computed(() => {
           <v-row>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Everyday prices rise (% a year)"
                 :value="v.inflation * 100"
                 variant="outlined"
@@ -491,6 +492,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Health costs rise (% a year)"
                 :value="v.healthcareInflation * 100"
                 variant="outlined"
@@ -502,6 +504,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Education costs rise (% a year)"
                 :value="v.educationInflation * 100"
                 variant="outlined"
@@ -513,6 +516,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Housing costs rise (% a year)"
                 :value="v.housingInflation * 100"
                 variant="outlined"
@@ -637,6 +641,7 @@ const featuresBySection = computed(() => {
           <v-row>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Equity (% a year)"
                 :value="v.equityReturn * 100"
                 :min="0" :max="20" :decimals="1"
@@ -647,6 +652,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Debt (% a year)"
                 :value="v.debtReturn * 100"
                 :min="0" :max="20" :decimals="1"
@@ -657,6 +663,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Real Estate (% a year)"
                 :value="v.realEstateReturn * 100"
                 :min="0" :max="20" :decimals="1"
@@ -667,6 +674,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="Gold (% a year)"
                 :value="v.goldReturn * 100"
                 :min="0" :max="20" :decimals="1"
@@ -677,6 +685,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.1"
                 label="NPS (% a year)"
                 :value="v.npsReturn * 100"
                 :min="0" :max="20" :decimals="1"
@@ -725,6 +734,7 @@ const featuresBySection = computed(() => {
           <v-row>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.05"
                 label="Lean plan: times your spending"
                 :value="v.leanMultiplier"
                 hint="Default 0.6 — a leaner lifestyle than your baseline."
@@ -738,6 +748,7 @@ const featuresBySection = computed(() => {
             </v-col>
             <v-col cols="12" md="6">
               <BoundedField
+                step="0.05"
                 label="Fat plan: times your spending"
                 :value="v.fatMultiplier"
                 hint="Default 1.5 — a padded, more comfortable lifestyle."
@@ -869,7 +880,7 @@ const featuresBySection = computed(() => {
                 :value="glide.taperWindowYears"
                 variant="outlined"
                 density="comfortable"
-                :min="1" :max="40"
+                :min="0" whole :max="40"
                 @commit="(n) => { glide = { ...glide, taperWindowYears: n! } }"
               />
             </v-col>
