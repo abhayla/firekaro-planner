@@ -49,10 +49,10 @@ test.describe("keyboard a11y — operability + no traps (A7.9)", () => {
     await expect(page).toHaveURL(/\/quick/, { timeout: 15000 });
   });
 
-  test("the wizard form is Tab-traversable across multiple controls (WCAG 2.1.2 — no keyboard trap)", async ({ page }) => {
+  test("the quick calculator is Tab-traversable across multiple controls (WCAG 2.1.2 — no keyboard trap)", async ({ page }) => {
     await freshSplash(page);
-    await page.locator('[data-testid="splash-detailed-wizard"]').click();
-    await expect(page).toHaveURL(/\/wizard\/profile/, { timeout: 15000 });
+    await page.getByRole("button", { name: /Find my number/i }).click();
+    await expect(page).toHaveURL(/\/quick/, { timeout: 15000 });
     await waitHydrated(page);
     await dismissTour(page);
 

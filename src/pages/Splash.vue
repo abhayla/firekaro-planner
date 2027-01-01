@@ -42,8 +42,8 @@ function startMyOwnPlan() {
 }
 
 function continuePlan() {
-  // The router sends a plan with nothing in it back to the quick calculator.
-  router.push({ name: household.profileComplete ? "fire-dashboard" : "quick" });
+  // The router opens a plan with money in it, and sends one without back to the quick calculator.
+  router.push({ name: "fire-dashboard" });
 }
 </script>
 

@@ -5,8 +5,8 @@ import { stampValueDates } from "@/lib/value-date";
  * number. Design SSOT: docs/design/2026-08-27-quick-number-gap-hero/option-c-merged.html.
  *
  * WHY THIS EXISTS: a new user could not get a FIRE number out of FireKaro in three minutes — the
- * seven-step wizard is thorough and slow, which is the right trade for refinement and the wrong one
- * for a first answer. `/quick` is the first answer; the wizard becomes "refine your plan".
+ * seven-step wizard it replaced asked no money and ended without a number. `/quick` is the only
+ * first entry; everything else is refined on its own screen.
  *
  * NO SIDE STORE: finishing writes REAL household data through `applyQuickAnswers` and sets the
  * EXISTING `wizardCompleted` flag (the quick path IS setup). The only quick-specific state is the
@@ -38,7 +38,7 @@ import { derive } from "@/lib/derive";
 import { formatINRCompact } from "@/lib/formatters";
 import { decodeQuickAnswers } from "@/lib/quick-share";
 import { isSharedPreview, takeChosenAnswers, useSharedAnswers } from "@/lib/shared-preview";
-import { hasEntries, hasMoney, REPLACE_PLAN_QUESTION } from "@/lib/start-over";
+import { hasEntries, mayReplaceSilently, REPLACE_PLAN_QUESTION } from "@/lib/start-over";
 import { reportActivationEvent } from "@/lib/activation-events";
 
 const router = useRouter();
@@ -76,8 +76,8 @@ const answers = ref<QuickAnswersDraft>(
 function clearOtherPlan(): boolean {
   const own = household.data;
   if (!hasEntries(own) || own.members.some((m) => m.id === "quick-self")) return true;
-  // A family with no money entered has nothing to lose, and must not be added to.
-  if (hasMoney(own) && !window.confirm(REPLACE_PLAN_QUESTION)) return false;
+  // A half-started family with no money has nothing to lose, and must not be added to.
+  if (!mayReplaceSilently(own) && !window.confirm(REPLACE_PLAN_QUESTION)) return false;
   household.replaceAll({} as typeof own);
   return true;
 }

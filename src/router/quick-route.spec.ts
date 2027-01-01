@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { hasMoney, mayReplaceSilently } from "@/lib/start-over";
+import type { Household } from "@/types/household";
 
 /**
  * T-378 (QN-1) — the router contract for `/quick`.
@@ -41,5 +43,28 @@ describe("/quick route", () => {
     expect(splashSrc).toMatch(/function startMyOwnPlan\(\)[\s\S]{0,160}router\.push\(\{ name: "quick" \}\)/);
     expect(splashSrc).not.toContain('name: "wizard"');
     expect(routerSrc).toContain('{ path: "/wizard/:step?", redirect: { name: "quick" } }');
+  });
+});
+
+describe("what may be lost on entering through /quick", () => {
+  const plan = (over: Partial<Household> = {}) =>
+    ({
+      wizardCompleted: false,
+      members: [{ id: "self" }],
+      businesses: [],
+      otherIncome: [],
+      investments: [],
+      liabilities: [],
+      insurance: [],
+      expenses: { avgMonthly: 0, recurring: [], plannedFuture: [] },
+      ...over,
+    }) as unknown as Household;
+
+  it("replaces only an unfinished family with no money without asking", () => {
+    expect(mayReplaceSilently(plan())).toBe(true);
+    expect(mayReplaceSilently(plan({ wizardCompleted: true }))).toBe(false);
+    expect(mayReplaceSilently(plan({ members: [{ id: "self", salary: { annualCTC: 1 } }] } as never))).toBe(false);
+    expect(hasMoney(plan({ investments: [{}] } as never))).toBe(true);
+    expect(hasMoney(plan())).toBe(false);
   });
 });

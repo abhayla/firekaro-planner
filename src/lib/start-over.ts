@@ -22,6 +22,11 @@ export function hasMoney(h: Household): boolean {
   return hasEntries({ ...h, members: [] }) || h.members.some((m) => (m.salary?.annualCTC ?? 0) > 0);
 }
 
+/** Only a plan never finished and holding no money may be replaced without asking. PURE. */
+export function mayReplaceSilently(h: Household): boolean {
+  return !h.wizardCompleted && !hasMoney(h);
+}
+
 export const SAMPLE_QUESTION = "Load this sample? Everything entered so far will be erased.";
 export const REPLACE_PLAN_QUESTION =
   "Replace your saved plan with these answers? Everything you entered about your household, including insurance and goals, will be erased. Your assumptions and feature choices stay.";
