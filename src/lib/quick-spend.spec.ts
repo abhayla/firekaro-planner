@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, QUICK_UNACCOUNTED_ID } from "./quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, QUICK_UNACCOUNTED_ID } from "./quick-number";
 import { decodeQuickAnswers, encodeQuickAnswers } from "./quick-share";
 import { derive } from "./derive";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
@@ -100,18 +100,6 @@ describe("the confirmed spending line on /quick", () => {
     expect(withLoan.leftover).toBe(plain.leftover - 25_000);
   });
 
-  it.each([0, 5_000, 20_000, 30_000, 60_000])(
-    "saves what was typed or the take-home's PF, never the left-over (typed investing %i)",
-    (sip) => {
-      const a = { ...base, spend: 80_000, sip, spendFixed: true };
-      const saved = deriveFor(run(a).household).monthlyContribution;
-      const expected = Math.max(sip, quickPfFromPay(a, DEFAULT_ASSUMPTIONS, emptyHousehold()));
-      // The pension share of PF is not invested, so it may sit a little under.
-      expect(saved).toBeGreaterThan(expected * 0.92);
-      expect(saved).toBeLessThan(expected * 1.02);
-    },
-  );
-
   it.each([
     { spend: 230_000, sip: 0 },
     { spend: 150_000, sip: 0, hasLoan: true, emi: 70_000, loanRate: 0.08, loanYearsLeft: 10 },
@@ -123,6 +111,20 @@ describe("the confirmed spending line on /quick", () => {
     expect(deriveFor(after.household).monthlyContribution).toBeLessThanOrEqual(
       deriveFor(before.household).monthlyContribution + 100,
     );
+  });
+
+  it("a lower figure leaves the salary, PF and saving as they were", () => {
+    for (const sip of [0, 5_000, 30_000, 60_000]) {
+      const a = { ...base, sip };
+      const before = run(a);
+      const after = run({ ...a, spend: 80_000, spendFixed: true });
+      expect(Math.abs(after.salaryAnnualCTC - before.salaryAnnualCTC)).toBeLessThanOrEqual(2000);
+      expect(after.household.expenses.notInvestedMonthly).toBeGreaterThan(0);
+      expect(
+        Math.abs(deriveFor(after.household).monthlyContribution - deriveFor(before.household).monthlyContribution),
+      ).toBeLessThanOrEqual(200);
+      expect(deriveFor(after.household).fireNumber).toBeLessThan(deriveFor(before.household).fireNumber);
+    }
   });
 
   it("a shared link keeps the confirmation, so it shows the same number", () => {

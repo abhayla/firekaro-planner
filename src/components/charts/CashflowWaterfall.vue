@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHouseholdStore } from "@/stores/household";
 import { computed } from "vue";
 import { Bar } from "vue-chartjs";
 import {
@@ -16,6 +17,7 @@ import { formatINRCompact } from "@/lib/formatters";
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale);
 
 const fire = useFireDerive();
+const household = useHouseholdStore();
 
 // 8c — Monthly cashflow waterfall: Income → -Expenses → -Investments → Net Saved
 // Implemented as a stacked-floating-bar trick: the "transparent" base series
@@ -31,8 +33,9 @@ const chartData = computed(() => {
   const monthlySavings = fh.isMemberView
     ? Math.max(0, fh.annualIncome - fh.annualTax - fh.annualExpenses) / 12
     : (fire.annualSavings.value || 0) / 12;
-  const monthlyInvestments = Math.max(0, monthlyIncome - monthlyExpenses - monthlySavings);
-  const monthlyNet = monthlyIncome - monthlyExpenses - monthlyInvestments;
+  const notInvested = fh.isMemberView ? 0 : (household.data.expenses.notInvestedMonthly ?? 0);
+  const monthlyInvestments = Math.max(0, monthlyIncome - monthlyExpenses - monthlySavings - notInvested);
+  const monthlyNet = monthlyIncome - monthlyExpenses - monthlyInvestments - notInvested;
 
   // Each step's [base, value] for floating bar effect
   // Income starts at 0 going up; Expenses descend from income; Investments descend further;
@@ -46,6 +49,9 @@ const chartData = computed(() => {
       value: monthlyInvestments,
       color: "#4338ca",
     },
+    ...(notInvested > 0
+      ? [{ label: "Not invested", base: monthlyNet, value: notInvested, color: "#8f9dbd" }]
+      : []),
     { label: "Net Saved", base: 0, value: Math.max(0, monthlyNet), color: "#1550d8" },
   ];
 

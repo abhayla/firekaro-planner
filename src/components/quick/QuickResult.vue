@@ -37,7 +37,7 @@ import {
   shareOgTitle,
   SHARE_OG_DESCRIPTION,
 } from "@/lib/quick-share";
-import { quickShares, quickSpending, quickPfFromPay } from "@/lib/quick-number";
+import { quickShares, quickSpending } from "@/lib/quick-number";
 import { getAuthProvider } from "@/lib/auth-provider";
 
 const props = defineProps<{ answers: QuickAnswers }>();
@@ -51,11 +51,10 @@ const req = computed(() => fire.requiredContribution.value);
 const portfolioCaveat = computed(() => quickPortfolioCaveat(props.answers.debtSharePercent ?? 0, props.answers.depositSharePercent ?? 0));
 
 const assumptions = useAssumptionsStore();
-// With spending fixed the recorded salary can be below the real one, so its PF is not quoted.
-const bookedPf = computed(() =>
-  props.answers.spendFixed && (props.answers.income ?? 0) > 0
-    ? quickPfFromPay(props.answers, assumptions.values, h.data)
-    : (h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")?.monthlyContribution ?? 0),
+const bookedPf = computed(
+  () =>
+    h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")
+      ?.monthlyContribution ?? 0,
 );
 const pfAboveSip = computed(() => pfAboveSipNote(props.answers.sip ?? 0, bookedPf.value));
 

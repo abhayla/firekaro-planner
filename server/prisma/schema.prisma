@@ -123,6 +123,7 @@ model HouseholdConfig {
 
   // expensesSchema.avgMonthly (the scalar; recurring/plannedFuture are children).
   expensesAvgMonthly Float @default(0)
+  expensesNotInvestedMonthly Float?
 
   // householdSchema optionals (nullable; consumer-side fallbacks in the store).
   extendedFamilyContingencyPercent   Float?
