@@ -81,10 +81,10 @@ function openWays() {
 // Who the age belongs to and who is counted in it.
 const condition = computed(() => {
   // The calculation invests each pay rise; say so where it does.
-  const n = need.value;
-  const if_ = n && n.investLast > n.investNow * 1.02 ? "pay rises invested" : "if nothing changes";
+  const n = need.value ?? goalAt.value;
+  const if_ = n.investLast > n.investNow * 1.02 ? "if pay rises are invested" : "if nothing changes";
   if (!own.value) return `${name.value}'s age, whole family, ${if_}.`;
-  if (couple.value) return `Your age, partner counted too, ${if_}.`;
+  if (couple.value) return `Both of you, ${if_}.`;
   return `Only you, ${if_}. Details`;
 });
 const gap = computed(() => {
@@ -93,7 +93,7 @@ const gap = computed(() => {
   if (!d) return `right on ${whose} goal`;
   return `${Math.abs(d)} ${Math.abs(d) > 1 ? "years" : "year"} ${d > 0 ? "after" : "before"} ${whose} goal`;
 });
-const { money_, pf, counted } = useFacts(props.trial);
+const { money_, pf } = useFacts(props.trial);
 
 // One warning on the screen (the most serious); its sheet lists everything that applies.
 const warning = computed(() => {
@@ -114,7 +114,7 @@ const warning = computed(() => {
   if ((head.value.age == null || head.value.age > head.value.goal) && head.value.goal < 60 && props.trial.locked.value > 0 && printed(atGoal.have) >= printed(atGoal.need))
     add(`Enough by ${head.value.goal}, but locked until 60.`, `In total there is enough at ${head.value.goal}, but too much of it is in provident funds and pension, which cannot all be drawn before about 60. The money that can be drawn would run out first.`);
   if (own.value && left < 0)
-    add("You spend and invest more than comes home.", `Your spending, EMI and investing, not counting provident fund already taken from pay, are ${money(-left)} a month more than your take-home. We counted ${money(counted.value)} a month as invested. Check the three figures before you trust the age.`);
+    add("You spend more than comes home.", `${money_.value.inSip > 0 ? `Of the ${money(sip)} you invest, ${money(money_.value.inSip)} is provident fund already taken from pay. ` : ""}Your spending, EMI and the rest of your investing are ${money(-left)} a month more than your take-home. Check the figures before you trust the age.`);
   const c = head.value.condition;
   if (c && head.value.age != null) {
     const t = dateConditionText(c);

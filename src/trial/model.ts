@@ -171,7 +171,12 @@ export function useTrial() {
     };
     const least = async (max: number, patch: (c: number) => Partial<typeof base>, latest = 65) => {
       const top = Math.floor(max / 1000);
-      if (top < 1 || (await reach(patch(top * 1000), latest)) == null) return null;
+      if (top < 1) return null;
+      // Whole thousands, but all that is left can be what does it.
+      if ((await reach(patch(top * 1000), latest)) == null) {
+        const age = max > top * 1000 ? await reach(patch(Math.round(max)), latest) : null;
+        return age == null ? null : { amount: Math.round(max), age };
+      }
       let lo = 0;
       let hi = top;
       while (hi - lo > 1) {
@@ -181,12 +186,13 @@ export function useTrial() {
       }
       return { amount: hi * 1000, age: await reach(patch(hi * 1000), latest) };
     };
-    const sip = base.sip ?? 0;
+    const typed = base.sip ?? 0;
     const income = base.income ?? 0;
-    const left = income - base.spend - (base.emi ?? 0) - (sip - quickPfInSip(base, a.values, h.data));
-    if (left < 0) return [`You spend and invest ${money(-left)} a month more than comes home. Close that gap first, then we can show what else would help.`];
-    // The app counts provident fund cut from pay when it is more than what was typed, so amounts are then totals.
+    // The app counts provident fund cut from pay even when it is more than what was typed: start from what is counted.
     const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
+    const sip = Math.max(typed, pf);
+    const left = income - base.spend - (base.emi ?? 0) - (typed - quickPfInSip(base, a.values, h.data));
+    if (left < 0) return [`You spend and invest ${money(-left)} a month more than comes home. Close that gap first, then we can show what else would help.`];
     const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
     // With an age already, the question is what brings it down to the goal.
     if (goal != null) {
@@ -203,20 +209,20 @@ export function useTrial() {
     }
     const spare = await least(left, (c) => ({ sip: sip + c }));
     if (spare) {
-      const what = pf > sip ? `Invest ${total(spare.amount)} (about ${money(Math.round(sip + spare.amount - pf))} more than now).` : `Invest ${money(spare.amount)} more a month from what is left.`;
+      const what = pf > typed ? `Invest ${total(spare.amount)} (${money(spare.amount)} more than is counted now).` : `Invest ${money(spare.amount)} more a month from what is left.`;
       return [`${what} You could stop at ${spare.age}.`];
     }
     // Before asking anyone to spend less or earn more: does what is left over do it by 75?
     const late = await least(left, (c) => ({ sip: sip + c }), 75);
     if (late) {
-      const what = pf > sip ? `Invest ${total(late.amount)}.` : `Invest ${money(late.amount)} more a month from what is left.`;
+      const what = pf > typed ? `Invest ${total(late.amount)}.` : `Invest ${money(late.amount)} more a month from what is left.`;
       return [`${what} You could stop at ${late.age}.`];
     }
     const out: string[] = [];
     const less = await least(base.spend * 0.4, (c) => ({ spend: base.spend - c, sip: sip + c }));
-    if (less) out.push(`Spend ${money(less.amount)} less a month and invest ${pf > sip ? total(less.amount) : "it"}. You could stop at ${less.age}.`);
+    if (less) out.push(`Spend ${money(less.amount)} less a month and invest ${pf > typed ? total(less.amount) : "it"}. You could stop at ${less.age}.`);
     const more = await least(income * 0.5, (c) => ({ income: income + c, sip: sip + c }));
-    if (more) out.push(`Take home ${money(more.amount)} more a month and invest ${pf > sip ? total(more.amount) : "it"}. You could stop at ${more.age}.`);
+    if (more) out.push(`Take home ${money(more.amount)} more a month and invest ${pf > typed ? total(more.amount) : "it"}. You could stop at ${more.age}.`);
     if (out.length) return out;
     // Neither alone reaches 65: try both together, allowing up to 75.
     const cut = (f: number) => Math.round((base.spend * 0.4 * f) / 1000) * 1000;
@@ -227,7 +233,7 @@ export function useTrial() {
     }, 75);
     if (both) {
       const f = both.amount / 100_000;
-      return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest ${pf > sip ? total(cut(f) + add(f)) : "both"}. You could stop at ${both.age}.`];
+      return [`Spend ${money(cut(f))} less, take home ${money(add(f))} more, and invest ${pf > typed ? total(cut(f) + add(f)) : "both"}. You could stop at ${both.age}.`];
     }
     // A far deeper cut, with everything not spent invested.
     const spare70 = (c: number) => ({ spend: base.spend - c, sip: income - (base.emi ?? 0) - (base.spend - c) + pf });

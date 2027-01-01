@@ -56,7 +56,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "How much do you invest a month?",
-    note: "Include the provident fund (PF) taken from pay. Type 0 if none.",
+    note: "Include PF cut from pay. 0 if none.",
     fields: [{ key: "sip", label: "Invested a month", unit: "₹", per: " a month" }],
   },
   {

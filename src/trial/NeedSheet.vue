@@ -45,7 +45,7 @@ const payRise = computed(() => {
   return props.trial.head.value.now >= until ? "Pay is taken to rise only with prices." : `Pay rises ${a.value.salaryGrowthRealPercent}% a year above prices until age ${until}.`;
 });
 const pfNote = computed(() => {
-  const inPay = money_.value.inSip;
+  const inPay = pf.value > money_.value.sip ? 0 : money_.value.inSip;
   return inPay > 0 ? ` Of the ${money(money_.value.sip)} you invest, about ${money(inPay)} is provident fund, taken before pay reaches you.` : "";
 });
 const before = computed(() => {
@@ -72,6 +72,6 @@ const investing = computed(() => {
   const { sip } = money_.value;
   if (pf.value <= 0) return `${money(sip)} a month, as you typed.`;
   if (pf.value <= sip) return `${money(sip)} a month, as you typed. Provident fund cut from pay is part of it.`;
-  return `you typed ${money(sip)} a month. Provident fund cut from pay is more than that, so check both figures; the age counts the provident fund.`;
+  return `you typed ${money(sip)} a month. Provident fund cut from pay is more than that, so ${money(pf.value)} a month is counted.`;
 });
 </script>
