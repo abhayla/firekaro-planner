@@ -62,18 +62,20 @@ node /root/firekaro-restore/restore-tables.cjs /var/www/firekaro/server $F
 
 Go on only if it ends with `REHEARSAL OK`.
 
-**4. Restore.** The site is offline for the moment this takes. The app starts again whether it worked or not:
+**4. Restore.** The site is offline for the moment this takes. Paste this one line. It keeps running even if the phone locks or the console closes, takes the release lock first so no release can start the app midway, and starts the app again afterwards:
 
 ```bash
-pm2 stop firekaro-api
-flock /var/lib/firekaro-release/lock node /root/firekaro-restore/restore-tables.cjs /var/www/firekaro/server $F --replace
-pm2 start firekaro-api
+setsid -w flock -n -o /var/lib/firekaro-release/lock bash -c 'pm2 stop firekaro-api; node /root/firekaro-restore/restore-tables.cjs /var/www/firekaro/server "$0" --replace; pm2 start firekaro-api' "$F" </dev/null >/root/firekaro-restore/result.txt 2>&1 || echo 'BUSY: a release is running, nothing was done. Try again.' >/root/firekaro-restore/result.txt; cat /root/firekaro-restore/result.txt
 ```
 
-It ends with `RESTORED` and a row count for each table, or `NOT RESTORED, nothing was changed`. It first saves the data as it was, as `before-restore-*.jsonl.gz`, so this can itself be undone with the same steps. Those files hold user data and are not removed automatically: delete them once all is well.
+Look for `RESTORED` with a row count for each table, or `NOT RESTORED, nothing was changed`. If the console closed, open it again and type `cat /root/firekaro-restore/result.txt`. The data as it was just before is saved as `before-restore-*.jsonl.gz`, so this can itself be undone with the same steps. Those files hold user data and are not removed automatically: delete them once all is well.
 
-- The database structure must be the one the backup was made on, or a newer one that only added things. Columns added since get their default. A removed column, or a newer table that already holds data, stops the restore.
-- If the database itself is lost: point `server/.env` at the new one, run `npm run prisma:migrate:deploy` in `/var/www/firekaro/server`, then steps 1 to 4.
+**5. Put back what people took away.** A restore also brings back accounts deleted, WhatsApp consent withdrawn and sign-ins ended since the backup, and forgets messages sent since then. Delete those accounts and record those withdrawals again before any message is sent. The `before-restore-*` file shows them.
+
+- The database structure must be the one the backup was made on, or a newer one that only added things. Columns added since get their default. A removed column, a new required column without a default, or a newer table that holds data **and refers to** a restored table stops the restore. A newer table that does not refer to one is left as it is.
+- If the release also **changed existing data** (an `UPDATE` in its migration), restoring brings back the old values and the migration does not run again: run those `UPDATE` lines from `server/prisma/migrations/<name>/migration.sql` afterwards.
+- If the database itself is lost: point `server/.env` at the new one, run `npm run prisma:migrate:deploy` in `/var/www/firekaro/server`, then steps 1 to 5.
+- Not yet tried on Supabase. Run steps 1 to 3 once on the real server after the setup and the first release, so a problem shows before it matters.
 
 ## Who can release, and what a stolen key can do
 
