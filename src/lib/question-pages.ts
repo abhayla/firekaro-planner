@@ -140,6 +140,7 @@ export function isItEnough(
     bridge: k.bridgeCoverage,
     currentAge: k.anchorAge,
     targetRetirementAge: input.age,
+    planToAge: k.planToAge,
   });
   // Same figure as page 2, so the two pages can never disagree.
   const monthlyAfterTax =

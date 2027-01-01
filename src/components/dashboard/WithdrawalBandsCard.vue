@@ -10,6 +10,7 @@
  * the band, so we show an HONEST forward preview at the FIRE number instead of a misleading
  * small number. Decision-support, never advice.
  */
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { computed } from "vue";
 import { safeWithdrawalBands } from "@/lib/decumulation";
 import { yearlyLivingNeed } from "@/lib/money-at-stop";
@@ -33,7 +34,7 @@ const swr = computed(() => (atFire.value ? datePlan.value : planRun.value).effec
 /** Today's pace gets there later than the age these amounts are priced at. */
 const laterDate = computed(() => {
   const age = home.value.householdFireAge;
-  return age != null && planReaches.value && age > planAge.value ? age : null;
+  return isAnswerAge(age, home.value.planToAge, home.value.anchorAge) && planReaches.value && age > planAge.value ? age : null;
 });
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 

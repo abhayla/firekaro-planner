@@ -153,7 +153,9 @@ describe("computeReadiness — crafted bridge fixtures (the 5 states)", () => {
       currentAge: 45,
       targetRetirementAge: 55,
     });
-    expect(["bridge-limited", "corpus-short"]).toContain(v.state);
+    // An age past the latest one quoted as an answer gives no date at all.
+    expect(v.state).toBe("unplannable");
+    expect(v.readyAtAge).toBeNull();
     expect(v.state).not.toBe("ready-now");
     expect(v.state).not.toBe("ready-at-age");
   });

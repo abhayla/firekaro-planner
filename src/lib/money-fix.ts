@@ -3,6 +3,7 @@
  * more each month, stop later, spend less. Each is checked with the same calculation that said the
  * money runs short. PURE.
  */
+import { latestStopAge } from "@/lib/latest-stop-age";
 import { howLongMoneyLasts, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import { moneyAtStop, type MoneyAtStop, type MoneyAtStopInput } from "@/lib/money-at-stop";
 import { MIN_LIVING_RETENTION, requiredMonthlyContributionFor } from "@/lib/required-contribution";
@@ -14,8 +15,6 @@ export type MoneyFix =
   /** ₹ a month from the stop, in today's money, beside what the plan assumes. */
   | { kind: "spend-less"; monthlySpend: number; monthlyPlanned: number };
 
-/** Later than this is not offered as a plan. */
-const LATEST_STOP_AGE = 70;
 const SAVING_STEP = 500;
 const SPENDING_STEP = 500;
 
@@ -71,7 +70,7 @@ function saveMore(input: MoneyAtStopInput, money: MoneyAtStop): MoneyFix | null 
 function stopLater(input: MoneyAtStopInput, money: MoneyAtStop): MoneyFix | null {
   // Nothing to put off for a household in which nobody draws a salary.
   if (!input.snapshot.members.some((m) => (m.salary?.annualCTC ?? 0) > 0)) return null;
-  const last = Math.min(LATEST_STOP_AGE, money.anchorAge + money.endYear - 1);
+  const last = latestStopAge(money.anchorAge + money.endYear);
   for (let age = money.anchorAge + money.workStopsYear + 1; age <= last; age++) {
     if (lasts(moneyAtStop({ ...input, stopAge: age }))) return { kind: "stop-later", age };
   }

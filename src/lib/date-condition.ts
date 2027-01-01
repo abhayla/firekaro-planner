@@ -2,6 +2,7 @@
  * A FIRE date assumes the money keeps earning enough after stopping. When the household's own
  * holdings do not, every screen that names the date has to name that condition with it.
  */
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import type { derive } from "./derive";
 import { returnShortfall } from "./decumulation";
 import { isReached } from "./stress-test";
@@ -14,6 +15,8 @@ export interface DateCondition {
   earns: number;
   /** The age that works if the money stays invested as it is, or null when none does. */
   todaysMixAge: number | null;
+  /** Later ages were tried up to this one; null when none was left to try. */
+  searchedTo?: number | null;
   /** Extra months of saving today's mix needs, when it still lands on the same age. */
   extraMonths: number;
   runsShortAge: number;
@@ -26,7 +29,7 @@ export function dateConditionFor(
   atTodaysMix: (targetRetirementAge?: number) => DeriveResult,
 ): DateCondition | null {
   const age = shown.householdFireAge;
-  if (age == null || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
+  if (!isAnswerAge(age, shown.planToAge, shown.anchorAge) || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
   const plan = shown.latePlan ?? shown;
   const short = returnShortfall({
     swr: plan.effectiveSWR,
@@ -51,13 +54,14 @@ export function dateConditionFor(
     needs: short.needs,
     earns: short.earns,
     todaysMixAge,
+    searchedTo: shown.anchorAge < latestStopAge(shown.planToAge) ? latestStopAge(shown.planToAge) : null,
     extraMonths: Math.round(extraYears * 12),
     runsShortAge: short.runsShortAge,
   };
 }
 
 const workingAge = (r: DeriveResult, planToAge: number): number | null =>
-  r.householdFireAge != null && r.householdFireAge < planToAge && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
+  isAnswerAge(r.householdFireAge, planToAge, r.anchorAge) && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
     ? r.householdFireAge
     : null;
 
@@ -71,7 +75,7 @@ function laterAge(from: number, planToAge: number, at: (stopAge: number) => Deri
     return found != null && found <= stopAge ? found : null;
   };
   let low = from + 1;
-  let high = planToAge - 1;
+  let high = latestStopAge(planToAge);
   let best = high >= low ? works(high) : null;
   if (best == null) return null;
   while (low < high) {
@@ -89,7 +93,7 @@ export function dateConditionText(c: DateCondition): { headline: string; detail:
   const headline = `Age ${c.age} if the money you live on earns about ${percent(c.needs)} a year after you stop.`;
   const today = `Today's mix earns about ${percent(c.earns)}`;
   const short = `money runs short around age ${c.runsShortAge}`;
-  let detail = `${today}: left as it is, no age works, and stopping at ${c.age} ${short.replace("money ", "")}.`;
+  let detail = `${today}: left as it is, ${c.searchedTo == null ? "it does not work" : `no age up to ${c.searchedTo} works`}, and stopping at ${c.age} ${short.replace("money ", "")}.`;
   if (c.todaysMixAge != null) {
     detail =
       c.todaysMixAge > c.age

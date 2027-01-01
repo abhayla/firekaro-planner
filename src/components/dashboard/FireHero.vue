@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
@@ -163,7 +164,7 @@ const band = computed<{ offChart: boolean; text: string } | null>(() => {
   }
   return {
     offChart: false,
-    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, fire.planToAge.value) : `${p10}–${p90} yrs out`,
+    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, latestStopAge(fire.planToAge.value)) : `${p10}–${p90} yrs out`,
   };
 });
 const fullBandCopy = computed(() =>
@@ -182,6 +183,7 @@ const bridgeSubline = computed(() => {
   if (hh.value.isMember) return null;
   const bc = fire.bridgeCoverage.value;
   if (!bc || bc.covered) return null;
+  if (!isAnswerAge(bc.effectiveFireAge, fire.planToAge.value, fire.anchorAge.value)) return null;
   return `Corpus target is reached at age ${bc.corpusOnlyFireAge} — but locked savings (PPF / NPS / pre-tax) keep your money from being fully spendable then, so sustainable FIRE is age ${bc.effectiveFireAge}.`;
 });
 
@@ -452,10 +454,14 @@ const guessLine = computed(() => {
   return `Your gut said ${formatINRCompact(guess)} · the math says ${formatINRCompact(req.value.needReal)} ${verdict}.`;
 });
 
-// An age after the one the plan runs to is no date: say so, as Stress Test, Reports and What-If do.
-// Under a member view the age is that person's own, already cut off at their own plan-to age.
-const withinPlan = (age: number | null) =>
-  age != null && (hh.value.isMember || age <= fire.planToAge.value) ? age : null;
+// A later age than the limit is no date: say it is not reached, as Reports and What-If do.
+const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge) ? age : null);
+
+/** " by age 70", or nothing for someone already that old. */
+const byLatest = computed(() => {
+  const latest = latestStopAge(fire.planToAge.value);
+  return hh.value.anchorAge < latest ? ` by age ${latest}` : "";
+});
 
 /** The DEMOTED current-pace annotation (what the headline used to claim). */
 const paceLine = computed(() => {
@@ -464,7 +470,11 @@ const paceLine = computed(() => {
   const showsAmount = requiredFinite.value && mustInvestMore.value;
   if (pace == null) {
     const close = showsAmount ? ` — the "do this" amount is what closes it` : "";
-    return `At today's pace you would <b>not</b> reach this number within your plan horizon${close}.`;
+    const raw = req.value.paceFireAge;
+    // The slider goes past the limit: do not deny what the chosen age already covers.
+    if (!showsAmount && raw != null && raw <= targetAge.value)
+      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value)}, later than we count as a plan.`;
+    return `At today's pace you would <b>not</b> reach this number${byLatest.value}${close}.`;
   }
   if (pace <= targetAge.value) {
     const early = targetAge.value - pace;
@@ -803,7 +813,7 @@ function showStopToday() {
           class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
         >
           <template v-if="!requiredFinite">
-            No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace never gets there</template>.
+            No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace does not get there{{ byLatest }}</template>.
           </template>
           <template v-else>Today's pace does not get you there.</template>
           Change the <b>plan</b> (slider, moves below) or spending and return
