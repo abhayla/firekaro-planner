@@ -206,6 +206,10 @@ runs.
 
 ## Redeploy (subsequent releases)
 
+> Releasing from GitHub, without the laptop, is described in `docs/RELEASE-FROM-GITHUB.md`. Once it is
+> switched on, end every hand release with `ssh -i $KEY $VPS 'firekaro-release mark <commit>'`,
+> or the next GitHub release refuses because the live code differs from its record.
+
 > **The VPS `/var/www/firekaro` is NOT a git checkout** (no `.git`) — it's a `git archive | tar`
 > extraction of a tracked-files snapshot (the repo is private; no clone/`git pull` on the box). So the
 > redeploy ships from your **local** clone via git-archive over SSH. Verified working 2026-06-09 with

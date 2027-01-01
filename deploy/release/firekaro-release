@@ -1,0 +1,274 @@
+#!/bin/bash -p
+# Server side of a FireKaro release. Root-owned copy at /usr/local/sbin/firekaro-release;
+# it is NOT run from the app folder, so a commit cannot change the gate that releases it.
+#
+#   release <40-hex commit> [migrate]   the only thing the GitHub key can ask for
+#   mark <40-hex commit>                record a release made by hand (root login only)
+#
+# This output ends up in the logs of a PUBLIC repository: print only fixed messages.
+# Everything else goes to the log file on the server.
+set -Eeuo pipefail
+export LC_ALL=C
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME="${HOME:-/root}"
+
+CONF=/etc/firekaro-release.conf
+# The override exists for the tests. An SSH client never gets to choose the config.
+if [[ -z "${SSH_CONNECTION:-}" && -n "${FIREKARO_RELEASE_CONF:-}" ]]; then CONF=$FIREKARO_RELEASE_CONF; fi
+
+LIVE=/var/www/firekaro
+STATE_DIR=/var/lib/firekaro-release
+BACKUP_DIR=/root/backups/firekaro
+LOG_DIR=/var/log/firekaro-release
+LIB_DIR=/usr/local/lib/firekaro-release
+REPO_URL=https://github.com/abhayla/firekaro-planner.git
+API_URL=https://api.github.com/repos/abhayla/firekaro-planner
+TOKEN_FILE=/etc/firekaro-release.github-token   # only needed if the repo becomes private
+PM2_NAME=firekaro-api
+API_BASE=http://127.0.0.1:3100
+SITE_HOST=firekaro.com                          # empty = skip the nginx check
+MIN_FREE_KB=3000000
+HEALTH_TRIES=30
+# shellcheck source=/dev/null
+[[ -f $CONF ]] && source "$CONF"
+
+REQUIRED_CHECKS=("Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)")
+STAGE=$LIVE.next
+PREVIOUS=$LIVE.previous
+REPO=$STATE_DIR/repo.git
+
+die_early() { echo "REFUSED: $1"; exit 2; }
+
+if [[ -n "${SSH_ORIGINAL_COMMAND+x}" ]]; then
+  REQUEST=$SSH_ORIGINAL_COMMAND
+  [[ $REQUEST == release\ * ]] || die_early "only 'release <commit> [migrate]' is allowed"
+else
+  REQUEST="$*"
+fi
+[[ $REQUEST =~ ^(release|mark)\ ([0-9a-f]{40})(\ migrate)?$ ]] ||
+  die_early "only 'release <commit> [migrate]' is allowed"
+ACTION=${BASH_REMATCH[1]}
+SHA=${BASH_REMATCH[2]}
+ALLOW_MIGRATE=${BASH_REMATCH[3]:+yes}
+
+# A dropped SSH connection must not leave a release half done.
+trap '' HUP PIPE
+
+umask 077
+mkdir -p "$STATE_DIR" "$BACKUP_DIR" "$LOG_DIR"
+exec 9>"$STATE_DIR/lock"
+flock -n 9 || die_early "another release is running"
+LOG="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$ACTION-${SHA:0:12}.log"
+exec 3>&1
+exec >>"$LOG" 2>&1
+say() { echo "== $*"; echo "$*" >&3 2>/dev/null || true; }
+fail() { say "FAILED: $1"; say "Details are in the release log on the server."; exit 1; }
+trap 'say "FAILED: unexpected error. Details are in the release log on the server."' ERR
+
+SWAPPED=no
+VERIFIED=no
+
+env_value() { # env_value NAME: first match in the app's env files, quotes removed
+  grep -hE "^$1=" "$LIVE/server/.env" "$LIVE/.env.production" 2>/dev/null |
+    head -n1 | cut -d= -f2- | tr -d "\"'\r" || true
+}
+
+fetch_main() {
+  [[ -d $REPO ]] || git init -q --bare "$REPO"
+  git -C "$REPO" fetch -q --force "$REPO_URL" +refs/heads/main:refs/heads/main
+}
+
+# Was this commit a tip of main (not just a commit from a merged branch)?
+on_main() { git -C "$REPO" rev-list --first-parent refs/heads/main | grep -x "$1" >/dev/null; }
+
+export_commit() { # export_commit <commit> <dir>
+  git -C "$REPO" archive --format=tar "$1" | tar -x -C "$2"
+}
+
+# Every file of <commit> must be present and identical in the live folder (CR ignored,
+# because a release from the Windows laptop may carry CRLF line endings).
+live_matches() {
+  local tmp differences
+  tmp=$(mktemp -d "$STATE_DIR/compare.XXXXXX")
+  export_commit "$1" "$tmp"
+  differences=$({ diff -rq --strip-trailing-cr --no-dereference "$tmp" "$LIVE" || true; } |
+    { grep -v "^Only in $LIVE" || true; })
+  rm -rf "$tmp"
+  [[ -z $differences ]] || { echo "$differences"; return 1; }
+}
+
+checks_are_green() {
+  local auth=()
+  if [[ -s $TOKEN_FILE ]]; then
+    auth=(-H "@$STATE_DIR/auth-header")
+    printf 'Authorization: Bearer %s\n' "$(tr -d '\r\n' <"$TOKEN_FILE")" >"$STATE_DIR/auth-header"
+  fi
+  curl -fsS --max-time 30 "${auth[@]}" -H 'Accept: application/vnd.github+json' \
+    "$API_URL/commits/$SHA/check-runs?per_page=100" |
+    node -e '
+      let body = "";
+      process.stdin.on("data", (d) => (body += d)).on("end", () => {
+        const runs = JSON.parse(body).check_runs;
+        const green = process.argv.slice(1).every((name) => {
+          const mine = runs.filter((r) => r.name === name && r.app?.slug === "github-actions");
+          return mine.length > 0 && mine.every((r) => r.status === "completed" && r.conclusion === "success");
+        });
+        process.exit(green ? 0 : 1);
+      });
+    ' "${REQUIRED_CHECKS[@]}"
+}
+
+healthy() {
+  local i body token
+  for ((i = 0; i < HEALTH_TRIES; i++)); do
+    body=$(curl -fsS --max-time 5 "$API_BASE/api/health" 2>/dev/null || true)
+    [[ $body == *'"database":"connected"'* ]] && break
+    sleep 2
+  done
+  [[ $body == *'"database":"connected"'* ]] || return 1
+  token=$(env_value SMOKE_TOKEN)
+  if [[ -n $token ]]; then
+    # Header comes from stdin so the token never shows in the process list.
+    body=$(printf 'x-smoke-token: %s\n' "$token" |
+      curl -fsS --max-time 20 -H @- "$API_BASE/api/internal/smoke" || true)
+    [[ $body == *'"ok":true'* ]] || return 1
+  else
+    say "NOTE: no SMOKE_TOKEN on the server, database smoke check skipped"
+  fi
+}
+
+restarts() {
+  pm2 jlist | node -e '
+    let body = "";
+    process.stdin.on("data", (d) => (body += d)).on("end", () => {
+      const app = JSON.parse(body.slice(body.indexOf("[{"))).find((a) => a.name === process.argv[1]);
+      if (!app || app.pm2_env.status !== "online") process.exit(1);
+      console.log(app.pm2_env.restart_time);
+    });
+  ' "$PM2_NAME"
+}
+
+stays_up() {
+  local before after
+  before=$(restarts) || return 1
+  sleep 12 # longer than the ecosystem's min_uptime
+  after=$(restarts) || return 1
+  [[ $before == "$after" ]]
+}
+
+# nginx must be serving the page that was just built.
+site_serves_new_build() {
+  [[ -n $SITE_HOST ]] || return 0
+  local bundle
+  bundle=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' "$LIVE/dist/index.html" | head -n1)
+  [[ -n $bundle ]] || return 1
+  curl -fsSk --max-time 20 --resolve "$SITE_HOST:443:127.0.0.1" "https://$SITE_HOST/" |
+    grep -F "$bundle" >/dev/null
+}
+
+roll_back() {
+  say "Putting the previous code back"
+  rm -rf "$LIVE.failed"
+  mv "$LIVE" "$LIVE.failed"
+  mv "$PREVIOUS" "$LIVE"
+  pm2 reload "$PM2_NAME" || true
+  if healthy; then
+    say "ROLLED BACK: the previous version is running and healthy"
+    rm -rf "$LIVE.failed"
+  else
+    say "URGENT: the previous version was put back but the health check still fails"
+  fi
+}
+
+on_exit() {
+  local code=$?
+  trap - ERR
+  set +e
+  if [[ $SWAPPED == yes && $VERIFIED == no ]]; then roll_back; fi
+  rm -rf "$STAGE" "$STATE_DIR"/compare.* "$STATE_DIR/auth-header"
+  exit "$code"
+}
+trap on_exit EXIT
+trap 'exit 143' INT TERM
+
+# --- checks that change nothing ---------------------------------------------
+say "Checking commit ${SHA:0:12}"
+fetch_main || fail "could not fetch main from GitHub"
+on_main "$SHA" || fail "that commit has never been the tip of main"
+
+if [[ $ACTION == mark ]]; then
+  live_matches "$SHA" || fail "the live folder does not match that commit"
+  echo "$SHA" >"$STATE_DIR/current"
+  say "OK: recorded as the live version"
+  exit 0
+fi
+
+CURRENT=$(cat "$STATE_DIR/current" 2>/dev/null || true)
+[[ -n $CURRENT ]] || fail "no record of the live version (run 'mark' once)"
+if [[ $SHA == "$CURRENT" ]]; then say "OK: that commit is already live"; exit 0; fi
+git -C "$REPO" merge-base --is-ancestor "$CURRENT" "$SHA" ||
+  fail "that commit is older than the live version (go back only by hand)"
+checks_are_green || fail "the required checks on that commit are not all green"
+live_matches "$CURRENT" || fail "the live code differs from the record (released by hand? run 'mark')"
+
+CHANGED=$(git -C "$REPO" diff --no-renames --name-status "$CURRENT" "$SHA" -- server/prisma/migrations)
+if grep -E '^[^A].*migration\.sql$' <<<"$CHANGED" >/dev/null; then
+  fail "an already applied database change was edited or removed"
+fi
+if grep -E 'migration\.sql$' <<<"$CHANGED" >/dev/null; then
+  [[ -n $ALLOW_MIGRATE ]] || fail "this release changes the database; tick 'database_change' to allow it"
+fi
+
+[[ -n $(env_value DATABASE_URL) && -n $(env_value DIRECT_URL) ]] || fail "server env file is incomplete"
+free_kb=$(df -Pk "$(dirname "$LIVE")" | awk 'NR==2 {print $4}')
+((free_kb > MIN_FREE_KB)) || fail "not enough free disk space"
+healthy || say "NOTE: the live site is not healthy before this release"
+
+# --- backups ------------------------------------------------------------------
+say "Backing up code and database"
+STAMP=$(date +%Y%m%d-%H%M%S)
+CODE_BACKUP="$BACKUP_DIR/code-$STAMP-${CURRENT:0:12}.tar.gz"
+tar -czf "$CODE_BACKUP" --exclude=node_modules -C "$(dirname "$LIVE")" "$(basename "$LIVE")" ||
+  fail "code backup failed"
+[[ -s $CODE_BACKUP ]] || fail "code backup is empty"
+node "$LIB_DIR/export-tables.cjs" "$LIVE/server" "$BACKUP_DIR/db-$STAMP.jsonl.gz" ||
+  fail "database export failed"
+
+# --- build next to the live folder --------------------------------------------
+say "Building the new version beside the live one"
+umask 022 # nginx has to be able to read what is built
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+# Start from the live folder (keeps .env files and anything else not in git), as a
+# release from the laptop does, then lay the new commit on top.
+tar -cf - -C "$LIVE" --exclude=./node_modules --exclude=./server/node_modules --exclude=./dist . |
+  tar -xpf - -C "$STAGE"
+export_commit "$SHA" "$STAGE"
+(cd "$STAGE/server" && npm ci && npm run prisma:generate) || fail "server install failed (nothing changed)"
+(cd "$STAGE" && npm ci && npm run build) || fail "build failed (nothing changed)"
+[[ -f $STAGE/dist/index.html ]] || fail "build made no page (nothing changed)"
+
+# --- database -------------------------------------------------------------------
+if ! (cd "$STAGE/server" && npx --no-install prisma migrate status); then
+  [[ -n $ALLOW_MIGRATE ]] ||
+    fail "the database is not up to date (or cannot be reached) and 'database_change' is not ticked"
+  say "Applying database changes"
+  (cd "$STAGE/server" && npm run prisma:migrate:deploy) ||
+    fail "database change failed; the old code is still running. Check the database before retrying"
+  (cd "$STAGE/server" && npx --no-install prisma migrate status) ||
+    fail "database still not up to date; the old code is still running"
+fi
+
+# --- switch over ----------------------------------------------------------------
+say "Switching to the new version"
+rm -rf "$PREVIOUS"
+mv "$LIVE" "$PREVIOUS"
+SWAPPED=yes
+mv "$STAGE" "$LIVE"
+pm2 reload "$PM2_NAME" || fail "restart failed"
+healthy || fail "health check failed after the switch"
+stays_up || fail "the API keeps restarting"
+site_serves_new_build || fail "the web server is not serving the new page"
+VERIFIED=yes
+echo "$SHA" >"$STATE_DIR/current"
+say "RELEASED ${SHA:0:12}: health, database and page checks passed"

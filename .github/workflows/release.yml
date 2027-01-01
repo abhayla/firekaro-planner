@@ -1,0 +1,89 @@
+name: Release
+
+# Puts one commit of main live. Started by hand only: never add a push, pull_request,
+# schedule or workflow_run trigger. No third-party actions and no checkout: the job only
+# asks the server to release a commit, and the server fetches and re-checks it itself.
+# Setup and limits: docs/RELEASE-FROM-GITHUB.md
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-character commit on main
+        required: true
+        type: string
+      database_change:
+        description: This release changes the database
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The three secrets live only in this environment, which accepts only the main branch.
+    environment: production
+    env:
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - name: Check the commit is on main with green checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "Give the full 40-character commit."; exit 1; }
+          status=$(gh api "repos/$REPO/compare/main...$COMMIT" --jq .status)
+          [[ $status == identical || $status == behind ]] || { echo "That commit is not on main."; exit 1; }
+          for name in "Backend (type-check · lint · unit)" "Frontend (type-check · unit · build)"; do
+            result=$(gh api "repos/$REPO/commits/$COMMIT/check-runs?per_page=100" |
+              jq -r --arg n "$name" '[.check_runs[] | select(.name == $n and .app.slug == "github-actions")]
+                | length > 0 and all(.conclusion == "success")')
+            [[ $result == true ]] || { echo "Check not green: $name"; exit 1; }
+          done
+
+      - name: Release on the server
+        env:
+          SSH_KEY: ${{ secrets.FIREKARO_SSH_KEY }}
+          HOST: ${{ secrets.FIREKARO_HOST }}
+          HOST_KEY: ${{ secrets.FIREKARO_HOST_KEY }}
+          MIGRATE: ${{ inputs.database_change && ' migrate' || '' }}
+        run: |
+          [[ -n $SSH_KEY && -n $HOST && -n $HOST_KEY ]] || { echo "Release secrets are not set."; exit 1; }
+          cd "$RUNNER_TEMP"
+          umask 077
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > key
+          printf 'firekaro-server %s\n' "$HOST_KEY" | tr -d '\r' > known_hosts
+          trap 'rm -f key known_hosts ssh-errors' EXIT
+          code=0
+          # ssh's own errors can name the server, so they are never printed.
+          ssh -F /dev/null -i key -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile=known_hosts \
+              -o GlobalKnownHostsFile=/dev/null -o HostKeyAlias=firekaro-server \
+              -o HostKeyAlgorithms=ssh-ed25519 -o LogLevel=ERROR \
+              -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "root@$HOST" "release $COMMIT$MIGRATE" 2> ssh-errors || code=$?
+          if [[ $code == 255 ]]; then
+            echo "Could not connect to the server, or the connection dropped."
+            echo "If it dropped mid-release the server carries on: check the site before retrying."
+          fi
+          exit "$code"
+
+      - name: Check the public site
+        run: |
+          failed=0
+          check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; failed=1; fi; }
+          get() { curl -fsS --max-time 30 --retry 3 "$@"; }
+          check "health, database connected" 'get https://firekaro.com/api/health | grep -q "\"database\":\"connected\""'
+          check "home page" 'get https://firekaro.com/ | grep -q "assets/index-"'
+          check "www sends visitors to the main address" \
+            '[[ $(get -o /dev/null -w "%{http_code} %{redirect_url}" https://www.firekaro.com/) =~ ^30[18]\ https://firekaro\.com ]]'
+          exit "$failed"
