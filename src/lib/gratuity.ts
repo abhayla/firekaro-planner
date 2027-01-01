@@ -20,7 +20,7 @@
  * Leave encashment (also a tax-free-capped exit lump) is NOT modelled — the
  * schema has no field for accrued leave; noted as a future enhancement.
  *
- * Pure — no store/DOM access; an explicit `asOf` keeps the member-deriver testable.
+ * Pure: no store or DOM access, and no clock.
  */
 import type { Member } from "@/types/household";
 import type { AssumptionNote } from "@/lib/accessibility";
