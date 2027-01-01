@@ -23,8 +23,12 @@ function pct(value: number): number {
 
 function setPct<K extends "inflation" | "equityReturn" | "debtReturn" | "realEstateReturn" | "goldReturn" | "npsReturn" | "ppfReturn" | "epfReturn" | "healthcareInflation">(
   key: K,
-  newPct: number,
+  typed: unknown,
 ) {
+  // An emptied box (mid-retype) keeps the last rate; it does not mean zero.
+  if (String(typed ?? "").trim() === "") return;
+  const newPct = Number(typed);
+  if (!Number.isFinite(newPct)) return;
   // Same upper limits as the Preferences boxes.
   const max = key === "inflation" ? 15 : 20;
   assumptions.set(key, Math.max(0, Math.min(max, newPct)) / 100);
@@ -90,7 +94,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.1"
-              @update:model-value="(v) => setPct('inflation', Number(v))"
+              @update:model-value="(v) => setPct('inflation', v)"
             />
           </v-col>
           <v-col cols="6">
@@ -101,7 +105,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.1"
-              @update:model-value="(v) => setPct('healthcareInflation', Number(v))"
+              @update:model-value="(v) => setPct('healthcareInflation', v)"
             />
           </v-col>
         </v-row>
@@ -116,7 +120,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.5"
-              @update:model-value="(v) => setPct('equityReturn', Number(v))"
+              @update:model-value="(v) => setPct('equityReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -127,7 +131,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.5"
-              @update:model-value="(v) => setPct('debtReturn', Number(v))"
+              @update:model-value="(v) => setPct('debtReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -138,7 +142,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.5"
-              @update:model-value="(v) => setPct('realEstateReturn', Number(v))"
+              @update:model-value="(v) => setPct('realEstateReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -149,7 +153,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.5"
-              @update:model-value="(v) => setPct('goldReturn', Number(v))"
+              @update:model-value="(v) => setPct('goldReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -160,7 +164,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.5"
-              @update:model-value="(v) => setPct('npsReturn', Number(v))"
+              @update:model-value="(v) => setPct('npsReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -171,7 +175,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.1"
-              @update:model-value="(v) => setPct('ppfReturn', Number(v))"
+              @update:model-value="(v) => setPct('ppfReturn', v)"
             />
           </v-col>
           <v-col cols="6" md="4">
@@ -182,7 +186,7 @@ async function resetEmpty() {
               suffix="%"
               density="compact"
               step="0.1"
-              @update:model-value="(v) => setPct('epfReturn', Number(v))"
+              @update:model-value="(v) => setPct('epfReturn', v)"
             />
           </v-col>
         </v-row>
