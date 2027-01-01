@@ -90,10 +90,12 @@ const covers = computed(() => {
   if (text.startsWith("until")) return text;
   return text.startsWith("under") ? `for ${text}` : `for about ${text}`;
 });
+const failing = computed(
+  () => noIncome.value || (hasFigure.value && spend.value > 0 && lasting.value.short),
+);
 const nextStep = computed(() => {
   if (noIncome.value && afterLoans.value < 1) return "Next: build savings you can reach and pay down loans.";
-  const failing = noIncome.value || (hasFigure.value && spend.value > 0 && lasting.value.short);
-  if (failing) return "Next: add reachable savings";
+  if (failing.value) return "Next: add reachable savings";
   return result.value.status === "no-money" ? "Next: add your savings." : "";
 });
 
@@ -250,7 +252,7 @@ const leftOut = computed(() =>
       <router-link to="/investments" class="income-next" data-testid="income-today-next">
         {{ nextStep }} ›
       </router-link>
-      <router-link v-if="nextStep.endsWith('savings')" to="/expenses/overview" class="income-next" data-testid="income-today-spend">
+      <router-link v-if="failing && !(noIncome && afterLoans < 1)" to="/expenses/overview" class="income-next" data-testid="income-today-spend">
         or spend less ›
       </router-link>
     </p>

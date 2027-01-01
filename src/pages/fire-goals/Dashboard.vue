@@ -364,7 +364,7 @@ onMounted(() => {
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.own-or-rent')">Own or rent</v-btn>
         <span aria-hidden="true">·</span>
-        <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Child's education</v-btn>
+        <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Child's study abroad</v-btn>
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.health-after-job')">Health after job</v-btn>
       </nav>
