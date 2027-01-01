@@ -408,7 +408,7 @@ export function buildPlanLevers(
   if (ctx.memberLens) noPrepayReason = memberLensReason;
   else if (loans.length === 0) noPrepayReason = "no loan";
   else if (loans.every((l) => l.interestRate / 100 >= afterTaxReturn))
-    noPrepayReason = "your loan costs more than investing earns — prepay it";
+    noPrepayReason = "your loan costs more than investing earns after tax — prepay it";
   else if (qualifying.length === 0) noPrepayReason = "add the loan's end year to see this move";
   const noPrepayAvailable = noPrepayReason == null;
   const emiTotal = qualifying.reduce((s, l) => s + l.monthlyEMI, 0);
@@ -417,8 +417,8 @@ export function buildPlanLevers(
     label: "Don't prepay the loan — roll the EMI into investing when it ends",
     note:
       qualifying.length > 0
-        ? `your loan rate is below what investing earns; keep it, and the day the ${formatINRCompact(emiTotal)}/month EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)`
-        : "your loan rate is below what investing earns; keep it, and the day the EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)",
+        ? `your loan rate is below what investing earns after tax; keep it, and the day the ${formatINRCompact(emiTotal)}/month EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)`
+        : "your loan rate is below what investing earns after tax; keep it, and the day the EMI stops, invest it — a genuine extra on top of today's plan (your target still assumes today's spending)",
     available: noPrepayAvailable,
     unavailableReason: noPrepayReason,
     apply: noPrepayAvailable
