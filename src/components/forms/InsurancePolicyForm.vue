@@ -117,7 +117,7 @@ function isNonEarnerLife(policy: InsurancePolicy): boolean {
 }
 
 function insuredNameFor(id: string): string {
-  return household.members.find((m) => m.id === id)?.name ?? "—";
+  return household.members.find((m) => m.id === id)?.name ?? "someone removed from the household";
 }
 
 // Q4 (v3) — pencil-edit dialog pattern.

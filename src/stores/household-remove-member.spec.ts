@@ -31,6 +31,15 @@ describe("removeMember", () => {
     expect(store.data.insurance[0]!.insuredPersonId).toBe("b");
   });
 
+  it("keeps the money when the other adult has no PF", () => {
+    const store = twoEarners();
+    store.data.investments = store.data.investments.filter((i) => i.ownerId === "b");
+    store.data.members.find((m) => m.id === "a")!.salary!.hasEpf = false;
+    store.removeMember("b");
+    store.autoFlowSalaryToEPF();
+    expect(store.data.investments[0]).toMatchObject({ value: 4_00_000, monthlyContribution: 0 });
+  });
+
   it("moves the row with no payment when the other adult has no PF", () => {
     const store = twoEarners();
     store.data.investments = store.data.investments.filter((i) => i.ownerId === "b");
