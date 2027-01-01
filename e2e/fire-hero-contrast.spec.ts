@@ -55,6 +55,9 @@ for (const width of [390, 1366]) {
     test(`FIRE card text is readable: ${state.name} at ${width}px`, async ({ page }) => {
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 900 });
+      // The retry below must not hide an app error that only happens on a first load.
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
       // On a cold start Vite finds more dependencies while the page loads and reloads it, which
       // throws away a script that is running. Load again until the page stays put.
       await expect(async () => {
@@ -77,6 +80,7 @@ for (const width of [390, 1366]) {
       }).toPass({ timeout: 45_000 });
       await page.waitForTimeout(1500);
       expect(await unreadable(page)).toEqual([]);
+      expect(errors).toEqual([]);
     });
   }
 }
