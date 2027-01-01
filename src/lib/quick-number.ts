@@ -358,24 +358,21 @@ export function partnerPayCarve(
   const pfAfter = (hasEpf ? monthlyEpfContributionFor(at(toCTC)) : 0) + partnerPf;
   const leak = household.expenses.recurring.find((r) => r.id === QUICK_UNACCOUNTED_ID);
   const kept = n(household.expenses.notInvestedMonthly);
+  const lineBefore = n(row?.monthlyContribution);
+  const lineAfter = row ? Math.max(0, Math.round(lineBefore + pfBefore - pfAfter)) : 0;
+  // What the bank account now pays into investing, less before: it cannot take out more PF than
+  // there was investing outside PF. Only that much moves out of (or into) the leftover.
+  const moved = lineAfter - lineBefore;
   return {
     selfId,
     selfName: self.name,
     fromCTC,
     toCTC,
     toSalary: at(toCTC),
-    line: row
-      ? {
-          id: row.id,
-          monthlyContribution: Math.max(0, Math.round(n(row.monthlyContribution) + pfBefore - pfAfter)),
-        }
-      : null,
+    line: row ? { id: row.id, monthlyContribution: lineAfter } : null,
     leftover:
-      row && leak
-        ? { id: leak.id, amount: Math.max(0, Math.round(n(leak.amount) - (pfBefore - pfAfter))) }
-        : null,
-    notInvestedMonthly:
-      row && kept > 0 ? Math.max(0, Math.round(kept - (pfBefore - pfAfter))) : null,
+      row && leak ? { id: leak.id, amount: Math.max(0, Math.round(n(leak.amount) - moved)) } : null,
+    notInvestedMonthly: row && kept > 0 ? Math.max(0, Math.round(kept - moved)) : null,
   };
 }
 

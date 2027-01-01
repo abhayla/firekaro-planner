@@ -50,6 +50,17 @@ describe("a partner's salary added after the quick calculator", () => {
     expect(quickPlanHasPartnerPay(store.data)).toBe(true);
   });
 
+  it("keeps take-home spent and invested from the bank when the partner's PF is more than was typed", () => {
+    const { store, partnerId } = couple({ sip: 35_000 });
+    const heavyPf = { annualCTC: 1_500_000, hikePercent: 0, vpfTopUpPercent: 100 };
+    const carve = partnerPayCarve(store.data, partnerId, heavyPf)!;
+    const fromBank = (line: number, leftover: number) => line + leftover;
+    const line = store.data.investments.find((i) => i.id === carve.line!.id)!.monthlyContribution ?? 0;
+    const leftover = store.data.expenses.recurring.find((r) => r.id === carve.leftover!.id)!.amount;
+    expect(carve.line!.monthlyContribution).toBe(0);
+    expect(fromBank(carve.line!.monthlyContribution, carve.leftover!.amount)).toBe(fromBank(line, leftover));
+  });
+
   it("offers nothing when the pay cannot be inside it, or is already recorded", () => {
     const { store, partnerId } = couple();
     const offer = (id: string, ctc: number) =>
