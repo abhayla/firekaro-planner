@@ -47,7 +47,7 @@ import {
   type RetirementHolding,
   type WithdrawalTaxProfile,
 } from "@/lib/withdrawal-tax";
-import { epfBucketAfterTaxReturn, epfExcessOverLimit } from "@/lib/epf-vpf";
+import { epfBucketAfterTaxReturn, epfExcessOverLimit, epfSavingYears } from "@/lib/epf-vpf";
 import { employerNpsOf, netCashSalary, pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { ageFromDOB } from "@/lib/age";
 import { todayIsoLocal } from "@/lib/as-of-date";
@@ -1398,7 +1398,11 @@ function deriveWithNpsExit(
   // cfg / householdMarginalRate are computed earlier (NPS A2 offset); slabs now live in computeScope.
   const epfAfterTaxReturn = epfBucketAfterTaxReturn({
     annualContribution: annualEpfVpfContribution,
-    taxableContribution: epfExcessOverLimit(household.investments, household.members),
+    taxableContribution: epfExcessOverLimit(
+      household.investments,
+      household.members,
+      epfSavingYears(household.members, pinnedAsOf, assumptions.inflation),
+    ),
     marginalSlabRate: householdMarginalRate,
     epfRate: assumptions.epfReturn,
   });
