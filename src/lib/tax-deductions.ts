@@ -28,6 +28,7 @@ import { isAdultRole } from "@/types/household";
 import { isEarningMember } from "@/lib/member-earning";
 import { ageAsOf, todayIsoLocal } from "@/lib/as-of-date";
 import {
+  employerNpsOf,
   netCashSalary,
   pfFromRows,
   PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
@@ -692,6 +693,7 @@ export function computeEarnerTaxCard(
     takeHome: netCashSalary({
       annualCTC: gross,
       annualPf,
+      annualEmployerNps: employerNpsOf([member]),
       annualTax: active.totalTax,
       professionalTax: gross > 0 ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,
     }).annual,

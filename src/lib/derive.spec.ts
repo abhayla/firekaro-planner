@@ -33,7 +33,7 @@ import type { OtherIncomeLine } from "@/types/household";
 import { calculateNpsWithdrawal, postTaxAnnuityIncome } from "@/lib/nps-withdrawal";
 import { calculateYearsToTarget, calculateFIRENumber } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
-import { pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
+import { employerNpsOf, pfFromInvestmentRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 
 /**
  * ADR-0006 Phase 1d — the calendar year every `derive()` call in this file is evaluated in.
@@ -1528,6 +1528,7 @@ describe("gh #218 — take-home is cash; savings is the residual (identity locks
         k.annualIncome.total -
         k.annualTax -
         pf -
+        employerNpsOf(h.data.members) -
         k.lensedEarners.length * PROFESSIONAL_TAX_ANNUAL_PER_EARNER;
       expect(k.monthlyTakeHome, `${seed.name}: cash figure`).toBe(Math.round(expected / 12));
       // …and therefore strictly BELOW the old `gross − tax` figure it replaced.
@@ -1562,6 +1563,7 @@ describe("gh #218 — take-home is cash; savings is the residual (identity locks
         k.annualIncome.total -
           k.annualTax -
           fromRows -
+          employerNpsOf(h.data.members) -
           k.lensedEarners.length * PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
         -1,
       );
