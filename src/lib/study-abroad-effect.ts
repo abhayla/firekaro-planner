@@ -2,6 +2,7 @@
 import type { Household, PlannedFutureLine } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
+import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 
 export interface GoalEffect {
   /** Household FIRE age without the new goal; null when not reached by the plan-to age, as on the dashboard. */
@@ -39,4 +40,93 @@ export function studyGoalEffect(
     before: age(current),
     after: age([...current.filter((g) => g.id !== replaceId), { ...goal, id: "study-preview" }]),
   };
+}
+
+export interface GoalCost {
+  /** ₹ a month over today's saving, in today's money, that keeps the FIRE age where it was.
+   *  Null when no amount does, or when the age does not move by a year. */
+  extraMonthly: number | null;
+  /** True when that much more is beyond what the household's pay allows. */
+  beyondPay: boolean;
+  /** The amount needed on the day work stops at the planned age. */
+  need: { before: number; after: number };
+  /** The same with the goals paid before then: what savings are measured against. */
+  total: { before: number; after: number };
+}
+
+const STEP = 500;
+/** Past this no amount is quoted. */
+const MOST = 1e8;
+
+export function studyGoalCost(
+  household: Household,
+  assumptions: Assumptions,
+  goal: Omit<PlannedFutureLine, "id">,
+  clock: { today: string; year: number; fy: string },
+  replaceId: string | null,
+  effect: GoalEffect,
+  stopAge: number,
+): GoalCost {
+  const lens = { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today };
+  const current = household.expenses.plannedFuture;
+  const changed: Household = {
+    ...household,
+    expenses: {
+      ...household.expenses,
+      plannedFuture: [...current.filter((g) => g.id !== replaceId), { ...goal, id: "study-preview" }],
+    },
+  };
+  const at = (snapshot: Household) =>
+    requiredMonthlyContributionFor({ snapshot, assumptions, lens, targetAge: stopAge, currentYear: clock.year, solve: false });
+  const was = at(household);
+  const now = at(changed);
+  const cost: GoalCost = {
+    extraMonthly: null,
+    beyondPay: false,
+    need: { before: was.needReal, after: now.needReal },
+    total: { before: was.progressNeedReal, after: now.progressNeedReal },
+  };
+
+  const target = effect.before;
+  if (target == null || (effect.after != null && effect.after - target < 1)) return cost;
+  // Added on top of the plan as it stands, as a new monthly investment would be.
+  const startAtAge = Math.floor(derive(changed, assumptions, lens, { currentYear: clock.year }).anchorAge);
+  const keeps = (more: number) => {
+    const k = derive(changed, assumptions, lens, {
+      currentYear: clock.year,
+      extraContributionSegments: more > 0 ? [{ amount: more, startAtAge }] : [],
+    });
+    return k.householdFireAge != null && k.householdFireAge <= target;
+  };
+  let high = Math.max(20, Math.ceil(now.currentMonthlyReal / STEP));
+  while (!keeps(high * STEP)) {
+    if (high * STEP > MOST) return cost;
+    high *= 2;
+  }
+  let low = 0;
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (keeps(mid * STEP)) high = mid;
+    else low = mid;
+  }
+  cost.extraMonthly = high * STEP;
+  cost.beyondPay = now.currentMonthlyReal + cost.extraMonthly > now.feasibleMonthlyCeilingReal;
+  return cost;
+}
+
+/** What the goal does to the money asked for at the planned stop age, in one or two sentences. */
+export function goalMoneyText(cost: GoalCost, stopAge: number, money: (rupees: number) => string): string {
+  const [need, needAfter] = [money(cost.need.before), money(cost.need.after)];
+  const [total, totalAfter] = [money(cost.total.before), money(cost.total.after)];
+  if (need === needAfter) {
+    if (total === totalAfter) return "";
+    return `Paid before you stop, so the number at ${stopAge} stays; the total to save goes from ${total} to ${totalAfter}.`;
+  }
+  const change = cost.need.after - cost.need.before;
+  const number = change > 0 ? `Adds ${money(change)} to` : `Takes ${money(-change)} off`;
+  // A course that runs across the stop also changes what is paid on the way.
+  const onWay = cost.total.after - cost.total.before - change;
+  return Math.abs(onWay) >= 1000
+    ? `${number} the number at ${stopAge}, and the total to save goes from ${total} to ${totalAfter}.`
+    : `${number} the number at ${stopAge}.`;
 }
