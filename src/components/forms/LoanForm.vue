@@ -100,7 +100,7 @@ const derivedYear = computed(() => {
 // Q5 (v3) — reactive validation rules.
 const nameRules = [(v: string) => (!!v && v.trim().length > 0) || "Name is required"];
 const positiveRules = [(v: number | null) => (v !== null && v > 0) || "Must be > 0"];
-const rateRules = [(v: number | null) => (v !== null && v >= 0 && v <= 50) || "0-50%"];
+const rateRules = [(v: number | null) => (v !== null && String(v) !== "" && v >= 0 && v <= 50) || "Enter a rate from 0 to 50%"];
 /** An EMI at or below the month's interest never repays the loan. */
 const neverEnds = (balance: number | null, emi: number | null, rate: number) =>
   !!balance && !!emi && !Number.isFinite(monthsRemaining(Number(balance), Number(emi), Number(rate)));
@@ -110,13 +110,13 @@ const isAddValid = computed(() =>
   !!draft.value.name?.trim() &&
   draft.value.outstandingBalance !== null && draft.value.outstandingBalance > 0 &&
   draft.value.monthlyEMI !== null && draft.value.monthlyEMI > 0 &&
-  draft.value.interestRate >= 0 && draft.value.interestRate <= 50,
+  String(draft.value.interestRate) !== "" && draft.value.interestRate >= 0 && draft.value.interestRate <= 50,
 );
 const isEditValid = computed(() =>
   !!editing.value && !!editing.value.name?.trim() &&
   editing.value.outstandingBalance > 0 && editing.value.monthlyEMI > 0 &&
   !neverEnds(editing.value.outstandingBalance, editing.value.monthlyEMI, editing.value.interestRate) &&
-  editing.value.interestRate >= 0 && editing.value.interestRate <= 50,
+  String(editing.value.interestRate) !== "" && editing.value.interestRate >= 0 && editing.value.interestRate <= 50,
 );
 
 function addLoan() {

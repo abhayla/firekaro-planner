@@ -139,6 +139,7 @@ const savedLabel = computed(() => {
         <v-icon icon="mdi-alert-circle" size="x-small" class="mr-1" />
         Not saved. Trying again
       </span>
+      <span v-else-if="saveStatus === 'not-loaded'" class="text-caption text-error">Not saved</span>
       <span v-else-if="saveStatus === 'saving'" class="text-caption text-medium-emphasis d-none d-sm-flex">
         Saving…
       </span>
