@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -70,6 +70,12 @@ const answers = ref<QuickAnswersDraft>(
     shared ??
     quickAnswersFromHousehold(household.data, ui.quick?.guess, new Date(), assumptions.values, ui.quick) ??
     emptyQuickAnswers(),
+);
+
+// These questions hold one take-home. Saving them over a plan with two salaries would rewrite
+// both, so such a plan is changed on its own pages.
+const twoSalaries = computed(
+  () => !preview && !chosen && quickPlanHasPartnerPay(household.data),
 );
 
 /** Writing over a plan that the quick questions did not build needs a yes; it is then replaced. */
@@ -341,7 +347,18 @@ function editAnswers() {
             </v-btn>
           </div>
         </v-alert>
-        <template v-if="!showResult">
+        <v-alert v-if="twoSalaries" type="info" variant="tonal" data-testid="quick-two-salaries">
+          Your plan now has more than one salary. These questions hold one take-home, so change your
+          figures in the planner, starting with Income and Expenses.
+          <div class="d-flex flex-wrap ga-2 mt-3">
+            <v-btn variant="flat" color="primary" size="small" to="/" data-testid="quick-two-salaries-home">
+              See my number
+            </v-btn>
+            <v-btn variant="outlined" size="small" to="/income/salary">Income</v-btn>
+            <v-btn variant="outlined" size="small" to="/expenses/overview">Expenses</v-btn>
+          </div>
+        </v-alert>
+        <template v-else-if="!showResult">
           <header class="mb-4">
             <h1 class="text-h5 font-weight-bold font-display">Let's find your number</h1>
             <p class="text-body-2 text-medium-emphasis">

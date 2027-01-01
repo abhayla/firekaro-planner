@@ -13,6 +13,7 @@ import {
   salaryEditPercents,
 } from "@/lib/salary-percent";
 import { previewEarnerTakeHome } from "@/lib/tax-deductions";
+import { partnerPayCarve, QUICK_UNACCOUNTED_ID } from "@/lib/quick-number";
 import { EPS_PREVIOUS_WAGE_CEILING, EPS_WAGE_CEILING, epsStatus } from "@/lib/eps-pension";
 import { resolveBasicAnnual } from "@/lib/salary-cash";
 import type { Member } from "@/types/household";
@@ -88,6 +89,7 @@ const showEdit = computed({
 });
 function startEdit() {
   const pct = salaryEditPercents(props.earner.salary);
+  payInside.value = null;
   editing.value = {
     annualCTC: ctc.value,
     hikePercent: hike.value,
@@ -167,8 +169,31 @@ const isEditValid = computed(() =>
   isValidPct(editing.value.basicPercent) &&
   !(Number(editing.value.employerNpsPercent) > 0 && !(Number(editing.value.basicPercent) > 0)),
 );
+// The quick calculator may have booked both partners' pay under the first. Only the user knows.
+const payInside = ref<boolean | null>(null);
+const carve = computed(() =>
+  editing.value
+    ? partnerPayCarve(
+        household.data,
+        props.earner.id,
+        {
+          annualCTC: Number(editing.value.annualCTC) || 0,
+          hikePercent: Number(editing.value.hikePercent) || 0,
+          vpfTopUpPercent:
+            editing.value.vpfTopUpPercent === null ? undefined : Number(editing.value.vpfTopUpPercent),
+          basicAnnual: editingBasicAnnual.value > 0 ? editingBasicAnnual.value : undefined,
+          employerNpsAnnual: editingNpsAnnual.value > 0 ? editingNpsAnnual.value : undefined,
+          employerSector: editing.value.employerSector,
+          hasEpf: editing.value.hasEpf,
+        },
+      )
+    : null,
+);
+
 function saveEdit() {
   if (!editing.value) return;
+  // Read before the partner's pay is saved: after it, there is nothing left to tell apart.
+  const split = payInside.value === true ? carve.value : null;
   household.updateMember(props.earner.id, {
     salary: {
       annualCTC: Number(editing.value.annualCTC) || 0,
@@ -186,6 +211,30 @@ function saveEdit() {
         editing.value.epsMembership === "unsure" ? undefined : editing.value.epsMembership,
     },
   });
+  if (split) {
+    household.updateMember(split.selfId, { salary: split.toSalary });
+    for (const line of split.lines) {
+      household.updateInvestment(line.id, { monthlyContribution: line.monthlyContribution });
+    }
+    if (split.leftover?.id) {
+      household.updateRecurring(split.leftover.id, { amount: split.leftover.amount });
+    } else if (split.leftover) {
+      // Under the calculator's own id, so that it stays that line and is not read as a bill.
+      household.data.expenses.recurring.push({
+        id: QUICK_UNACCOUNTED_ID,
+        label: "Unaccounted spending (from your take-home)",
+        amount: split.leftover.amount,
+        frequency: "M",
+        source: "manual",
+        kind: "general",
+        inflationBucket: "general",
+        ownerId: "Household",
+      });
+    }
+    if (split.notInvestedMonthly !== null) {
+      household.data.expenses.notInvestedMonthly = split.notInvestedMonthly || undefined;
+    }
+  }
   editing.value = null;
 }
 </script>
@@ -378,13 +427,36 @@ function saveEdit() {
                 }}
               </div>
             </v-col>
+            <v-col v-if="carve" cols="12">
+              <div class="text-body-2 mb-1">
+                Is this pay already inside the {{ formatINRCompact(carve.fromCTC) }} salary under
+                "{{ carve.selfName }}"?
+              </div>
+              <v-radio-group
+                v-model="payInside"
+                density="compact"
+                color="primary"
+                hide-details
+                data-testid="salary-inside-household"
+              >
+                <v-radio :value="true" label="Yes, it is inside that figure" data-testid="salary-inside-yes" />
+                <v-radio :value="false" label="No, it is extra" data-testid="salary-inside-no" />
+              </v-radio-group>
+              <div v-if="payInside !== null" class="text-caption text-medium-emphasis">
+                {{
+                  payInside
+                    ? `So it is counted once, the salary under "${carve.selfName}" goes to ${formatINRCompact(carve.toCTC)} a year, and your investing and leftover figures move with it.`
+                    : "Both salaries are counted in full."
+                }}
+              </div>
+            </v-col>
           </v-row>
         </v-card-text>
         <v-divider />
         <v-card-actions>
           <v-spacer />
           <v-btn variant="outlined" @click="editing = null">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" :disabled="!isEditValid" @click="saveEdit">
+          <v-btn color="primary" variant="flat" :disabled="!isEditValid || (!!carve && payInside === null)" @click="saveEdit">
             <v-icon icon="mdi-content-save" class="mr-1" />
             Save changes
           </v-btn>
