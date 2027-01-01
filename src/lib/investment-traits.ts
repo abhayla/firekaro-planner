@@ -318,21 +318,12 @@ export function assetClass(inv: Investment): AssetClass {
 }
 
 /**
- * Predicate — true when the type contributes to "emergency fund liquidity"
- * for the financial-health emergency-fund score. The old inline checks in
- * EmergencyFund.vue + Banking.vue did `type === 'FD' || type === 'Crypto'`
- * — incorrect because Crypto isn't a stable emergency-fund vehicle and other
- * liquid types (savings via FD with sweep-out, Liquid MF) were missed. The
- * audit-grounded rule: liquid + non-volatile counts as emergency-fund stack.
+ * Money that counts as an emergency fund: there within days and does not swing. Crypto does
+ * neither. A liquid fund cannot be told from other mutual funds, so it counts only when entered
+ * as cash. PURE.
  */
 export function isEmergencyFundEligible(inv: Investment): boolean {
-  // v5 contract Decision 7 ("Inherit v4 UI/UX fully — only audit-mandated
-  // changes apply") — preserve the v4 rule (FD || Crypto) until Phase 4 Stage M
-  // /financial-health rework, where the audit-grounded refinement applies
-  // (FD || Liquid MF; Crypto removed as it's a volatile non-emergency vehicle).
-  if (inv.type === "FD" || inv.type === "Cash") return true;
-  if (inv.type === "Crypto") return true;
-  return false;
+  return inv.type === "FD" || inv.type === "Cash";
 }
 
 /**

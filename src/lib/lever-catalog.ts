@@ -12,6 +12,7 @@
  * an extra investable contribution; they are the next increment and attach as more entries here once
  * their modelling is validated. Keep this module pure (`.claude/rules/calculation-modules.md`).
  */
+import { LTCG_LISTED_RATE } from "@/lib/esop-tax";
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import type { FireBaseline, Lever } from "./lever-impact";
 import { formatINRCompact } from "@/lib/formatters";
@@ -23,6 +24,9 @@ import type { ContributionSegments } from "./contribution-schedule";
 import type { DeriveLens } from "./derive";
 import { requiredMonthlyContributionFor, REQUIRED_CONTRIBUTION_TOLERANCE } from "./required-contribution";
 import { returnBucketKey } from "./investment-traits";
+
+/** Health and education cess on the tax. */
+const CESS = 0.04;
 
 /** Household-resolved inputs needed to bound each lever to a realistic max effort. */
 export interface AccelerationContext {
@@ -380,28 +384,30 @@ export function buildPlanLevers(
   };
 
   // 5) Don't prepay the loan — roll the EMI into investing when it ends. Available only when a
-  //    loan exists whose rate is BELOW the expected equity return (else the honest line is the
+  //    loan exists whose rate is BELOW the expected equity return after tax (else the honest line is the
   //    opposite: prepay it). Effect = an ADR-0004 segment adding the EMI from the loan's end age.
   //    The EMI is a fixed NOMINAL rupee amount while a segment amount is REAL, so it is deflated
   //    at the arithmetic time-midpoint of the investing window (loan end → target): the real
   //    value of a fixed rupee falls ~6%/yr, and deflating only to the end year would overstate
   //    the later years (the midpoint deflator slightly UNDER-states the true average — the safe
   //    direction). Documented simplifications (FinTech review, both conservative): the rate
-  //    comparison is PRE-tax (Sec 24(b) relief would only make the loan cheaper and the move
-  //    available more often), and the kernel keeps today's EMI inside the FIRE target for the
+  //    is against the return after tax on the gain (Sec 24(b) relief, which would make the loan
+  //    cheaper, is left out: cautious), and the kernel keeps today's EMI inside the FIRE target for the
   //    whole horizon — so this move adds a genuine extra inflow but never shrinks the target.
   const loans = snapshot.liabilities.filter((l) => l.monthlyEMI > 0);
   const inflation = Number.isFinite(assumptions.inflation) ? assumptions.inflation : 0.06;
+  // What investing keeps after tax on the gain; a loan dearer than that is better prepaid.
+  const afterTaxReturn = assumptions.equityReturn * (1 - LTCG_LISTED_RATE * (1 + CESS));
   const qualifying = loans.filter(
     (l) =>
-      l.interestRate / 100 < assumptions.equityReturn &&
+      l.interestRate / 100 < afterTaxReturn &&
       l.derivedEndYear != null &&
       l.derivedEndYear > ctx.currentYear,
   );
   let noPrepayReason: string | undefined;
   if (ctx.memberLens) noPrepayReason = memberLensReason;
   else if (loans.length === 0) noPrepayReason = "no loan";
-  else if (loans.every((l) => l.interestRate / 100 >= assumptions.equityReturn))
+  else if (loans.every((l) => l.interestRate / 100 >= afterTaxReturn))
     noPrepayReason = "your loan costs more than investing earns — prepay it";
   else if (qualifying.length === 0) noPrepayReason = "add the loan's end year to see this move";
   const noPrepayAvailable = noPrepayReason == null;
