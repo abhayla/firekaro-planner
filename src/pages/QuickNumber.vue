@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -83,6 +83,8 @@ const fromShare = shared !== null;
 const blockedReason = ref("");
 const step = ref(0);
 const showResult = ref(false);
+
+const twoSalaries = computed(() => quickPlanHasPartnerPay(household.data));
 /** Set once the visitor goes back into the cards, so a later result is their own. */
 const answersEdited = ref(false);
 /** Recomputed only on card change — the preview must never cost a kernel run per keystroke. */
@@ -220,6 +222,7 @@ function onBack() {
 }
 
 function finish() {
+  if (twoSalaries.value) return;
   // Spending is the one answer the FIRE number cannot be computed without. Refusing here is what
   // stops a half-finished re-run from zeroing a real plan (code-review H2).
   if (!(answers.value.spend > 0)) {
@@ -300,7 +303,19 @@ function editAnswers() {
   <v-container tag="main" aria-label="Quick FIRE number" class="quick-page" fluid>
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8" xl="7">
-        <template v-if="!showResult">
+        <v-alert v-if="twoSalaries" type="info" variant="tonal" data-testid="quick-two-salaries">
+          Your plan now has more than one salary. These questions hold one take-home, so change your
+          figures in the planner, starting with Income and Expenses.
+          <div class="d-flex flex-wrap ga-2 mt-3">
+            <v-btn variant="flat" color="primary" size="small" to="/" data-testid="quick-two-salaries-home">
+              See my number
+            </v-btn>
+            <v-btn variant="outlined" size="small" to="/income/salary">Income</v-btn>
+            <v-btn variant="outlined" size="small" to="/expenses/overview">Expenses</v-btn>
+          </div>
+        </v-alert>
+
+        <template v-else-if="!showResult">
           <header class="mb-4">
             <h1 class="text-h5 font-weight-bold font-display">Let's find your number</h1>
             <p class="text-body-2 text-medium-emphasis">

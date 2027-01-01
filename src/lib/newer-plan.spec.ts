@@ -7,6 +7,7 @@ import { loadSeedPersona } from "@/lib/seed-persona";
 import { householdSchema } from "@/types/household";
 import { derive } from "@/lib/derive";
 import * as traits from "@/lib/investment-traits";
+import { quickPlanHasPartnerPay } from "@/lib/quick-number";
 
 const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" };
 
@@ -34,5 +35,21 @@ describe("a plan saved by the next release", () => {
     ]) expect(trait(cash)).toBeDefined();
     expect(traits.typeLabel("Cash")).toBeTruthy();
     expect(Number.isFinite(derive(parsed, a.values, LENS).fireNumber)).toBe(true);
+  });
+});
+
+describe("a calculator plan with a partner's salary split out", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("is told apart, so the calculator cannot write over the second salary", () => {
+    const h = useHouseholdStore();
+    const adult = {
+      dateOfBirth: "1992-01-01", role: "ADULT", city: "Metro", health: "Healthy", riskAppetite: "Moderate",
+      marital: "Married", planToAge: 90, targetRetirementAge: 50, salary: { annualCTC: 1_000_000, hikePercent: 8 },
+    } as const;
+    h.addMember({ id: "quick-self", name: "You", ...adult });
+    expect(quickPlanHasPartnerPay(h.data)).toBe(false);
+    h.addMember({ id: "quick-spouse", name: "Partner", ...adult });
+    expect(quickPlanHasPartnerPay(h.data)).toBe(true);
   });
 });

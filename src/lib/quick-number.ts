@@ -282,6 +282,15 @@ export function quickPfFromPay(
   return pf;
 }
 
+/** A second salary was split out of the calculator's one: its questions no longer fit the plan. */
+export function quickPlanHasPartnerPay(household: Household): boolean {
+  const self = `${QUICK_ID_PREFIX}self`;
+  return (
+    household.members.some((m) => m.id === self) &&
+    household.members.some((m) => m.id !== self && n(m.salary?.annualCTC) > 0)
+  );
+}
+
 /** The part of "monthly investing, PF included" that is PF cut from pay. */
 export function quickPfInSip(
   answers: Pick<QuickAnswers, "income" | "sip" | "hasEpf"> | QuickAnswersDraft,
