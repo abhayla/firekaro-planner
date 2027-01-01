@@ -275,7 +275,7 @@ export function withdrawalRule(inv: Investment): WithdrawalRule {
   return {
     kind: "stub-phase-2",
     description: `withdrawalRule for ${inv.type}: Phase 2 Stage C implements Floor/Ceiling rules ` +
-      `(Constant + adjust band) per audit Entry #9. Income-bucket method deferred to MVP-2 (Q5).`,
+      `(Constant + adjust band).`,
   };
 }
 

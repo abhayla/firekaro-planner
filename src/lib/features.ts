@@ -364,7 +364,7 @@ export const featureRegistry: Feature[] = [
   {
     key: "fire.incomeBucketMethod",
     label: "Income-bucket Method (Pattu)",
-    description: "Glossary stub only in MVP-1 — full implementation in MVP-2.",
+    description: "Plain meanings of the terms used in the app.",
     defaultEnabled: false,
     questionnaireSection: 6,
     routes: [],

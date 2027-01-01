@@ -80,7 +80,7 @@ const suggestedB1 = computed(() => annualExpenses.value * 1);
         <h1 class="text-h4 font-weight-bold font-display mb-1">Investment buckets</h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
           Time-horizon bucketing — sequence-of-returns risk (SORR) protection
-          in early retirement. Per audit Entry #8.
+          in early retirement.
         </p>
       </div>
       <WholeHouseholdBadge />
