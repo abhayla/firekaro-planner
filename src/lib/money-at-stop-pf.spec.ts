@@ -23,4 +23,16 @@ describe("PF in how long the money lasts", () => {
     const lasts = howLongMoneyLasts(money);
     expect(lasts.steadyRunsOutAge ?? 200).toBeGreaterThan(35);
   });
+
+  it("still leaves the PF itself out of what can pay bills", () => {
+    const { household } = applyQuickAnswers(
+      JSON.parse(JSON.stringify(emptyHousehold())),
+      { ...emptyQuickAnswers(), age: 35, income: 100_000, spend: 100_000, sip: 15_000 },
+      { assumptions: DEFAULT_ASSUMPTIONS, now: new Date("2027-01-01") },
+    );
+    household.expenses.avgMonthly += 2_000;
+    const money = moneyAtStop({ snapshot: household, assumptions: DEFAULT_ASSUMPTIONS, lens, stopAge: 50, currentYear: 2027 });
+    expect(money.gapNow).toBeGreaterThan(20_000);
+    expect(money.gapNow).toBeLessThan(30_000);
+  });
 });
