@@ -75,8 +75,7 @@ const showCard = computed(
     <v-card-text>
       <HouseholdFigureTag />
       <p class="text-body-2 text-medium-emphasis mb-3">
-        Sandwich-gen commitments routed to the correct inflation bucket
-        
+        Sandwich-gen commitments routed to the correct inflation bucket.
       </p>
       <div class="family-layer-grid">
         <div v-if="family.parentsRecurring.length">

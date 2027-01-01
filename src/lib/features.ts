@@ -364,7 +364,7 @@ export const featureRegistry: Feature[] = [
   {
     key: "fire.incomeBucketMethod",
     label: "Income-bucket Method (Pattu)",
-    description: "Plain meanings of the terms used in the app.",
+    description: "Not available yet. Turning this on changes nothing.",
     defaultEnabled: false,
     questionnaireSection: 6,
     routes: [],
