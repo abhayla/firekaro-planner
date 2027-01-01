@@ -38,10 +38,14 @@ function kin(m: Member, to: Member): "partner" | "child" | "parent" | "other" {
     return "parent";
   }
   if (/\b(spouse|wife|husband|partner)\b/i.test(relation)) return "partner";
-  if (/\b(child|son|daughter)\b/i.test(relation)) return "child";
-  // An unlabelled adult is read as the partner: that can only ask for more cover, never less.
+  const younger = born(m) - born(to) >= PARENT_AGE_GAP;
+  // "Son" or "Daughter-in-law" can describe the user or their partner: read as a child only with
+  // the age gap, or as a dependant.
+  if (/\b(child|son|daughter)\b/i.test(relation) && !/in-law/i.test(relation) && (m.role === "DEPENDENT" || younger)) {
+    return "child";
+  }
   if (m.role === "ADULT") return "partner";
-  return born(m) - born(to) >= PARENT_AGE_GAP ? "child" : "other";
+  return younger ? "child" : "other";
 }
 
 export function lifeCoverNeeds(household: Household, today: Date, fy: string): CoverNeed[] {

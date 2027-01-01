@@ -60,6 +60,11 @@ describe("lifeCoverNeeds", () => {
     const r = need(home([me, person("b", "", "2004-01-01")]));
     expect(r.someoneDepends).toBe(true);
   });
+  it("keeps a wife labelled by what she is to someone else as the partner", () => {
+    for (const relation of ["Daughter-in-law", "Son"]) {
+      expect(need(home([me, person("b", relation, "1989-01-01")])).someoneDepends).toBe(true);
+    }
+  });
   it("takes PF and professional tax off the partner's pay too", () => {
     const working = person("b", "Spouse", "1987-01-01", { salary: { annualCTC: 5_00_000 } });
     const pf = { type: "EPF_VPF", ownerId: "b", monthlyContribution: 2_000, value: 0 };
