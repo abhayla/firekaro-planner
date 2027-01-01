@@ -18,7 +18,7 @@ export function printed(v: number): number {
 }
 
 export function words(v: number): string {
-  if (v >= CR) return `₹${+(v / CR).toFixed(2)} crore`;
+  if (v >= CR) return `₹${(+(v / CR).toFixed(2)).toLocaleString("en-IN")} crore`;
   if (v >= L) return `₹${+(v / L).toFixed(2)} lakh`;
   return inr(v);
 }

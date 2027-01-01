@@ -5,7 +5,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { derive } from "@/lib/derive";
-import { applyQuickAnswers } from "@/lib/quick-number";
+import { applyQuickAnswers, quickPfInSip } from "@/lib/quick-number";
 import { runStressScenarios } from "@/lib/stress-test";
 import { loadSeed } from "@/seeds";
 import { LocalStorageAdapter } from "@/lib/storage-adapter";
@@ -183,9 +183,8 @@ export function useTrial() {
     };
     const sip = base.sip ?? 0;
     const income = base.income ?? 0;
-    const left = income - base.spend - (base.emi ?? 0) - sip;
-    const over = base.spend + (base.emi ?? 0) - income;
-    if (over > 0) return [`You spend ${money(over)} a month more than comes home. Close that gap first, then we can show what else would help.`];
+    const left = income - base.spend - (base.emi ?? 0) - (sip - quickPfInSip(base, a.values, h.data));
+    if (left < 0) return [`You spend and invest ${money(-left)} a month more than comes home. Close that gap first, then we can show what else would help.`];
     // The app counts provident fund cut from pay when it is more than what was typed, so amounts are then totals.
     const pf = h.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0);
     const total = (c: number) => `${money(sip + c)} a month in total, provident fund included`;
@@ -234,7 +233,7 @@ export function useTrial() {
     const spare70 = (c: number) => ({ spend: base.spend - c, sip: income - (base.emi ?? 0) - (base.spend - c) + pf });
     const deep = await least(base.spend * 0.7, spare70, 75);
     if (deep)
-      return [`Spend ${money(deep.amount)} less a month, which is ${Math.round((deep.amount / base.spend) * 100)}% of spending, and invest everything left over. You could stop at ${deep.age}. That is a very large cut.`];
+      return [`Spend ${money(deep.amount)} less a month, which is ${Math.round((deep.amount / base.spend) * 100)}% of spending, and invest everything left over. You could stop at ${deep.age}.${deep.amount > base.spend * 0.25 ? " That is a very large cut." : ""}`];
     return ["Even spending 70% less and investing everything left over is not enough by 75."];
   }
 

@@ -9,7 +9,7 @@
     <p v-for="p in parts" :key="p.name" class="row"><span>{{ p.name }}</span><b>{{ money(p.value) }}</b></p>
     <p v-if="need.paidFirst > 0">This is what must be left on the day {{ own ? "you" : "they" }} stop. Goals due before then are not in it: {{ money(before) }} at today's prices, about {{ money(need.paidFirst) }} in today's money when paid{{ need.paidFirst > before * 1.02 ? " (these costs rise faster than other prices, and selling investments is taxed)" : "" }}. They are paid from savings first, so both have to be saved for.</p>
     <p v-if="short">Savings will not cover {{ goalName(short.label) }} in {{ short.year }}: about {{ money(short.shortToday) }} would have to be borrowed and repaid.</p>
-    <details><summary>What we assumed</summary>
+    <details open><summary>What we assumed</summary>
     <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. {{ payRise }} Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. After {{ own ? "you" : "they" }} stop, about {{ pct(need.swr) }} of the money is used in the first year.</p>
     <p v-if="need.investLast > need.investNow * 1.02"><b>All of each pay rise is assumed invested:</b> about {{ money(round100(need.investLast)) }} a month in all by the last working year, in today's money.</p>
     <p v-else>Monthly investing is assumed to stay at about {{ money(round100(need.investNow)) }} until {{ own ? "you" : "they" }} stop, in today's money.</p>
@@ -45,7 +45,7 @@ const payRise = computed(() => {
   return props.trial.head.value.now >= until ? "Pay is taken to rise only with prices." : `Pay rises ${a.value.salaryGrowthRealPercent}% a year above prices until age ${until}.`;
 });
 const pfNote = computed(() => {
-  const inPay = Math.min(money_.value.sip, pf.value);
+  const inPay = money_.value.inSip;
   return inPay > 0 ? ` Of the ${money(money_.value.sip)} you invest, about ${money(inPay)} is provident fund, taken before pay reaches you.` : "";
 });
 const before = computed(() => {

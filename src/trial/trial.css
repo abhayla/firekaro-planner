@@ -29,7 +29,7 @@ h1.tab{font-size:24px}
 .pic{border-radius:16px;background:linear-gradient(#dbe7ff,#eef3ff);overflow:hidden}
 .pic svg{display:block;width:100%}
 .scene{height:240px}
-.road{position:relative;height:168px}
+.road{position:relative;height:160px}
 .road>svg{position:absolute;inset:0;height:100%}
 .sun{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:999px;background:var(--sun)}
 .line{position:absolute;left:48px;right:48px;top:96px;height:8px;border-radius:999px;background:#fff}
@@ -92,10 +92,10 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 .only-wide{display:none}
 @media (max-width:699px){.donut{gap:8px;padding:8px 16px}.donut svg{width:144px;height:144px}.col{gap:24px}}
 @media (min-width:700px){
- .wrap{display:flex;flex-direction:column;padding:48px 32px 96px}
- .col>.btnrow{justify-content:flex-start}.col>.full,.col>.group{max-width:400px}.one .field .box,.one .btn{max-width:none}
+ .wrap{display:flex;flex-direction:column;justify-content:safe center;padding:48px 32px 96px}
+ .card>*{width:100%;max-width:400px;align-self:center}
  main{width:100%;max-width:560px}
- .warn,.row,.field .box,.stepper{max-width:400px}
+ .field .box,.stepper{max-width:400px}
  .sheet{max-width:432px}
  .stops{min-height:320px}
  .big.age{font-size:128px}
@@ -105,7 +105,8 @@ nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
  .bars{height:320px}.bar i{width:96px}
 }
 @media (min-width:1100px){
- .wrap{padding:48px 32px 32px 256px}
+ .wrap{justify-content:flex-start;padding:48px 32px 32px 256px}
+ .warn,.row{max-width:400px}
  main{max-width:1040px}
  .stops{min-height:400px}
  main.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}

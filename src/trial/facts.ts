@@ -10,7 +10,7 @@ export function useFacts(trial: Trial) {
     // PF is cut before take-home, so that part of the investing never came out of it.
     const sip = q.sip ?? 0;
     const inSip = quickPfInSip(q, trial.assumptions.values, trial.household.data);
-    return { sip, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (sip - inSip) };
+    return { sip, inSip, spend: q.spend, left: (q.income ?? 0) - q.spend - (q.emi ?? 0) - (sip - inSip) };
   });
   const pf = computed(() => trial.household.data.investments.filter((i) => i.type === "EPF_VPF").reduce((s, i) => s + (i.monthlyContribution ?? 0), 0));
   // The app counts provident fund cut from pay even when it is more than what was typed.

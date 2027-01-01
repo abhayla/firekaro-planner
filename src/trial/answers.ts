@@ -32,7 +32,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "What comes home each month?",
-    note: "After tax and PF, all pay together.",
+    note: "After tax and PF.",
     fields: [{ key: "income", label: "Take-home, a month", unit: "₹", per: " a month" }],
   },
   {
@@ -46,7 +46,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "What have you saved?",
-    note: "Leave out gold and the home you live in. Type 0 if none.",
+    note: "Leave out gold and your home. Type 0 if none.",
     fields: [
       { key: "market", label: "Mutual funds and shares", unit: "₹" },
       { key: "safe", label: "Provident funds, public provident fund (PPF) and pension", unit: "₹" },

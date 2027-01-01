@@ -17,7 +17,7 @@
     <p v-if="own && showSpend && !text" class="mute">The spending used is what you typed plus money left over that you did not say you invest, and any loan EMI.</p>
     <Amount v-if="showSpend" v-model="text" label="Try a monthly spend" name="trySpend" money />
     <p v-if="unread" class="err" role="alert">Use digits only, like 45000. The line above still uses {{ money(spend) }}.</p>
-    <details><summary>What is not used here</summary><p>The home you live in, and locked pension and provident funds.</p><p v-for="h in held" :key="h.name" class="row"><span>{{ h.name }}</span><b>{{ money(h.value) }}</b></p></details>
+    <details v-if="hasFigure"><summary>What is not used here</summary><p>The home you live in, and locked pension and provident funds.</p><p v-for="h in held" :key="h.name" class="row"><span>{{ h.name }}</span><b>{{ money(h.value) }}</b></p></details>
     <p v-if="r.setAside.loans >= 1" class="mute">Spending may still include the loan EMI, which errs on the low side. An estimate, not advice.</p>
     <p v-else class="mute">An estimate, not advice.</p>
   </Sheet>

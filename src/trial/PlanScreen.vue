@@ -14,11 +14,11 @@
       <div v-else class="group">
         <h1 class="tab">{{ own ? "Your plan" : "Their plan" }}</h1>
         <p class="big no">Not yet</p>
-        <button class="link who" @click="sheet = 'who'">Who is counted</button>
-        <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.<template v-if="unpaid"> Another {{ money(unpaid.shortToday) }} for {{ goalName(unpaid.label) }} would have to be borrowed.</template></p>
+        <button class="link who" @click="sheet = 'who'">{{ condition }}</button>
+        <p>At {{ head.goal }}, {{ who.toLowerCase() }} would be <b>{{ money(short) }}</b> short, in today's money.</p>
       </div>
       <Road v-if="head.age != null" class="full narrow-only" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" />
+      <Bars v-else class="full narrow-only" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
       <button v-if="head.age != null" class="row" @click="sheet = 'need'"><span>At {{ need!.age }}, {{ who.toLowerCase() }} {{ own ? "need" : "needs" }} <b>{{ money(need!.need) }}</b>, today's money</span><span class="link">Why</span></button>
       <button v-if="warning" class="warn" @click="sheet = 'warn'">{{ warning.short }} <u>Details</u></button>
       <div class="btnrow">
@@ -29,7 +29,7 @@
     </div>
     <div class="col only-wide">
       <Road v-if="head.age != null" class="full" :now="head.now" :goal="head.goal" :stop="head.age" />
-      <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" />
+      <Bars v-else class="full" :have="goalAt.have" :need="goalAt.need" :who="name" plain />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
     <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
@@ -63,7 +63,6 @@ const emit = defineEmits<{ go: [string] }>();
 const sheet = ref("");
 const ways = ref<string[] | null>(null);
 const today = ref(false);
-const unpaid = computed(() => props.trial.unpaid.value);
 const head = computed(() => props.trial.head.value);
 const own = computed(() => props.trial.state.mode === "own");
 const name = computed(() => (own.value ? "You" : props.trial.household.data.members[0]?.name ?? "They"));
@@ -81,9 +80,12 @@ function openWays() {
 }
 // Who the age belongs to and who is counted in it.
 const condition = computed(() => {
-  if (!own.value) return `${name.value}'s age, whole family, if nothing changes.`;
-  if (couple.value) return "Your age, partner counted too, if nothing changes.";
-  return "Counts only you, if nothing changes. Details";
+  // The calculation invests each pay rise; say so where it does.
+  const n = need.value;
+  const if_ = n && n.investLast > n.investNow * 1.02 ? "pay rises invested" : "if nothing changes";
+  if (!own.value) return `${name.value}'s age, whole family, ${if_}.`;
+  if (couple.value) return `Your age, partner counted too, ${if_}.`;
+  return `Only you, ${if_}. Details`;
 });
 const gap = computed(() => {
   const d = (head.value.age ?? 0) - head.value.goal;
@@ -112,7 +114,7 @@ const warning = computed(() => {
   if ((head.value.age == null || head.value.age > head.value.goal) && head.value.goal < 60 && props.trial.locked.value > 0 && printed(atGoal.have) >= printed(atGoal.need))
     add(`Enough by ${head.value.goal}, but locked until 60.`, `In total there is enough at ${head.value.goal}, but too much of it is in provident funds and pension, which cannot all be drawn before about 60. The money that can be drawn would run out first.`);
   if (own.value && left < 0)
-    add("You spend and invest more than comes home.", `Your spending, EMI and investing are ${money(-left)} a month more than your take-home. We counted ${money(counted.value)} a month as invested. Check the three figures before you trust the age.`);
+    add("You spend and invest more than comes home.", `Your spending, EMI and investing, not counting provident fund already taken from pay, are ${money(-left)} a month more than your take-home. We counted ${money(counted.value)} a month as invested. Check the three figures before you trust the age.`);
   const c = head.value.condition;
   if (c && head.value.age != null) {
     const t = dateConditionText(c);
@@ -125,10 +127,10 @@ const warning = computed(() => {
       `${left > 999 ? `${money(left)} a month is left over. Because you do not invest it, we count it as spending.` : "Nothing is left over each month to invest."}${pf.value > 0 ? ` Provident fund cut from pay is still counted, about ${money(pf.value)} a month.` : ""}`,
     );
   const big = own.value && sip > 0 && left > money_.value.spend * 0.5;
-  const leftover = () => add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  const leftover = () => add("Left-over money counts as spent.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (big) leftover();
   if (w) add(w.age === head.value.age ? `If shares fell 30%: still ${w.age}.` : w.age == null ? "If shares fell 30%: never." : `If shares fell 30%: age ${w.age}.`, `${lower} Saving continues. This is one test, not a forecast.`);
-  if (!big && own.value && sip > 0 && left > 999) add("Money left over counts as spending.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
+  if (!big && own.value && sip > 0 && left > 999) add("Left-over money counts as spent.", `${money(left)} a month of your take-home is neither spent nor invested in your answers. We count it as spending, so the age is not flattered.`);
   if (head.value.age == null) add("Market risks are tested only once an age works.", "Market risks are not tested until an age works.");
   return notes.length ? { short: shortText, long: notes } : null;
 });
