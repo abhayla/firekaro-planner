@@ -115,8 +115,11 @@ export function resolveEffectiveSWRByHorizon(
 /** Savings-account interest, a year, before tax. */
 export const CASH_RETURN = 0.03;
 
-/** What cash earns: never more than deposits, whatever the deposit assumption is. */
-export function cashRate(v: Pick<Assumptions, "cashReturn" | "debtReturn">): number {
+/**
+ * What cash earns: never more than deposits, whatever the deposit assumption is. `cashReturn` is not
+ * a saved assumption; only `afterInterestTax` sets it, to carry the rate net of tax.
+ */
+export function cashRate(v: { cashReturn?: number; debtReturn: number }): number {
   return v.cashReturn ?? Math.min(CASH_RETURN, v.debtReturn);
 }
 
