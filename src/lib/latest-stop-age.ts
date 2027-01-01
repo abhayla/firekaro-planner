@@ -16,6 +16,11 @@ export function isAnswerAge(
   return age != null && Number.isFinite(age) && age <= Math.max(latestStopAge(planToAge), Math.ceil(todayAge));
 }
 
+/** Years from today to the latest stop age. */
+export function answerYearsLeft(todayAge: number, planToAge: number): number {
+  return Math.max(0, latestStopAge(planToAge) - todayAge);
+}
+
 /** The same limit for a figure held as years from today. */
 export function isAnswerYears(years: number, todayAge: number, planToAge: number): boolean {
   return Number.isFinite(years) && (years <= 0 || todayAge + years <= latestStopAge(planToAge));

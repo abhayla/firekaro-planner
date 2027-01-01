@@ -62,7 +62,7 @@ function printReport() {
       class="mb-4"
       data-testid="report-member-section"
     >
-      <div class="report-row"><span>Personal FIRE number{{ isAnswerAge(selectedAdult.individualFireAge, fire.planToAge.value, selectedAdult.anchorAge) ? ` to stop at ${selectedAdult.individualFireAge}` : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(selectedAdult.individualFireAge, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
+      <div class="report-row"><span>Personal FIRE number{{ isAnswerAge(selectedAdult.individualFireAge, fire.planToAge.value, selectedAdult.anchorAge) ? ` to stop at ${selectedAdult.individualFireAge}` : " (at today's prices)" }}</span><span class="text-currency">{{ formatINRCompact(fire.needAmount(isAnswerAge(selectedAdult.individualFireAge, fire.planToAge.value, selectedAdult.anchorAge) ? selectedAdult.individualFireAge : null, selectedAdult.memberId, selectedAdult.individualFireNumber)) }}</span></div>
       <div class="report-row"><span>Personal FIRE age</span><span class="font-mono">{{ isAnswerAge(selectedAdult.individualFireAge, fire.planToAge.value, selectedAdult.anchorAge) ? selectedAdult.individualFireAge : "not within horizon" }}</span></div>
       <div class="report-row"><span>Their income (incl. their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualIncome) }}</span></div>
       <div class="report-row"><span>Their expenses (own + their split of shared)</span><span class="text-currency">{{ formatINRCompact(fh.annualExpenses) }}</span></div>
