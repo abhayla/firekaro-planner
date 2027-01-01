@@ -60,7 +60,7 @@ const aboveThreshold = computed(
     <v-card-text>
       <div class="text-body-2 text-medium-emphasis mb-3">
         EPF contributions up to ₹2.5L/yr are tax-free; interest on the
-        EXCESS is taxed at slab annually (audit Entry #15).
+        EXCESS is taxed at slab annually.
       </div>
       <!-- A3 (#7): be explicit about the EPF boundary so users enter the right figure. -->
       <div class="text-caption text-medium-emphasis mb-3">

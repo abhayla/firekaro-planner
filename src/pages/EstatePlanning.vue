@@ -128,7 +128,7 @@ const completionPct = computed(
     <LeafPageHeader
       eyebrow="Planning · Estate"
       title="Estate planning"
-      description="Track wills, nominations, power of attorney and succession docs — a 7-step checklist for sandwich-gen households (audit Entry #35 · research Ch 05 §5.7)."
+      description="Track wills, nominations, power of attorney and succession docs — a 7-step checklist for sandwich-gen households."
     />
 
     <!-- Progress summary -->
@@ -176,7 +176,7 @@ const completionPct = computed(
               {{ findItem(item.key)?.date }}
             </v-chip>
           </v-list-item-title>
-          <v-list-item-subtitle class="text-wrap">
+          <v-list-item-subtitle class="text-wrap d-block">
             {{ item.description }}
           </v-list-item-subtitle>
           <!-- A35.3 — glossary definition links per checklist item. -->

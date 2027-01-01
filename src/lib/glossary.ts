@@ -350,7 +350,7 @@ export const TERM_GLOSSARY = {
   "plan-to-age": {
     label: "Plan-to Age",
     explanation:
-      "The age you plan your corpus to last to. Default 90 (research Ch 02 §2.9: Indian sandwich-gen longevity median 88-92). Per-member override on Profile.",
+      "The age you plan your corpus to last to. Default 90. Per-member override on Profile.",
   },
   "rebate-87a": {
     label: "Section 87A Rebate",

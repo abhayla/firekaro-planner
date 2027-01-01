@@ -340,7 +340,7 @@ const featuresBySection = computed(() => {
           <SectionHeader title="Core FIRE assumptions" :on-reset="() => resetSection('core')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
             Safe Withdrawal Rate (SWR), Plan-to age and how fast your savings grow.
-            Research-grounded defaults per Ch 04 §4.3. Per-member Plan-to age lives on
+            Research-grounded defaults. Per-member Plan-to age lives on
             <router-link to="/profile">Profile</router-link>.
           </p>
           <v-row>
@@ -440,7 +440,7 @@ const featuresBySection = computed(() => {
             we found for an individual path. It <strong>assumes continuous employment; real wage
             growth for this band was ~0% in FY22-24</strong>. Your own hike % (Income page) moves a
             second number beside the headline, never the headline itself — an optimistic FIRE date
-            makes you save too little. Sources and the full reasoning: ADR-0007.
+            makes you save too little. 
             <br /><br />
             <strong>Lifestyle creep is an unsourced assumption, so we ship it OFF.</strong> We found
             no India-specific study to size it. When we wired it up honestly — it raises both your
@@ -459,7 +459,7 @@ const featuresBySection = computed(() => {
             Four rates, one blend. Recurring expense lines route to a bucket via the
             <code>inflationBucket</code> field, and the weighted blend below is
             <strong>the rate your FIRE target grows at</strong> — the single most important
-            assumption on this page after your returns. Defaults (ADR-0006):
+            assumption on this page after your returns. Defaults:
             general CPI <strong>6%</strong> · healthcare <strong>9%</strong> ·
             education <strong>9%</strong> · housing <strong>6%</strong>.
           </p>
@@ -631,9 +631,9 @@ const featuresBySection = computed(() => {
         <section id="pref-section-returns" class="pref-section">
           <SectionHeader title="Expected returns (per investment type)" :on-reset="() => resetSection('returns')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Annual nominal expected return per investment type per audit Entry #4.
+            Annual nominal expected return per investment type.
             PPF and EPF are statutory rates (set by the Government) — see
-            §Statutory reference; they are not editable here (R1.4).
+            §Statutory reference; they are not editable here.
           </p>
           <v-row>
             <v-col cols="12" md="6">
@@ -685,8 +685,7 @@ const featuresBySection = computed(() => {
         <section id="pref-section-variants" class="pref-section">
           <SectionHeader title="FIRE variants" :on-reset="() => resetSection('variants')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Lean / Fat FIRE as a multiple of your lifestyle spending (audit Entry #2
-            A2.4). Regular is always 1.0× (the headline number); Lean trims the
+            Lean / Fat FIRE as a multiple of your lifestyle spending. Regular is always 1.0× (the headline number); Lean trims the
             lifestyle, Fat pads it. These feed the milestone chips on the Dashboard.
           </p>
           <v-row>
@@ -726,7 +725,7 @@ const featuresBySection = computed(() => {
           <SectionHeader title="Family layer" :on-reset="() => resetSection('family')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
             Extended-family contingency buffer + healthcare corpus
-            reservation. Audit Entry #6 + #10.
+            reservation.
           </p>
           <v-row>
             <v-col cols="12" md="6">
@@ -797,12 +796,11 @@ const featuresBySection = computed(() => {
         <section id="pref-section-glide" class="pref-section">
           <SectionHeader title="Glide path" :on-reset="() => resetSection('glide')" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Pfau-Kitces rising-equity glide path per audit Entry #7. When enabled, your equity
+            Pfau-Kitces rising-equity glide path. When enabled, your equity
             allocation tapers from the start % to the end % over the taper window. The FIRE
             projection starts from your blended return today and de-risks it over the taper —
             each percentage point of equity you shed lowers the projected return by the
-            equity-vs-debt gap — so a glide produces a more conservative corpus and a later (never
-            earlier) FIRE date (gh-issue #9).
+            equity-vs-debt gap — so a glide produces a more conservative corpus and a later (never earlier) FIRE date.
           </p>
           <v-switch
             :model-value="glide.enabled"
@@ -850,7 +848,7 @@ const featuresBySection = computed(() => {
         <section id="pref-section-withdrawal" class="pref-section">
           <SectionHeader title="Withdrawal strategy" :on-reset="() => assumptions.set('withdrawalRule', DEFAULT_ASSUMPTIONS.withdrawalRule)" />
           <p class="text-body-2 text-medium-emphasis mb-3">
-            How your corpus is drawn down in retirement (audit Entry #9 A9.2).
+            How your corpus is drawn down in retirement.
             This shapes the post-retirement portion of your projection chart.
           </p>
           <v-radio-group
@@ -903,7 +901,7 @@ const featuresBySection = computed(() => {
           </div>
           <p class="text-body-2 text-medium-emphasis mb-3">
             These values are set by the Government of India and are NEVER
-            user-editable (R1.4). Updates ship via app updates when budgets
+            user-editable. Updates ship via app updates when budgets
             land.
           </p>
           <v-card variant="outlined" class="pa-3">
