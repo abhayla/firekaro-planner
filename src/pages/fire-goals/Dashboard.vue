@@ -17,7 +17,7 @@ import HouseholdFigureTag from "@/components/dashboard/HouseholdFigureTag.vue";
 import { isAdultRole } from "@/types/household";
 import DashboardGroup from "@/components/dashboard/DashboardGroup.vue";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
-import { aboutHowLong, useHealthEffect } from "@/composables/useHealthEffect";
+import { useHealthEffect } from "@/composables/useHealthEffect";
 import HealthAfterJobCard from "@/components/dashboard/HealthAfterJobCard.vue";
 import OwnOrRentCard from "@/components/dashboard/OwnOrRentCard.vue";
 import BridgeBreakdownCard from "@/components/dashboard/BridgeBreakdownCard.vue";
@@ -160,20 +160,19 @@ const showBridge = computed(() => {
   const b = fire.bridgeCoverage.value;
   return !!b && (b.lockedCorpus > 0 || b.unlockTimeline.length > 0 || b.assumptions.length > 0);
 });
-// An estimate that moves the date a lot is said next to the date, not only further down.
+// Health cover after the job is part of the age, so it is said next to the age.
 const health = useHealthEffect();
-const healthFigure = computed(() =>
-  health.fromOwn.value ? "the health premium you pay now" : "a health premium we estimated",
-);
 const healthMoves = computed(() => {
   // A member view shows that adult's own age, which this household figure does not describe.
-  const e = health.typed.value === undefined && !memberLensActive.value ? health.effect.value : null;
-  if (!e) return "";
-  if (e.unreachable && !e.alreadyUnreachable)
-    return `With ${healthFigure.value}, the plan does not reach FIRE yet.`;
-  return e.months != null && e.months >= 24
-    ? `The FIRE age includes ${healthFigure.value}: ${aboutHowLong(e.months)} later than without it.`
-    : "";
+  const e = memberLensActive.value ? null : health.effect.value;
+  if (!e || e.ageWithout == null) return "";
+  const source = health.typed.value !== undefined ? "" : health.fromOwn.value ? " at what you pay now" : " at a premium we estimated";
+  const cover = `health cover after your job${source}`;
+  if (e.ageWith == null) return `With ${cover}, the plan does not reach FIRE yet.`;
+  const before = health.movesOn.value ? ", before the moves you switched on" : "";
+  return e.ageWith === e.ageWithout
+    ? `Includes ${cover}. Your age stays ${e.ageWith}${before}.`
+    : `Includes ${cover}: it moves your age from ${e.ageWithout} to ${e.ageWith}${before}.`;
 });
 // Whether the money lasts, said under the age. The same figures as the "After you retire" page.
 const moneyLasts = useMoneyLasts();
@@ -382,7 +381,7 @@ onMounted(() => {
           <p v-if="healthMoves" class="text-body-2 mb-1" data-testid="health-moves-date">
             {{ healthMoves }}
             <v-btn variant="text" size="small" class="px-1 text-decoration-underline" @click="showCard('.health-after-job')">
-              See or change
+              Change
             </v-btn>
           </p>
         </template>

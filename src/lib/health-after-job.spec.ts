@@ -13,6 +13,7 @@ import {
   impliedRealRate,
   ownHealthPremiums,
   unclearPremiumLines,
+  unclearPremiumRows,
   memberDiscount,
   estimateCoverLakh,
   premiumAgeFactor,
@@ -200,6 +201,18 @@ describe("premiums typed as spending", () => {
     const h = home([line("Family health insurance premium"), line("Self mediclaim", { frequency: "M" })]);
     expect(ownHealthPremiums(h)).toBe(156_000);
     expect(unclearPremiumLines(h)).toEqual([]);
+  });
+
+  // The two answers the card offers for an unnamed line.
+  it("settles an unnamed line by either answer added to its name", () => {
+    const ours = home([line("Health insurance premium for my family")]);
+    expect(ownHealthPremiums(ours)).toBeGreaterThan(0);
+    expect(unclearPremiumLines(ours)).toEqual([]);
+    const unnamed = home([line("Health insurance premium"), line("Health insurance premium", { kind: "parents" })]);
+    expect(unclearPremiumRows(unnamed).ids).toEqual([unnamed.expenses.recurring[0]!.id]);
+    const theirs = home([line("Health insurance premium (parents or others)")]);
+    expect(ownHealthPremiums(theirs)).toBe(0);
+    expect(unclearPremiumLines(theirs)).toEqual([]);
   });
 
   it("leaves a line that does not say who it covers, and names it", () => {
