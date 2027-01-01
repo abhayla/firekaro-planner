@@ -98,12 +98,27 @@ export function calculateEpfVpfYear(input: EpfVpfYearInput): EpfVpfYearResult {
  * The limit is per person and covers only the employee's own PF and VPF, never the employer's
  * share. Takes the saved rows as typed (before the pension share is taken out) and returns, added
  * up over people, how much of their own money is above the limit.
+ *
+ * With `ahead`, the contribution grows as the projection grows it while the limit stays fixed, so
+ * the answer is the share above the limit over the saving years, restated on today's contribution.
  */
-export function epfExcessOverLimit(rows: Investment[], members: Member[]): number {
+export function epfExcessOverLimit(
+  rows: Investment[],
+  members: Member[],
+  ahead?: { years: (ownerId: string) => number; growth: number },
+): number {
   const owners = new Set(rows.filter((r) => r.type === "EPF_VPF").map((r) => r.ownerId));
   return [...owners].reduce((sum, owner) => {
     const own = ownPfAnnual(rows.filter((r) => r.ownerId === owner), members);
-    return sum + Math.max(0, own - EPF_VPF_TAX_FREE_THRESHOLD);
+    const years = ahead ? Math.max(1, Math.round(ahead.years(owner))) : 1;
+    let excess = 0;
+    let weight = 0;
+    for (let y = 0; y < years; y++) {
+      const grown = (1 + (ahead?.growth ?? 0)) ** y;
+      excess += Math.max(0, own * grown - EPF_VPF_TAX_FREE_THRESHOLD);
+      weight += grown;
+    }
+    return sum + excess / weight;
   }, 0);
 }
 
