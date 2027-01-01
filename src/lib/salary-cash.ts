@@ -238,6 +238,15 @@ export function pfFromRows(
     .reduce((sum, i) => sum + num(i.monthlyContribution) * 12, 0);
 }
 
+/** Employer NPS payments a year of the salaried members given. */
+export function employerNpsOf(
+  members: ReadonlyArray<{ salary?: { annualCTC?: number; employerNpsAnnual?: number } }>,
+): number {
+  return members
+    .filter((m) => (m.salary?.annualCTC ?? 0) > 0)
+    .reduce((sum, m) => sum + num(m.salary?.employerNpsAnnual), 0);
+}
+
 export interface NetCashSalaryInput {
   /** Total gross for the scope being reported (one earner, or the household). */
   annualCTC: number;
@@ -245,6 +254,11 @@ export interface NetCashSalaryInput {
   annualPf: number;
   /** Income tax for that scope (already computed by `tax.ts`). */
   annualTax: number;
+  /**
+   * The employer's NPS payment for that scope, from `employerNpsOf`. It is inside the CTC but is
+   * paid into the pension account, so it never reaches the bank. It stays counted as saving.
+   */
+  annualEmployerNps?: number;
   /** Professional tax for that scope — `PROFESSIONAL_TAX_ANNUAL_PER_EARNER × earners`. */
   professionalTax: number;
 }
@@ -260,7 +274,11 @@ export interface NetCashSalaryInput {
 export function netCashSalary(input: NetCashSalaryInput): { annual: number; monthly: number } {
   const annual = Math.max(
     0,
-    num(input.annualCTC) - num(input.annualPf) - num(input.annualTax) - num(input.professionalTax),
+    num(input.annualCTC) -
+      num(input.annualPf) -
+      num(input.annualEmployerNps) -
+      num(input.annualTax) -
+      num(input.professionalTax),
   );
   return { annual, monthly: Math.round(annual / 12) };
 }

@@ -95,7 +95,7 @@ export function feasibilityNoteCopy(input: {
   feasibleMonthlyCeilingReal: number;
   /** ₹/month — the CASH take-home, net of PF and professional tax. */
   monthlyTakeHome: number;
-  /** ₹/month of PF already going into savings: part of the prescription, never part of take-home. */
+  /** ₹/month of PF and employer NPS already going into savings: part of the prescription, never part of take-home. */
   monthlyPfSaved?: number;
   /** True only when the prescription exceeds today's pace; else there is nothing to caveat. */
   mustInvestMore: boolean;
@@ -117,7 +117,7 @@ export function feasibilityNoteCopy(input: {
   // PF cannot be spent, so what is left to live on is never more than the take-home.
   const left = monthlyTakeHome - Math.max(0, requiredMonthlyReal - (input.monthlyPfSaved ?? 0));
   if (left < 0) {
-    return `That is within reach, but it would take ${input.formatCurrency(-left)}/month more than your bank credit — some of it is already going to PF. Spending less also lowers the number above, which this figure does not yet credit you for.`;
+    return `That is within reach, but it would take ${input.formatCurrency(-left)}/month more than your bank credit — some of it already goes to PF or NPS from your pay. Spending less also lowers the number above, which this figure does not yet credit you for.`;
   }
   return `That would leave ${input.formatCurrency(left)}/month to live on — spending less also lowers the number above, which this figure does not yet credit you for.`;
 }

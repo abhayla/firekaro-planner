@@ -52,6 +52,7 @@ import { projectCorpus } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
 import { expenseRowShare } from "@/lib/member-row-share";
 import {
+  employerNpsOf,
   netCashSalary,
   pfFromInvestmentRows,
   PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
@@ -188,7 +189,7 @@ export interface RequiredContributionResult {
    */
   feasibleMonthlyCeilingReal: number;
   /**
-   * PF already going into savings, ₹/month, less the pension share. It is inside
+   * PF (less the pension share) and employer NPS already going into savings, ₹/month. It is inside
    * `requiredMonthlyReal` but never reaches the bank, so "left to live on" adds it back.
    */
   monthlyPfSavedReal: number;
@@ -437,6 +438,7 @@ export function requiredMonthlyContributionFor(
     ? netCashSalary({
         annualCTC: atTargetAdult.attributableAnnualIncome,
         annualPf: ceilingPf,
+        annualEmployerNps: employerNpsOf(scopeMember ? [scopeMember] : []),
         annualTax: atTargetAdult.attributableAnnualTax,
         professionalTax: scopeMember?.salary?.annualCTC ? PROFESSIONAL_TAX_ANNUAL_PER_EARNER : 0,
       }).monthly
@@ -461,7 +463,11 @@ export function requiredMonthlyContributionFor(
   const scopeEps = snapshot.members
     .filter((m) => !atTargetAdult || m.id === atTargetAdult.memberId)
     .reduce((sum, m) => sum + epsShareAnnualFor(m), 0);
-  const monthlyPfSavedReal = Math.round((ceilingPf - Math.min(ceilingPf, scopeEps)) / 12);
+  // The employer's NPS payment is saved the same way: out of take-home, but still headroom.
+  const ceilingNps = employerNpsOf(
+    snapshot.members.filter((m) => !atTargetAdult || m.id === atTargetAdult.memberId),
+  );
+  const monthlyPfSavedReal = Math.round((ceilingPf - Math.min(ceilingPf, scopeEps) + ceilingNps) / 12);
   const hi = Math.max(0, monthlyTakeHome + monthlyPfSavedReal - livingFloor);
 
   let requiredMonthlyReal: number;
