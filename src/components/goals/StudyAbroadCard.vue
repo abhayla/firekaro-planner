@@ -156,10 +156,14 @@ const clash = computed(() => {
 });
 const replaceId = computed(() => editingId.value ?? (replace.value ? (clash.value?.id ?? null) : null));
 
-// A tick belongs to the goal it was made for.
+// A goal naming the same child is most likely this course, so replacing starts ticked; any other
+// clash is the user's to tick. A tick belongs to the goal it was made for.
 watch(
-  () => clash.value?.id,
-  () => (replace.value = false),
+  () => [clash.value?.id, sameChild.value?.id] as const,
+  ([found, same], before) => {
+    if (found !== before?.[0]) replace.value = found != null && found === same;
+  },
+  { immediate: true },
 );
 const clock = () => ({ today: todayIsoLocal(), year, fy: getCurrentFinancialYear() });
 const effect = computed(() =>

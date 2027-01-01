@@ -94,7 +94,7 @@ function saveRise(input: HTMLInputElement) {
         <b>{{ formatINRCompact(premium) }} a year</b> today
         {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}.
         <template v-if="effect.extra > 0">
-          When you stop it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
+          When you stop, at about age {{ effect.stopAge }}, it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
           spending holds now, so you need about <b>{{ formatINRCompact(effect.extra) }} more</b>, in
           today's rupees.
         </template>

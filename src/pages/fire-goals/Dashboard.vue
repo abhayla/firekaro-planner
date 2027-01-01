@@ -223,9 +223,9 @@ const horizonText = computed(() => {
   if (m) {
     const stop = fire.heroTargetAge.value;
     const to = m.planToAge ?? 90;
-    return `${m.name}'s planning horizon: ${Math.max(0, to - stop)} yrs (retire @${stop} → money lasts to age ${to})`;
+    return `${m.name}'s planning horizon: ${Math.max(0, to - stop)} yrs (retire @${stop} → plan runs to age ${to})`;
   }
-  return `Planning horizon: ${planningHorizonYears.value} yrs (retire @${fire.targetRetirementAge.value} → money lasts to age ${fire.planToAge.value})`;
+  return `Planning horizon: ${planningHorizonYears.value} yrs (retire @${fire.targetRetirementAge.value} → plan runs to age ${fire.planToAge.value})`;
 });
 
 // A36 estate-readiness + A27.3 stress-test red-flags moved OUT of the header chips into
@@ -364,7 +364,7 @@ onMounted(() => {
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.own-or-rent')">Own or rent</v-btn>
         <span aria-hidden="true">·</span>
-        <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Study abroad</v-btn>
+        <v-btn variant="text" size="small" color="primary" class="px-1" :to="{ path: '/fire-goals/goals', query: { open: 'abroad' } }">Child's education</v-btn>
         <span aria-hidden="true">·</span>
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.health-after-job')">Health after job</v-btn>
       </nav>

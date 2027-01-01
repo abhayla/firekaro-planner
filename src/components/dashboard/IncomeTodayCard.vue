@@ -93,7 +93,7 @@ const covers = computed(() => {
 const nextStep = computed(() => {
   if (noIncome.value && afterLoans.value < 1) return "Next: build savings you can reach and pay down loans.";
   const failing = noIncome.value || (hasFigure.value && spend.value > 0 && lasting.value.short);
-  if (failing) return "Next: add reachable savings or spend less.";
+  if (failing) return "Next: add reachable savings";
   return result.value.status === "no-money" ? "Next: add your savings." : "";
 });
 
@@ -246,9 +246,14 @@ const leftOut = computed(() =>
     <p v-if="!result.healthCounted" class="text-body-2 income-warning" data-testid="income-today-no-health">
       No health premium counted.
     </p>
-    <router-link v-if="nextStep" to="/investments" class="income-next" data-testid="income-today-next">
-      {{ nextStep }} ›
-    </router-link>
+    <p v-if="nextStep" class="mb-0">
+      <router-link to="/investments" class="income-next" data-testid="income-today-next">
+        {{ nextStep }} ›
+      </router-link>
+      <router-link v-if="nextStep.endsWith('savings')" to="/expenses/overview" class="income-next" data-testid="income-today-spend">
+        or spend less ›
+      </router-link>
+    </p>
     <v-text-field
       v-if="showSpend"
       :model-value="groupIndian(digits)"
