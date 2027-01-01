@@ -379,10 +379,13 @@ export function partnerPayCarve(
   };
 }
 
-/** Whether the partner has since been given pay of their own: one take-home can no longer hold it. */
+/** Whether someone besides the first person now has pay of their own: one take-home cannot hold it. */
 export function quickPlanHasPartnerPay(household: Household): boolean {
-  const spouse = household.members.find((m) => m.id === `${QUICK_ID_PREFIX}spouse`);
-  return n(spouse?.salary?.annualCTC) > 0;
+  const self = `${QUICK_ID_PREFIX}self`;
+  return (
+    household.members.some((m) => m.id === self) &&
+    household.members.some((m) => m.id !== self && n(m.salary?.annualCTC) > 0)
+  );
 }
 
 /** The part of "monthly investing, PF included" that is PF cut from pay. */

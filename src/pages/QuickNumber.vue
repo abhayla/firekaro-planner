@@ -348,8 +348,8 @@ function editAnswers() {
           </div>
         </v-alert>
         <v-alert v-if="twoSalaries" type="info" variant="tonal" data-testid="quick-two-salaries">
-          Your plan has a salary for each of you. These questions hold one take-home, so change your
-          figures on the Income and Expenses pages.
+          Your plan now has more than one salary. These questions hold one take-home, so change your
+          figures in the planner, starting with Income and Expenses.
           <div class="d-flex flex-wrap ga-2 mt-3">
             <v-btn variant="flat" color="primary" size="small" to="/" data-testid="quick-two-salaries-home">
               See my number

@@ -435,7 +435,7 @@ function saveEdit() {
               <div v-if="payInside !== null" class="text-caption text-medium-emphasis">
                 {{
                   payInside
-                    ? `So it is counted once, the salary under "${carve.selfName}" goes to ${formatINRCompact(carve.toCTC)} a year, and your investing line moves with it.`
+                    ? `So it is counted once, the salary under "${carve.selfName}" goes to ${formatINRCompact(carve.toCTC)} a year, and your investing and leftover figures move with it.`
                     : "Both salaries are counted in full."
                 }}
               </div>
