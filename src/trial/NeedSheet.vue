@@ -13,7 +13,7 @@
     <p><b>Assumed, each year:</b> prices rise {{ pct(a.inflation) }}. {{ payRise }} Shares earn {{ pct(a.equityReturn) }}, deposits and bond funds {{ pct(a.debtReturn) }}, provident funds {{ pct(a.epfReturn) }}. After {{ own ? "you" : "they" }} stop, about {{ pct(need.swr) }} of the money is used in the first year.</p>
     <p v-if="need.investLast > need.investNow * 1.02"><b>All of each pay rise is assumed invested:</b> about {{ money(round100(need.investLast)) }} a month in all by the last working year, in today's money.</p>
     <p v-else>Monthly investing is assumed to stay at about {{ money(round100(need.investNow)) }} until {{ own ? "you" : "they" }} stop, in today's money.</p>
-    <p>All the money, including what is added later, is taken to grow like {{ own ? "your" : "their" }} savings today: about {{ pct(need.growth) }} a year.</p>
+    <p>What {{ own ? "you" : "they" }} already have stays where it is, and each monthly amount goes into its own holding. Saving with no holding named is counted half in share funds, half in deposits. Together: about {{ pct(need.growth) }} a year.</p>
     </details>
     <p v-if="own"><b>Invested now:</b> {{ investing }}</p>
     <p v-if="own && money_.left > 999"><b>Spending counted:</b> {{ money(money_.spend + money_.left) }} a month before any loan EMI. That is your {{ money(money_.spend) }} plus {{ money(money_.left) }} of take-home you did not say you invest.{{ pfNote }}</p>
