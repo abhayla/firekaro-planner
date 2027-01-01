@@ -258,6 +258,10 @@ account signup (1-2 logins).
 - [ ] Run `npm run prisma:migrate:deploy` (adds `members.salaryEpsMembership`) before the server restarts on the new code. Without it, reading and saving members fails.
 - [ ] Create the `privacy@firekaro.com` mailbox or forward. The privacy page gives it as the contact address.
 
+## G. Releasing from GitHub (prepared, not switched on)
+
+- [ ] From a phone: the two steps in `docs/RELEASE-FROM-GITHUB.md` "Switching it on" (server web console, then one secret in a GitHub environment limited to `main`). Then the pull request is merged and `status` is run.
+
 ## What I'll do the moment each unblocks
 - A1 → exchange code, store `ZOHO_*`, verify a real lead upsert (to a test source).
 - A3 → wire `COMMS_TEMPLATE_*`, run `/wati-send-and-verify-delivery` per template to your number.

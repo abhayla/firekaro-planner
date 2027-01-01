@@ -66,6 +66,10 @@ jobs:
       # no console.* (pino-logger discipline) over server/src/**. See
       # .claude/rules/api-envelope-pattern.md + structured-logging.md.
       - run: npm run lint
+      # The server-side release gate (deploy/release), against throwaway folders.
+      - name: Release script tests
+        run: bash deploy/release/test/release.test.sh
+        working-directory: .
       # No DATABASE_URL in CI → the live integration specs self-skip; the
       # diff-engine + validate-env + rate-limit units (no DB) run and gate.
       - run: npm run test:unit

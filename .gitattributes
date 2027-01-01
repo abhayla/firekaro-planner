@@ -1,0 +1,2 @@
+# The server runs these as they are; a Windows checkout must not add CR characters.
+deploy/release/** text eol=lf
