@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
 import { moneyAtStop } from "@/lib/money-at-stop";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
+import { howLongItLasts, incomeIfYouStopToday } from "@/lib/income-today";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household, Investment, OtherIncomeLine } from "@/types/household";
 
@@ -40,6 +41,22 @@ describe("rent that goes on after work stops", () => {
 
   it("makes the money last longer", () => {
     expect(runsOut(household(80_000))).toBeGreaterThan(runsOut(household(0)));
+  });
+
+  it("counts in what can be spent if work stops today, and in how long that lasts", () => {
+    const today = { fy: "2026-27", today: "2026-07-01", year: 2026 };
+    const none = incomeIfYouStopToday(household(0), DEFAULT_ASSUMPTIONS, today);
+    const let_ = incomeIfYouStopToday(household(80_000), DEFAULT_ASSUMPTIONS, today);
+    expect(let_.monthlyAfterTax).toBeGreaterThan(none.monthlyAfterTax + 60_000);
+    expect(howLongItLasts(let_.basis, 70_000).steadyUntil).toBeNull();
+    expect(howLongItLasts(none.basis, 70_000).steadyUntil).not.toBeNull();
+  });
+
+  it("is not counted as spare while loans are left unpaid", () => {
+    const owing = household(80_000);
+    owing.liabilities = [{ id: "l", type: "Home", label: "Loan", outstandingBalance: 30_000_000, emi: 250_000, interestRate: 0.085, ownerId: "a" }] as unknown as Household["liabilities"];
+    const r = incomeIfYouStopToday(owing, DEFAULT_ASSUMPTIONS, { fy: "2026-27", today: "2026-07-01", year: 2026 });
+    expect(r.monthlyAfterTax).toBe(0);
   });
 
   it("is not counted twice with a let property already held as money", () => {

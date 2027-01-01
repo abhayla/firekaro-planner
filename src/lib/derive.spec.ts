@@ -698,6 +698,8 @@ describe("derive() — pure kernel", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
     const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" };
 
     const withoutNps = derive(h.data, a.values, lens);
@@ -902,6 +904,8 @@ describe("derive() — pure kernel", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
     // Whole-household lens → the NPS corpus the kernel sees is deterministic.
     const lens = { isFamilyView: true, viewingMemberId: null, currentFY: "2025-26" };
     // Large NPS so the mandatory annuity fires (> ₹8L).
@@ -1056,9 +1060,11 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     //
     // RE-ANCHORED (release 22, one rule for where money sits): 25.25y -> 23.92y. Saving not typed
     // against a holding now goes half to share funds instead of following today's mix.
-    expect(k.yearsToRegular).toBeCloseTo(24, 2);
-    expect(Math.round(k.fireNumber / 1e3)).toBe(101_272);
-    expect(Math.round(k.healthPremiumReserve)).toBe(4_573_740); // release 22 counts the family's ages from the earner's birthday
+    // RE-ANCHORED (rent goes on after work stops, A0): 24y -> 22.17y. The sample's Rs 15K rent was
+    // taxed after stopping but never counted as income.
+    expect(k.yearsToRegular).toBeCloseTo(22.17, 2);
+    expect(Math.round(k.fireNumber / 1e3)).toBe(93_344);
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_529_716); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
   });
 });
 
@@ -1194,6 +1200,8 @@ describe("T-376/gh-#165 — 'general' planned goals enter the FIRE number (Tier-
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
     const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2025-26" } as const;
 
     const before = derive(h.data, a.values, lens);
@@ -1266,6 +1274,8 @@ describe("T-377/QN-2 — the additive `overrides` seam the required-contribution
     const a = useAssumptionsStore();
     const ui = useUiStore();
     loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
 
     const base = derive(h.data, a.values, lens(ui));
     const doubled = derive(h.data, a.values, lens(ui), {

@@ -193,10 +193,15 @@ export function incomeIfYouStopToday(
 
   const contingency =
     ((k.familyLayer.extendedContingency?.amount ?? 0) * 12) / (REFERENCE_MONTHLY_SPEND * 12);
-  const monthlyFrom = (amount: number) =>
+  // Rent is income to live on only when the money covers the loans and goals: until then it has
+  // them to pay, as a figure of nothing already says.
+  const noRent = { ...k.taxProfile, rentNetAnnual: 0 };
+  const rentOnceCovered = (left: number, owed: number) => (left > 0 || owed <= 0 ? k.taxProfile : noRent);
+  const profile = rentOnceCovered(spare - setAside.goals, setAside.loans + setAside.goals);
+  const monthlyFrom = (amount: number, taxed = profile) =>
     spendSupportedBy(amount, {
       rate: k.effectiveSWR,
-      profile: k.taxProfile,
+      profile: taxed,
       contingency,
       healthcarePercent: k.healthcareReservationPercent,
     }) / 12;
@@ -213,7 +218,7 @@ export function incomeIfYouStopToday(
     rate: k.effectiveSWR,
     contingency,
     healthcarePercent: k.healthcareReservationPercent,
-    profile: k.taxProfile,
+    profile,
     sharesShare: held > 0 ? sum(drawable.filter((i) => SHARE_TYPES.has(i.type))) / held : 0,
     realReturn: (year) => {
       const s = k.realDrawdownSchedule;
@@ -232,23 +237,28 @@ export function incomeIfYouStopToday(
 
   return {
     ageOwner,
-    basisAfterLoans: { ...basis, money: Math.max(0, held - setAside.loans) },
+    basisAfterLoans: {
+      ...basis,
+      money: Math.max(0, held - setAside.loans),
+      profile: rentOnceCovered(held - setAside.loans, setAside.loans),
+    },
     monthlySpendToday: actual.annualExpensesToday / 12,
     basis,
-    basisWithoutGoals: { ...basis, money: Math.max(0, spare) },
+    basisWithoutGoals: { ...basis, money: Math.max(0, spare), profile: rentOnceCovered(spare, setAside.loans) },
     reachable: held,
     healthCounted:
       (household.healthPremiumAfterJob ?? estimatedFamilyPremium(household, clock.year)) > 0,
     status:
       k.planToAge <= age
         ? "past-plan"
-        : held <= 0
+        : held <= 0 && monthly < 1
           ? "no-money"
           : monthly < 1
             ? "all-set-aside"
             : "ok",
     monthlyAfterTax: monthly,
-    monthlyWithoutGoals: goals > 0 ? monthlyFrom(Math.max(0, spare)) : 0,
+    monthlyWithoutGoals:
+      goals > 0 ? monthlyFrom(Math.max(0, spare), rentOnceCovered(spare, setAside.loans)) : 0,
     lastsToAge: k.planToAge,
     moneyUsed: money,
     setAside,
@@ -273,8 +283,9 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
   const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, profile));
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
-  // The draw pays the spending, the family buffer and its own tax, worked out on the full money.
-  const need = spend * (1 + basis.contingency);
+  // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out
+  // on the full money.
+  const need = Math.max(0, spend * (1 + basis.contingency) - (profile.rentNetAnnual ?? 0));
   let draw = need;
   for (let i = 0; i < 30; i++) {
     draw = need + Math.max(0, ...profile.mixes.map((mix) => taxOnDraw(draw, pot, mix, profile)));

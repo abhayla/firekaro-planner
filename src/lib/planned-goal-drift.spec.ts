@@ -48,6 +48,8 @@ function oneEducationGoal(dueInYears: number, bucket: "education" | null = "educ
   const h = useHouseholdStore();
   const a = useAssumptionsStore();
   loadSeedPersona(h, a);
+    // Rent lowers the need and moves the date, which this test is not about.
+    h.data.otherIncome = h.data.otherIncome.filter((o) => o.type !== "Rental");
   h.data.expenses.plannedFuture = [
     {
       id: "test-education-goal",

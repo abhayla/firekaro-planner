@@ -219,7 +219,8 @@ describe("income if you stop today (F4)", () => {
       const r = incomeIfYouStopToday(h.data, a.values, CLOCK);
       expect(Number.isFinite(r.monthlyAfterTax)).toBe(true);
       expect(r.monthlyAfterTax).toBeGreaterThanOrEqual(0);
-      expect(r.monthlyAfterTax).toBeLessThanOrEqual((r.moneyUsed * 0.05) / 12);
+      const rent = r.basis.profile.rentNetAnnual ?? 0;
+      expect(r.monthlyAfterTax).toBeLessThanOrEqual((r.moneyUsed * 0.05 + rent) / 12);
     }
   });
 });
@@ -281,7 +282,7 @@ describe("the monthly figure shown on the card", () => {
         expect(steady).toBeGreaterThanOrEqual(badStart);
         if (badStart <= 0) continue;
         // Sane bound: an income for life is a few percent of the money a year.
-        expect(badStart * 12).toBeLessThan(basis.money * 0.07);
+        expect(badStart * 12).toBeLessThan(basis.money * 0.07 + (basis.profile.rentNetAnnual ?? 0));
         // The figure as the card prints it must itself last.
         const shown = formatINRCompact(badStart);
         const unit = shown.endsWith("Cr") ? 1e7 : shown.endsWith("L") ? 1e5 : 1e3;
