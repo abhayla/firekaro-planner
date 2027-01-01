@@ -21,6 +21,7 @@ import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 import { createReusableTemplate } from "@vueuse/core";
+import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { useHouseholdStore } from "@/stores/household";
@@ -504,15 +505,10 @@ function setAsMyTarget() {
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.
   if (saved.delayOn) ui.toggleWhatIfLever("delay-3");
   undo.value = saved;
+  focusLater('[data-testid="hero-undo-target"]');
 }
-/** What "Set as my target" replaced, until the slider moves or another person is viewed. */
-const undo = ref<{
-  age: number;
-  slider: number | null;
-  delayOn: boolean;
-  targets: { id: string; targetRetirementAge: number | undefined }[];
-  viewing: string | null;
-} | null>(null);
+/** What "Set as my target" replaced, until something it would put back is changed. */
+const undo = ref<TargetUndo | null>(null);
 function undoSetTarget() {
   const saved = undo.value;
   if (!saved) return;
@@ -520,13 +516,27 @@ function undoSetTarget() {
   for (const t of saved.targets) h.updateMember(t.id, { targetRetirementAge: t.targetRetirementAge });
   if (saved.delayOn && !ui.whatIfLevers.includes("delay-3")) ui.toggleWhatIfLever("delay-3");
   ui.setWhatIfTargetAge(saved.slider, HERO_AGE_MIN.value);
+  focusLater('[data-testid="hero-age-slider"] [role="slider"]');
 }
-watch([() => ui.whatIfTargetAge, () => ui.viewingMemberId], ([slider, viewing]) => {
-  if (undo.value && (slider != null || viewing !== undo.value.viewing)) undo.value = null;
-});
+watch(
+  () =>
+    !undo.value ||
+    undoStillApplies(undo.value, {
+      slider: ui.whatIfTargetAge,
+      delayOn: ui.whatIfLevers.includes("delay-3"),
+      viewing: ui.viewingMemberId,
+      members: h.data.members,
+    }),
+  (applies) => {
+    if (!applies) undo.value = null;
+  },
+);
+function focusLater(selector: string) {
+  void nextTick(() => document.querySelector<HTMLElement>(selector)?.focus());
+}
 function stepAge(by: number) {
   const next = Math.min(HERO_AGE_MAX, Math.max(HERO_AGE_MIN.value, sliderAge.value + by));
-  ui.setWhatIfTargetAge(next, HERO_AGE_MIN.value);
+  if (next !== sliderAge.value) ui.setWhatIfTargetAge(next, HERO_AGE_MIN.value);
 }
 function resetTargetAge() {
   ui.setWhatIfTargetAge(null);
@@ -585,17 +595,19 @@ function showStopToday() {
               variant="outlined"
               aria-label="One year earlier"
               data-testid="hero-age-minus"
-              :disabled="sliderAge <= HERO_AGE_MIN"
+              :aria-disabled="sliderAge <= HERO_AGE_MIN"
+              :class="{ 'opacity-50': sliderAge <= HERO_AGE_MIN }"
               @click="stepAge(-1)"
             />
-            <b class="font-mono mx-2" data-testid="hero-target-age">{{ sliderAge }}</b>
+            <b class="font-mono mx-2" data-testid="hero-target-age" aria-live="polite">{{ sliderAge }}</b>
             <v-btn
               icon="mdi-plus"
               size="x-small"
               variant="outlined"
               aria-label="One year later"
               data-testid="hero-age-plus"
-              :disabled="sliderAge >= HERO_AGE_MAX"
+              :aria-disabled="sliderAge >= HERO_AGE_MAX"
+              :class="{ 'opacity-50': sliderAge >= HERO_AGE_MAX }"
               @click="stepAge(1)"
             />
           </span>
@@ -634,7 +646,7 @@ function showStopToday() {
             this is a what-if — nothing is saved until you set it as your target
           </div>
         </div>
-        <div v-if="undo" class="mt-2" data-testid="hero-undo">
+        <div v-if="undo" class="mt-2" role="status" data-testid="hero-undo">
           <span class="text-body-2 mr-2">Your target is now {{ undo.age }}.</span>
           <v-btn size="small" variant="outlined" data-testid="hero-undo-target" @click="undoSetTarget">Undo</v-btn>
         </div>

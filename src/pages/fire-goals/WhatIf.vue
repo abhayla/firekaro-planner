@@ -79,7 +79,14 @@ const untouched = (): Levers => ({
   lumpSumWindfall: 0,
   householdStepUpPercentPerYear: null,
 });
-const levers = ref<Levers>(untouched());
+// Kept for the session, so going to the dashboard to try another age does not lose them. A different
+// household starts clean.
+const owner = household.data.members.map((m) => m.id).join();
+if (ui.whatIfSandbox?.owner !== owner) ui.whatIfSandbox = { owner, levers: untouched() };
+const levers = computed<Levers>({
+  get: () => (ui.whatIfSandbox?.levers ?? untouched()) as Levers,
+  set: (next) => (ui.whatIfSandbox = { owner, levers: next }),
+});
 
 function resetLevers() {
   levers.value = untouched();
@@ -343,7 +350,7 @@ const retireByAge = computed(() => {
 const hasFireTarget = computed(() => (fire.fireNumber.value ?? 0) > 0);
 
 function resetTargetAge() {
-  // Clearing the shared field is the reset — it makes both sliders follow the saved plan again.
+  // Clearing the shared field is the reset — it makes both screens follow the saved plan again.
   ui.setWhatIfTargetAge(null);
 }
 </script>
