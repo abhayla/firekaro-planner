@@ -48,6 +48,7 @@ const FLAG_LOAN = 4;
 const FLAG_DIRECT_KNOWN = 8;
 const FLAG_DIRECT_TRUE = 16;
 const FLAG_NO_EPF = 32;
+const FLAG_SPEND_FIXED = 64;
 
 function b64urlEncode(s: string): string {
   const bytes = new TextEncoder().encode(s);
@@ -74,6 +75,7 @@ export function encodeQuickAnswers(a: QuickAnswers): string {
   if (a.includeHouse) flags |= FLAG_HOUSE;
   if (a.hasLoan) flags |= FLAG_LOAN;
   if (a.hasEpf === false) flags |= FLAG_NO_EPF;
+  if (a.spendFixed) flags |= FLAG_SPEND_FIXED;
   if (a.directPlans === true || a.directPlans === false) {
     flags |= FLAG_DIRECT_KNOWN;
     if (a.directPlans === true) flags |= FLAG_DIRECT_TRUE;
@@ -135,6 +137,7 @@ export function decodeQuickAnswers(token: string | null | undefined): QuickAnswe
     age: at("age") ?? base.age,
     targetAge: at("targetAge") ?? base.targetAge,
     spend: at("spend") ?? base.spend,
+    ...((flags & FLAG_SPEND_FIXED) !== 0 ? { spendFixed: true } : {}),
     income: at("income") ?? base.income,
     corpus: at("corpus") ?? base.corpus,
     sip: at("sip") ?? base.sip,

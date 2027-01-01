@@ -16,10 +16,12 @@ import { RouterLink } from "vue-router";
 import FireHero from "@/components/dashboard/FireHero.vue";
 import QuickExplainer from "@/components/quick/QuickExplainer.vue";
 import LeverPicker from "@/components/quick/LeverPicker.vue";
+import QuickSpendLine from "@/components/quick/QuickSpendLine.vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import IncomeTodayCard from "@/components/dashboard/IncomeTodayCard.vue";
 import { useHouseholdStore } from "@/stores/household";
 import { useUiStore } from "@/stores/ui";
+import { useAssumptionsStore } from "@/stores/assumptions";
 import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
 import {
   FULL_PLANNER_ADDS,
@@ -35,11 +37,11 @@ import {
   shareOgTitle,
   SHARE_OG_DESCRIPTION,
 } from "@/lib/quick-share";
-import { quickShares } from "@/lib/quick-number";
+import { quickShares, quickSpending, quickPfFromPay } from "@/lib/quick-number";
 import { getAuthProvider } from "@/lib/auth-provider";
 
 const props = defineProps<{ answers: QuickAnswers }>();
-defineEmits<{ (e: "edit"): void }>();
+defineEmits<{ (e: "edit"): void; (e: "spend", monthly: number): void }>();
 
 const fire = useFireDerive();
 const h = useHouseholdStore();
@@ -48,12 +50,16 @@ const ui = useUiStore();
 const req = computed(() => fire.requiredContribution.value);
 const portfolioCaveat = computed(() => quickPortfolioCaveat(props.answers.debtSharePercent ?? 0, props.answers.depositSharePercent ?? 0));
 
-const bookedPf = computed(
-  () =>
-    h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")
-      ?.monthlyContribution ?? 0,
+const assumptions = useAssumptionsStore();
+// With spending fixed the recorded salary can be below the real one, so its PF is not quoted.
+const bookedPf = computed(() =>
+  props.answers.spendFixed && (props.answers.income ?? 0) > 0
+    ? quickPfFromPay(props.answers, assumptions.values, h.data)
+    : (h.data.investments.find((i) => i.type === "EPF_VPF" && i.ownerId === "quick-self")?.monthlyContribution ?? 0),
 );
 const pfAboveSip = computed(() => pfAboveSipNote(props.answers.sip ?? 0, bookedPf.value));
+
+const spending = computed(() => quickSpending(h.data, props.answers, assumptions.values));
 
 // T-378C F3 — the over-commitment guard was architecturally dead in the forward flow (it only
 // rendered on card 3, before the SIP and EMI were known). By the result screen all three answers
@@ -246,6 +252,15 @@ watch(fireAge, applyOgTags);
     >
       {{ pfAboveSip }}
     </v-alert>
+
+    <QuickSpendLine
+      :monthly="spending.monthly"
+      :extra="spending.extra"
+      :added="spending.added"
+      :leftover="spending.leftover"
+      :fixed="answers.spendFixed === true"
+      @change="$emit('spend', $event - spending.added)"
+    />
 
     <div class="result-grid">
       <div class="hero">
