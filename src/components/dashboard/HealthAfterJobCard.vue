@@ -20,6 +20,7 @@ import { formatINRCompact } from "@/lib/formatters";
 const household = useHouseholdStore();
 const { movesOn, typed, premium, fromOwn, effect } = useHealthEffect();
 const fire = useFireDerive();
+const reserve = computed(() => fire.requiredContribution.value.needHealthPremiumReal);
 
 // The same year the plan counts ages from.
 const year = computed(() => fire.datePlan.value.planYear);
@@ -93,16 +94,16 @@ function saveRise(input: HTMLInputElement) {
       <p class="text-body-2" data-testid="health-effect">
         <b>{{ formatINRCompact(premium) }} a year</b> today
         {{ fromOwn ? "(what you pay now)" : typed === undefined ? "(an estimate)" : "(your figure)" }} for {{ covered }}.
-        <template v-if="effect.extra > 0">
-          {{ effect.ageWith != null ? `When your plan reaches FIRE, at about age ${effect.ageWith},` : `When you stop at ${effect.stopAge},` }} it is about <b>{{ formatINRCompact(effect.yearlyThen) }} a year</b> more than your
-          spending holds now, so you need about <b>{{ formatINRCompact(effect.extra) }} more</b>, in
+        <!-- The same figure as "Why is the number so big": at the stop age on the slider. -->
+        <template v-if="reserve > 0">
+          Stopping at {{ fire.heroTargetAge.value }}, it adds <b>{{ formatINRCompact(reserve) }}</b> to what you need, in
           today's rupees.
         </template>
         <template v-if="effect.ageWithout == null">The plan does not reach FIRE yet, with or without it.</template>
         <template v-else-if="effect.ageWith == null">With it, the plan does not reach FIRE yet.</template>
         <template v-else-if="effect.ageWith === effect.ageWithout">Your age stays {{ effect.ageWith }}.</template>
         <template v-else>It moves your age from {{ effect.ageWithout }} to {{ effect.ageWith }}.</template>
-        <template v-if="movesOn">This is before the moves you switched on.</template>
+        <template v-if="movesOn">The ages are before the moves you switched on.</template>
       </p>
       <p v-if="fromOwn" class="text-body-2 mt-1" data-testid="health-from-own">
         This is more than New India's chart for them ({{ formatINRCompact(chart) }}). If it includes

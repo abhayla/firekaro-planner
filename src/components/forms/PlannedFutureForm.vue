@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from "vue-router";
 import { foreignTodayAmount } from "@/lib/study-abroad";
 import { computed, ref, watch } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -60,6 +61,15 @@ const plannedDraft = ref<{
   inflationBucket: "general",
   ownerId: EXPENSE_OWNER_HOUSEHOLD,
 });
+
+// "Child's education" elsewhere in the app arrives ready to type the amount.
+if (useRoute()?.query.add === "education") {
+  Object.assign(plannedDraft.value, {
+    kind: "education",
+    inflationBucket: PLANNED_KIND_OPTIONS.find((k) => k.value === "education")!.defaultBucket,
+    label: "Child's higher education",
+  });
+}
 
 watch(
   () => plannedDraft.value.kind,
