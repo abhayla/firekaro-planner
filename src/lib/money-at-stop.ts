@@ -12,7 +12,7 @@ import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import type { DeriveOverrides } from "@/lib/derive-overrides";
-import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
+import { householdAtStop } from "@/lib/required-contribution";
 import { pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
@@ -25,6 +25,8 @@ export interface MoneyAtStopInput {
   currentYear: number;
   /** What is being tried in the plan this money is for (a saving amount, a lever). */
   overrides?: DeriveOverrides;
+  /** The primary earner's age, when the caller has it: saves a kernel run. */
+  anchorAge?: number;
 }
 
 /**
@@ -50,24 +52,17 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const { snapshot, assumptions, currentYear } = input;
   const lens: DeriveLens = { ...input.lens, isFamilyView: false, viewingMemberId: null };
   const asOf = lens.asOfDate ? new Date(lens.asOfDate) : new Date();
-  const solved = requiredMonthlyContributionFor({
+  const tried: DeriveOverrides = { ...input.overrides, amountOnly: true, currentYear };
+  const solved = householdAtStop({
     snapshot,
     assumptions,
     lens,
-    targetAge: input.stopAge,
-    currentYear,
-    solve: false,
-    overrides: { ...input.overrides, amountOnly: true },
+    stopAge: input.stopAge,
+    overrides: tried,
+    anchorAge: input.anchorAge,
   });
-  const anchorAge = solved.anchorAgeUsed;
-  const stopYear = Math.max(0, Math.round(input.stopAge) - anchorAge);
+  const { anchorAge, stopYear, atStop: k } = solved;
   const stopAge = anchorAge + stopYear;
-  const tried: DeriveOverrides = { ...input.overrides, amountOnly: true, currentYear };
-  const k = derive(snapshot, assumptions, lens, {
-    ...tried,
-    targetRetirementAge: stopAge,
-    npsExitYears: stopYear,
-  });
 
   // The kernel counts PF and the employer's NPS share as income left over, but neither can pay a
   // bill. Professional tax leaves the pay too. Its surplus has already taken off the pension (EPS)
@@ -156,7 +151,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     split = held.map(({ value, reachable, ...h }) => ({ ...h, valueAtStop: value * reachable }));
   } else {
     // Money locked or tied up keeps its own value; saving over and above the holdings is open.
-    const total = solved.haveAtTargetReal;
+    const total = solved.haveReal;
     const tiedRows = held.filter((h) => h.opensYear > stopYear);
     const tiedValue = tiedRows.reduce((s, h) => s + h.value, 0);
     const tiedScale = tiedValue > total ? total / tiedValue : 1;
@@ -222,7 +217,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     paidGoals: k.familyLayer.allPlannedGoals
       .map((g) => ({ year: Math.max(0, g.targetYear - k.planYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
       .filter((g) => g.year < fromYear),
-    haveAtStop: solved.haveAtTargetReal,
+    haveAtStop: solved.haveReal,
     endYear: k.planToAge - anchorAge,
     pots,
     spendAt: (year) =>

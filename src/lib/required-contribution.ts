@@ -225,6 +225,94 @@ function safe(v: number, fallback = 0): number {
   return Number.isFinite(v) ? v : fallback;
 }
 
+/**
+ * "You'll have by <age>": today's pace projected in the REAL frame with the SAME inflow and return
+ * schedules the kernel just used, so it cannot drift from "when you get there". `atTarget` is the
+ * kernel run with the stop at that age.
+ */
+function projectHaveAtTarget(
+  atTarget: ReturnType<typeof derive>,
+  from: {
+    startCorpus: number;
+    inflowReal: ReturnType<typeof derive>["householdContributionSchedule"];
+    returns: ReturnType<typeof derive>["expectedReturnSchedule"];
+    goalsCounted: boolean;
+    inflation: number;
+    anchorAge: number;
+    yearsToTarget: number;
+    swr: number;
+  },
+) {
+  const { startCorpus, inflowReal, returns, inflation, anchorAge, yearsToTarget } = from;
+  const inflow: typeof inflowReal =
+    typeof inflowReal === "number" && inflowReal <= 0
+      ? inflowReal
+      : (yearIndex: number) =>
+          (typeof inflowReal === "function" ? inflowReal(yearIndex) : inflowReal) *
+          Math.pow(1 + inflation, yearIndex);
+  // ADR-0006: NOMINAL returns + a CPI-grown inflow, then deflate the endpoint at CPI — the exact
+  // path the kernel's own solver walks, not a second, differently-framed projection.
+  const wholeYears = Math.max(0, Math.round(yearsToTarget));
+  // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
+  // forced a minimum of 1, inventing returns that have not happened (code-review H1).
+  const points =
+    wholeYears === 0
+      ? []
+      : projectCorpus({
+          currentCorpus: safe(startCorpus),
+          monthlyContribution: inflow,
+          expectedReturns: returns,
+          inflation: 0, // only the corpus line is read here, never the target/expense lines
+          annualExpensesToday: safe(atTarget.annualExpensesToday),
+          startAge: anchorAge,
+          swr: from.swr,
+          horizonYears: wholeYears,
+        });
+  const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
+  // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
+  const nominal = safe(atTargetPoint?.corpus ?? startCorpus);
+  const goalsGoneReal = (years: number): number =>
+    from.goalsCounted ? safe(atTarget.goalsPaidNominalAt(years)) / Math.pow(1 + inflation, Math.max(0, years)) : 0;
+  const haveReal = Math.max(
+    0,
+    Math.round(nominal / Math.pow(1 + inflation, wholeYears) - goalsGoneReal(yearsToTarget)),
+  );
+  return { points, goalsGoneReal, haveReal };
+}
+
+/**
+ * The household's run with the stop at `stopAge` and what today's pace has saved by then, without
+ * solving for an amount. `anchorAge` spares a kernel run when the caller already has it.
+ */
+export function householdAtStop(input: {
+  snapshot: Household;
+  assumptions: Assumptions;
+  lens: DeriveLens;
+  stopAge: number;
+  overrides: DeriveOverrides;
+  anchorAge?: number;
+}) {
+  const { snapshot, assumptions, lens, overrides } = input;
+  const anchorAge = safe(input.anchorAge ?? derive(snapshot, assumptions, lens, overrides).anchorAge, 30);
+  const yearsToTarget = Math.max(0, Math.round(input.stopAge) - anchorAge);
+  const atStop = derive(snapshot, assumptions, lens, {
+    ...overrides,
+    targetRetirementAge: anchorAge + yearsToTarget,
+    npsExitYears: yearsToTarget,
+  });
+  const have = projectHaveAtTarget(atStop, {
+    startCorpus: atStop.fireWithdrawableCorpus,
+    inflowReal: atStop.householdContributionSchedule,
+    returns: atStop.expectedReturnSchedule,
+    goalsCounted: true,
+    inflation: safe(assumptions.inflation, 0.06),
+    anchorAge,
+    yearsToTarget,
+    swr: safe(atStop.effectiveSWR, 0.035),
+  }).haveReal;
+  return { anchorAge, stopYear: yearsToTarget, atStop, haveReal: have };
+}
+
 export function requiredMonthlyContributionFor(
   input: RequiredContributionInput,
 ): RequiredContributionResult {
@@ -364,47 +452,21 @@ export function requiredMonthlyContributionFor(
   // inflow schedule + real return schedule the kernel just used (no re-built parallel math).
   // Under a member lens the individual path has no projection of its own, so the adult's
   // attributable corpus is grown with their own scalar contribution through the same primitive.
-  const startCorpus = atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus;
-  const inflowReal = atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule;
-  const inflow: typeof inflowReal =
-    typeof inflowReal === "number" && inflowReal <= 0
-      ? inflowReal
-      : (yearIndex: number) =>
-          (typeof inflowReal === "function" ? inflowReal(yearIndex) : inflowReal) *
-          Math.pow(1 + inflation, yearIndex);
-  // The return must match the one the SAME scope's FIRE age was solved at: the household's
-  // glide-aware schedule for the household, the member's OWN scalar real return under a lens.
-  // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
-  // across 25 years) — FinTech HIGH-1 / code-review M1.
-  // ADR-0006: NOMINAL returns + a CPI-grown inflow, then deflate the endpoint at CPI — the exact
-  // path the kernel's own solver walks, so "what you'll have" cannot drift from "when you get
-  // there" through a second, differently-framed projection.
-  const returns = atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule;
-  const wholeYears = Math.max(0, Math.round(yearsToTarget));
-  // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
-  // forced a minimum of 1, inventing returns that have not happened (code-review H1).
-  const project = (horizonYears: number) =>
-    projectCorpus({
-      currentCorpus: safe(startCorpus),
-      monthlyContribution: inflow,
-      expectedReturns: returns,
-      inflation: 0, // only the corpus line is read here, never the target/expense lines
-      annualExpensesToday: safe(atTarget.annualExpensesToday),
-      startAge: anchorAge,
-      swr: swrUsed,
-      horizonYears,
-    });
-  const points = wholeYears === 0 ? [] : project(wholeYears);
-  const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
-  // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
-  const haveAtTargetNominal = safe(atTargetPoint?.corpus ?? startCorpus);
-  // ADR-0010: goals paid on the way are gone. A member lens has no household goals in it.
-  const goalsGoneReal = (years: number): number =>
-    lensedMemberId ? 0 : safe(atTarget.goalsPaidNominalAt(years)) / Math.pow(1 + inflation, Math.max(0, years));
-  const haveAtTargetReal = Math.max(
-    0,
-    Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears) - goalsGoneReal(yearsToTarget)),
-  );
+  const { points, goalsGoneReal, haveReal: haveAtTargetReal } = projectHaveAtTarget(atTarget, {
+    // Under a member lens the individual path has no projection of its own, so the adult's
+    // attributable corpus is grown with their own scalar contribution through the same primitive.
+    startCorpus: atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus,
+    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule,
+    // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
+    // across 25 years) — FinTech HIGH-1 / code-review M1.
+    returns: atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule,
+    // ADR-0010: goals paid on the way are gone. A member lens has no household goals in it.
+    goalsCounted: !lensedMemberId,
+    inflation,
+    anchorAge,
+    yearsToTarget,
+    swr: swrUsed,
+  });
 
   // ---- the hero chart: the same projection as "what you'll have", year by year up to the target ----
   // Stops at the target on purpose: other ages have their own need, NPS exit and tax rules.
@@ -579,7 +641,7 @@ export function requiredMonthlyContributionFor(
     needNominal: Math.max(0, Math.round(safe(needRealRounded * cpiInflator, needRealRounded))),
     swrUsed,
     anchorAgeUsed: anchorAge,
-    yearsToTarget: wholeYears,
+    yearsToTarget: Math.max(0, Math.round(yearsToTarget)),
     hasTarget: needRealRounded > 0,
     solved: solve,
     // ADR-0006: the three narrated components are at the SAME target age as `needReal`, so they

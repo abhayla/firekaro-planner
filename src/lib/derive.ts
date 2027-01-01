@@ -478,7 +478,7 @@ function heldToStopAge(
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
     for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
-      const passes = survivesBadStart({ snapshot: entered, assumptions, lens, stopAge, currentYear, overrides });
+      const passes = survivesBadStart({ snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge });
       if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
     }
     return first > LATEST_QUOTED_AGE ? years : Number.POSITIVE_INFINITY;

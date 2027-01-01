@@ -20,6 +20,7 @@ export function survivesBadStart(input: {
   stopAge: number;
   currentYear: number;
   overrides?: DeriveOverrides;
+  anchorAge?: number;
 }): boolean {
   const run = howLongMoneyLasts(moneyAtStop(input));
   // Nothing to pay for, or stopping at the plan-to age itself, leaves nothing to run out.
