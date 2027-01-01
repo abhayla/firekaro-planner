@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
+import { ENOUGH_AS_SAVING_CLAUSE, PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
  * QN-5 (T-379) — "How to get there — pick your moves" (design SSOT:
  * docs/design/2026-08-27-quick-number-gap-hero/option-c-merged.html, the plan card).
@@ -52,10 +52,13 @@ const anyOn = computed(() => activeNames.value.length > 0);
 /** The baseline's extra-to-find (no moves) and the stacked plan's — both from the ONE solver. */
 const baselineToFind = computed(() => effects.value.baseline.toFind);
 const stackedToFind = computed(() => {
+  if (req.value.enoughAsSaving) return 0;
   const gap = req.value.requiredMonthlyReal - req.value.currentMonthlyReal;
   return Number.isFinite(gap) ? Math.max(0, gap) : Number.POSITIVE_INFINITY;
 });
-const stackedRequiredFinite = computed(() => Number.isFinite(req.value.requiredMonthlyReal));
+const stackedRequiredFinite = computed(
+  () => req.value.enoughAsSaving || Number.isFinite(req.value.requiredMonthlyReal),
+);
 
 const summary = computed(() => {
   if (!req.value.hasTarget) return null;
@@ -66,6 +69,9 @@ const summary = computed(() => {
   }
   const current = req.value.currentMonthlyReal;
   const required = req.value.requiredMonthlyReal;
+  if (req.value.enoughAsSaving) {
+    return `With ${names}: your current ${formatINRCompact(current)}/month is enough to retire at ${targetAge.value}, ${ENOUGH_AS_SAVING_CLAUSE}.`;
+  }
   if (required <= current) {
     return `With ${names}: your current ${formatINRCompact(current)}/month is enough to retire at ${targetAge.value}.`;
   }

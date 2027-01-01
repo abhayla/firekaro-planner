@@ -4,7 +4,7 @@ import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import { isReached } from "@/lib/stress-test";
-import { PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
+import { ENOUGH_AS_SAVING_CLAUSE, PRESCRIPTION_GROWTH_CLAUSE } from "@/lib/required-contribution";
 /**
  * FireHero — the Option-D verdict hero (design SSOT:
  * docs/design/2026-06-10-fire-dashboard-redesign/option-d-merged.html).
@@ -377,7 +377,9 @@ const generalPct = computed(() => {
   return (Number.isFinite(v) ? v * 100 : DEFAULT_ASSUMPTIONS.inflation * 100).toFixed(0);
 });
 
-const requiredFinite = computed(() => Number.isFinite(req.value.requiredMonthlyReal));
+const requiredFinite = computed(
+  () => req.value.enoughAsSaving || Number.isFinite(req.value.requiredMonthlyReal),
+);
 
 /**
  * ADR-0006 item 4 — the first-class "unreachable at these assumptions" state.
@@ -414,7 +416,9 @@ const paceAlreadySaid = computed(
 );
 /** The action question: does the user have to put MORE in every month than they do today? */
 const mustInvestMore = computed(
-  () => !requiredFinite.value || req.value.requiredMonthlyReal > req.value.currentMonthlyReal,
+  () =>
+    !req.value.enoughAsSaving &&
+    (!requiredFinite.value || req.value.requiredMonthlyReal > req.value.currentMonthlyReal),
 );
 const gapTone = computed(() => resolveGapTone(req.value.gapReal));
 
@@ -446,6 +450,9 @@ const needYear = computed(() => new Date().getFullYear() + req.value.yearsToTarg
 /** "+3 years → ₹X/month" — the mockup's "Drag to feel it" hint. */
 const plus3Hint = computed(() => {
   const r = reqPlus3.value.requiredMonthlyReal;
+  if (reqPlus3.value.enoughAsSaving) {
+    return `Three more years (to ${targetAge.value + 3}) and today's investing is enough, ${ENOUGH_AS_SAVING_CLAUSE}.`;
+  }
   if (!Number.isFinite(r)) {
     return `Three more years (to ${targetAge.value + 3}) still wouldn't be enough at any realistic monthly amount.`;
   }
@@ -965,7 +972,8 @@ function showStopToday() {
               retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later
             </template>
             <template v-else-if="!mustInvestMore">
-              your current {{ formatINRCompact(req.currentMonthlyReal) }}/month is enough for {{ targetAge }}
+              your current {{ formatINRCompact(req.currentMonthlyReal) }}/month is enough for {{ targetAge
+              }}<template v-if="req.enoughAsSaving">, {{ ENOUGH_AS_SAVING_CLAUSE }}</template>
             </template>
             <template v-else>
               <!-- #207: the solved figure is the STARTING real amount of a plan that rises with income
