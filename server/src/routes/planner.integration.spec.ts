@@ -44,6 +44,7 @@ const sampleHousehold = {
   insurance: [],
   expenses: {
     avgMonthly: 60000,
+    notInvestedMonthly: 12000,
     recurring: [{ id: "r1", label: "EMI", amount: 45000, frequency: "M", source: "auto-loan", sourceRefId: "loan-j" }],
     plannedFuture: [
       {
@@ -124,9 +125,24 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     expect(body.data.members).toHaveLength(2);
     expect(body.data.healthPremiumAfterJob).toBe(42000);
     expect(body.data.healthPremiumRise).toBe(0.1);
+    expect(body.data.expenses.notInvestedMonthly).toBe(12000);
     expect(body.data.expenses.plannedFuture[0].foreign).toEqual(sampleHousehold.expenses.plannedFuture[0]!.foreign);
     expect(body.data.liabilities[0].ownerId).toBe("Joint");
     expect(body.data.expenses.recurring[0].sourceRefId).toBe("loan-j");
+  });
+
+  it("removing the money not invested clears it, rather than keeping the old figure", async () => {
+    const { notInvestedMonthly: _gone, ...expenses } = sampleHousehold.expenses;
+    await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify({ ...sampleHousehold, expenses }) });
+    const body: any = await (await app.request("/api/planner/household", { headers: H })).json();
+    expect(body.data.expenses.notInvestedMonthly).toBeUndefined();
+  });
+
+  it("keeps zero for money not invested, which records the choice to invest it", async () => {
+    const expenses = { ...sampleHousehold.expenses, notInvestedMonthly: 0 };
+    await app.request("/api/planner/household", { method: "PUT", headers: H, body: JSON.stringify({ ...sampleHousehold, expenses }) });
+    const body: any = await (await app.request("/api/planner/household", { headers: H })).json();
+    expect(body.data.expenses.notInvestedMonthly).toBe(0);
   });
 
   it("PUT /household is idempotent (no duplicate rows)", async () => {
@@ -347,6 +363,7 @@ dlive("/api/planner integration (live DB — Supabase firekaro-planner)", () => 
     inflationWeights: { general: 60, healthcare: 20, education: 10, housing: 10 },
     leanMultiplier: 0.6, fatMultiplier: 1.5, withdrawalRule: "Constant",
     householdSplitPercent: 50, householdSavingsStepUpPercent: 0,
+    salaryGrowthRealPercent: 2, salaryGrowthTaperAge: 50, expenseGrowthAboveInflationPercent: 0,
   };
   const sampleBaseline = {
     capturedAt: "2026-06-10T00:00:00.000Z",

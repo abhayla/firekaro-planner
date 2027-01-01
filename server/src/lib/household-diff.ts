@@ -54,6 +54,7 @@ export interface HouseholdConfigScalars {
   profileComplete: boolean;
   wizardCompleted: boolean;
   expensesAvgMonthly: number;
+  expensesNotInvestedMonthly?: number;
   extendedFamilyContingencyPercent?: number;
   healthcareCorpusReservationPercent?: number;
   healthPremiumAfterJob?: number;
@@ -159,6 +160,7 @@ function configOf(h: Household): HouseholdConfigScalars {
     profileComplete: h.profileComplete,
     wizardCompleted: h.wizardCompleted,
     expensesAvgMonthly: h.expenses.avgMonthly,
+    expensesNotInvestedMonthly: h.expenses.notInvestedMonthly,
     extendedFamilyContingencyPercent: h.extendedFamilyContingencyPercent,
     healthcareCorpusReservationPercent: h.healthcareCorpusReservationPercent,
     healthPremiumAfterJob: h.healthPremiumAfterJob,
@@ -262,6 +264,7 @@ export function simulateApply(
     insurance: apply(cur.insurance, plan.insurance, byId),
     expenses: {
       avgMonthly: c.expensesAvgMonthly,
+      notInvestedMonthly: c.expensesNotInvestedMonthly,
       recurring: apply(cur.expenses.recurring, plan.recurring, recurringKey),
       plannedFuture: apply(cur.expenses.plannedFuture, plan.plannedFuture, byId),
     },

@@ -56,6 +56,26 @@ function inflatedAt(amount: number, year: number, rise: number): number {
       </v-col>
     </v-row>
 
+    <v-alert
+      v-if="household.data.expenses.notInvestedMonthly"
+      type="info"
+      variant="tonal"
+      density="comfortable"
+      class="mb-4"
+      data-testid="expenses-not-invested"
+    >
+      {{ formatINRCompact(household.data.expenses.notInvestedMonthly) }} a month of your take-home is
+      neither spent nor invested in this plan.
+      <v-btn
+        size="small"
+        variant="text"
+        data-testid="expenses-not-invested-remove"
+        @click="household.data.expenses.notInvestedMonthly = 0"
+      >
+        I invest it
+      </v-btn>
+    </v-alert>
+
     <PanelCard
       eyebrow="Bucket 1"
       title="Average monthly household spend"

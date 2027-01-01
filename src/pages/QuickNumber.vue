@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -92,6 +92,11 @@ function keepShared() {
 function backToOwnPlan() {
   window.location.assign(router.resolve("/").href);
 }
+
+/** The answers as the page opened, to tell an unchanged re-save from new money. */
+const opened = { ...answers.value };
+/** Someone else's answers, previewed or taken as one's own. */
+const fromShare = shared !== null || chosen !== null;
 /** Set when the user tries to finish without the one answer the whole number rests on. */
 const blockedReason = ref("");
 const step = ref(0);
@@ -144,6 +149,7 @@ const sanity = computed(() =>
     answers.value.hasLoan ? (answers.value.emi ?? 0) : 0,
     pfMonthly.value,
     answers.value.spendFixed,
+    household.data.expenses.notInvestedMonthly === 0,
   ),
 );
 
@@ -240,6 +246,9 @@ function finish() {
   }
   blockedReason.value = "";
   if (!preview && !clearOtherPlan()) return;
+  if (!keepsInvestChoice(opened, answers.value, fromShare)) {
+    delete household.data.expenses.notInvestedMonthly;
+  }
   applyAnswers();
   showResult.value = true;
   // #44 — funnel event 2 of 5: the number is on screen. A shared link showing the SENDER's number
@@ -253,6 +262,8 @@ function finish() {
 /** The spending line on the result: the figure given there is all they spend from now on. */
 function onSpend(spend: number) {
   answers.value = { ...answers.value, spend, spendFixed: true };
+  // A new spending figure leaves new money over, which they have not said they invest.
+  delete household.data.expenses.notInvestedMonthly;
   applyAnswers();
 }
 
