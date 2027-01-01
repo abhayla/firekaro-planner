@@ -19,6 +19,12 @@ export function useFacts(trial: Trial) {
   return { money_, pf, counted };
 }
 
+/**
+ * The quick calculator's coming rule: the spending on screen is the figure used, and money left over is
+ * not counted as spending. Off until that calculation is merged; the screens are ready for it.
+ */
+export const SPENDING_AS_SHOWN = false;
+
 /** One sentence, used on every screen, for what the age counts as invested when more goes out than comes home. */
 export function countedNow(investNow: number, hasPf: boolean): string {
   return investNow < 500

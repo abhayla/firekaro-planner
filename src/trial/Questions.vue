@@ -21,6 +21,11 @@
         <small v-if="echo(f, draft.typed[f.key])">{{ echo(f, draft.typed[f.key]) }}</small>
         <small v-if="errors[f.key]" class="err" role="alert">{{ errors[f.key] }}</small>
       </label>
+      <label v-if="askSpend" class="field">
+        <span>You spend about this a month, not counting EMI</span>
+        <span class="box"><i>₹</i><input v-model="draft.typed.spend" name="spendShown" inputmode="numeric" autocomplete="off" :aria-invalid="!!errors.spend" @input="delete errors.spend" /></span>
+        <small v-if="errors.spend" class="err" role="alert">{{ errors.spend }}</small>
+      </label>
       <p v-if="leftover" class="mute">{{ leftover }}</p>
       <div class="btnrow"><button class="btn">{{ editing ? "Save" : last ? "Show my age" : "Next" }}</button></div>
       <StartOver v-if="step === 0 && Object.keys(draft.typed).length" @yes="restart" />
@@ -32,6 +37,7 @@ import { computed, reactive } from "vue";
 import { STEPS, fieldError, echo, toQuick } from "./answers";
 import StartOver from "./StartOver.vue";
 import { money } from "./format";
+import { SPENDING_AS_SHOWN } from "./facts";
 import { quickPfInSip } from "@/lib/quick-number";
 import type { Trial } from "./model";
 
@@ -59,14 +65,19 @@ const leftover = computed(() => {
   const pf = quickPfInSip(q, props.trial.assumptions.values, props.trial.household.data);
   const left = (q.income ?? 0) - q.spend - (q.emi ?? 0) - (sip - pf);
   if (left < 1000) return "";
+  if (SPENDING_AS_SHOWN) return `${money(left)} a month not counted as invested.`;
   return `${money(left)} a month left over counts as spending. Add it here if you save it.`;
 });
+// Beside the investing answer, the spending it will be judged against, still open to change.
+const askSpend = computed(() => SPENDING_AS_SHOWN && fields.value.some((f) => f.key === "sip"));
 function check(index: number) {
   return STEPS[index].fields.filter((f) => fieldError(f, draft.value));
 }
 function next() {
   for (const k of Object.keys(errors)) delete errors[k];
   for (const f of check(props.step)) errors[f.key] = fieldError(f, draft.value);
+  const spend = STEPS.flatMap((s) => s.fields).find((f) => f.key === "spend");
+  if (askSpend.value && spend && fieldError(spend, draft.value)) errors.spend = fieldError(spend, draft.value);
   if (props.step === 1 && draft.value.hasEpf == null) errors.pf = "Choose Yes or No.";
   if (Object.keys(errors).length) return;
   if (!editing.value && !last.value) return emit("go", `q${props.step + 2}`);

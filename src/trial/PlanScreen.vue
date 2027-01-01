@@ -35,7 +35,7 @@
       <Scene v-else class="pic" />
     </div>
     <FamilySheet v-if="sheet === 'who'" :trial="trial" @close="sheet = ''" />
-    <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" />
+    <NeedSheet v-if="sheet === 'need'" :trial="trial" :age="head.age ?? head.goal" @close="sheet = ''" @edit="emit('go', 'q3')" />
     <Sheet v-if="sheet === 'ways'" :title="head.age == null ? 'What would change this' : `How to reach ${head.goal}`" @close="sheet = ''">
       <p v-if="ways == null" role="status">Working it out…</p>
       <template v-else><p v-for="w in ways" :key="w">{{ w }}</p></template>
