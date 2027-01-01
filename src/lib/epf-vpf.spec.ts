@@ -177,3 +177,12 @@ describe("epfExcessOverLimit: per person, own money only", () => {
     expect(epfExcessOverLimit([row("a", 3_000_000)], [member("a", 3_000_000)])).toBeCloseTo(110_000, 0);
   });
 });
+
+describe("epfBucketAfterTaxReturn: with the excess given", () => {
+  it("taxes only the excess share of the pooled bucket", () => {
+    expect(epfBucketAfterTaxReturn({ annualContribution: 600_000, taxableContribution: 0, marginalSlabRate: 0.3 })).toBe(0.0825);
+    expect(epfBucketAfterTaxReturn({ annualContribution: 600_000, taxableContribution: 120_000, marginalSlabRate: 0.3 })).toBe(
+      Math.round(0.0825 * (1 - 0.3 * 0.2) * 10000) / 10000,
+    );
+  });
+});
