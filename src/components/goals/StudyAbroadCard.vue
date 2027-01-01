@@ -169,12 +169,10 @@ watch(
   },
 );
 /**
- * A goal naming the same child may be this course or another one (school fees, a first degree), so
+ * An education goal already there may be this course or another one (school fees, a first degree), so
  * nothing is counted or removed until the user says which.
  */
-const mustChoose = computed(
-  () => !editingId.value && !!sameChild.value && clash.value?.id === sameChild.value.id && !replace.value && !keepBoth.value,
-);
+const mustChoose = computed(() => !editingId.value && !!clash.value && !replace.value && !keepBoth.value);
 const clock = () => ({ today: todayIsoLocal(), year, fy: getCurrentFinancialYear() });
 const effect = computed(() =>
   open.value && ready.value && !mustChoose.value
@@ -299,7 +297,7 @@ const assumed = computed<Array<[Key, string]>>(() => [
         Your goals already hold {{ educationGoals.map((g) => `“${g.label}”`).join(", ") }}. If one of
         these is this course, delete it, or it is counted twice.
       </p>
-      <div v-if="!editingId && clash && sameChild && clash.id === sameChild.id" class="mt-2" data-testid="abroad-choose">
+      <div v-if="!editingId && clash" class="mt-2" data-testid="abroad-choose">
         <p class="text-body-2 mb-1">You already have “{{ clash.label }}”. Is this the same course?</p>
         <v-btn-toggle
           :model-value="replace ? 'replace' : keepBoth ? 'both' : undefined"
@@ -313,14 +311,6 @@ const assumed = computed<Array<[Key, string]>>(() => [
           <v-btn value="both" data-testid="abroad-keep">Keep both</v-btn>
         </v-btn-toggle>
       </div>
-      <v-checkbox
-        v-else-if="!editingId && clash"
-        v-model="replace"
-        :label="`Replace “${clash.label}” (otherwise both are counted)`"
-        density="compact"
-        hide-details
-        data-testid="abroad-replace"
-      />
       <div v-if="ready && !mustChoose" class="mt-3" data-testid="abroad-result">
         <p class="text-body-1 font-weight-medium" data-testid="abroad-effect">{{ effectText }}</p>
         <p v-if="!keepCost" class="text-body-2 text-medium-emphasis">Working out what this costs you…</p>
