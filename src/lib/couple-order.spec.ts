@@ -197,3 +197,21 @@ describe("locked money of a partner who does not earn", () => {
     expect(number("1968-03-01")).toBeGreaterThan(number("1987-03-01"));
   });
 });
+
+describe("no amount for a stop with the older partner past 70, whoever was typed first", () => {
+  const amount = (swap: boolean) => {
+    const h = couple({ born: "1975-03-01", pay: 2_400_000, target: 60 }, { born: "1987-03-01", pay: 1_200_000, target: 60 }, 60_000);
+    if (swap) h.members.reverse();
+    const base = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 });
+    // The older is 51 now: a stop 22 years on finds them 73.
+    const result = requiredMonthlyContributionFor({
+      snapshot: h, assumptions: DEFAULT_ASSUMPTIONS, lens, currentYear: 2027, targetAge: base.anchorAge + 22,
+    });
+    return { past: result.pastOlderLimit, reachable: Number.isFinite(result.requiredMonthlyReal) };
+  };
+
+  it("says the same in both orders", () => {
+    expect(amount(false)).toEqual({ past: true, reachable: false });
+    expect(amount(true)).toEqual({ past: true, reachable: false });
+  });
+});

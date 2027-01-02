@@ -499,7 +499,10 @@ export function requiredMonthlyContributionFor(
 
   // ---- binary search on the real monthly contribution ----
   // A couple's date is quoted only while the older one is at most 70, so nor is an amount.
-  const pastOlderLimit = !lensedMemberId && base.olderAgeShift > 0 && targetAge + base.olderAgeShift > LATEST_QUOTED_AGE;
+  const pastOlderLimit =
+    !lensedMemberId &&
+    (base.olderAgeShift > 0 || base.quotedAgeShift < 0) &&
+    targetAge + base.olderAgeShift > LATEST_QUOTED_AGE;
   const reaches = (monthly: number | null): boolean => {
     if (pastOlderLimit) return false;
     const k = derive(snapshot, assumptions, lens, {

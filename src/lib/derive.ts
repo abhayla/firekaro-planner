@@ -580,6 +580,9 @@ function heldToStopAge(
       ? Number.POSITIVE_INFINITY
       : years;
   const yearsToRegular = quotable(lasting(held("yearsToRegular")));
+  // No screen quotes a couple's date with the older past the limit, whoever was typed first, so no
+  // figure may be worked out for that date either.
+  const pastLimit = pastCoupleLimit(planned, yearsToRegular);
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   // A date held past both the planned run's own date and the target leaves that run drawing NPS
@@ -589,7 +592,9 @@ function heldToStopAge(
     stopAge > planned.targetRetirementAge &&
     yearsToRegular > planned.yearsToRegular &&
     entered.investments.some((i) => i.type === "NPS");
-  const plan = heldPastNps
+  const plan = pastLimit
+    ? planned
+    : heldPastNps
     ? at(planned.targetRetirementAge, planned.anchorAge)
     : stopAge == null ||
         stopAge >= planned.targetRetirementAge ||
@@ -599,7 +604,7 @@ function heldToStopAge(
   // A date after the planned age was solved with that age's smaller need. The FIRE number shown
   // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
   const late =
-    stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
+    !pastLimit && stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
   // No bad-start run checks these three, so they are worked out at the table rate.
   const unchecked = once(() =>
     overrides?.tableRateOnly
@@ -732,7 +737,7 @@ function deriveAtPlannedAge(
   // withdrawals is already worked out for the age it passes as the target.
   const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
   if (pinnedYears != null) return solve(pinnedYears);
-  if (!Number.isFinite(today.yearsToRegular)) return today;
+  if (!Number.isFinite(today.yearsToRegular) || pastCoupleLimit(today, today.yearsToRegular)) return today;
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
@@ -845,6 +850,15 @@ function deriveAtPlannedAge(
     expectedFireAgeBasis:
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   });
+}
+
+/** A stop at which the older of two partners is past the oldest age the screens quote. */
+function pastCoupleLimit(
+  run: { anchorAge: number; olderAgeShift: number; quotedAgeShift: number },
+  years: number,
+): boolean {
+  const apart = run.olderAgeShift > 0 || run.quotedAgeShift < 0;
+  return apart && Number.isFinite(years) && run.anchorAge + run.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE;
 }
 
 const LAST_WORKING_AGE_SEARCHED = 75;
