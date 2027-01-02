@@ -122,9 +122,9 @@ export function useFireDerive() {
   // The lens defaults to the whole household (derive() only scopes to a member when
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
-  const run = (atTodaysMix: boolean, targetRetirementAge?: number, wholeHousehold = false) =>
+  const run = (atTodaysMix: boolean, targetRetirementAge?: number, wholeHousehold = false, snapshot = h.data) =>
     readNow(derive(
-      h.data,
+      snapshot,
       a.values,
       {
         isFamilyView: ui.isFamilyView,
@@ -141,6 +141,8 @@ export function useFireDerive() {
       { currentYear: new Date().getFullYear(), atTodaysMix, targetRetirementAge },
     ));
   const d = computed(() => run(false));
+  /** Years to the date if the household were `snapshot`: the same solve as the headline. */
+  const yearsToDateFor = (snapshot: typeof h.data) => run(false, undefined, false, snapshot).yearsToRegular;
   // The condition is the household's, whoever is being viewed. Every screen asks for it, so the
   // answer is kept until something it rests on changes.
   const condition = computed(() => {
@@ -568,6 +570,7 @@ export function useFireDerive() {
     planParts,
     // QN-5 (T-379) — the plan levers + the lever-applied solver inputs.
     planLevers,
+    yearsToDateFor,
     planBase,
     activePlan,
     withMoves,

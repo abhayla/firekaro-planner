@@ -763,7 +763,9 @@ function deriveAtPlannedAge(
   // The years the kept pass was solved for, against the years it then answers with.
   const solvedFor = later === third ? second.yearsToRegular : today.yearsToRegular;
   if (
-    (npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
+    // Or it was solved with NPS taken in another year than the one it answers with.
+    ((holders.length > 0 && Math.floor(solvedFor) !== Math.floor(later.yearsToRegular)) ||
+      npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
       npsRuleAt(second.yearsToRegular) !== npsRuleAt(third.yearsToRegular))
   ) {
     const first = Math.floor(Math.min(second.yearsToRegular, third.yearsToRegular));
