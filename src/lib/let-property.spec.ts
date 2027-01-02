@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
+import { resolveHouseholdBasket } from "@/lib/assumption-math";
 import { incomeIfYouStopToday } from "@/lib/income-today";
 import { NOT_A_LISTED_PROPERTY, rentContinues } from "@/lib/let-property";
 import { DEFAULT_ASSUMPTIONS as A } from "@/types/assumptions";
@@ -49,6 +50,13 @@ describe("a let property is sold or kept, never both", () => {
     expect(k.totalCorpus).toBe(64000000);
     expect(k.taxProfile.rentNetAnnual).toBeGreaterThan(0);
     expect(k.propertyAssumed).toBeNull();
+  });
+
+  it("kept rent rises with prices, so it pays off less of a faster-rising spend each year", () => {
+    const k = plan(flat(100000, "Keep"));
+    const base = (t: number) => k.regularTargetComponentsRealAt(t).base;
+    const spendingOnly = (1 + resolveHouseholdBasket(A)) / (1 + A.inflation);
+    expect(base(10) / base(0)).toBeGreaterThan(spendingOnly ** 10 * 1.001);
   });
 
   it("a sold property's value is counted, and its rent stops", () => {

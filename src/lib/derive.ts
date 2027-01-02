@@ -2520,7 +2520,6 @@ function deriveWithNpsExit(
     dueYears: Math.max(0, g.targetYear - currentCalendarYear),
   }));
   /** The perpetual ONGOING-SPEND legs, which ride the household basket. */
-  const perpetualTargetToday = baseFireNumber + extendedContingencyCorpusToday;
   /** Nominal ₹ in the healthcare-shock reservation at `t` — its own medical price path. */
   const premiumReserveNominalAt = (t: number): number =>
     premiumInput.premiumToday > 0
@@ -2580,9 +2579,25 @@ function deriveWithNpsExit(
       (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) / Math.pow(1 + generalInflation, g.dueYears) : sum),
       0,
     );
+  // Rent rises with general prices and spending with the household's faster basket, so the rent
+  // covers less of the spending the later work stops. Only the part it pays off grows more slowly.
+  const rentFree =
+    rentNetAnnual > 0 ? corpusFor(retirementAnnualExpensesToday, effectiveSWR, withoutRent(taxProfile)) : 0;
+  const rentPaysOff =
+    rentNetAnnual > 0 ? rentFree - corpusFor(retirementAnnualExpensesToday, effectiveSWR, taxProfile) : 0;
+  const baseNominalAt = (t: number): number =>
+    rentNetAnnual > 0
+      ? Math.max(
+          rentFree * basketFactor(t) - rentPaysOff * cpiFactor(t),
+          Math.min(rentFree, retirementAnnualExpensesToday / 2) * basketFactor(t),
+        )
+      : baseFireNumber * basketFactor(t);
   /** The FIRE number at year `t`: what must be in hand then, with paid goals already gone. */
   const regularNeedNominalAt = (t: number): number =>
-    perpetualTargetToday * basketFactor(t) + healthcareReservationNominalAt(t) + plannedGoalsNominalAt(t);
+    baseNominalAt(t) +
+    extendedContingencyCorpusToday * basketFactor(t) +
+    healthcareReservationNominalAt(t) +
+    plannedGoalsNominalAt(t);
   /**
    * The headline REGULAR target in NOMINAL rupees at fractional year `t`, as the solver reads it:
    * the FIRE number plus the goals paid on the way, so that savings which never pay them out
@@ -2599,7 +2614,7 @@ function deriveWithNpsExit(
   const regularTargetComponentsRealAt = (t: number) => {
     const deflator = Math.pow(1 + generalInflation, Math.max(0, t));
     const basket = basketFactor(Math.max(0, t)) / deflator;
-    const base = baseFireNumber * basket;
+    const base = baseNominalAt(Math.max(0, t)) / deflator;
     const healthcareReservationReal = healthcareReservationNominalAt(Math.max(0, t)) / deflator;
     const plannedGoals =
       extendedContingencyCorpusToday * basket + plannedGoalsNominalAt(t) / deflator;

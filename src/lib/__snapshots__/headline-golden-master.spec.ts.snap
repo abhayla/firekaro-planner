@@ -60,7 +60,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 54.1,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 25.25,
+  "yearsToFat": 25.3333,
   "yearsToLean": 18.25,
   "yearsToRegular": 21.6667,
 }
