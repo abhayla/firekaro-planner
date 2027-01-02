@@ -137,3 +137,33 @@ describe("an age past the older partner's limit", () => {
     expect(at(50).pastOlderLimit).toBe(false);
   });
 });
+
+describe("money locked to 60, held by either partner", () => {
+  const household = () => {
+    const h = couple({ born: "1981-03-01", pay: 2_500_000, target: 60 }, { born: "1974-09-01", pay: 375_000, target: 50 }, 62_500);
+    const row = (id: string, type: string, value: number, monthlyContribution: number, ownerId: string) =>
+      ({ id, type, label: id, value, monthlyContribution, ownerId }) as Household["investments"][number];
+    h.investments = [
+      row("pf", "EPF_VPF", 3_000_000, 50_000, "b"),
+      row("mf", "MutualFunds", 0, 50_000, "a"),
+      row("na", "NPS", 10_000_000, 55_000, "b"),
+      row("fd", "FD", 2_000_000, 0, "a"),
+    ];
+    return h;
+  };
+
+  it("gives the same money, tax and date whoever was typed first", () => {
+    const figures = (h: Household) => {
+      const k = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 });
+      return {
+        years: Math.ceil(k.yearsToRegular),
+        number: Math.round(k.fireNumber),
+        usable: Math.round(k.fireWithdrawableCorpus),
+        pension: Math.round(k.taxProfile.pensionAnnual),
+      };
+    };
+    const swapped = household();
+    swapped.members.reverse();
+    expect(figures(swapped)).toEqual(figures(household()));
+  });
+});

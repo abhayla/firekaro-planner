@@ -574,7 +574,7 @@ function heldToStopAge(
   // A date is quoted only while the older earner is no older than the limit. The screens check
   // that limit against the first earner's age, which is enough when the first is the older one.
   const quotable = (years: number): number =>
-    planned.olderAgeShift > 0 &&
+    (planned.olderAgeShift > 0 || planned.quotedAgeShift < 0) &&
     years > 0 &&
     planned.anchorAge + planned.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE
       ? Number.POSITIVE_INFINITY
@@ -736,7 +736,15 @@ function deriveAtPlannedAge(
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
-  const crosses60 = stopAge >= 60 !== today.targetRetirementAge >= 60;
+  // Money locked to 60 is read on the younger partner's age, whoever was typed first.
+  const toYounger = partnerAgeGaps(
+    household,
+    lens.asOfDate
+      ? new Date(lens.asOfDate)
+      : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1),
+  ).younger;
+  const sixty = 60 - toYounger;
+  const crosses60 = stopAge >= sixty !== today.targetRetirementAge >= sixty;
   if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
@@ -803,10 +811,10 @@ function deriveAtPlannedAge(
   // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
   // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
   // Lean, Fat and the hike date keep the cautious locked figures.
-  const to60 = 60 - later.anchorAge;
+  const to60 = sixty - later.anchorAge;
   const flips =
     later.taxProfile.mixes.length > 1 &&
-    later.anchorAge + later.yearsToRegular > 60 &&
+    later.anchorAge + later.yearsToRegular > sixty &&
     Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
   // Say 60 only if stopping at 60, taxed and unlocked as of then, really gets there.
@@ -814,7 +822,7 @@ function deriveAtPlannedAge(
     household,
     assumptions,
     lens,
-    { ...overrides, targetRetirementAge: 60 },
+    { ...overrides, targetRetirementAge: sixty },
     to60,
   );
   if (!(atSixty.yearsToRegular <= to60)) return later;
@@ -822,7 +830,7 @@ function deriveAtPlannedAge(
     yearsToRegular: to60,
     salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
-    householdFireAge: 60,
+    householdFireAge: sixty,
     expectedFireAgeBasis:
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   });
@@ -1908,7 +1916,8 @@ function deriveWithNpsExit(
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
       ...shown,
-      retirementAge: taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge,
+      retirementAge:
+        (taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge) + earnerAgeGaps.younger,
     }),
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
