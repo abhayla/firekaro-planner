@@ -51,11 +51,11 @@ describe("a date the money lasts from", () => {
     const assumptions = useAssumptionsStore().values;
     const h = JSON.parse(JSON.stringify(HOUSEHOLD));
     const [m1] = h.members;
-    m1.salary.ctc = 1788386;
+    m1.salary.annualCTC = 1788386;
     m1.planToAge = 86;
     m1.targetRetirementAge = 51;
     const m2 = { ...JSON.parse(JSON.stringify(m1)), id: "m2", dateOfBirth: "1990-06-15" };
-    m2.salary.ctc = 837142;
+    m2.salary.annualCTC = 837142;
     m2.salary.hikePercent = 5;
     h.members.push(m2);
     for (const r of h.otherIncome) r.amount = 51907;
@@ -64,6 +64,29 @@ describe("a date the money lasts from", () => {
       const r = requiredMonthlyContributionFor({ snapshot: h, assumptions, lens: view, targetAge, currentYear: 2027 });
       const short = !moneyLasts({ snapshot: h, assumptions, lens: LENS, stopAge: r.paceFireAge ?? 70, currentYear: 2027 });
       expect(r.paceFireAge != null && short).toBe(false);
+    }
+  });
+
+  it("reads the age as the viewed partner's own, whichever partner is older", () => {
+    const assumptions = useAssumptionsStore().values;
+    const h = JSON.parse(JSON.stringify(HOUSEHOLD));
+    const [m1] = h.members;
+    Object.assign(m1, { planToAge: 86, targetRetirementAge: 51 });
+    m1.salary.annualCTC = 1500000;
+    const m2 = { ...JSON.parse(JSON.stringify(m1)), id: "m2", dateOfBirth: "1983-06-15" };
+    m2.salary.hikePercent = 5;
+    h.members.push(m2);
+    for (const r of h.otherIncome) r.amount = 51907;
+    h.investments = [15503928, 1288462, 16207253, 11643415, 10264162].map((value, i) => ({
+      ...h.investments[i], value: value / 2, ownerId: "m2",
+    }));
+    const view = { ...LENS, viewingMemberId: "m2" };
+    for (const targetAge of [45, 50]) {
+      const r = requiredMonthlyContributionFor({ snapshot: h, assumptions, lens: view, targetAge, currentYear: 2027 });
+      // m2 is five years older than m1, and the run counts m1's age.
+      const lastsAt = (age: number) => moneyLasts({ snapshot: h, assumptions, lens: LENS, stopAge: age - 5, currentYear: 2027 });
+      if (r.paceFireAge != null) expect(lastsAt(r.paceFireAge)).toBe(true);
+      if (r.requiredMonthlyReal === 0) expect(lastsAt(targetAge)).toBe(true);
     }
   });
 });

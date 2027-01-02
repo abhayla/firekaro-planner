@@ -409,13 +409,15 @@ export function requiredMonthlyContributionFor(
   // household's, moved by what the member would add.
   const runLens = lensedMemberId ? { ...lens, viewingMemberId: null } : lens;
   const householdSaving = lensedMemberId ? derive(snapshot, assumptions, runLens, extraOverride).monthlyContribution : 0;
+  // The run counts ages as the first earner's, and a partner's view names the partner's own.
+  const ageGap = lensedAdult ? base.anchorAge - lensedAdult.anchorAge : 0;
   const lasts = (stopAge: number, monthly: number | null): boolean =>
     !!input.overrides?.amountOnly ||
     moneyLasts({
       snapshot,
       assumptions,
       lens: runLens,
-      stopAge,
+      stopAge: stopAge + ageGap,
       currentYear: input.currentYear ?? base.planYear,
       overrides:
         monthly === null
@@ -434,7 +436,7 @@ export function requiredMonthlyContributionFor(
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
       : latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : paceAtTarget);
   const shortAtPace = amountPace != null && !lasts(amountPace, null);
-  const moneyDate = base.householdFireAge;
+  const moneyDate = base.householdFireAge == null ? null : base.householdFireAge - ageGap;
   const paceFireAgeRaw = !shortAtPace
     ? amountPace
     : moneyDate != null && moneyDate > amountPace! && moneyDate <= LATEST_QUOTED_AGE
