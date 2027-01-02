@@ -685,6 +685,7 @@ export function useFireDerive() {
     epfAfterTaxReturn: computed(() => d.value.epfAfterTaxReturn),
     yearsToRegular: computed(() => d.value.yearsToRegular),
     salaryStops: computed(() => d.value.salaryStops),
+    assumesAllKeepWorking: computed(() => d.value.assumesAllKeepWorking),
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),
     drawsDownBeforeDate: computed(() => d.value.drawsDownBeforeDate),

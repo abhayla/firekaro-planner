@@ -14,6 +14,11 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /**
+   * Member id to the age their salary ends, where that is before the FIRE date. Nothing saved
+   * feeds this yet: every salary runs to the FIRE date.
+   */
+  earlierStopAges?: Record<string, number>;
   /** The amount test alone, without the bad-start run: what that run itself is built from. */
   amountOnly?: boolean;
   /**

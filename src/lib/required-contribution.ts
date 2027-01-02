@@ -412,7 +412,7 @@ export function requiredMonthlyContributionFor(
     amountReaches &&
     !lensedMemberId &&
     !input.overrides?.amountOnly &&
-    targetAge <= LATEST_QUOTED_AGE &&
+    targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE &&
     !survivesBadStart({
       snapshot,
       assumptions,
@@ -601,7 +601,7 @@ export function requiredMonthlyContributionFor(
   // The money must also last after a bad start from that age. Runs are dear, so the amount is
   // found first and the run tried on it; only where it fails is a larger one looked for. The
   // member view has no run: joint money cannot be run for one person.
-  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge <= LATEST_QUOTED_AGE;
+  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE;
   const lasts = (monthly: number | null): boolean =>
     !runs ||
     survivesBadStart({

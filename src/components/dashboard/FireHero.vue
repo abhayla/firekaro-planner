@@ -23,7 +23,7 @@ import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 import { createReusableTemplate } from "@vueuse/core";
-import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
+import { householdTargets, undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { planYearOf } from "@/lib/derive";
@@ -527,17 +527,21 @@ function setAsMyTarget() {
   // Under "Viewing as <member>" the card is about THAT adult — writing every earner's target
   // would silently rewrite the other spouse's plan from a button labelled with one name
   // (code-review M2). On the household view, all earners share the household target.
-  const targets = hh.value.isMember
-    ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
-    : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
+  const writes = hh.value.isMember
+    ? [{ id: ui.viewingMemberId as string, targetRetirementAge: age }]
+    : householdTargets(h.earners, age);
   const saved = {
     age,
     slider: ui.whatIfTargetAge,
     delayOn: ui.whatIfLevers.includes("delay-3"),
-    targets: targets.map((m) => ({ id: m.id, targetRetirementAge: m.targetRetirementAge })),
+    targets: writes.map((w) => ({
+      id: w.id,
+      targetRetirementAge: h.data.members.find((m) => m.id === w.id)?.targetRetirementAge,
+      setTo: w.targetRetirementAge,
+    })),
     viewing: ui.viewingMemberId,
   };
-  for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
+  for (const w of writes) h.updateMember(w.id, { targetRetirementAge: w.targetRetirementAge });
   ui.setWhatIfTargetAge(null); // follow the plan again now that the plan IS this age
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.
   if (saved.delayOn) ui.toggleWhatIfLever("delay-3");
@@ -916,6 +920,13 @@ function showStopToday() {
 
       <!-- Beside the date it qualifies: a partner's salary stopping can move it. -->
       <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
+      <p
+        v-if="!hh.isMember && fire.assumesAllKeepWorking.value && fire.yearsToRegular.value > 0"
+        class="fire-hero__subline"
+        data-testid="fire-hero-both-work"
+      >
+        This assumes you both keep working until the FIRE date. If one of you stops sooner, the date can be later.
+      </p>
 
       <button
         v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null"
@@ -1065,6 +1076,12 @@ function showStopToday() {
           :plan-reaches="planReaches"
           date-name="the household date"
         />
+        <p
+          v-if="fire.assumesAllKeepWorking.value && fire.householdFireAge.value != null"
+          class="fire-hero__subline"
+        >
+          The household date assumes you both keep working until then.
+        </p>
       </template>
     </div>
 

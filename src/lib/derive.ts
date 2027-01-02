@@ -99,8 +99,8 @@ import {
   realAnnualSurplusAt,
   realIncomeScaleAt,
   type EarnerIncomePath,
-  salaryStopAges,
   anySalaryStopped,
+  salaryStopAges,
 } from "@/lib/income-path";
 
 /**
@@ -447,7 +447,7 @@ function heldToStopAge(
   const at = stopAgeSolver(entered, assumptions, lens, overrides);
   const rate = (age: number) => {
     const table = resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
-    return overrides?.tableRateOnly || age > LATEST_QUOTED_AGE ? table : spendingRate(table, planned.planToAge - age);
+    return overrides?.tableRateOnly || age + planned.quotedAgeShift > LATEST_QUOTED_AGE ? table : spendingRate(table, planned.planToAge - age);
   };
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = planYearOf(entered, lens.asOfDate, overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)));
@@ -481,10 +481,11 @@ function heldToStopAge(
   const lasting = (years: number): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
-    if (first > LATEST_QUOTED_AGE) return years;
+    const latest = LATEST_QUOTED_AGE - planned.quotedAgeShift;
+    if (first > latest) return years;
     // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
     // due), so no range can be skipped.
-    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
+    for (let stopAge = first; stopAge <= latest; stopAge++) {
       const passes = survivesBadStart({
         snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge,
       });
@@ -881,6 +882,22 @@ function deriveWithNpsExit(
       .filter((a) => a > 0);
     return ages.length ? Math.min(...ages) : 30;
   }
+  /**
+   * One target for the household, whichever adult was typed first: the earliest year still ahead
+   * that any earner typed (the cautious end, as an earlier stop needs more money), said in the
+   * first earner's age.
+   */
+  function householdTargetAge(): number {
+    const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
+    const typed = earners.map((m) => {
+      const own = ageFromDOB(m.dateOfBirth, pinnedAsOf) || ownerAge;
+      const target = m.targetRetirementAge ?? 50;
+      return { ahead: target > own, inOwnerAge: target - own + ownerAge };
+    });
+    const ahead = typed.filter((t) => t.ahead);
+    const from = ahead.length ? ahead : typed;
+    return from.length ? Math.min(...from.map((t) => t.inOwnerAge)) : 50;
+  }
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
     // horizon-dependent layers (SWR, glide path, bridge window) all move with it.
@@ -889,7 +906,7 @@ function deriveWithNpsExit(
       const m = members.find((x) => x.id === effectiveLensMemberId);
       if (m?.targetRetirementAge) return m.targetRetirementAge;
     }
-    return earners[0]?.targetRetirementAge ?? 50;
+    return householdTargetAge();
   }
   function planToAgeFor(applyForScope: boolean): number {
     if (applyForScope) {
@@ -904,17 +921,20 @@ function deriveWithNpsExit(
     // adult with no relation entered) is restated: a grown child or sibling is not someone the
     // money is planned to outlive by decades.
     const anchorNow = anchorAgeFor(false);
-    const adultPlanTos = members
-      .filter((m) => isAdultRole(m.role))
-      .flatMap((m) => {
-        if (!(typeof m.planToAge === "number" && m.planToAge > 0)) return [];
-        // The field is free text, so only known non-partners are left out; anything else errs cautious.
-        const partner = !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(
-          m.relation ?? "",
-        );
-        const age = partner ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
-        return [age > 0 && anchorNow > 0 ? m.planToAge - age + anchorNow : m.planToAge];
-      });
+    // The field is free text, so only known non-partners are left out; anything else errs cautious.
+    const isPartner = (m: (typeof members)[number]) =>
+      !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(m.relation ?? "");
+    const adults = members.filter((m) => isAdultRole(m.role));
+    const typed = (m: (typeof members)[number]) => (typeof m.planToAge === "number" && m.planToAge > 0 ? m.planToAge : 0);
+    // A partner with nothing entered is planned to the same age as the other, so that blank does
+    // not depend on who was typed first.
+    const blankPlanTo = Math.max(0, ...adults.filter(isPartner).map(typed)) || 90;
+    const adultPlanTos = adults.flatMap((m) => {
+      const planTo = typed(m) || (isPartner(m) ? blankPlanTo : 0);
+      if (!planTo) return [];
+      const age = isPartner(m) ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
+      return [age > 0 && anchorNow > 0 ? planTo - age + anchorNow : planTo];
+    });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;
   }
 
@@ -946,6 +966,15 @@ function deriveWithNpsExit(
   // profile shows today. The 1-April fallback is kept ONLY for the dozens of existing callers
   // that never set `asOfDate` — `derive()` must never throw on a lens that omits it.
   const pinnedAsOf = lens.asOfDate ? new Date(lens.asOfDate) : new Date(currentCalendarYear, 3, 1);
+  /**
+   * Added to a first-earner age to get the youngest earner's age in the same year. The limit on
+   * quoted ages reads that, so it does not move with the typing order.
+   */
+  const quotedAgeShift = (() => {
+    const ages = earners.map((m) => ageFromDOB(m.dateOfBirth, pinnedAsOf)).filter((a) => a > 0);
+    const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
+    return ownerAge > 0 && ages.length ? Math.min(...ages) - ownerAge : 0;
+  })();
 
   // Household-level monthly expenses (joint pool) — scope-independent base.
   //
@@ -1288,10 +1317,10 @@ function deriveWithNpsExit(
     /** Build this scope's earner income paths at a given real growth rate per earner. */
     const salaried = scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
     const stopAges = salaryStopAges(
-      scopeEarners.map((m) => ({
+      salaried.map((m) => ({
         id: m.id,
         age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
-        targetRetirementAge: m.targetRetirementAge,
+        stopAt: overrides?.earlierStopAges?.[m.id],
         salary: m.salary?.annualCTC ?? 0,
       })),
     );
@@ -1433,8 +1462,8 @@ function deriveWithNpsExit(
         const stopAge = stopAges.get(m.id);
         if (stopAge === undefined) return [];
         const inYears = stopAge - ageFromDOB(m.dateOfBirth, pinnedAsOf);
-        // Undefined = no age is set for them; lower than `stopAge` = the age set has passed.
-        const chosenAge = m.targetRetirementAge;
+        // Lower than `stopAge` = the age given has passed.
+        const chosenAge = overrides?.earlierStopAges?.[m.id];
         return [{ memberId: m.id, name: m.name, stopAge, inYears, chosenAge }];
       }),
       realExpenseDrift,
@@ -1546,7 +1575,7 @@ function deriveWithNpsExit(
     owners: newOwners.map((o) => ({ share: o.share, yearsLeft: householdScope.salaryYearsLeft(o.id) })),
   };
   const pots = moneyPots(potsInput);
-  const enteredStopAge = earners[0]?.targetRetirementAge ?? 50;
+  const enteredStopAge = householdTargetAge();
   const stopWeights = pots.mixAt(targetRetirementAge - anchorAge);
 
   // M1 (#9): the glide path moves shares into deposits as the planned stop nears, which takes the
@@ -1591,7 +1620,7 @@ function deriveWithNpsExit(
   // The higher rate is given only where the bad-start run can check it: no age past the last one
   // quoted, and not where the caller asks for the table rate.
   const effectiveSWR =
-    overrides?.atTodaysMix || overrides?.tableRateOnly || targetRetirementAge > LATEST_QUOTED_AGE
+    overrides?.atTodaysMix || overrides?.tableRateOnly || targetRetirementAge + quotedAgeShift > LATEST_QUOTED_AGE
       ? tableSWR
       : spendingRate(tableSWR, planToAge - targetRetirementAge);
 
@@ -2881,6 +2910,11 @@ function deriveWithNpsExit(
     monthlyShortfall: cashShortfallMonthly,
     monthlyTakeHome,
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
+    /** Two or more salaries are all counted to the FIRE date, which the screen has to say. */
+    quotedAgeShift,
+    assumesAllKeepWorking:
+      householdScope.salaryStops.length === 0 &&
+      members.filter((m) => (m.salary?.annualCTC ?? 0) > 0).length > 1,
     savingsRate,
     effectiveSWR,
     tableSWR,

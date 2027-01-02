@@ -41,19 +41,17 @@ export interface EarnerIncomePath {
 }
 
 /**
- * The date is solved in the plan owner's age (the FIRST earner), so their salary runs to whatever
- * date is found. Every other salary stops at the retirement age set for that person, or at 60 when
- * none is set. An age already passed counts one more year.
+ * Salaries that end before the FIRE date. Every salary runs to that date, whoever was typed first,
+ * unless an earlier stop is given. There is no saved field for one yet.
  */
 export function salaryStopAges(
-  earners: { id: string; age: number; targetRetirementAge?: number; salary?: number }[],
+  earners: { id: string; age: number; stopAt?: number; salary: number }[],
 ): Map<string, number> {
   const stops = new Map<string, number>();
-  for (const e of earners.slice(1)) {
-    if (!((e.salary ?? 0) > 0)) continue;
-    const chosen = e.targetRetirementAge;
-    const stop = chosen !== undefined && Number.isFinite(chosen) && chosen > 0 ? chosen : 60;
-    stops.set(e.id, Math.max(stop, e.age + 1));
+  for (const e of earners) {
+    if (!(e.salary > 0) || !(e.stopAt !== undefined && e.stopAt > 0)) continue;
+    // An age already passed still counts one more year: they are entered as earning today.
+    stops.set(e.id, Math.max(e.stopAt, e.age + 1));
   }
   return stops;
 }
