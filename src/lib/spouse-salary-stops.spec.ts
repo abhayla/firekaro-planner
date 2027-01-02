@@ -12,19 +12,18 @@ setActivePinia(createPinia());
 loadSeedPersona(useHouseholdStore(), useAssumptionsStore(), "2026-27");
 const seeded = useHouseholdStore().data;
 const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2026-12-30" };
+const stopping = (priya: number) => ({ currentYear: 2026, earlierStopAges: { priya } });
 const years = (secondBornIn: number, secondStopsAt: number) =>
   derive(
     {
       ...seeded,
       members: seeded.members.map((m) =>
-        m.id === "priya"
-          ? { ...m, dateOfBirth: `${secondBornIn}-04-01`, targetRetirementAge: secondStopsAt, planToAge: 90 }
-          : m,
+        m.id === "priya" ? { ...m, dateOfBirth: `${secondBornIn}-04-01`, planToAge: 90 } : m,
       ),
     },
     DEFAULT_ASSUMPTIONS,
     lens,
-    { currentYear: 2026 },
+    stopping(secondStopsAt),
   ).yearsToRegular;
 
 describe("a partner's salary stops at their own retirement", () => {
@@ -35,31 +34,27 @@ describe("a partner's salary stops at their own retirement", () => {
   });
 
   it("gives a later date than the same salary lasting longer", () => {
-    expect(years(1972, 60)).toBeGreaterThan(years(1972, 75));
+    expect(years(1980, 50)).toBeGreaterThan(years(1980, 65));
   });
 });
 
 describe("which salaries stop", () => {
-  const owner = { id: "owner", age: 35, targetRetirementAge: 47, salary: 100 };
-  const partner = (targetRetirementAge?: number, age = 40) => ({ id: "partner", age, targetRetirementAge, salary: 100 });
+  const owner = { id: "owner", age: 35, salary: 100 };
+  const partner = (stopAt?: number, age = 40) => ({ id: "partner", age, stopAt, salary: 100 });
   const stops = (...earners: Parameters<typeof salaryStopAges>[0]) => [...salaryStopAges(earners)];
 
-  it("stops a partner at the age chosen for them, older or younger", () => {
+  it("stops nobody unless an earlier stop is given, whoever is first", () => {
+    expect(stops(owner, partner())).toEqual([]);
+    expect(stops(partner(), owner)).toEqual([]);
+  });
+
+  it("stops a salary at the age given, whoever is first", () => {
     expect(stops(owner, partner(50))).toEqual([["partner", 50]]);
-    expect(stops(owner, partner(45, 30))).toEqual([["partner", 45]]);
+    expect(stops(partner(45, 30), owner)).toEqual([["partner", 45]]);
   });
 
-  it("counts a partner with no chosen age to 60", () => {
-    expect(stops(owner, partner(undefined))).toEqual([["partner", 60]]);
-  });
-
-  it("counts one more year when the chosen age has passed", () => {
+  it("counts one more year when the given age has passed", () => {
     expect(stops(owner, partner(38))).toEqual([["partner", 41]]);
-  });
-
-  it("never stops the first earner, whose date is the one being worked out", () => {
-    expect(stops(owner).length).toBe(0);
-    expect(stops({ ...owner, salary: 0 }, partner(50))).toEqual([["partner", 50]]);
   });
 
   it("stops nothing for a partner with no salary", () => {
@@ -113,13 +108,11 @@ describe("what the FIRE screen is told about stopped salaries", () => {
     derive(
       {
         ...seeded,
-        members: seeded.members.map((m) =>
-          m.id === "priya" ? { ...m, dateOfBirth: born, targetRetirementAge: stopsAt } : m,
-        ),
+        members: seeded.members.map((m) => (m.id === "priya" ? { ...m, dateOfBirth: born } : m)),
       },
       DEFAULT_ASSUMPTIONS,
       lens,
-      { currentYear: 2026 },
+      stopping(stopsAt),
     ).salaryStops;
 
   it("names the salary that ends before the FIRE date, and the age", () => {
@@ -147,7 +140,6 @@ describe("spending more than is left after the partner stops", () => {
     derive(
       {
         ...seeded,
-        members: seeded.members.map((m) => (m.id === "priya" ? { ...m, targetRetirementAge: partnerStops } : m)),
         expenses: {
           ...seeded.expenses,
           recurring: [{ id: "x", label: "x", amount: extraMonthly, frequency: "M" as const, source: "manual" as const }],
@@ -155,7 +147,7 @@ describe("spending more than is left after the partner stops", () => {
       },
       DEFAULT_ASSUMPTIONS,
       lens,
-      { currentYear: 2026 },
+      stopping(partnerStops),
     );
 
   it("draws the shortfall from the corpus instead of forgetting it", () => {

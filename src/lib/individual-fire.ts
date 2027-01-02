@@ -413,7 +413,7 @@ export function computeIndividualFire(
     }));
     const total = householdRealMonthlySurplusAt
       ? householdRealMonthlySurplusAt(yearIndex) * 12
-      : Math.max(0, raws.reduce((s, r) => s + r.raw, 0));
+      : raws.reduce((s, r) => s + r.raw, 0);
     return conserveSurplus(raws, total).get(memberId) ?? 0;
   };
 

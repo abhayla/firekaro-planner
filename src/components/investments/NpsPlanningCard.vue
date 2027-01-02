@@ -32,8 +32,8 @@ const annualNpsContribution = computed(() =>
 );
 
 const yearsToRetirement = computed(() => {
-  const earner = household.earners[0];
-  const retire = earner?.targetRetirementAge ?? 60;
+  // The household's target, not the first earner's own entry, so typing order cannot move it.
+  const retire = fire.targetRetirementAge.value || 60;
   return Math.max(0, retire - (fire.anchorAge.value || 35));
 });
 

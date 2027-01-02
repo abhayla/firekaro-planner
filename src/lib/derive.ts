@@ -99,8 +99,8 @@ import {
   realAnnualSurplusAt,
   realIncomeScaleAt,
   type EarnerIncomePath,
-  salaryStopAges,
   anySalaryStopped,
+  salaryStopAges,
 } from "@/lib/income-path";
 
 /**
@@ -150,6 +150,7 @@ export function bridgeRentalPostTaxAnnual(
 }
 
 import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { usableOverride, financialYearStartYear, type DeriveOverrides } from "@/lib/derive-overrides";
 export type { DeriveOverrides } from "@/lib/derive-overrides";
 
@@ -256,6 +257,8 @@ export interface DatePlanFields {
   portfolioVolatility: number;
   fireWithdrawableCorpus: number;
   monthlyContribution: number;
+  /** What spending exceeds pay by each month today, in rupees; 0 when there is money left over. */
+  monthlyShortfall: number;
   targetRetirementAge: number;
   taxProfile: PlannedDerive["taxProfile"];
   regularTargetComponentsRealAt: PlannedDerive["regularTargetComponentsRealAt"];
@@ -399,15 +402,16 @@ function stopAgeSolver(
     // Copies, so that a value worked out later never reads an input edited since.
     const [household, rates] = JSON.parse(key) as [Household, Assumptions];
     const kept = solved;
-    return (stopAge: number, anchorAge: number) => {
+    return (stopAge: number, anchorAge: number, householdTargetAge?: number) => {
       // The same run the age slider makes: NPS taken, and the locks before 60 applied, at this age.
       const npsExitYears = Math.max(0, stopAge - anchorAge);
-      const id = `${stopAge}:${npsExitYears}`;
+      const id = `${stopAge}:${npsExitYears}:${householdTargetAge ?? ""}`;
       let result = kept.get(id);
       if (!result) {
         result = deriveAtPlannedAge(household, rates, lens, {
           ...rest,
           targetRetirementAge: stopAge,
+          householdTargetAge,
           npsExitYears,
         });
         kept.set(id, result);
@@ -415,7 +419,36 @@ function stopAgeSolver(
       return result;
     };
   };
-  return (stopAge: number, anchorAge: number) => (found ??= open())(stopAge, anchorAge);
+  return (stopAge: number, anchorAge: number, householdTargetAge?: number) =>
+    (found ??= open())(stopAge, anchorAge, householdTargetAge);
+}
+
+/** An adult of the couple. The relation is free text, so only a known non-partner is left out. */
+function isPartnerAdult(m: Household["members"][number]): boolean {
+  return (
+    isAdultRole(m.role) &&
+    !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(m.relation ?? "")
+  );
+}
+
+/** The earning partners, or every earner where none is a partner. */
+function coupleEarnersOf(household: Household): Household["members"] {
+  const earning = household.members.filter((m) => isEarningMember(m, household.businesses));
+  const partners = earning.filter(isPartnerAdult);
+  return partners.length ? partners : earning;
+}
+
+/**
+ * How many years younger and older than the first earner the couple's youngest and oldest are. The
+ * limits on quoted ages read these, so that they do not move with the typing order.
+ */
+export function partnerAgeGaps(household: Household, asOf: Date): { younger: number; older: number } {
+  const first = household.members.find((m) => isEarningMember(m, household.businesses));
+  const ownerAge = first ? ageFromDOB(first.dateOfBirth, asOf) : 0;
+  const ages = coupleEarnersOf(household).map((m) => ageFromDOB(m.dateOfBirth, asOf)).filter((a) => a > 0);
+  return ownerAge > 0 && ages.length
+    ? { younger: Math.min(...ages) - ownerAge, older: Math.max(...ages) - ownerAge }
+    : { younger: 0, older: 0 };
 }
 
 /**
@@ -425,14 +458,23 @@ function stopAgeSolver(
  */
 export function planYearOf(household: Household, asOfDate: string | undefined, fallback: number): number {
   if (!asOfDate) return fallback;
-  const anchor =
-    household.members.find((m) => isEarningMember(m, household.businesses)) ??
-    household.members
-      .filter((m) => isAdultRole(m.role))
-      .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
-  const born = Number(anchor?.dateOfBirth.slice(0, 4));
-  const age = anchor ? ageFromDOB(anchor.dateOfBirth, new Date(asOfDate)) : 0;
-  return born > 1900 && age > 0 ? born + age : fallback;
+  const earning = household.members.filter((m) => isEarningMember(m, household.businesses));
+  const couple = earning.filter(isPartnerAdult);
+  const candidates = couple.length
+    ? couple
+    : earning.length
+      ? earning
+      : household.members
+          .filter((m) => isAdultRole(m.role))
+          .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))
+          .slice(0, 1);
+  // The latest of the couple's years, so the typing order cannot move it.
+  const years = candidates.flatMap((m) => {
+    const born = Number(m.dateOfBirth.slice(0, 4));
+    const age = ageFromDOB(m.dateOfBirth, new Date(asOfDate));
+    return born > 1900 && age > 0 ? [born + age] : [];
+  });
+  return years.length ? Math.max(...years) : fallback;
 }
 
 function heldToStopAge(
@@ -445,7 +487,7 @@ function heldToStopAge(
   const at = stopAgeSolver(entered, assumptions, lens, overrides);
   const rate = (age: number) => {
     const table = resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
-    return overrides?.tableRateOnly || age > LATEST_QUOTED_AGE ? table : spendingRate(table, planned.planToAge - age);
+    return overrides?.tableRateOnly || age + planned.quotedAgeShift > LATEST_QUOTED_AGE ? table : spendingRate(table, planned.planToAge - age);
   };
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = planYearOf(entered, lens.asOfDate, overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)));
@@ -476,7 +518,12 @@ function heldToStopAge(
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
   // The amount test gives the age; the money must also last after a bad start from it. Where it
   // does not, the first later age that passes is the date, looked for as far as any age is quoted.
-  const lasting = (years: number, spendScale = 1, latest = LATEST_QUOTED_AGE, run = overrides): number => {
+  const lasting = (
+    years: number,
+    spendScale = 1,
+    latest = LATEST_QUOTED_AGE - planned.quotedAgeShift,
+    run = overrides,
+  ): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
     if (first > latest) return years;
@@ -509,13 +556,21 @@ function heldToStopAge(
     planned.individualFireByMember.map((member) => {
       const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
+      // The member's age at the stop, said in the first earner's age for the household.
+      const runAt = (age: number) =>
+        at(
+          age,
+          member.anchorAge,
+          // Only where the two ages differ, so the other runs are shared with the household's.
+          member.anchorAge === planned.anchorAge ? undefined : planned.anchorAge + (age - member.anchorAge),
+        );
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
       const amountYears = dateFor(
         member.yearsToIndividualFire,
         member.anchorAge,
         ownPlannedAge,
-        (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
+        (age) => inRun(runAt(age)).yearsToIndividualFire,
       );
       // One person's share cannot be run alone, so the shared money is run at their date: a partner
       // is never shown an age it does not last from. The run counts the first earner's age.
@@ -524,12 +579,14 @@ function heldToStopAge(
         planned.individualFireByMember.length === 1 && waitsForBadStart()
           ? Math.max(amountYears, yearsToRegular)
           : amountYears;
-      const latest = LATEST_QUOTED_AGE + planned.anchorAge - member.anchorAge;
+      // A couple's date is quoted only while the older one is within the ages quoted.
+      const couple = planned.individualFireByMember.length > 1;
+      const latest = LATEST_QUOTED_AGE - (couple ? planned.olderAgeShift : planned.quotedAgeShift);
       // No run is made past the quoted ages, so a couple's partner is given no date there: naming
       // one would let saving more turn a date into none.
       const untried =
         !overrides?.amountOnly &&
-        planned.individualFireByMember.length > 1 &&
+        couple &&
         planned.anchorAge + Math.ceil(amountDate) > latest;
       const years = untried ? Number.POSITIVE_INFINITY : lasting(amountDate, 1, latest, memberRun());
       if (years === member.yearsToIndividualFire) return member;
@@ -537,26 +594,47 @@ function heldToStopAge(
       return {
         // A later stop takes their need figures from the run for that age. An earlier date keeps
         // them: "FIRE number" stays the one for the age on the plan.
-        ...(!Number.isFinite(years) || years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
+        ...(!Number.isFinite(years) || years < member.yearsToIndividualFire ? member : inRun(runAt(age))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
     }),
   );
 
-  const yearsToRegular = lasting(held("yearsToRegular"));
+  // A date is quoted only while the older earner is no older than the limit. The screens check
+  // that limit against the first earner's age, which is enough when the first is the older one.
+  const quotable = (years: number): number =>
+    planned.olderAgeShift > 0 &&
+    years > 0 &&
+    planned.anchorAge + planned.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE
+      ? Number.POSITIVE_INFINITY
+      : years;
+  const yearsToRegular = quotable(lasting(held("yearsToRegular")));
+  // No screen quotes a couple's date with the older past the limit, whoever was typed first, so no
+  // figure may be worked out for that date either.
+  const pastLimit = pastCoupleLimit(planned, yearsToRegular);
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
-  const plan =
-    stopAge == null ||
-    stopAge >= planned.targetRetirementAge ||
-    sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
+  // A date held past both the planned run's own date and the target leaves that run drawing NPS
+  // at a date nobody is shown. Take the target's own run, which is what the milestones card uses.
+  const heldPastNps =
+    stopAge != null &&
+    stopAge > planned.targetRetirementAge &&
+    yearsToRegular > planned.yearsToRegular &&
+    entered.investments.some((i) => i.type === "NPS");
+  const plan = pastLimit
+    ? planned
+    : heldPastNps
+    ? at(planned.targetRetirementAge, planned.anchorAge)
+    : stopAge == null ||
+        stopAge >= planned.targetRetirementAge ||
+        sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
       ? planned
       : at(stopAge, planned.anchorAge);
   // A date after the planned age was solved with that age's smaller need. The FIRE number shown
   // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
   const late =
-    stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
+    !pastLimit && stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
   // No bad-start run checks these three, so they are worked out at the table rate.
   const unchecked = once(() =>
     overrides?.tableRateOnly
@@ -649,6 +727,7 @@ function heldToStopAge(
     // The chart's target lines and markers are priced for stopping at this age.
     chartStopAge: (late ?? plan).targetRetirementAge,
     yearsToRegular,
+    earnsPast60: earnsPast60For(planned.salariedPartners, yearsToRegular, planned.planToAge, planned.anchorAge, planned.olderAgeShift),
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
     get expectedYearsToRegular() {
       return expectedYearsToRegular();
@@ -697,7 +776,26 @@ function deriveAtPlannedAge(
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
-  const crosses60 = stopAge >= 60 !== today.targetRetirementAge >= 60;
+  // Money locked to 60 opens at its owner's own 60, whoever was typed first.
+  const onDate = lens.asOfDate
+    ? new Date(lens.asOfDate)
+    : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1);
+  const toYounger = partnerAgeGaps(household, onDate).younger;
+  const sixty = 60 - toYounger;
+  const first = household.members.find((m) => isEarningMember(m, household.businesses));
+  const firstAge = first ? ageFromDOB(first.dateOfBirth, onDate) : 0;
+  // The first earner's age at which each holder of locked money turns 60.
+  const opensAt = household.investments
+    .filter((i) => i.type === "PPF" || i.type === "EPF_VPF" || i.type === "NPS")
+    .flatMap((i) =>
+      household.members.filter((m) =>
+        i.ownerId === JOINT_DEDUCTION_OWNER ? isAdultRole(m.role) : m.id === i.ownerId,
+      ),
+    )
+    .map((m) => ageFromDOB(m.dateOfBirth, onDate))
+    .filter((age) => age > 0 && firstAge > 0)
+    .map((age) => 60 - (age - firstAge));
+  const crosses60 = [sixty, ...opensAt].some((at) => stopAge >= at !== today.targetRetirementAge >= at);
   if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
@@ -764,10 +862,10 @@ function deriveAtPlannedAge(
   // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
   // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
   // Lean, Fat and the hike date keep the cautious locked figures.
-  const to60 = 60 - later.anchorAge;
+  const to60 = sixty - later.anchorAge;
   const flips =
     later.taxProfile.mixes.length > 1 &&
-    later.anchorAge + later.yearsToRegular > 60 &&
+    later.anchorAge + later.yearsToRegular > sixty &&
     Math.min(second.yearsToRegular, third.yearsToRegular) <= to60;
   if (!flips) return later;
   // Say 60 only if stopping at 60, taxed and unlocked as of then, really gets there.
@@ -775,7 +873,7 @@ function deriveAtPlannedAge(
     household,
     assumptions,
     lens,
-    { ...overrides, targetRetirementAge: 60 },
+    { ...overrides, targetRetirementAge: sixty },
     to60,
   );
   if (!(atSixty.yearsToRegular <= to60)) return later;
@@ -783,13 +881,39 @@ function deriveAtPlannedAge(
     yearsToRegular: to60,
     salaryStops: salaryStopsThatMatter(later.salaryStops, to60),
     corpusOnlyYearsToRegular: Math.min(later.corpusOnlyYearsToRegular, to60),
-    householdFireAge: 60,
+    householdFireAge: sixty,
     expectedFireAgeBasis:
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   });
 }
 
+/** A stop at which the older of two partners is past the oldest age the screens quote. */
+function pastCoupleLimit(
+  run: { anchorAge: number; olderAgeShift: number; quotedAgeShift: number },
+  years: number,
+): boolean {
+  const apart = run.olderAgeShift > 0 || run.quotedAgeShift < 0;
+  return apart && Number.isFinite(years) && run.anchorAge + run.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE;
+}
+
 const LAST_WORKING_AGE_SEARCHED = 75;
+/** Most salaried jobs end at about this age, so pay counted after it is named on screen. */
+const USUAL_RETIREMENT_AGE = 60;
+
+function earnsPast60For(
+  partners: { memberId: string; name: string; age: number }[],
+  years: number,
+  planToAge: number,
+  anchorAge: number,
+  olderBy: number,
+): { memberId: string; name: string; untilAge: number }[] {
+  // A date the screen does not quote needs no condition under it.
+  if (!(years > 0 && isAnswerAge(anchorAge + Math.ceil(years), planToAge, anchorAge, olderBy))) return [];
+  return partners.flatMap((p) => {
+    const untilAge = p.age + Math.ceil(years);
+    return untilAge > USUAL_RETIREMENT_AGE ? [{ memberId: p.memberId, name: p.name, untilAge }] : [];
+  });
+}
 
 /** A salary that ends before the date is reached is worth telling the user about. */
 function salaryStopsThatMatter<T extends { inYears: number }>(stops: T[], yearsToFire: number): T[] {
@@ -910,15 +1034,37 @@ function deriveWithNpsExit(
       .filter((a) => a > 0);
     return ages.length ? Math.min(...ages) : 30;
   }
+  /**
+   * One target for the household, whichever adult was typed first: the earliest year that either
+   * earning partner typed (the cautious end, as an earlier stop needs more money), said in the
+   * first earner's age. For a couple, a year already passed means now. A blank is not a choice.
+   */
+  function householdTargetAge(): number {
+    const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
+    const entered = coupleEarners.flatMap((m) =>
+      m.targetRetirementAge ? [{ member: m, target: m.targetRetirementAge }] : [],
+    );
+    // Nothing typed at all: 50 for the youngest.
+    const youngest = [...coupleEarners].sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
+    const choices = entered.length ? entered : youngest ? [{ member: youngest, target: 50 }] : [];
+    const inOwnerAge = choices.map(({ member, target }) => {
+      const own = ageFromDOB(member.dateOfBirth, pinnedAsOf);
+      if (!(own > 0 && ownerAge > 0)) return target;
+      const years = coupleEarners.length > 1 ? Math.max(target - own, 0) : target - own;
+      return years + ownerAge;
+    });
+    return inOwnerAge.length ? Math.min(...inOwnerAge) : 50;
+  }
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
     // horizon-dependent layers (SWR, glide path, bridge window) all move with it.
+    if (!applyForScope && overrides?.householdTargetAge != null) return overrides.householdTargetAge;
     if (targetAgeOverride != null) return targetAgeOverride;
     if (applyForScope) {
       const m = members.find((x) => x.id === effectiveLensMemberId);
       if (m?.targetRetirementAge) return m.targetRetirementAge;
     }
-    return earners[0]?.targetRetirementAge ?? 50;
+    return householdTargetAge();
   }
   function planToAgeFor(applyForScope: boolean): number {
     if (applyForScope) {
@@ -933,17 +1079,20 @@ function deriveWithNpsExit(
     // adult with no relation entered) is restated: a grown child or sibling is not someone the
     // money is planned to outlive by decades.
     const anchorNow = anchorAgeFor(false);
-    const adultPlanTos = members
-      .filter((m) => isAdultRole(m.role))
-      .flatMap((m) => {
-        if (!(typeof m.planToAge === "number" && m.planToAge > 0)) return [];
-        // The field is free text, so only known non-partners are left out; anything else errs cautious.
-        const partner = !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(
-          m.relation ?? "",
-        );
-        const age = partner ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
-        return [age > 0 && anchorNow > 0 ? m.planToAge - age + anchorNow : m.planToAge];
-      });
+    const adults = members.filter((m) => isAdultRole(m.role));
+    const typed = (m: (typeof members)[number]) =>
+      typeof m.planToAge === "number" && m.planToAge > 0 ? m.planToAge : 0;
+    // A blank is 90, or the other partner's age if that is later, whoever was typed first. It is
+    // filled only for the earning couple and for someone entered as a spouse or partner.
+    const blankPlanTo = Math.max(90, ...adults.filter(isPartnerAdult).map(typed));
+    const inCouple = (m: (typeof members)[number]) =>
+      coupleEarners.includes(m) || /\b(spouse|partner|wife|husband)\b/i.test(m.relation ?? "");
+    const adultPlanTos = adults.flatMap((m) => {
+      const planTo = typed(m) || (isPartnerAdult(m) && inCouple(m) ? blankPlanTo : 0);
+      if (!planTo) return [];
+      const age = isPartnerAdult(m) ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
+      return [age > 0 && anchorNow > 0 ? planTo - age + anchorNow : planTo];
+    });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;
   }
 
@@ -975,6 +1124,13 @@ function deriveWithNpsExit(
   // profile shows today. The 1-April fallback is kept ONLY for the dozens of existing callers
   // that never set `asOfDate` — `derive()` must never throw on a lens that omits it.
   const pinnedAsOf = lens.asOfDate ? new Date(lens.asOfDate) : new Date(currentCalendarYear, 3, 1);
+  /**
+   * Added to a first-earner age to get the youngest earner's age in the same year. The limit on
+   * quoted ages reads that, so it does not move with the typing order.
+   */
+  const earnerAgeGaps = partnerAgeGaps(household, pinnedAsOf);
+  const coupleEarners = coupleEarnersOf(household);
+  const quotedAgeShift = earnerAgeGaps.younger;
 
   // Household-level monthly expenses (joint pool) — scope-independent base.
   //
@@ -1317,10 +1473,10 @@ function deriveWithNpsExit(
     /** Build this scope's earner income paths at a given real growth rate per earner. */
     const salaried = scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
     const stopAges = salaryStopAges(
-      scopeEarners.map((m) => ({
+      salaried.map((m) => ({
         id: m.id,
         age: ageFromDOB(m.dateOfBirth, pinnedAsOf),
-        targetRetirementAge: m.targetRetirementAge,
+        stopAt: overrides?.earlierStopAges?.[m.id],
         salary: m.salary?.annualCTC ?? 0,
       })),
     );
@@ -1407,7 +1563,8 @@ function deriveWithNpsExit(
       const surplus = signedAnnualSurplusAt(yearIndex, paths);
       const monthly = surplus / 12;
       if (!Number.isFinite(monthly)) return 0;
-      return monthly > 0 || anySalaryStopped(paths, yearIndex) ? monthly : 0;
+      // Negative when spending is above pay: it comes out of savings, working or not.
+      return monthly;
     };
     /**
      * #207 — the REAL income-path SCALE the T-377 solver override rides, so the prescription's
@@ -1445,6 +1602,7 @@ function deriveWithNpsExit(
       perAssesseeTax,
       marginalRate,
       annualSavings,
+      annualEpsShare,
       monthlyContribution,
       monthlyTakeHome,
       savingsRate,
@@ -1460,8 +1618,8 @@ function deriveWithNpsExit(
         const stopAge = stopAges.get(m.id);
         if (stopAge === undefined) return [];
         const inYears = stopAge - ageFromDOB(m.dateOfBirth, pinnedAsOf);
-        // Undefined = no age is set for them; lower than `stopAge` = the age set has passed.
-        const chosenAge = m.targetRetirementAge;
+        // Lower than `stopAge` = the age given has passed.
+        const chosenAge = overrides?.earlierStopAges?.[m.id];
         return [{ memberId: m.id, name: m.name, stopAge, inYears, chosenAge }];
       }),
       realExpenseDrift,
@@ -1573,7 +1731,7 @@ function deriveWithNpsExit(
     owners: newOwners.map((o) => ({ share: o.share, yearsLeft: householdScope.salaryYearsLeft(o.id) })),
   };
   const pots = moneyPots(potsInput);
-  const enteredStopAge = earners[0]?.targetRetirementAge ?? 50;
+  const enteredStopAge = householdTargetAge();
   const stopWeights = pots.mixAt(targetRetirementAge - anchorAge);
 
   // M1 (#9): the glide path moves shares into deposits as the planned stop nears, which takes the
@@ -1618,7 +1776,7 @@ function deriveWithNpsExit(
   // The higher rate is given only where the bad-start run can check it: no age past the last one
   // quoted, and not where the caller asks for the table rate.
   const effectiveSWR =
-    overrides?.atTodaysMix || overrides?.tableRateOnly || targetRetirementAge > LATEST_QUOTED_AGE
+    overrides?.atTodaysMix || overrides?.tableRateOnly || targetRetirementAge + quotedAgeShift > LATEST_QUOTED_AGE
       ? tableSWR
       : spendingRate(tableSWR, planToAge - targetRetirementAge);
 
@@ -1715,6 +1873,14 @@ function deriveWithNpsExit(
     }
     return value;
   };
+  // Locked money opens at its owner's own 60; the stop age below is read on the youngest earner.
+  const firstEarner = household.members.find((m) => isEarningMember(m, household.businesses));
+  const youngestAge = firstEarner ? ageFromDOB(firstEarner.dateOfBirth, pinnedAsOf) + earnerAgeGaps.younger : 0;
+  const olderThanYoungest = (id: string): number => {
+    const owner = household.members.find((m) => m.id === id);
+    const age = owner ? ageFromDOB(owner.dateOfBirth, pinnedAsOf) : 0;
+    return age > 0 && youngestAge > 0 ? age - youngestAge : 0;
+  };
   const retirementHoldings: RetirementHolding[] = taxedHoldings.map((inv) => {
     let value = atStop(
       inv.value,
@@ -1736,6 +1902,15 @@ function deriveWithNpsExit(
       value,
       lockedTo60: inv.type === "PPF" || inv.type === "EPF_VPF" || inv.type === "NPS",
       untaxedWhileLocked: inv.type === "NPS",
+      // The owner's age, not the taxpayer's: a non-earner's money is taxed on an earner's return.
+      ownerOlderBy:
+        inv.ownerId === JOINT_DEDUCTION_OWNER
+          ? adultIds.reduce(
+              (t, id) =>
+                t + jointShareFor(household, id, assumptions.householdSplitPercent ?? 50) * olderThanYoungest(id),
+              0,
+            )
+          : olderThanYoungest(inv.ownerId),
       owners,
     };
   });
@@ -1818,7 +1993,8 @@ function deriveWithNpsExit(
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
       ...shown,
-      retirementAge: taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge,
+      retirementAge:
+        (taxStopYears != null ? anchorAge + taxStopYears : targetRetirementAge) + earnerAgeGaps.younger,
     }),
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
@@ -2076,11 +2252,9 @@ function deriveWithNpsExit(
   // multiplier ON TOP OF the income-path residual, tapering at the same age real wage growth does.
   const deliberateStepUpPct = assumptions.householdSavingsStepUpPercent ?? 0;
   const stepUpTaperAge = assumptions.salaryGrowthTaperAge ?? 50;
-  /** The leftover after the what-if shift: a shortfall counts only once a salary has stopped. */
-  const leftOverAt = (yearIndex: number, paths: EarnerIncomePath[]): number => {
-    const left = conservativeSurplusAt(yearIndex, paths) + savingShift;
-    return left > 0 || anySalaryStopped(paths, yearIndex) ? left : 0;
-  };
+  /** The leftover after the what-if shift; negative is money drawn from savings. */
+  const leftOverAt = (yearIndex: number, paths: EarnerIncomePath[]): number =>
+    conservativeSurplusAt(yearIndex, paths) + savingShift;
   const stepUpFactor = (yearIndex: number): number => {
     if (deliberateStepUpPct <= 0) return 1;
     const years = Math.max(0, Math.min(Math.max(0, yearIndex), stepUpTaperAge - anchorAge));
@@ -2141,6 +2315,34 @@ function deriveWithNpsExit(
           return left > 0 ? left * stepUpFactor(yearIndex) : left;
         };
 
+  const partnersOnPay = members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0);
+  const salariedPartners =
+    partnersOnPay.length < 2
+      ? []
+      : partnersOnPay
+          .filter((m) => overrides?.earlierStopAges?.[m.id] == null)
+          .map((m) => ({ memberId: m.id, name: m.name, age: ageFromDOB(m.dateOfBirth, pinnedAsOf) }));
+
+  // What is spent beyond what reaches the bank: PF, the employer's NPS and professional tax are
+  // part of the leftover the plan counts, but none of them can pay a bill.
+  const salariedNow = householdScope.scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
+  const neverInHand = salariedNow.length
+    ? pfFromRows(withoutEpsShare(household.investments, household.members)) +
+      salariedNow.reduce(
+        (s, m) => s + (m.salary?.employerNpsAnnual ?? 0) + PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
+        0,
+      )
+    : 0;
+  // Before the money set aside as not invested: that is still in hand to pay a bill.
+  const cashToday =
+    (householdScope.annualIncome.total -
+      householdScope.annualTax -
+      householdScope.annualExpensesToday -
+      householdScope.annualEpsShare -
+      neverInHand) /
+    12;
+  const cashShortfallMonthly = Number.isFinite(cashToday) ? Math.max(0, -Math.round(cashToday)) : 0;
+
   // The part of NPS saving that ends up as annuity or tax is not corpus.
   const spendable = (schedule: ContributionSchedule): ContributionSchedule =>
     npsLockedMonthly <= 0 || typeof schedule === "number"
@@ -2166,7 +2368,13 @@ function deriveWithNpsExit(
           return (yearIndex: number) => {
             const spent = spendable(baseContributionSchedule);
             const base = typeof spent === "function" ? spent(yearIndex) : spent;
-            return extras.reduce((sum, r) => sum + r(yearIndex), base);
+            const added = extras.reduce((sum, r) => sum + r(yearIndex), 0);
+            // With spending above pay the base is 0, so what is added covers the gap first.
+            const short =
+              monthlyContribution <= 0 && contributionOverride == null
+                ? Math.min(0, leftOverAt(yearIndex, householdScope.conservativePaths))
+                : 0;
+            return short < 0 ? Math.max(0, added + short) : base + added;
           };
         })();
 
@@ -2191,6 +2399,13 @@ function deriveWithNpsExit(
       (typeof real === "function" ? real(yearIndex) : real) * cpiFactor(yearIndex);
   };
   const nominalContributionSchedule = toNominalContribution(householdContributionSchedule);
+  // Spending above pay today: no date is worked out from it (the schedule above is 0), but the
+  // chart and "you'll have by" still take the gap out of the savings, year by year.
+  const haveContributionSchedule: ContributionSchedule =
+    contributionOverride == null && leftOverAt(0, householdScope.conservativePaths) < 0
+      ? (y: number) => leftOverAt(y, householdScope.conservativePaths)
+      : householdContributionSchedule;
+  const chartContributionSchedule = toNominalContribution(haveContributionSchedule);
   // The one number quoted as "your return": the yearly returns up to the age the household entered,
   // as a single rate. Trying another stop age does not change it.
   const quotedYears = Math.max(1, Math.round(enteredStopAge - anchorAge));
@@ -2710,7 +2925,7 @@ function deriveWithNpsExit(
     // CPI), nominal returns, and the expense/target line grown at the household BASKET. Before
     // ADR-0006 this line grew at general CPI to make the two frames agree by collapsing both;
     // now they agree because they are the same frame.
-    monthlyContribution: nominalContributionSchedule,
+    monthlyContribution: chartContributionSchedule,
     expectedReturns: expectedReturnSchedule,
     inflation: householdInflation,
     // The chart's REGULAR target must be the headline FIRE number (base + family layer +
@@ -2880,8 +3095,19 @@ function deriveWithNpsExit(
     annualTax,
     annualSavings,
     monthlyContribution,
+    monthlyShortfall: cashShortfallMonthly,
     monthlyTakeHome,
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
+    /** Two or more salaries are all counted to the FIRE date, which the screen has to say. */
+    quotedAgeShift,
+    olderAgeShift: earnerAgeGaps.older,
+    assumesAllKeepWorking:
+      householdScope.salaryStops.length === 0 &&
+      members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0).length > 1,
+    /** Each salaried partner of a couple with no chosen earlier stop. */
+    salariedPartners,
+    /** Who the date needs to be still earning after 60, and to what age. */
+    earnsPast60: earnsPast60For(salariedPartners, yearsToRegular, planToAge, householdScope.anchorAge, earnerAgeGaps.older),
     savingsRate,
     effectiveSWR,
     tableSWR,
@@ -2933,6 +3159,7 @@ function deriveWithNpsExit(
     // step-up-resolved when householdSavingsStepUpPercent > 0). Exposed so the solver projects
     // "what you will have" with the SAME inflow the kernel used, never a parallel schedule.
     householdContributionSchedule,
+    haveContributionSchedule,
     // ADR-0006: the REAL drift of the FIRE target, (1+basket)/(1+CPI) − 1. Exposed so the Monte
     // Carlo band (which stays in the CPI-real frame) can drift its target at the same rate the
     // headline does, and so the solver quotes a today's-₹ need for the RIGHT year. 0 exactly when

@@ -337,7 +337,7 @@ function createFireDerive() {
         memberName: null,
         anchorAge: k.anchorAge,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
-        fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null,
+        fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge, k.olderAgeShift) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
         // The same money the percentage beside it counts (NPS pension share left out).
@@ -555,7 +555,7 @@ function createFireDerive() {
    */
   const reachableTargetAge = computed<number | null>(() => {
     const pace = requiredContribution.value.paceFireAge;
-    if (!isAnswerAge(pace, d.value.planToAge, d.value.anchorAge) || pace <= activePlan.value.targetAge) return null;
+    if (!isAnswerAge(pace, d.value.planToAge, d.value.anchorAge, d.value.olderAgeShift) || pace <= activePlan.value.targetAge) return null;
     if (ui.whatIfLevers.length > 0) return null;
     const at = requiredMonthlyContributionFor({
       snapshot: activePlan.value.snapshot,
@@ -619,7 +619,7 @@ function createFireDerive() {
     individualFireExpenseGapAnnual: computed(() => d.value.individualFireExpenseGapAnnual),
     householdFireAge: computed(() => {
       const age = d.value.householdFireAge;
-      return isAnswerAge(age, d.value.planToAge, d.value.anchorAge) ? age : null;
+      return isAnswerAge(age, d.value.planToAge, d.value.anchorAge, d.value.olderAgeShift) ? age : null;
     }),
     anchorAge: computed(() => d.value.anchorAge),
     targetRetirementAge: computed(() => d.value.targetRetirementAge),
@@ -628,6 +628,7 @@ function createFireDerive() {
     annualTax: computed(() => d.value.annualTax),
     annualSavings: computed(() => d.value.annualSavings),
     monthlyContribution: computed(() => d.value.monthlyContribution),
+    monthlyShortfall: computed(() => d.value.monthlyShortfall),
     monthlyTakeHome: computed(() => d.value.monthlyTakeHome),
     savingsRate: computed(() => d.value.savingsRate),
     effectiveSWR: computed(() => d.value.effectiveSWR),
@@ -708,6 +709,9 @@ function createFireDerive() {
     epfAfterTaxReturn: computed(() => d.value.epfAfterTaxReturn),
     yearsToRegular: computed(() => d.value.yearsToRegular),
     salaryStops: computed(() => d.value.salaryStops),
+    olderAgeShift: computed(() => d.value.olderAgeShift),
+    earnsPast60: computed(() => d.value.earnsPast60),
+    assumesAllKeepWorking: computed(() => d.value.assumesAllKeepWorking),
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),
     drawsDownBeforeDate: computed(() => d.value.drawsDownBeforeDate),

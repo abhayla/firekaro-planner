@@ -34,7 +34,7 @@ const swr = computed(() => (atFire.value ? datePlan.value : planRun.value).table
 /** Today's pace gets there later than the age these amounts are priced at. */
 const laterDate = computed(() => {
   const age = home.value.householdFireAge;
-  return isAnswerAge(age, home.value.planToAge, home.value.anchorAge) && planReaches.value && age > planAge.value ? age : null;
+  return isAnswerAge(age, home.value.planToAge, home.value.anchorAge, home.value.olderAgeShift) && planReaches.value && age > planAge.value ? age : null;
 });
 const isPreview = computed(() => !atFire.value && fireNumber.value > 0);
 

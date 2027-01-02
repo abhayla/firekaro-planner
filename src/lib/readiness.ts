@@ -53,6 +53,8 @@ export interface ReadinessInput {
   /** The household's chosen target retirement age. */
   targetRetirementAge: number;
   planToAge?: number;
+  /** Years the older partner is older than `currentAge`, for the limit on quoted ages. */
+  olderBy?: number;
 }
 
 const UNPLANNABLE: ReadinessVerdict = {
@@ -67,7 +69,7 @@ const UNPLANNABLE: ReadinessVerdict = {
  * outputs. Pure: same inputs → same verdict, no side effects.
  */
 export function computeReadiness(input: ReadinessInput): ReadinessVerdict {
-  const { bridge, currentAge, targetRetirementAge, planToAge = Infinity } = input;
+  const { bridge, currentAge, targetRetirementAge, planToAge = Infinity, olderBy = 0 } = input;
 
   // Unplannable guard — never a false "ready" on zero / absurd data (#39 class).
   // A null bridge means the corpus never reaches the FIRE number at a plannable
@@ -77,7 +79,7 @@ export function computeReadiness(input: ReadinessInput): ReadinessVerdict {
     !Number.isFinite(currentAge) ||
     !Number.isFinite(bridge.effectiveFireAge) ||
     bridge.effectiveFireAge <= 0 ||
-    !isAnswerAge(bridge.effectiveFireAge, planToAge, currentAge)
+    !isAnswerAge(bridge.effectiveFireAge, planToAge, currentAge, olderBy)
   ) {
     return UNPLANNABLE;
   }

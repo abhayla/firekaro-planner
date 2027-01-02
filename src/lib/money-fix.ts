@@ -4,6 +4,7 @@
  * money runs short. PURE.
  */
 import { latestStopAge } from "@/lib/latest-stop-age";
+import { partnerAgeGaps } from "@/lib/derive";
 import { howLongMoneyLasts, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
 import { moneyAtStop, type MoneyAtStop, type MoneyAtStopInput } from "@/lib/money-at-stop";
 import { MIN_LIVING_RETENTION, requiredMonthlyContributionFor } from "@/lib/required-contribution";
@@ -70,7 +71,8 @@ function saveMore(input: MoneyAtStopInput, money: MoneyAtStop): MoneyFix | null 
 function stopLater(input: MoneyAtStopInput, money: MoneyAtStop): MoneyFix | null {
   // Nothing to put off for a household in which nobody draws a salary.
   if (!input.snapshot.members.some((m) => (m.salary?.annualCTC ?? 0) > 0)) return null;
-  const last = latestStopAge(money.anchorAge + money.endYear);
+  const asOf = new Date(input.lens.asOfDate ?? `${input.currentYear}-04-01`);
+  const last = latestStopAge(money.anchorAge + money.endYear, partnerAgeGaps(input.snapshot, asOf).older);
   for (let age = money.anchorAge + money.workStopsYear + 1; age <= last; age++) {
     if (lasts(moneyAtStop({ ...input, stopAge: age }))) return { kind: "stop-later", age };
   }

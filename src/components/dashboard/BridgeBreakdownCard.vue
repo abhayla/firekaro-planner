@@ -57,7 +57,7 @@ const reachablePct = computed(() =>
 // so this never disagrees with the headline math by a rounding year.
 const sustainableAge = computed(() => {
   const age = bc.value?.effectiveFireAge;
-  return isAnswerAge(age, fire.planToAge.value, fire.anchorAge.value) ? age : null;
+  return isAnswerAge(age, fire.planToAge.value, fire.anchorAge.value, fire.olderAgeShift.value) ? age : null;
 });
 const corpusOnlyAge = computed(() => bc.value?.corpusOnlyFireAge ?? null);
 
@@ -122,7 +122,7 @@ function fixRoute(fixField?: string): RouteLocationRaw {
       <strong>{{ formatINRCompact(bc!.shortfallAmount) }}</strong> of spending is uncovered for
       <strong>{{ shortfallYears }}</strong> year{{ shortfallYears === 1 ? "" : "s" }} before locked
       savings unlock — <template v-if="sustainableAge != null">so sustainable FIRE is <strong>age {{ bc!.effectiveFireAge }}</strong>.</template>
-      <template v-else>and that is not covered by age {{ latestStopAge(fire.planToAge.value) }}.</template>
+      <template v-else>and that is not covered by age {{ latestStopAge(fire.planToAge.value, fire.olderAgeShift.value) }}.</template>
     </v-alert>
     <v-alert
       v-else
