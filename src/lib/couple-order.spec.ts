@@ -72,3 +72,23 @@ describe("the typing order of a couple", () => {
     expect(answers(couple(x, y, monthly)).end).toBe(2027 + 90 - 33);
   });
 });
+
+describe("pay counted after 60", () => {
+  const byName = (h: Household) =>
+    derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 }).earnsPast60
+      .map((p) => `${p.name} ${p.untilAge}`)
+      .sort();
+
+  it("names the partner who is needed past 60, whoever was typed first", () => {
+    const older = { born: "1975-01-01", pay: 1_800_000, target: 55 };
+    const younger = { born: "1990-01-01", pay: 2_400_000, target: 55 };
+    const named = byName(couple(older, younger, 80_000));
+    expect(named).toEqual([expect.stringMatching(/^a (6[1-9]|70)$/)]);
+    expect(byName(couple(younger, older, 80_000))).toEqual(named.map((n) => n.replace("a ", "b ")));
+  });
+
+  it("says nothing when both finish by 60", () => {
+    const x = { born: "1992-01-01", pay: 3_000_000, target: 50 };
+    expect(byName(couple(x, x, 60_000))).toEqual([]);
+  });
+});

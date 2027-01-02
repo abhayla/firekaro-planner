@@ -150,6 +150,7 @@ export function bridgeRentalPostTaxAnnual(
 }
 
 import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
+import { isAnswerAge } from "@/lib/latest-stop-age";
 import { usableOverride, financialYearStartYear, type DeriveOverrides } from "@/lib/derive-overrides";
 export type { DeriveOverrides } from "@/lib/derive-overrides";
 
@@ -815,6 +816,8 @@ function deriveAtPlannedAge(
 }
 
 const LAST_WORKING_AGE_SEARCHED = 75;
+/** Most salaried jobs end at about this age, so pay counted after it is named on screen. */
+const USUAL_RETIREMENT_AGE = 60;
 
 /** A salary that ends before the date is reached is worth telling the user about. */
 function salaryStopsThatMatter<T extends { inYears: number }>(stops: T[], yearsToFire: number): T[] {
@@ -2972,6 +2975,18 @@ function deriveWithNpsExit(
     assumesAllKeepWorking:
       householdScope.salaryStops.length === 0 &&
       members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0).length > 1,
+    /** Of a couple, who the date needs to be still earning after 60, and to what age. */
+    earnsPast60: (() => {
+      const salaried = members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0);
+      if (salaried.length < 2 || householdScope.salaryStops.length > 0) return [];
+      const age = householdScope.anchorAge + Math.ceil(yearsToRegular);
+      // A date the screen does not quote needs no condition under it.
+      if (!(yearsToRegular > 0 && isAnswerAge(age, planToAge, householdScope.anchorAge, earnerAgeGaps.older))) return [];
+      return salaried.flatMap((m) => {
+        const untilAge = ageFromDOB(m.dateOfBirth, pinnedAsOf) + Math.ceil(yearsToRegular);
+        return untilAge > USUAL_RETIREMENT_AGE ? [{ memberId: m.id, name: m.name, untilAge }] : [];
+      });
+    })(),
     savingsRate,
     effectiveSWR,
     tableSWR,

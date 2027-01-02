@@ -97,6 +97,12 @@ const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
 
+/** "This counts on Asha earning until 64", or nothing where nobody is needed past 60. */
+const pastRetirement = computed(() => {
+  const who = fire.earnsPast60.value.map((p) => `${p.name || "your partner"} earning until ${p.untilAge}`);
+  return who.length ? `This counts on ${who.join(" and ")}. Most jobs end at about 60.` : "";
+});
+
 const planReaches = computed(() =>
   isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
 );
@@ -926,7 +932,10 @@ function showStopToday() {
         class="fire-hero__subline"
         data-testid="fire-hero-both-work"
       >
-        This assumes you both keep working until the FIRE date. If one of you stops sooner, the date can be later.
+        <template v-if="pastRetirement">{{ pastRetirement }} If either stops sooner, the date can be later.</template>
+        <template v-else>
+          This assumes you both keep working until the FIRE date. If one of you stops sooner, the date can be later.
+        </template>
       </p>
 
       <button
@@ -1081,7 +1090,7 @@ function showStopToday() {
           v-if="fire.assumesAllKeepWorking.value && fire.householdFireAge.value != null"
           class="fire-hero__subline"
         >
-          The household date assumes you both keep working until then.
+          {{ pastRetirement || "The household date assumes you both keep working until then." }}
         </p>
       </template>
     </div>

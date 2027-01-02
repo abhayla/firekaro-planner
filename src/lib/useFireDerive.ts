@@ -686,6 +686,7 @@ export function useFireDerive() {
     yearsToRegular: computed(() => d.value.yearsToRegular),
     salaryStops: computed(() => d.value.salaryStops),
     olderAgeShift: computed(() => d.value.olderAgeShift),
+    earnsPast60: computed(() => d.value.earnsPast60),
     assumesAllKeepWorking: computed(() => d.value.assumesAllKeepWorking),
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),
