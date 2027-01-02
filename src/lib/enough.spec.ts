@@ -32,7 +32,6 @@ describe("enough", () => {
     // No other age may claim to come after it the wrong way round.
     expect(k.yearsToLean).toBeLessThanOrEqual(k.yearsToRegular);
     expect(k.yearsToFat).toBeGreaterThanOrEqual(k.yearsToRegular);
-    expect(k.expectedYearsToRegular).toBeLessThanOrEqual(k.yearsToRegular);
   });
 
   it("keeps the table rate where nothing checks a bad start", () => {

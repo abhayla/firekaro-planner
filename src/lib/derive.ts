@@ -497,12 +497,17 @@ function heldToStopAge(
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
-      const years = dateFor(
+      const amountYears = dateFor(
         member.yearsToIndividualFire,
         member.anchorAge,
         ownPlannedAge,
         (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
       );
+      // A sole adult is the household: a date the bad start pushed out is theirs too.
+      const years =
+        planned.individualFireByMember.length === 1 && waitsForBadStart()
+          ? Math.max(amountYears, yearsToRegular)
+          : amountYears;
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
@@ -538,9 +543,16 @@ function heldToStopAge(
     unchecked()?.[field] ?? held(field);
   // Pay rises claim nothing once the bad start, not the amount, is what sets the date.
   const waitsForBadStart = once(() => yearsToRegular > held("yearsToRegular"));
-  const expectedYearsToRegular = once(() =>
-    waitsForBadStart() ? yearsToRegular : Math.min(plain("expectedYearsToRegular"), yearsToRegular),
-  );
+  // A later expected date (pay rising less than assumed) is tested like the headline. An earlier one
+  // must not lean on the smaller late-stop amount, which no run has checked with that money.
+  const expectedYearsToRegular = once(() => {
+    const e = held("expectedYearsToRegular");
+    if (e >= yearsToRegular) return lasting(e);
+    if (waitsForBadStart()) return yearsToRegular;
+    const age = planned.anchorAge + Math.ceil(e);
+    const smaller = rate(age) > resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+    return smaller ? Math.min(plain("expectedYearsToRegular"), yearsToRegular) : e;
+  });
   // Lean spends less than Regular and Fat more, so neither crosses the Regular date.
   const yearsToLean = once(() => Math.min(plain("yearsToLean"), yearsToRegular));
   const yearsToFat = once(() => Math.max(plain("yearsToFat"), yearsToRegular));

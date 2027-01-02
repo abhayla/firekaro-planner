@@ -37,6 +37,7 @@
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
+import { LATEST_QUOTED_AGE } from "@/lib/enough";
 import { isAdultRole, type Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { isEarningMember } from "@/lib/member-earning";
@@ -49,7 +50,7 @@ import {
   type SurplusPathInput,
 } from "@/lib/income-path";
 import { todayIsoLocal } from "@/lib/as-of-date";
-import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution } from "@/lib/fire-math";
+import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution, spendingRate } from "@/lib/fire-math";
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
@@ -482,8 +483,13 @@ export function computeIndividualFire(
 
   // Spending is priced as derive() prices it; the health reserve stays on the table rate.
   const tableSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  // No bad-start run can be made for one person's share, so the table rate stays.
-  const effectiveSWR: number = tableSWR;
+  // Only a sole adult's plan is the household's own, which the bad-start run checks. One of several
+  // adults gets the table rate: no run can be made for one person's share.
+  const sole = household.members.filter((m) => isAdultRole(m.role)).length === 1;
+  const effectiveSWR =
+    sole && targetRetirementAge <= LATEST_QUOTED_AGE
+      ? spendingRate(tableSWR, planToAge - targetRetirementAge)
+      : tableSWR;
   // One taxpayer, on the household's mix of money. Pension, rent and EPS are left out: the member
   // view never netted them off the spending either.
   const householdTax = conservation?.taxProfile;
