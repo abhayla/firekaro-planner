@@ -1,3 +1,4 @@
+import { reachableInJobLoss } from "@/lib/stress-test";
 import { describe, it, expect } from "vitest";
 import {
   runStressScenarios,
@@ -293,5 +294,12 @@ describe("job loss for 12 months", () => {
   });
   it("costs less when the highest earner is half the household", () => {
     expect(jobLoss({ primaryPayAnnual: 1_500_000 }).delta).toBeLessThan(jobLoss().delta);
+  });
+});
+
+describe("money that can be got at in a job loss", () => {
+  it("leaves out PPF, NPS, property and a quarter of PF", () => {
+    const rows = ["Cash", "PPF", "NPS", "RealEstate", "EPF_VPF"].map((type) => ({ type, value: 100 }));
+    expect(reachableInJobLoss(rows)).toBe(175);
   });
 });

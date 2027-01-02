@@ -9,6 +9,7 @@
  * expected return) and the runner re-computes years-to-FIRE. A scenario passes
  * when it adds ≤ 5 years to the baseline FIRE date (A27.3 tolerance).
  */
+import { EPF_HELD_SHARE } from "@/lib/accessibility";
 import { corpusFor, baseCorpusFor, withoutRent, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import {
   calculateFIRENumber,
@@ -76,7 +77,7 @@ export const STRESS_SCENARIOS: StressScenario[] = [
   {
     id: "earner-job-loss",
     name: "Primary earner job loss for 12 months",
-    description: "Modelled as no pay for the highest earner for the first 12 months. Spending goes on. The shortfall comes out of your money, or is borrowed and repaid (before interest) if that runs out, which fails the test.",
+    description: "Modelled as no pay for the highest earner for the first 12 months. Spending goes on. The shortfall comes out of money you can get at (not PPF, NPS, property or a quarter of PF). If that is not enough, the rest is borrowed and the test fails.",
     apply: (b) => b,
     jobLoss: true,
     remediation: "Hold enough in savings and deposits to cover all 12 months, which is more than the usual 6.",
@@ -332,11 +333,11 @@ function withoutPay(args: StressRunArgs, usual: (year: number) => number) {
   };
 }
 
-/** PPF, NPS and property cannot be drawn on to live through a year without pay; PF mostly can. */
+/** PPF, NPS and property cannot be drawn on in a year without pay, nor can the share of PF held back. */
 export function reachableInJobLoss(investments: { type: string; value?: number }[]): number {
   return investments
     .filter((i) => i.type !== "PPF" && i.type !== "NPS" && i.type !== "RealEstate")
-    .reduce((sum, i) => sum + Math.max(0, i.value || 0), 0);
+    .reduce((sum, i) => sum + Math.max(0, i.value || 0) * (i.type === "EPF_VPF" ? 1 - EPF_HELD_SHARE : 1), 0);
 }
 
 /** The highest salary; all the income when nobody draws one. */
