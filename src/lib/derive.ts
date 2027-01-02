@@ -3039,6 +3039,23 @@ function deriveWithNpsExit(
   // gap = household annual expenses − Σ(adults' attributable expenses) = the dependents' costs
   // (ring 3) + any unsplit remainder — surfaced so the individual numbers are never misread as
   // "the family can stop". computeIndividualFire owns the attribution (single canonical helper).
+  /** One lookup per exit year: the solver asks for the share in every month it steps through. */
+  const npsLockedShareAt = (years: number) => {
+    const known = new Map<string, number>();
+    return (ownerId: string): number => {
+      let share = known.get(ownerId);
+      if (share === undefined) {
+        const split = npsSplitAt(years, ownerId);
+        share =
+          split.totalCorpus > 0
+            ? (split.annuityCorpus + npsLumpSumTax(split.taxableLumpSum, householdMarginalRate)) /
+              split.totalCorpus
+            : 0;
+        known.set(ownerId, share);
+      }
+      return share;
+    };
+  };
   const memberFireAt = (memberId: string, profile: WithdrawalTaxProfile, exitYears: number) =>
     computeIndividualFire(household, assumptions, memberId, lens.currentFY, overrides, pinnedAsOf, {
       // #232: the members' surpluses are conserved to THIS household surplus, year by year.
@@ -3060,13 +3077,7 @@ function deriveWithNpsExit(
       nps: {
         fundedShare: npsFunded,
         // The exit rules and limits apply to each account holder's own balance.
-        lockedShareOf: (ownerId) => {
-          const split = npsSplitAt(exitYears, ownerId);
-          return split.totalCorpus > 0
-            ? (split.annuityCorpus + npsLumpSumTax(split.taxableLumpSum, householdMarginalRate)) /
-                split.totalCorpus
-            : 0;
-        },
+        lockedShareOf: npsLockedShareAt(exitYears),
       },
     });
   /** The adult's own date can differ from the household's, and with it the NPS exit rule. The rule
@@ -3075,7 +3086,10 @@ function deriveWithNpsExit(
     const planned = memberFireAt(memberId, profile, npsYears);
     if (!planned || !npsHoldings.length || !Number.isFinite(planned.yearsToIndividualFire)) return planned;
     const ownYears = Math.max(0, Math.floor(planned.yearsToIndividualFire));
-    if (ownYears === npsYears) return planned;
+    // A fixed stop (a chosen age, or the slider) keeps its own exit rule: they stop then even if
+    // the money is ready sooner.
+    const fixedStop = usableOverride(overrides?.npsExitYears, 0) != null;
+    if (ownYears === npsYears || (fixedStop && ownYears < npsYears)) return planned;
     const own = memberFireAt(memberId, profile, ownYears);
     return own && own.yearsToIndividualFire > planned.yearsToIndividualFire ? own : planned;
   };

@@ -71,8 +71,9 @@ export interface IndividualFireResult {
   attributableCorpus: number;
   /** The same less the part of NPS that buys a pension or goes in tax: what the date counts. */
   usableCorpus: number;
-  /** Real ₹/month of saving, in a given year, that goes into NPS and will not be spendable. */
-  npsLockedMonthlyAt: (yearIndex: number) => number;
+  /** A real ₹/month of saving in a given year, less the part that goes into NPS and stays locked.
+   *  A shortfall (zero or less) is returned unchanged. */
+  spendableMonthly: (amount: number, yearIndex: number) => number;
   /** #160/#232: M-owned + M's complementary share of shared-with-spouse liabilities. ₹ outstanding today. */
   attributableLiabilitiesValue: number;
   attributableAnnualIncome: number;
@@ -648,7 +649,7 @@ export function computeIndividualFire(
     attributableAnnualExpenses,
     attributableCorpus,
     usableCorpus,
-    npsLockedMonthlyAt,
+    spendableMonthly,
     attributableLiabilitiesValue,
     attributableAnnualIncome,
     attributableAnnualTax,

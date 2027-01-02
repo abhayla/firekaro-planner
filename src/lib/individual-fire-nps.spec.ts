@@ -37,7 +37,9 @@ describe("a member's NPS", () => {
   });
   it("does not count the locked part of new NPS saving either", () => {
     const locked = run(0.8, 25_000);
-    expect(locked.npsLockedMonthlyAt(0)).toBeCloseTo(20_000);
+    expect(locked.spendableMonthly(30_000, 0)).toBeCloseTo(10_000);
+    // A shortfall is drawn from savings, so it is not floored away.
+    expect(locked.spendableMonthly(-10_000, 0)).toBe(-10_000);
     expect(locked.yearsToIndividualFire).toBeGreaterThan(run(0, 25_000).yearsToIndividualFire);
   });
 });

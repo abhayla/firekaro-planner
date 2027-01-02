@@ -498,7 +498,7 @@ export function requiredMonthlyContributionFor(
     // attributable corpus is grown with their own scalar contribution through the same primitive.
     startCorpus: atTargetAdult ? atTargetAdult.usableCorpus : atTarget.fireWithdrawableCorpus,
     inflowReal: atTargetAdult
-      ? (y: number) => Math.max(0, currentMonthlyReal - atTargetAdult.npsLockedMonthlyAt(y))
+      ? (y: number) => atTargetAdult.spendableMonthly(currentMonthlyReal, y)
       : atTarget.haveContributionSchedule,
     // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
     // across 25 years) — FinTech HIGH-1 / code-review M1.
