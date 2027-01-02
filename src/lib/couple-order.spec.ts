@@ -215,3 +215,21 @@ describe("no amount for a stop with the older partner past 70, whoever was typed
     expect(amount(true)).toEqual({ past: true, reachable: false });
   });
 });
+
+describe("NPS that brings a date back inside the age limit", () => {
+  const figures = (swap: boolean) => {
+    const h = couple({ born: "1968-03-01", pay: 2_400_000, target: 55 }, { born: "1982-03-01", pay: 1_200_000, target: 55 }, 80_000);
+    h.investments = [
+      { id: "n", type: "NPS", label: "n", value: 20_000_000, monthlyContribution: 50_000, ownerId: "a" },
+    ] as Household["investments"];
+    if (swap) h.members.reverse();
+    const k = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 });
+    return { years: Math.ceil(k.yearsToRegular), number: Math.round(k.fireNumber), usable: Math.round(k.fireWithdrawableCorpus) };
+  };
+
+  it("keeps the number for the date NPS reaches, in both orders", () => {
+    expect(figures(true)).toEqual(figures(false));
+    // Judging the age limit before NPS was taken gave this couple ₹3.19 Cr.
+    expect(figures(false).number).toBeGreaterThan(40_000_000);
+  });
+});
