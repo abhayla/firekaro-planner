@@ -496,8 +496,10 @@ export function requiredMonthlyContributionFor(
   const { points, goalsGoneReal, haveReal: haveAtTargetReal } = projectHaveAtTarget(atTarget, {
     // Under a member lens the individual path has no projection of its own, so the adult's
     // attributable corpus is grown with their own scalar contribution through the same primitive.
-    startCorpus: atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus,
-    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.haveContributionSchedule,
+    startCorpus: atTargetAdult ? atTargetAdult.usableCorpus : atTarget.fireWithdrawableCorpus,
+    inflowReal: atTargetAdult
+      ? (y: number) => Math.max(0, currentMonthlyReal - atTargetAdult.npsLockedMonthlyAt(y))
+      : atTarget.haveContributionSchedule,
     // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
     // across 25 years) — FinTech HIGH-1 / code-review M1.
     returns: atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule,

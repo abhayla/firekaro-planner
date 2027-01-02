@@ -1796,22 +1796,28 @@ function deriveWithNpsExit(
   const npsFunded =
     npsMonthlyRows > 0 ? Math.min(1, Math.max(0, monthlyContribution) / npsMonthlyRows) : 0;
   const salaryYearsLeft = householdScope.salaryYearsLeft;
-  const npsProjected = npsHoldings.map((inv) => {
-    const annualReturn = expectedReturn(inv, assumptions);
-    const monthly = (inv.monthlyContribution ?? 0) * npsFunded;
-    let value = inv.value;
-    for (let y = 0; y < npsYears; y++) {
-      value =
-        value * (1 + annualReturn) +
-        (y < salaryYearsLeft(inv.ownerId) ? monthly * 12 * (1 + npsInflation) ** y : 0);
-    }
-    return { ownerId: inv.ownerId, value };
-  });
-  const npsSplit = calculateHouseholdNps(npsProjected, npsSectorOf, (ownerId) => {
-    const owner = members.find((m) => m.id === ownerId);
-    const ageNow = owner ? ageFromDOB(owner.dateOfBirth, pinnedAsOf) : anchorAge;
-    return npsExitType(npsSectorOf(ownerId), ageNow + npsExitYears, npsExitYears);
-  });
+  /** The NPS balances as they will stand `years` from now, and the exit rules that then apply. */
+  const npsSplitAt = (years: number, ownerOnly?: string) => {
+    const projected = npsHoldings
+      .filter((i) => ownerOnly === undefined || i.ownerId === ownerOnly)
+      .map((inv) => {
+        const annualReturn = expectedReturn(inv, assumptions);
+        const monthly = (inv.monthlyContribution ?? 0) * npsFunded;
+        let value = inv.value;
+        for (let y = 0; y < Math.floor(years); y++) {
+          value =
+            value * (1 + annualReturn) +
+            (y < salaryYearsLeft(inv.ownerId) ? monthly * 12 * (1 + npsInflation) ** y : 0);
+        }
+        return { ownerId: inv.ownerId, value };
+      });
+    return calculateHouseholdNps(projected, npsSectorOf, (ownerId) => {
+      const owner = members.find((m) => m.id === ownerId);
+      const ageNow = owner ? ageFromDOB(owner.dateOfBirth, pinnedAsOf) : anchorAge;
+      return npsExitType(npsSectorOf(ownerId), ageNow + years, years);
+    });
+  };
+  const npsSplit = npsSplitAt(npsExitYears);
   const npsTax = npsLumpSumTax(npsSplit.taxableLumpSum, householdMarginalRate);
   const npsShare = (part: number) =>
     npsSplit.totalCorpus > 0 ? part / npsSplit.totalCorpus : 0;
@@ -3033,7 +3039,7 @@ function deriveWithNpsExit(
   // gap = household annual expenses − Σ(adults' attributable expenses) = the dependents' costs
   // (ring 3) + any unsplit remainder — surfaced so the individual numbers are never misread as
   // "the family can stop". computeIndividualFire owns the attribution (single canonical helper).
-  const memberFire = (memberId: string, profile: WithdrawalTaxProfile) =>
+  const memberFireAt = (memberId: string, profile: WithdrawalTaxProfile, exitYears: number) =>
     computeIndividualFire(household, assumptions, memberId, lens.currentFY, overrides, pinnedAsOf, {
       // #232: the members' surpluses are conserved to THIS household surplus, year by year.
       // The person looked at works until the date being solved; the others stop as in the household.
@@ -3051,11 +3057,28 @@ function deriveWithNpsExit(
       householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
       taxProfile: profile,
       premiumReserveNominalAt,
-      npsLockedShare:
-        npsTodayValue > 0
-          ? (npsAnnuityCorpus + Math.round(npsTodayValue * npsShare(npsTax))) / npsTodayValue
-          : 0,
+      nps: {
+        fundedShare: npsFunded,
+        // The exit rules and limits apply to each account holder's own balance.
+        lockedShareOf: (ownerId) => {
+          const split = npsSplitAt(exitYears, ownerId);
+          return split.totalCorpus > 0
+            ? (split.annuityCorpus + npsLumpSumTax(split.taxableLumpSum, householdMarginalRate)) /
+                split.totalCorpus
+            : 0;
+        },
+      },
     });
+  /** The adult's own date can differ from the household's, and with it the NPS exit rule. The rule
+   *  is then worked out again for their date, and the later of the two answers is kept. */
+  const memberFire = (memberId: string, profile: WithdrawalTaxProfile) => {
+    const planned = memberFireAt(memberId, profile, npsYears);
+    if (!planned || !npsHoldings.length || !Number.isFinite(planned.yearsToIndividualFire)) return planned;
+    const ownYears = Math.max(0, Math.floor(planned.yearsToIndividualFire));
+    if (ownYears === npsYears) return planned;
+    const own = memberFireAt(memberId, profile, ownYears);
+    return own && own.yearsToIndividualFire > planned.yearsToIndividualFire ? own : planned;
+  };
   // Worked out on first use: the solver's many runs read it only under a member lens.
   const individualFire = once(() => members
     .filter((m) => isAdultRole(m.role))

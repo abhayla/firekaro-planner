@@ -16,14 +16,28 @@ const household = {
 } as unknown as Household;
 
 describe("a member's NPS", () => {
-  const run = (npsLockedShare: number) =>
-    computeIndividualFire(household, DEFAULT_ASSUMPTIONS, "a", "2026-27", undefined, new Date("2027-01-02"), {
-      npsLockedShare,
-    })!;
+  const run = (share: number, monthly = 0) =>
+    computeIndividualFire(
+      {
+        ...household,
+        investments: [{ ...household.investments[0], monthlyContribution: monthly }],
+      } as Household,
+      DEFAULT_ASSUMPTIONS,
+      "a",
+      "2026-27",
+      undefined,
+      new Date("2027-01-02"),
+      { nps: { lockedShareOf: () => share, fundedShare: 1 } },
+    )!;
   it("counts only what can be drawn towards the date, and all of it as owned", () => {
     const locked = run(0.8);
     expect(locked.attributableCorpus).toBe(5_000_000);
     expect(locked.usableCorpus).toBe(1_000_000);
     expect(locked.yearsToIndividualFire).toBeGreaterThan(run(0).yearsToIndividualFire);
+  });
+  it("does not count the locked part of new NPS saving either", () => {
+    const locked = run(0.8, 25_000);
+    expect(locked.npsLockedMonthlyAt(0)).toBeCloseTo(20_000);
+    expect(locked.yearsToIndividualFire).toBeGreaterThan(run(0, 25_000).yearsToIndividualFire);
   });
 });
