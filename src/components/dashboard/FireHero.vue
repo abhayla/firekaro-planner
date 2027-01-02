@@ -827,7 +827,10 @@ function showStopToday() {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--long"
         >
-          <template v-if="!requiredFinite">
+          <template v-if="req.pastOlderLimit">
+            At this age the older of you would be past 70, and we count a date only up to then.
+          </template>
+          <template v-else-if="!requiredFinite">
             There is no honest monthly amount that closes this — so we're not going to invent one.
           </template>
           <template v-else>Today's pace does not get you there.</template>
@@ -843,7 +846,10 @@ function showStopToday() {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
         >
-          <template v-if="!requiredFinite">
+          <template v-if="req.pastOlderLimit">
+            At this age the older of you would be past 70. Choose an earlier one.
+          </template>
+          <template v-else-if="!requiredFinite">
             No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace does not get there{{ byLatest }}</template>.
           </template>
           <template v-else>Today's pace does not get you there.</template>
@@ -991,7 +997,10 @@ function showStopToday() {
           <!-- On phones the short explanation above already says no amount works. -->
           <div class="gap-tile__s" :class="{ 'gap-tile__s--said': !requiredFinite && paceAlreadySaid }">
             <template v-if="!requiredFinite">
-              <template v-if="req.shortInBadStart">
+              <template v-if="req.pastOlderLimit">
+                at {{ targetAge }} the older of you would be past 70, and we count a date only up to then — drag the age earlier
+              </template>
+              <template v-else-if="req.shortInBadStart">
                 at {{ targetAge }} the money would run short if markets fall as you stop — drag the age later
               </template>
               <template v-else>retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later</template>

@@ -128,6 +128,8 @@ export interface SavingsPathPoint {
 }
 
 export interface RequiredContributionResult {
+  /** No amount, because the older of a couple would be past the limit at `targetAge`. */
+  pastOlderLimit?: boolean;
   /** Rupees/month in today's money needed to reach the number by `targetAge`. Infinity = unreachable. */
   requiredMonthlyReal: number;
   /** What the household (or lensed adult) actually invests today, rupees/month. */
@@ -648,6 +650,7 @@ export function requiredMonthlyContributionFor(
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
   return {
     requiredMonthlyReal,
+    pastOlderLimit,
     shortInBadStart,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),

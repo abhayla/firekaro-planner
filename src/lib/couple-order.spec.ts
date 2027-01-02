@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { derive } from "./derive";
 import { isAnswerAge } from "./latest-stop-age";
+import { requiredMonthlyContributionFor } from "./required-contribution";
 import { emptyHousehold } from "@/stores/household";
 import { DEFAULT_ASSUMPTIONS } from "@/types/assumptions";
 import type { Household } from "@/types/household";
@@ -124,5 +125,15 @@ describe("what else follows the date", () => {
     const other = withFunds(x, y, monthly, "b", 3_000_000);
     other.members.reverse();
     expect(own(other)).toEqual(own(first));
+  });
+});
+
+describe("an age past the older partner's limit", () => {
+  it("is said to be that, not an amount nobody could save", () => {
+    const h = couple({ born: "1992-01-01", pay: 1_800_000, target: 50 }, { born: "1972-01-01", pay: 2_400_000, target: 60 }, 80_000);
+    const at = (targetAge: number) =>
+      requiredMonthlyContributionFor({ snapshot: h, assumptions: DEFAULT_ASSUMPTIONS, lens, targetAge, currentYear: 2027 });
+    expect(at(51)).toMatchObject({ pastOlderLimit: true, requiredMonthlyReal: Number.POSITIVE_INFINITY });
+    expect(at(50).pastOlderLimit).toBe(false);
   });
 });
