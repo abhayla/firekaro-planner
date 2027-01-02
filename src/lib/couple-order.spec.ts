@@ -92,3 +92,37 @@ describe("pay counted after 60", () => {
     expect(byName(couple(x, x, 60_000))).toEqual([]);
   });
 });
+
+describe("what else follows the date", () => {
+  const withFunds = (x: Person, y: Person, monthly: number, owner: string, value: number) => {
+    const h = couple(x, y, monthly);
+    h.investments = [{ id: "f", type: "MutualFunds", label: "f", ownerId: owner, value }] as Household["investments"];
+    return h;
+  };
+
+  it("names the age pay is counted to from the date shown, also where a bad start moves it", () => {
+    const h = withFunds(
+      { born: "1992-01-01", pay: 1_800_000, target: 50 },
+      { born: "1977-01-01", pay: 2_400_000, target: 50 },
+      80_000,
+      "b",
+      10_000_000,
+    );
+    const k = derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 });
+    const olderAtDate = k.anchorAge + k.olderAgeShift + Math.ceil(k.yearsToRegular);
+    expect(k.earnsPast60.map((p) => p.untilAge)).toEqual(olderAtDate > 60 ? [olderAtDate] : []);
+  });
+
+  it.each([40_000, 90_000])("gives each partner the same own date at %i a month", (monthly) => {
+    const x = { born: "1992-01-01", pay: 1_800_000, target: 50 };
+    const y = { born: "1972-01-01", pay: 2_400_000, target: 60 };
+    const own = (h: Household) =>
+      derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 })
+        .individualFireByMember.map((m) => [m.memberId, m.individualFireAge, Math.round(m.individualFireNumber)])
+        .sort();
+    const first = withFunds(x, y, monthly, "b", 3_000_000);
+    const other = withFunds(x, y, monthly, "b", 3_000_000);
+    other.members.reverse();
+    expect(own(other)).toEqual(own(first));
+  });
+});

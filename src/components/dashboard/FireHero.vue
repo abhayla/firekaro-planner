@@ -484,8 +484,9 @@ const guessLine = computed(() => {
 const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge, hh.value.isMember ? 0 : fire.olderAgeShift.value) ? age : null);
 
 /** " by age 70", or nothing for someone already that old. */
+const olderBy = () => (hh.value.isMember ? 0 : fire.olderAgeShift.value);
 const byLatest = computed(() => {
-  const latest = latestStopAge(fire.planToAge.value, fire.olderAgeShift.value);
+  const latest = latestStopAge(fire.planToAge.value, olderBy());
   return hh.value.anchorAge < latest ? ` by age ${latest}` : "";
 });
 
@@ -499,7 +500,7 @@ const paceLine = computed(() => {
     const raw = req.value.paceFireAge;
     // The slider goes past the limit: do not deny what the chosen age already covers.
     if (!showsAmount && raw != null && raw <= targetAge.value)
-      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value, fire.olderAgeShift.value)}, later than we count as a plan.`;
+      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value, olderBy())}, later than we count as a plan.`;
     return `At today's pace you would <b>not</b> reach this number${byLatest.value}${close}.`;
   }
   if (pace <= targetAge.value) {

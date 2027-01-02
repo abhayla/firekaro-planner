@@ -402,15 +402,16 @@ function stopAgeSolver(
     // Copies, so that a value worked out later never reads an input edited since.
     const [household, rates] = JSON.parse(key) as [Household, Assumptions];
     const kept = solved;
-    return (stopAge: number, anchorAge: number) => {
+    return (stopAge: number, anchorAge: number, householdTargetAge?: number) => {
       // The same run the age slider makes: NPS taken, and the locks before 60 applied, at this age.
       const npsExitYears = Math.max(0, stopAge - anchorAge);
-      const id = `${stopAge}:${npsExitYears}`;
+      const id = `${stopAge}:${npsExitYears}:${householdTargetAge ?? ""}`;
       let result = kept.get(id);
       if (!result) {
         result = deriveAtPlannedAge(household, rates, lens, {
           ...rest,
           targetRetirementAge: stopAge,
+          householdTargetAge,
           npsExitYears,
         });
         kept.set(id, result);
@@ -418,7 +419,8 @@ function stopAgeSolver(
       return result;
     };
   };
-  return (stopAge: number, anchorAge: number) => (found ??= open())(stopAge, anchorAge);
+  return (stopAge: number, anchorAge: number, householdTargetAge?: number) =>
+    (found ??= open())(stopAge, anchorAge, householdTargetAge);
 }
 
 /** An adult of the couple. The relation is free text, so only a known non-partner is left out. */
@@ -536,13 +538,16 @@ function heldToStopAge(
     planned.individualFireByMember.map((member) => {
       const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
+      // The member's age at the stop, said in the first earner's age for the household.
+      const runAt = (age: number) =>
+        at(age, member.anchorAge, planned.anchorAge + (age - member.anchorAge));
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
       const amountYears = dateFor(
         member.yearsToIndividualFire,
         member.anchorAge,
         ownPlannedAge,
-        (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
+        (age) => inRun(runAt(age)).yearsToIndividualFire,
       );
       // A sole adult is the household: a date the bad start pushed out is theirs too.
       const years =
@@ -554,7 +559,7 @@ function heldToStopAge(
       return {
         // A later stop takes their need figures from the run for that age. An earlier date keeps
         // them: "FIRE number" stays the one for the age on the plan.
-        ...(years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
+        ...(years < member.yearsToIndividualFire ? member : inRun(runAt(age))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
@@ -677,6 +682,7 @@ function heldToStopAge(
     // The chart's target lines and markers are priced for stopping at this age.
     chartStopAge: (late ?? plan).targetRetirementAge,
     yearsToRegular,
+    earnsPast60: earnsPast60For(planned.salariedPartners, yearsToRegular, planned.planToAge, planned.anchorAge, planned.olderAgeShift),
     corpusOnlyYearsToRegular: Math.min(held("corpusOnlyYearsToRegular"), yearsToRegular),
     get expectedYearsToRegular() {
       return expectedYearsToRegular();
@@ -818,6 +824,21 @@ function deriveAtPlannedAge(
 const LAST_WORKING_AGE_SEARCHED = 75;
 /** Most salaried jobs end at about this age, so pay counted after it is named on screen. */
 const USUAL_RETIREMENT_AGE = 60;
+
+function earnsPast60For(
+  partners: { memberId: string; name: string; age: number }[],
+  years: number,
+  planToAge: number,
+  anchorAge: number,
+  olderBy: number,
+): { memberId: string; name: string; untilAge: number }[] {
+  // A date the screen does not quote needs no condition under it.
+  if (!(years > 0 && isAnswerAge(anchorAge + Math.ceil(years), planToAge, anchorAge, olderBy))) return [];
+  return partners.flatMap((p) => {
+    const untilAge = p.age + Math.ceil(years);
+    return untilAge > USUAL_RETIREMENT_AGE ? [{ memberId: p.memberId, name: p.name, untilAge }] : [];
+  });
+}
 
 /** A salary that ends before the date is reached is worth telling the user about. */
 function salaryStopsThatMatter<T extends { inYears: number }>(stops: T[], yearsToFire: number): T[] {
@@ -962,6 +983,7 @@ function deriveWithNpsExit(
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
     // horizon-dependent layers (SWR, glide path, bridge window) all move with it.
+    if (!applyForScope && overrides?.householdTargetAge != null) return overrides.householdTargetAge;
     if (targetAgeOverride != null) return targetAgeOverride;
     if (applyForScope) {
       const m = members.find((x) => x.id === effectiveLensMemberId);
@@ -2200,6 +2222,14 @@ function deriveWithNpsExit(
           return left > 0 ? left * stepUpFactor(yearIndex) : left;
         };
 
+  const partnersOnPay = members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0);
+  const salariedPartners =
+    partnersOnPay.length < 2
+      ? []
+      : partnersOnPay
+          .filter((m) => overrides?.earlierStopAges?.[m.id] == null)
+          .map((m) => ({ memberId: m.id, name: m.name, age: ageFromDOB(m.dateOfBirth, pinnedAsOf) }));
+
   // What is spent beyond what reaches the bank: PF, the employer's NPS and professional tax are
   // part of the leftover the plan counts, but none of them can pay a bill.
   const salariedNow = householdScope.scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
@@ -2245,7 +2275,13 @@ function deriveWithNpsExit(
           return (yearIndex: number) => {
             const spent = spendable(baseContributionSchedule);
             const base = typeof spent === "function" ? spent(yearIndex) : spent;
-            return extras.reduce((sum, r) => sum + r(yearIndex), base);
+            const added = extras.reduce((sum, r) => sum + r(yearIndex), 0);
+            // With spending above pay the base is 0, so what is added covers the gap first.
+            const short =
+              monthlyContribution <= 0 && contributionOverride == null
+                ? Math.min(0, leftOverAt(yearIndex, householdScope.conservativePaths))
+                : 0;
+            return short < 0 ? Math.max(0, added + short) : base + added;
           };
         })();
 
@@ -2975,18 +3011,10 @@ function deriveWithNpsExit(
     assumesAllKeepWorking:
       householdScope.salaryStops.length === 0 &&
       members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0).length > 1,
-    /** Of a couple, who the date needs to be still earning after 60, and to what age. */
-    earnsPast60: (() => {
-      const salaried = members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0);
-      if (salaried.length < 2 || householdScope.salaryStops.length > 0) return [];
-      const age = householdScope.anchorAge + Math.ceil(yearsToRegular);
-      // A date the screen does not quote needs no condition under it.
-      if (!(yearsToRegular > 0 && isAnswerAge(age, planToAge, householdScope.anchorAge, earnerAgeGaps.older))) return [];
-      return salaried.flatMap((m) => {
-        const untilAge = ageFromDOB(m.dateOfBirth, pinnedAsOf) + Math.ceil(yearsToRegular);
-        return untilAge > USUAL_RETIREMENT_AGE ? [{ memberId: m.id, name: m.name, untilAge }] : [];
-      });
-    })(),
+    /** Each salaried partner of a couple with no chosen earlier stop. */
+    salariedPartners,
+    /** Who the date needs to be still earning after 60, and to what age. */
+    earnsPast60: earnsPast60For(salariedPartners, yearsToRegular, planToAge, householdScope.anchorAge, earnerAgeGaps.older),
     savingsRate,
     effectiveSWR,
     tableSWR,

@@ -376,7 +376,7 @@ onMounted(() => {
         {{
           Number.isFinite(fire.yearsToRegular.value)
             ? "It has to come out of your savings, so they grow more slowly."
-            : "It has to come out of your savings, and no FIRE date is worked out until that changes."
+            : "It has to come out of your savings, and this plan shows no FIRE date."
         }}
       </v-alert>
 
