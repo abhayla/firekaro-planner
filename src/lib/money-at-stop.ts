@@ -191,8 +191,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
       : [p],
   );
 
-  const spendingNow =
-    k.retirementAnnualExpensesToday + (k.familyLayer.extendedContingency?.amount ?? 0) * 12;
+  const spendingNow = k.retirementAnnualExpensesToday + k.extendedContingencyAnnual;
   const basketAt = (year: number) => Math.pow(1 + k.realTargetDriftRate, year);
 
   const goalGrossUp = saleTaxGrossUp(k.taxProfile.mixes[k.taxProfile.mixes.length - 1]!);

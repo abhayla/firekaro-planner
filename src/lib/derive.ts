@@ -3124,6 +3124,8 @@ function deriveWithNpsExit(
     taxProfile,
     familyLayer,
     familyLayerCorpus,
+    /** The yearly family buffer the target is sized for, after payments that end by the stop. */
+    extendedContingencyAnnual,
     healthcareReservation,
     healthcareReservationPercent,
     variants: {
