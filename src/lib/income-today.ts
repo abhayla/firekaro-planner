@@ -82,6 +82,8 @@ export interface IncomeToday {
     property: number;
     nps: number;
     lockedPf: number;
+    /** The part of `lockedPf` that is EPF, so the label names only what the household has. */
+    heldEpf: number;
     /** The quick form's one figure for EPF, PPF, NPS and deposits; it cannot be told apart. */
     lockedMixed: number;
     /** ESOP with no vested value entered. */
@@ -141,6 +143,7 @@ export function incomeIfYouStopToday(
     lockedPf:
       sum(household.investments.filter((i) => locked(i) && !mixed(i))) +
       household.investments.reduce((s, i) => s + i.value * heldShare(i), 0),
+    heldEpf: household.investments.reduce((s, i) => s + i.value * heldShare(i), 0),
     lockedMixed: sum(household.investments.filter((i) => locked(i) && mixed(i))),
     unvestedEsop: sum(household.investments.filter(unentered)),
   };
