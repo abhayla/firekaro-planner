@@ -2039,14 +2039,9 @@ function deriveWithNpsExit(
    * `calculateYearsToTarget`'s `monthlySavings <= 0 -> Infinity` empty-state sentinel still fires —
    * including for an override of 0 (the T-377 empty-state guarantee, unchanged by #207).
    */
-  // Spending above pay today but not for good: the scalar 0 would hide both the draw and the
-  // recovery. Pay that never catches up stays at 0, which reads as no date.
+  // Spending above pay today: the scalar 0 would draw nothing and hide any later recovery.
   const shortToday =
-    contributionOverride == null &&
-    leftOverAt(0, householdScope.conservativePaths) < 0 &&
-    Array.from({ length: 50 }, (_, y) => y + 1).some(
-      (y) => leftOverAt(y, householdScope.conservativePaths) > 0,
-    );
+    contributionOverride == null && leftOverAt(0, householdScope.conservativePaths) < 0;
   const noInflow = monthlyContribution <= 0 && !shortToday;
   const baseContributionSchedule: ContributionSchedule =
     noInflow
@@ -2095,6 +2090,21 @@ function deriveWithNpsExit(
           const left = leftOverAt(yearIndex, householdScope.expectedPaths);
           return left > 0 ? left * stepUpFactor(yearIndex) : left;
         };
+
+  // What is spent beyond what reaches the bank: PF, the employer's NPS and professional tax are
+  // part of the leftover the plan counts, but none of them can pay a bill.
+  const salariedNow = householdScope.scopeEarners.filter((m) => (m.salary?.annualCTC ?? 0) > 0);
+  const neverInHand = salariedNow.length
+    ? pfFromRows(withoutEpsShare(household.investments, household.members)) +
+      salariedNow.reduce(
+        (s, m) => s + (m.salary?.employerNpsAnnual ?? 0) + PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
+        0,
+      )
+    : 0;
+  const surplusToday = householdScope.realMonthlySurplusAt(0, householdScope.conservativePaths);
+  const cashToday =
+    surplusToday + (surplusToday >= 0 ? (household.expenses.notInvestedMonthly ?? 0) : 0) - neverInHand / 12;
+  const cashShortfallMonthly = Number.isFinite(cashToday) ? Math.max(0, -Math.round(cashToday)) : 0;
 
   // The part of NPS saving that ends up as annuity or tax is not corpus.
   const spendable = (schedule: ContributionSchedule): ContributionSchedule =>
@@ -2835,10 +2845,7 @@ function deriveWithNpsExit(
     annualTax,
     annualSavings,
     monthlyContribution,
-    monthlyShortfall: Math.max(
-      0,
-      -Math.round(householdScope.realMonthlySurplusAt(0, householdScope.conservativePaths)),
-    ),
+    monthlyShortfall: cashShortfallMonthly,
     monthlyTakeHome,
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     savingsRate,

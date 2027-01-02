@@ -614,8 +614,10 @@ export function requiredMonthlyContributionFor(
 
   // A tried amount replaces today's whole saving path, pay rises and all, so it can be more than
   // today's investing at an age the date itself already reaches. The surfaces say that instead.
+  // Someone spending more than reaches the bank is not told to keep saving as they do.
   const enoughAsSaving =
     solve &&
+    !(base.monthlyShortfall > 0) &&
     requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) &&
     reaches(null) &&
     lasts(null);

@@ -371,8 +371,8 @@ onMounted(() => {
         class="mb-3"
         data-testid="spending-above-pay"
       >
-        You spend about {{ formatINRCompact(fire.monthlyShortfall.value) }} a month more than comes in.
-        We take it out of your savings for as long as that lasts.
+        You spend about {{ formatINRCompact(fire.monthlyShortfall.value) }} a month more than reaches
+        your bank account. The plan takes it from your savings.
       </v-alert>
 
       <!-- Option-D verdict hero: big age + confidence range + since-you-were-away delta

@@ -485,7 +485,9 @@ export function runMonteCarloFire(input: MonteCarloFireInput): MonteCarloFireRes
     const raw = calculateYearsToTarget(
       input.currentCorpus,
       targetSchedule,
-      input.monthlySavings > 0 && input.monthlySavingsSchedule != null
+      input.monthlySavingsSchedule != null &&
+        (input.monthlySavings > 0 ||
+          (typeof input.monthlySavingsSchedule === "function" && input.monthlySavingsSchedule(0) < 0))
         ? input.monthlySavingsSchedule
         : input.monthlySavings,
       schedule,
