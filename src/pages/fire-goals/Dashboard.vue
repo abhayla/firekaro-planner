@@ -363,6 +363,18 @@ onMounted(() => {
         <v-btn variant="text" size="small" color="primary" class="px-1" @click="showCard('.health-after-job')">Health after job</v-btn>
       </nav>
 
+      <v-alert
+        v-if="!viewedMember && fire.monthlyShortfall.value > 0 && fire.annualIncome.value.total > 0"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        class="mb-3"
+        data-testid="spending-above-pay"
+      >
+        You spend about {{ formatINRCompact(fire.monthlyShortfall.value) }} a month more than comes in.
+        We take it out of your savings for as long as that lasts.
+      </v-alert>
+
       <!-- Option-D verdict hero: big age + confidence range + since-you-were-away delta
            (LifecycleDigestCard's diff, folded into the hero subline — the card is no longer
            mounted here; the hero carries the ?digest=open deep-link anchor) + the 3-slot

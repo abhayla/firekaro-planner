@@ -412,7 +412,7 @@ export function computeIndividualFire(
     }));
     const total = householdRealMonthlySurplusAt
       ? householdRealMonthlySurplusAt(yearIndex) * 12
-      : Math.max(0, raws.reduce((s, r) => s + r.raw, 0));
+      : raws.reduce((s, r) => s + r.raw, 0);
     return conserveSurplus(raws, total).get(memberId) ?? 0;
   };
 
@@ -573,7 +573,10 @@ export function computeIndividualFire(
   // Organic: the conserved income-path surplus (see the #232 block above). Override (T-377/#207,
   // same contract as derive.ts): the solver's starting amount rides this member's income scale.
   const nominalContribution =
-    monthlyContribution <= 0
+    monthlyContribution <= 0 &&
+      (contributionIsOverride ||
+        !(memberAnnualSurplusAt(0) < 0) ||
+        !Array.from({ length: 50 }, (_, y) => y + 1).some((y) => memberAnnualSurplusAt(y) > 0))
       ? monthlyContribution
       : contributionIsOverride
         ? (yearIndex: number) =>

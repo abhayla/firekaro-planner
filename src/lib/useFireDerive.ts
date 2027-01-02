@@ -604,6 +604,7 @@ export function useFireDerive() {
     annualTax: computed(() => d.value.annualTax),
     annualSavings: computed(() => d.value.annualSavings),
     monthlyContribution: computed(() => d.value.monthlyContribution),
+    monthlyShortfall: computed(() => d.value.monthlyShortfall),
     monthlyTakeHome: computed(() => d.value.monthlyTakeHome),
     savingsRate: computed(() => d.value.savingsRate),
     effectiveSWR: computed(() => d.value.effectiveSWR),

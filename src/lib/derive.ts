@@ -256,6 +256,8 @@ export interface DatePlanFields {
   portfolioVolatility: number;
   fireWithdrawableCorpus: number;
   monthlyContribution: number;
+  /** What spending exceeds pay by each month today, in rupees; 0 when there is money left over. */
+  monthlyShortfall: number;
   targetRetirementAge: number;
   taxProfile: PlannedDerive["taxProfile"];
   regularTargetComponentsRealAt: PlannedDerive["regularTargetComponentsRealAt"];
@@ -1355,7 +1357,8 @@ function deriveWithNpsExit(
       const surplus = signedAnnualSurplusAt(yearIndex, paths);
       const monthly = surplus / 12;
       if (!Number.isFinite(monthly)) return 0;
-      return monthly > 0 || anySalaryStopped(paths, yearIndex) ? monthly : 0;
+      // Negative when spending is above pay: it comes out of savings, working or not.
+      return monthly;
     };
     /**
      * #207 — the REAL income-path SCALE the T-377 solver override rides, so the prescription's
@@ -2021,11 +2024,9 @@ function deriveWithNpsExit(
   // multiplier ON TOP OF the income-path residual, tapering at the same age real wage growth does.
   const deliberateStepUpPct = assumptions.householdSavingsStepUpPercent ?? 0;
   const stepUpTaperAge = assumptions.salaryGrowthTaperAge ?? 50;
-  /** The leftover after the what-if shift: a shortfall counts only once a salary has stopped. */
-  const leftOverAt = (yearIndex: number, paths: EarnerIncomePath[]): number => {
-    const left = conservativeSurplusAt(yearIndex, paths) + savingShift;
-    return left > 0 || anySalaryStopped(paths, yearIndex) ? left : 0;
-  };
+  /** The leftover after the what-if shift; negative is money drawn from savings. */
+  const leftOverAt = (yearIndex: number, paths: EarnerIncomePath[]): number =>
+    conservativeSurplusAt(yearIndex, paths) + savingShift;
   const stepUpFactor = (yearIndex: number): number => {
     if (deliberateStepUpPct <= 0) return 1;
     const years = Math.max(0, Math.min(Math.max(0, yearIndex), stepUpTaperAge - anchorAge));
@@ -2038,8 +2039,17 @@ function deriveWithNpsExit(
    * `calculateYearsToTarget`'s `monthlySavings <= 0 -> Infinity` empty-state sentinel still fires —
    * including for an override of 0 (the T-377 empty-state guarantee, unchanged by #207).
    */
+  // Spending above pay today but not for good: the scalar 0 would hide both the draw and the
+  // recovery. Pay that never catches up stays at 0, which reads as no date.
+  const shortToday =
+    contributionOverride == null &&
+    leftOverAt(0, householdScope.conservativePaths) < 0 &&
+    Array.from({ length: 50 }, (_, y) => y + 1).some(
+      (y) => leftOverAt(y, householdScope.conservativePaths) > 0,
+    );
+  const noInflow = monthlyContribution <= 0 && !shortToday;
   const baseContributionSchedule: ContributionSchedule =
-    monthlyContribution <= 0
+    noInflow
       ? monthlyContribution
       : contributionOverride != null
         ? // T-377 as amended by #207: the solver replaces the residual's LEVEL with a fixed real
@@ -2079,7 +2089,7 @@ function deriveWithNpsExit(
    * NEVER feeds the headline (spec §3.2); it feeds `expectedFireAge` alone.
    */
   const expectedContributionSchedule: ContributionSchedule =
-    contributionOverride != null || monthlyContribution <= 0
+    contributionOverride != null || noInflow
       ? baseContributionSchedule
       : (yearIndex: number) => {
           const left = leftOverAt(yearIndex, householdScope.expectedPaths);
@@ -2825,6 +2835,10 @@ function deriveWithNpsExit(
     annualTax,
     annualSavings,
     monthlyContribution,
+    monthlyShortfall: Math.max(
+      0,
+      -Math.round(householdScope.realMonthlySurplusAt(0, householdScope.conservativePaths)),
+    ),
     monthlyTakeHome,
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     savingsRate,
