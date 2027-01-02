@@ -737,7 +737,7 @@ function deriveAtPlannedAge(
   // withdrawals is already worked out for the age it passes as the target.
   const pinnedYears = usableOverride(overrides?.npsExitYears, 0);
   if (pinnedYears != null) return solve(pinnedYears);
-  if (!Number.isFinite(today.yearsToRegular) || pastCoupleLimit(today, today.yearsToRegular)) return today;
+  if (!Number.isFinite(today.yearsToRegular)) return today;
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
