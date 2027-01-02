@@ -8,7 +8,7 @@ import type { Household, Investment } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive } from "@/lib/derive";
 import { impliedRealRate } from "@/lib/health-after-job";
-import { corpusFor } from "@/lib/withdrawal-tax";
+import { corpusFor, withdrawalBucket, WITHDRAWAL_GAIN_FRACTION } from "@/lib/withdrawal-tax";
 import { toMonthly } from "@/lib/cashflow";
 import { formatINRCompact } from "@/lib/formatters";
 
@@ -51,6 +51,8 @@ export interface OwnOrRentResult {
   /** Null when savings that can be spent do not cover the down payment and buying costs. */
   buy: HousingOutcome | null;
   upfront: number;
+  /** Tax on selling investments to pay it, inside `upfront`. */
+  saleTax: number;
   spendable: number;
   /** Six months of spending, kept back and not counted in `spendable`. */
   reserve: number;
@@ -67,6 +69,39 @@ export interface OwnOrRentResult {
   saving: number;
   /** The FIRE age the main screen shows for the plan as it is, or null. */
   mainAge: number | null;
+}
+
+const LTCG_RATE = 0.125 * 1.04;
+const LTCG_EXEMPT = 125_000;
+const CRYPTO_RATE = 0.3 * 1.04;
+
+const saleable = (i: Investment) =>
+  Math.max(0, i.value || 0) * (i.type === "ESOP" && !i.totalGrantValue ? (i.vestedPercent ?? 100) / 100 : 1);
+
+/**
+ * Tax on raising `needed` from the holdings that can be sold: deposits go first (what is kept back
+ * stays in them), then shares, then gold and the like, crypto last. Four fifths of a sale is gain,
+ * as the planner assumes for money drawn later.
+ */
+export function taxOnRaising(investments: Investment[], needed: number, keptBack: number): number {
+  const held = { deposits: 0, equity: 0, otherGains: 0, crypto: 0, taxFree: 0 };
+  for (const i of investments) if (!LOCKED.has(i.type)) held[withdrawalBucket(i)] += saleable(i);
+  let left = needed - Math.max(0, held.deposits + held.taxFree - keptBack);
+  let tax = 0;
+  const sell = (worth: number, rate: number, exempt: number) => {
+    if (!(left > 0) || !(worth > 0)) return;
+    const gainPart = WITHDRAWAL_GAIN_FRACTION;
+    // The sale that leaves `left` after its own tax.
+    const grossed = left * gainPart > exempt ? (left - exempt * rate) / (1 - gainPart * rate) : left;
+    const sold = Math.min(worth, grossed);
+    const due = Math.max(0, sold * gainPart - exempt) * rate;
+    tax += due;
+    left -= sold - due;
+  };
+  sell(held.equity, LTCG_RATE, LTCG_EXEMPT);
+  sell(held.otherGains, LTCG_RATE, 0);
+  sell(held.crypto, CRYPTO_RATE, 0);
+  return Math.round(tax);
 }
 
 const RENT_LINE = /\brent\b/i;
@@ -292,7 +327,7 @@ export function ownOrRent(
     return { fireNumber, fireAge: null };
   };
 
-  const upfront = input.downPayment + input.price * input.buyingCost;
+  const cashNeeded = input.downPayment + input.price * input.buyingCost;
   const paid = household.expenses.recurring
     .filter(isHomeRent)
     .reduce((s, r) => s + toMonthly({ amount: r.amount, period: r.frequency }), 0);
@@ -307,6 +342,8 @@ export function ownOrRent(
     .filter((i) => !LOCKED.has(i.type))
     .reduce((s, i) => s + Math.max(0, i.value || 0) * (i.type === "ESOP" && !i.totalGrantValue ? (i.vestedPercent ?? 100) / 100 : 1), 0);
   const spendable = Math.max(0, free - reserve);
+  const saleTax = taxOnRaising(household.investments, cashNeeded, reserve);
+  const upfront = cashNeeded + saleTax;
 
   const rent = solve(rentIn, null, 0, 0);
   const buy = upfront <= spendable ? solve(buyIn, sold, proceeds, upfront) : null;
@@ -342,6 +379,7 @@ export function ownOrRent(
     rent,
     buy,
     upfront,
+    saleTax,
     spendable,
     reserve,
     downPayment: input.downPayment,
