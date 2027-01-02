@@ -1064,7 +1064,8 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // Employer PF inside CTC no longer taxed as salary: 22.42y -> 22y.
     // Both salaries run to the FIRE date (the partner's used to stop at their typed age): -> 21.75y.
     // The family buffer drops the share of payments that have ended by then: -> 21.5y.
-    expect(k.yearsToRegular).toBeCloseTo(21.5, 2);
+    // Kept rent grows with prices, not with the spending basket: one month later.
+    expect(k.yearsToRegular).toBeCloseTo(21.583, 2);
     expect(Math.round(k.fireNumber / 1e3)).toBe(94_392); // both salaries to the date, and money planned to the younger partner's 90
     expect(Math.round(k.healthPremiumReserve)).toBe(4_609_302); // one more year, to the younger partner's 90 // release 22 counts the family's ages from the earner's birthday
   });

@@ -7,6 +7,17 @@
  * the most that `howLongItLasts` carries to the plan-to age; `monthlyAfterTax` is the rate-based
  * figure that decides the status. PURE.
  */
+import { REAL_ESTATE_ILLIQUIDITY_HAIRCUT } from "@/lib/accessibility";
+import {
+  askedProperties,
+  hasOpenPropertyQuestion,
+  isAskedProperty,
+  isSpendable,
+  NOT_A_LISTED_PROPERTY,
+  propertyNames,
+  rentContinues,
+  type SellOrKeep,
+} from "@/lib/let-property";
 import { EPF_FULL_WITHDRAWAL_AGE, EPF_HELD_SHARE } from "@/lib/accessibility";
 import { esopCountedValue } from "@/lib/esop-tax";
 import type { Assumptions } from "@/types/assumptions";
@@ -78,6 +89,10 @@ export interface IncomeToday {
   /** False when no health premium after the job is in the figures. */
   healthCounted: boolean;
   /** Held but not counted. */
+  /** What was assumed for properties the user has not answered. */
+  propertyAssumed?: SellOrKeep;
+  /** The properties whose sale the figure counts, by name; null when it counts none. */
+  soldNames?: string | null;
   leftOut: {
     property: number;
     nps: number;
@@ -101,6 +116,27 @@ export function incomeIfYouStopToday(
   household: Household,
   assumptions: Assumptions,
   clock: IncomeTodayClock,
+  /** The plan's own assumption, for a caller that sets this money against the plan's need. */
+  planAssumes?: SellOrKeep | null,
+): IncomeToday {
+  if (planAssumes) return { ...incomeWith(household, assumptions, clock, planAssumes), propertyAssumed: planAssumes };
+  if (!hasOpenPropertyQuestion(household)) return incomeWith(household, assumptions, clock, "Sell");
+  // Unanswered: the lower of the two monthly figures.
+  const sell = incomeWith(household, assumptions, clock, "Sell");
+  const keep = incomeWith(household, assumptions, clock, "Keep");
+  const lower = keep.monthlyAfterTax < sell.monthlyAfterTax ? "Keep" : "Sell";
+  return { ...(lower === "Keep" ? keep : sell), propertyAssumed: lower };
+}
+
+/** What selling a property leaves: less the cost of the sale, then gains tax on 70% of it as gain. */
+const saleProceeds = (value: number) =>
+  value * (1 - REAL_ESTATE_ILLIQUIDITY_HAIRCUT) * (1 - 0.7 * 0.125 * 1.04);
+
+function incomeWith(
+  household: Household,
+  assumptions: Assumptions,
+  clock: IncomeTodayClock,
+  assumed: SellOrKeep,
 ): IncomeToday {
   const lens = {
     isFamilyView: false,
@@ -108,7 +144,7 @@ export function incomeIfYouStopToday(
     currentFY: clock.fy,
     asOfDate: clock.today,
   };
-  const actual = derive(household, assumptions, lens, { currentYear: clock.year });
+  const actual = derive(household, assumptions, lens, { currentYear: clock.year, propertyAssumption: assumed });
   const age = actual.anchorAge;
 
   // PPF waits for 60. EPF opens on leaving work, a quarter of it held back below 55. A joint or
@@ -136,9 +172,18 @@ export function incomeIfYouStopToday(
     (i.totalGrantValue == null || i.vestedPercent == null);
   const drawable = household.investments
     .map((i) => (i.type === "ESOP" ? { ...i, value: vested(i) } : { ...i, value: i.value * (1 - heldShare(i)) }))
+    // A property to be sold is money, as a deposit; its rent then stops.
+    .map((i) =>
+      isAskedProperty(i) && isSpendable(i, assumed)
+        ? { ...i, type: "FD" as const, value: saleProceeds(i.value) }
+        : i,
+    )
     .filter((i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0);
+  const rentAndOther = household.otherIncome
+    .filter((o) => o.type !== "Rental" || rentContinues(o, household.investments, assumed))
+    .map((o) => (o.type === "Rental" ? { ...o, sourceEntityId: NOT_A_LISTED_PROPERTY } : o));
   const leftOut = {
-    property: sum(household.investments.filter((i) => i.type === "RealEstate")),
+    property: sum(household.investments.filter((i) => i.type === "RealEstate" && !(isAskedProperty(i) && isSpendable(i, assumed)))),
     nps: sum(household.investments.filter((i) => i.type === "NPS")),
     lockedPf:
       sum(household.investments.filter((i) => locked(i) && !mixed(i))) +
@@ -154,6 +199,7 @@ export function incomeIfYouStopToday(
       {
         ...household,
         investments,
+        otherIncome: rentAndOther,
         expenses: { avgMonthly: REFERENCE_MONTHLY_SPEND, recurring: [], plannedFuture: [] },
         liabilities: [],
       },
@@ -259,6 +305,7 @@ export function incomeIfYouStopToday(
 
   return {
     ageOwner,
+    soldNames: propertyNames(askedProperties(household.investments).filter((p) => isSpendable(p, assumed))) || null,
     basisAfterLoans: {
       ...basis,
       money: Math.max(0, held - setAside.loans),

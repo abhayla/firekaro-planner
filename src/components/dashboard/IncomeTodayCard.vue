@@ -290,6 +290,13 @@ const leftOut = computed(() =>
       data-testid="runway-spend"
       @input="onSpend"
     />
+    <p v-if="result.soldNames" class="text-body-2 mt-2" data-testid="income-today-property">
+      This assumes you sell {{ result.soldNames }} today, after costs and tax, and the rent from it stops.
+    </p>
+    <p v-if="result.propertyAssumed === 'Keep'" class="text-body-2 mt-2" data-testid="income-today-kept">
+      This assumes you keep your let property and live partly on the rent.
+    </p>
+
     <details class="mt-2" data-testid="income-today-details">
       <summary class="text-body-2">Details</summary>
       <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>

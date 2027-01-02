@@ -37,6 +37,7 @@
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
+import { isSpendable } from "@/lib/let-property";
 import { LATEST_QUOTED_AGE } from "@/lib/enough";
 import { isAdultRole, type Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -353,7 +354,7 @@ export function computeIndividualFire(
   // so there is no unlock timeline here to date a sale into; the caveat on that line is what tells
   // the user this age carries no liquidity check.
   const fireInvestments = withoutEpsShare(household.investments, household.members).filter(
-    (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+    (i) => isSpendable(i, overrides?.propertyAssumption ?? "Sell"),
   );
   let attributableCorpus = 0;
   let attributableEpfAnnualContribution = 0;

@@ -292,6 +292,10 @@ export const investmentSchema = z.object({
   // /investments/buckets (Phase 5 Stage N) for SORR-aware bucketing.
   bucket: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
 
+  // RealEstate that is not the home: sold when work stops, or kept for its rent. Absent: not
+  // answered, and the plan takes whichever gives the later date.
+  whenYouStop: z.enum(["Sell", "Keep"]).optional(),
+
   // Phase 1 Stage B — audit Entry #20 A20.1: RealEstate role.
   realEstateRole: z.enum(["PrimaryResidence", "Investment", "Inherited"]).optional(),
   /**

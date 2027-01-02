@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SellOrKeepField from "@/components/forms/SellOrKeepField.vue";
 import { esopCountedValue } from "@/lib/esop-tax";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref, watch } from "vue";
@@ -107,6 +108,7 @@ const draft = ref<{
   internationalRoute: "FoF" | "LRS-Direct" | "GIFT-City";
   realEstateRole: "PrimaryResidence" | "Investment" | "Inherited";
   grantorCountry: "India" | "US" | "Other";
+  whenYouStop?: Investment["whenYouStop"];
   exercisePrice: number | null;
   fmvAtVest: number | null;
   bucket: 1 | 2 | 3 | 4 | null;
@@ -318,6 +320,7 @@ function addInvestment() {
               draft.value.purchaseYear !== null ? Number(draft.value.purchaseYear) : undefined,
             // v5 P4 (A20.1) — role drives FIRE-corpus inclusion (Primary excluded).
             realEstateRole: draft.value.realEstateRole,
+            whenYouStop: draft.value.realEstateRole === "PrimaryResidence" ? undefined : draft.value.whenYouStop,
           }
         : {}),
       ...(t === "International"
@@ -529,6 +532,10 @@ function saveEdit() {
           : undefined,
       realEstateRole:
         editing.value.type === "RealEstate" ? editing.value.realEstateRole : undefined,
+      whenYouStop:
+        editing.value.type === "RealEstate" && editing.value.realEstateRole !== "PrimaryResidence"
+          ? editing.value.whenYouStop
+          : undefined,
       bucket: editing.value.bucket ?? undefined,
       contributionSchedule,
     });
@@ -651,6 +658,13 @@ function saveEdit() {
         Derived monthly contribution: ~{{ formatINRCompact(derivedMonthlyForEPF ?? 0) }}/mo
         (your basic, or 50% of CTC if not recorded, × 12% employee + employer × (1 + VPF top-up)).
       </div>
+
+      <!-- Asked in the open: the date depends on the answer. -->
+      <SellOrKeepField
+        v-if="draft.type === 'RealEstate' && draft.realEstateRole !== 'PrimaryResidence'"
+        v-model="draft.whenYouStop"
+        class="mt-2"
+      />
 
       <!-- v5 P4 (A24.1/A24.2) — ESOP grant details: origin country + exercise economics. -->
       <v-row v-if="draft.type === 'ESOP'" dense class="mt-1">
@@ -971,6 +985,9 @@ function saveEdit() {
               </v-col>
               <v-col v-if="editing.type === 'RealEstate'" cols="12" md="6">
                 <v-select v-model="editing.realEstateRole" :items="RE_ROLE_OPTIONS" item-title="title" item-value="value" label="Role" density="comfortable" />
+              </v-col>
+              <v-col v-if="editing.type === 'RealEstate' && editing.realEstateRole !== 'PrimaryResidence'" cols="12">
+                <SellOrKeepField v-model="editing.whenYouStop" />
               </v-col>
               <!-- #46 — opt-in "Plan a future change": step-up % + optional start/stop age. -->
               <v-col cols="12">

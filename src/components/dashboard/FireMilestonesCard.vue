@@ -154,7 +154,7 @@ const barista = computed(() => {
     today: todayIsoLocal(),
     year: new Date().getFullYear(),
     fy: getCurrentFinancialYear(),
-  }).basis.money;
+  }, fire.propertyAssumed.value).basis.money;
   return {
     baristaCorpus,
     drawsPresentValue: need.drawsPresentValue,

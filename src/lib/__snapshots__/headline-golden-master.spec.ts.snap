@@ -48,9 +48,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
 {
   "anchorAge": 31,
   "annualSavings": 2445708,
-  "corpusOnlyYearsToRegular": 21.4167,
+  "corpusOnlyYearsToRegular": 21.5,
   "effectiveSWR": 0.0315,
-  "fireAge": 52.42,
+  "fireAge": 52.5,
   "fireNumber": 94386355,
   "fireWithdrawableCorpus": 10895040,
   "lensedEarners": 2,
@@ -60,9 +60,9 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > sharmas: d
   "savingsRate": 54.1,
   "targetRetirementAge": 47,
   "totalCorpus": 11000000,
-  "yearsToFat": 25.0833,
+  "yearsToFat": 25.1667,
   "yearsToLean": 18.0833,
-  "yearsToRegular": 21.4167,
+  "yearsToRegular": 21.5,
 }
 `;
 

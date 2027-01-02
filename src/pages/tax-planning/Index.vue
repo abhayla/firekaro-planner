@@ -137,7 +137,7 @@ const incomeRows = computed<IncomeRow[]>(() => {
     const annual = toAnnual({ amount: o.amount, period: o.frequency });
     const vis = OTHER_INCOME_VIS[o.type] ?? { icon: "mdi-cash", color: "info" };
     rows.push({
-      label: `${o.type} — ${o.label || (o.sourceEntityId ? household.data.businesses.find((b) => b.id === o.sourceEntityId)?.name : "Direct")}`,
+      label: `${o.type} — ${o.label || (household.data.businesses.find((b) => b.id === o.sourceEntityId)?.name ?? "Direct")}`,
       amount: annual * viewShare(o.ownerId),
       isTaxable: !o.isTaxExempt,
       icon: vis.icon,

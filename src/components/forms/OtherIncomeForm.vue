@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RentPropertyField from "@/components/forms/RentPropertyField.vue";
+import { NOT_A_LISTED_PROPERTY } from "@/lib/let-property";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -91,7 +93,11 @@ function addOtherIncome() {
   const added = household.addOtherIncome({
     type: otherDraft.value.type as OtherIncomeType,
     source: isEntity ? (otherDraft.value.source as string) : "Direct",
-    sourceEntityId: isEntity ? (otherDraft.value.source as string) : undefined,
+    sourceEntityId: isEntity
+      ? (otherDraft.value.source as string)
+      : otherDraft.value.type === "Rental"
+        ? otherDraft.value.sourceEntityId
+        : undefined,
     label: otherDraft.value.label,
     amount: Number(otherDraft.value.amount),
     frequency: otherDraft.value.frequency as Period,
@@ -144,7 +150,11 @@ const memberOptions = computed(() =>
 
 function entityLabelFor(id: string | undefined): string {
   if (!id || id === "Direct") return "Direct";
-  return household.data.businesses.find((b) => b.id === id)?.name ?? "—";
+  return (
+    household.data.businesses.find((b) => b.id === id)?.name ??
+    household.data.investments.find((i) => i.id === id)?.label ??
+    (id === NOT_A_LISTED_PROPERTY ? "Direct" : "—")
+  );
 }
 
 function ownerLabelFor(id: string): string {
@@ -269,7 +279,11 @@ function saveEdit() {
   household.updateOtherIncome(editing.value.id, {
     type: editing.value.type,
     source: isEntity ? editing.value.source : "Direct",
-    sourceEntityId: isEntity ? editing.value.source : undefined,
+    sourceEntityId: isEntity
+      ? (editing.value.source as string)
+      : editing.value.type === "Rental"
+        ? editing.value.sourceEntityId
+        : undefined,
     label: editing.value.label,
     amount: Number(editing.value.amount),
     frequency: editing.value.frequency,
@@ -396,6 +410,9 @@ function saveEdit() {
            They reduce taxable house-property income only, never the cash you receive. #32 -->
       <v-expand-transition>
         <v-row v-if="otherDraft.type === 'Rental'" dense class="mt-1">
+          <v-col v-if="otherDraft.source === 'Direct'" cols="12">
+            <RentPropertyField v-model="otherDraft.sourceEntityId" />
+          </v-col>
           <v-col cols="12" md="6">
             <v-text-field
               v-model.number="otherDraft.homeLoanInterest"
@@ -664,6 +681,9 @@ function saveEdit() {
             </v-col>
             <v-col cols="6" md="5">
               <v-select v-model="editing.source" :items="sourceOptions" item-title="label" item-value="value" label="Source" variant="outlined" density="comfortable" />
+            </v-col>
+            <v-col v-if="editing.type === 'Rental' && editing.source === 'Direct'" cols="12">
+              <RentPropertyField v-model="editing.sourceEntityId" />
             </v-col>
             <v-col cols="12" md="4">
               <v-text-field v-model="editing.label" label="Label" variant="outlined" density="comfortable" />

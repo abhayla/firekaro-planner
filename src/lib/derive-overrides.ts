@@ -14,6 +14,8 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /** Sold or kept, for the properties the user has not answered. Set by `derive()` itself. */
+  propertyAssumption?: "Sell" | "Keep";
   /** Only the plan at its own age, with no date solved: for callers that read what is held today. */
   plannedOnly?: boolean;
   /**

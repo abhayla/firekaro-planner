@@ -150,6 +150,7 @@ export function bridgeRentalPostTaxAnnual(
 }
 
 import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
+import { hasOpenPropertyQuestion, isSpendable, rentContinues, type SellOrKeep } from "@/lib/let-property";
 import { isAnswerAge } from "@/lib/latest-stop-age";
 import { usableOverride, financialYearStartYear, type DeriveOverrides } from "@/lib/derive-overrides";
 export type { DeriveOverrides } from "@/lib/derive-overrides";
@@ -218,11 +219,59 @@ export function derive(
   assumptions: Assumptions,
   lens: DeriveLens,
   overrides?: DeriveOverrides,
-) {
+): PlannedDerive {
+  // Something about a property is unanswered: every figure rests on the one assumption.
+  if (!overrides?.propertyAssumption && hasOpenPropertyQuestion(entered)) {
+    const assumed = assumedForProperty(entered, assumptions, lens);
+    return withChanges(derive(entered, assumptions, lens, { ...overrides, propertyAssumption: assumed }), {
+      propertyAssumed: assumed,
+    });
+  }
   const planned = deriveAtPlannedAge(entered, assumptions, lens, overrides);
   // "What do I need to stop at age X" is already worked out for X.
   if (usableOverride(overrides?.npsExitYears, 0) != null || overrides?.plannedOnly) return planned;
   return heldToStopAge(planned, entered, assumptions, lens, overrides);
+}
+
+const assumedAnswers = new Map<string, SellOrKeep>();
+
+/**
+ * Sold or kept, for what the user has not said: whichever gives the later date, so that neither
+ * answer can make the date shown too early. A tie goes to the later age from which the money
+ * lasts, then to selling. Decided once from the plan as entered: a slider or a tried saving must
+ * not switch it.
+ */
+function assumedForProperty(entered: Household, assumptions: Assumptions, lens: DeriveLens): SellOrKeep {
+  const own = { ...lens, viewingMemberId: null, isFamilyView: false };
+  const key = JSON.stringify([entered, assumptions, own]);
+  const known = assumedAnswers.get(key);
+  if (known) return known;
+  const plan = (propertyAssumption: SellOrKeep) => derive(entered, assumptions, own, { propertyAssumption });
+  const sell = plan("Sell");
+  const keep = plan("Keep");
+  // Ages are shown in whole years, so a difference within one is a tie.
+  const [sellYears, keepYears] = [Math.ceil(sell.yearsToRegular), Math.ceil(keep.yearsToRegular)];
+  let assumed: SellOrKeep = keepYears > sellYears ? "Keep" : "Sell";
+  if (keepYears === sellYears) {
+    // Walked down from the date both give: the money already lasts from there.
+    const lastsFrom = (propertyAssumption: SellOrKeep) => {
+      let stopAge = sell.anchorAge + sellYears;
+      while (
+        stopAge > sell.anchorAge &&
+        survivesBadStart({
+          snapshot: entered, assumptions, lens: own, stopAge: stopAge - 1,
+          currentYear: sell.planYear, overrides: { propertyAssumption },
+        })
+      )
+        stopAge--;
+      return stopAge;
+    };
+    if (Number.isFinite(sellYears) && sellYears <= LATEST_QUOTED_AGE - sell.anchorAge && lastsFrom("Keep") > lastsFrom("Sell"))
+      assumed = "Keep";
+  }
+  if (assumedAnswers.size >= 50) assumedAnswers.delete(assumedAnswers.keys().next().value!);
+  assumedAnswers.set(key, assumed);
+  return assumed;
 }
 
 type PlannedDerive = ReturnType<typeof deriveAtPlannedAge>;
@@ -1578,7 +1627,7 @@ function deriveWithNpsExit(
 
     // Primary-residence exclusion (A20.2).
     const fireCorpusInvestments = withoutEpsShare(scopeInvestments, scopeEarners).filter(
-      (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+      (i) => isSpendable(i, overrides?.propertyAssumption ?? "Sell"),
     );
     const totalCorpus = fireCorpusInvestments.reduce((s, i) => s + i.value, 0);
     const totalLiabilitiesValue = scopeLiabilities.reduce((s, l) => s + l.outstandingBalance, 0);
@@ -1868,7 +1917,7 @@ function deriveWithNpsExit(
       : anchorOwnerId;
   const taxedHoldings = overrides?.taxedAs
     ? withoutEpsShare(overrides.taxedAs, householdEarners).filter(
-        (i) => !(i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence"),
+        (i) => isSpendable(i, overrides.propertyAssumption ?? "Sell"),
       )
     : fireCorpusInvestments;
   const taxedFunded = rowsFundedShare(taxedHoldings);
@@ -1920,8 +1969,13 @@ function deriveWithNpsExit(
       owners,
     };
   });
-  const rentTaxable = householdOtherIncome
-    .filter((o) => o.type === "Rental" && !o.isTaxExempt)
+  // Rent that goes on after work stops: from a property kept, or from none of those listed. Every
+  // other rent stops, its property being counted as money instead.
+  const rentAfterStop = householdOtherIncome.filter(
+    (o) => o.type === "Rental" && rentContinues(o, household.investments, overrides?.propertyAssumption ?? "Sell"),
+  );
+  const rentTaxable = rentAfterStop
+    .filter((o) => !o.isTaxExempt)
     .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }), 0);
   const epsTaxable = householdEarners.reduce(
     (s, m) => s + (deriveEpsPensionForMember(m, pinnedAsOf, Math.min(yearsToStop, salaryYearsLeft(m.id)))?.annualPension ?? 0),
@@ -1982,19 +2036,13 @@ function deriveWithNpsExit(
     equityShiftedToDeposits: glideShift,
     unsaved: { held: shownToday, owners: newOwners },
   };
-  // Rent goes on after work stops. Where a property is held as money the plan sells it, so its
-  // rent is not counted as well; otherwise rent, less upkeep, empty months and tax, pays spending.
-  const holdsProperty = retirementHoldings.some((h, i) => taxedHoldings[i]!.type === "RealEstate" && h.value > 0);
-  const rentCash = holdsProperty
-    ? 0
-    : householdOtherIncome
-        .filter((o) => o.type === "Rental")
-        .reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }) - (o.municipalTaxes ?? 0), 0) *
-      (1 - RENT_UPKEEP_ALLOWANCE);
-  const rentTaxed = holdsProperty ? 0 : rentTaxable;
+  // Less upkeep, empty months and tax, it pays spending.
+  const rentCash =
+    rentAfterStop.reduce((s, o) => s + toAnnual({ amount: o.amount, period: o.frequency }) - (o.municipalTaxes ?? 0), 0) *
+    (1 - RENT_UPKEEP_ALLOWANCE);
   const rentNetAnnual = Math.max(
     0,
-    Math.round(rentCash - taxOnIncomeAlone(rentTaxed * (1 - SEC_24A_DEDUCTION_RATE), lens.currentFY)),
+    Math.round(rentCash - taxOnIncomeAlone(rentTaxable * (1 - SEC_24A_DEDUCTION_RATE), lens.currentFY)),
   );
   const taxProfile: WithdrawalTaxProfile = {
     ...profileMoney({
@@ -2005,8 +2053,8 @@ function deriveWithNpsExit(
     pensionAnnual: npsAnnuityIncome,
     rentNetAnnual,
     medicalBufferShare: household.healthcareCorpusReservationPercent ?? 0.2,
-    rentTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE),
-    otherTaxableAnnual: rentTaxed * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
+    rentTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE),
+    otherTaxableAnnual: rentTaxable * (1 - SEC_24A_DEDUCTION_RATE) + epsTaxable,
     depositReturn: assumptions.debtReturn,
     fy: lens.currentFY,
   };
@@ -2484,7 +2532,6 @@ function deriveWithNpsExit(
     dueYears: Math.max(0, g.targetYear - currentCalendarYear),
   }));
   /** The perpetual ONGOING-SPEND legs, which ride the household basket. */
-  const perpetualTargetToday = baseFireNumber + extendedContingencyCorpusToday;
   /** Nominal ₹ in the healthcare-shock reservation at `t` — its own medical price path. */
   const premiumReserveNominalAt = (t: number): number =>
     premiumInput.premiumToday > 0
@@ -2544,9 +2591,25 @@ function deriveWithNpsExit(
       (sum, g) => (g.dueYears < t ? sum + goalPriceAt(g, g.dueYears) / Math.pow(1 + generalInflation, g.dueYears) : sum),
       0,
     );
+  // Rent rises with general prices and spending with the household's faster basket, so the rent
+  // covers less of the spending the later work stops. Only the part it pays off grows more slowly.
+  const rentFree =
+    rentNetAnnual > 0 ? corpusFor(retirementAnnualExpensesToday, effectiveSWR, withoutRent(taxProfile)) : 0;
+  const rentPaysOff =
+    rentNetAnnual > 0 ? rentFree - corpusFor(retirementAnnualExpensesToday, effectiveSWR, taxProfile) : 0;
+  const baseNominalAt = (t: number): number =>
+    rentNetAnnual > 0
+      ? Math.max(
+          rentFree * basketFactor(t) - rentPaysOff * cpiFactor(t),
+          Math.min(rentFree, retirementAnnualExpensesToday / 2) * basketFactor(t),
+        )
+      : baseFireNumber * basketFactor(t);
   /** The FIRE number at year `t`: what must be in hand then, with paid goals already gone. */
   const regularNeedNominalAt = (t: number): number =>
-    perpetualTargetToday * basketFactor(t) + healthcareReservationNominalAt(t) + plannedGoalsNominalAt(t);
+    baseNominalAt(t) +
+    extendedContingencyCorpusToday * basketFactor(t) +
+    healthcareReservationNominalAt(t) +
+    plannedGoalsNominalAt(t);
   /**
    * The headline REGULAR target in NOMINAL rupees at fractional year `t`, as the solver reads it:
    * the FIRE number plus the goals paid on the way, so that savings which never pay them out
@@ -2563,7 +2626,7 @@ function deriveWithNpsExit(
   const regularTargetComponentsRealAt = (t: number) => {
     const deflator = Math.pow(1 + generalInflation, Math.max(0, t));
     const basket = basketFactor(Math.max(0, t)) / deflator;
-    const base = baseFireNumber * basket;
+    const base = baseNominalAt(Math.max(0, t)) / deflator;
     const healthcareReservationReal = healthcareReservationNominalAt(Math.max(0, t)) / deflator;
     const plannedGoals =
       extendedContingencyCorpusToday * basket + plannedGoalsNominalAt(t) / deflator;
@@ -2677,14 +2740,13 @@ function deriveWithNpsExit(
     // Bridge rental cash, post-tax & per-line (Sec 24a let-out → gross·(1−mr·0.7); exempt → full).
     // Extracted to bridgeRentalPostTaxAnnual() so the #29 formula is unit-tested directly. #29
     // Uses HOUSEHOLD-scope other-income (adequacy, not the lensed display) — #23.
-    const rentalAnnualPostTax = holdsProperty
-      ? 0
-      : Math.max(
-          0,
-          bridgeRentalPostTaxAnnual(householdOtherIncome, householdMarginalRate) -
-            householdOtherIncome.filter((o) => o.type === "Rental").reduce((s, o) => s + (o.municipalTaxes ?? 0), 0),
-        ) *
-        (1 - RENT_UPKEEP_ALLOWANCE);
+    const rentalAnnualPostTax =
+      Math.max(
+        0,
+        bridgeRentalPostTaxAnnual(rentAfterStop, householdMarginalRate) -
+          rentAfterStop.reduce((s, o) => s + (o.municipalTaxes ?? 0), 0),
+      ) *
+      (1 - RENT_UPKEEP_ALLOWANCE);
     const postTax = (gross: number) => gross * (1 - householdMarginalRate);
 
     // EPS pension + gratuity aggregated over the HOUSEHOLD earners (Phases D, E) — adequacy stays
@@ -3144,6 +3206,8 @@ function deriveWithNpsExit(
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     /** Two or more salaries are all counted to the FIRE date, which the screen has to say. */
     quotedAgeShift,
+    /** What `derive()` assumed for unanswered properties; null where nothing was open. */
+    propertyAssumed: null as SellOrKeep | null,
     olderAgeShift: earnerAgeGaps.older,
     assumesAllKeepWorking:
       householdScope.salaryStops.length === 0 &&

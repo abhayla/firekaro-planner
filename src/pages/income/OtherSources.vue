@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RentPropertyField from "@/components/forms/RentPropertyField.vue";
+import { NOT_A_LISTED_PROPERTY } from "@/lib/let-property";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, nextTick, ref } from "vue";
 import { useHouseholdStore } from "@/stores/household";
@@ -48,7 +50,11 @@ function lineAnnual(line: OtherIncomeLine): number {
 }
 function entityLabelFor(id: string | undefined): string {
   if (!id || id === "Direct") return "Direct";
-  return household.data.businesses.find((b) => b.id === id)?.name ?? "—";
+  return (
+    household.data.businesses.find((b) => b.id === id)?.name ??
+    household.data.investments.find((i) => i.id === id)?.label ??
+    (id === NOT_A_LISTED_PROPERTY ? "Direct" : "—")
+  );
 }
 function ownerLabelFor(id: string): string {
   return household.members.find((m) => m.id === id)?.name || id || "—";
@@ -162,7 +168,8 @@ function blankDraft(type: OtherIncomeType): Partial<OtherIncomeLine> {
   return {
     type,
     source: recent?.source ?? "Direct",
-    sourceEntityId: recent?.sourceEntityId,
+    // Which property a rent is from is asked each time, never copied from the last one.
+    sourceEntityId: type === "Rental" ? undefined : recent?.sourceEntityId,
     label: "",
     amount: undefined,
     frequency: recent?.frequency ?? "M",
@@ -213,7 +220,11 @@ function submitAdd() {
   household.addOtherIncome({
     type: addDraft.value.type as OtherIncomeType,
     source: isEntity ? (addDraft.value.source as string) : "Direct",
-    sourceEntityId: isEntity ? (addDraft.value.source as string) : undefined,
+    sourceEntityId: isEntity
+      ? (addDraft.value.source as string)
+      : addDraft.value.type === "Rental"
+        ? addDraft.value.sourceEntityId
+        : undefined,
     label: addDraft.value.label,
     amount: Number(addDraft.value.amount),
     frequency: addDraft.value.frequency as Period,
@@ -240,7 +251,11 @@ function saveEdit() {
   household.updateOtherIncome(editing.value.id, {
     type: editing.value.type,
     source: isEntity ? editing.value.source : "Direct",
-    sourceEntityId: isEntity ? editing.value.source : undefined,
+    sourceEntityId: isEntity
+      ? (editing.value.source as string)
+      : editing.value.type === "Rental"
+        ? editing.value.sourceEntityId
+        : undefined,
     label: editing.value.label,
     amount: Number(editing.value.amount),
     frequency: editing.value.frequency,
@@ -357,6 +372,9 @@ function deleteEditing() {
         <v-col cols="12" md="8">
           <v-select :model-value="addDraft.source" :items="sourceOptions" item-title="label" item-value="value" label="Source" variant="outlined" density="comfortable" prepend-inner-icon="mdi-bank-transfer" @update:model-value="onAddSourceChange" />
         </v-col>
+        <v-col v-if="addDraft.type === 'Rental' && addDraft.source === 'Direct'" cols="12">
+          <RentPropertyField v-model="addDraft.sourceEntityId" />
+        </v-col>
         <v-col cols="6">
           <v-select v-model="addDraft.ownerId" :items="memberOptions" item-title="label" item-value="value" label="Owner" variant="outlined" density="comfortable" prepend-inner-icon="mdi-account-outline" />
         </v-col>
@@ -390,6 +408,9 @@ function deleteEditing() {
         </v-col>
         <v-col cols="6" md="5">
           <v-select v-model="editing.source" :items="sourceOptions" item-title="label" item-value="value" label="Source" variant="outlined" density="comfortable" />
+        </v-col>
+        <v-col v-if="editing.type === 'Rental' && editing.source === 'Direct'" cols="12">
+          <RentPropertyField v-model="editing.sourceEntityId" />
         </v-col>
         <v-col cols="12" md="4">
           <v-text-field v-model="editing.label" label="Label" variant="outlined" density="comfortable" />

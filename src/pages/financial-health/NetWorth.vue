@@ -66,6 +66,7 @@ const usableNote = computed(() => {
   const notes: string[] = [];
   // Each amount left out is on its own line.
   notes.push(...out.map((part) => `Without ${part}.`));
+  if (m.keptProperty > 0) notes.push(`${formatINRCompact(m.keptProperty)} of property kept for its rent is not counted as money to spend.`);
   if (m.otherProperty > 0) notes.push(`Includes ${formatINRCompact(m.otherProperty)} of property you would have to sell.`);
   if (m.loans > 0) notes.push(`Your loans of ${formatINRCompact(m.loans)} are not taken off this.`);
   return notes.join("\n") || undefined;

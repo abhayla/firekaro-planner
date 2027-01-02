@@ -5,6 +5,7 @@
  * `allYouOwn` is every holding, home included. `usable` is the money the FIRE plan counts: not the
  * home, and (household view) not the NPS pension share or the tax on the NPS lump.
  */
+import { isAskedProperty, isSpendable } from "@/lib/let-property";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useHouseholdStore } from "@/stores/household";
@@ -38,18 +39,22 @@ export function useMoneyTotals() {
       .filter((i) => i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence")
       .reduce((s, i) => s + i.value, 0);
     const adults = new Set(household.data.members.filter((m) => isAdultRole(m.role)).map((m) => m.id));
+    const assumed = fire.propertyAssumed.value ?? "Sell";
+    const otherThanHome = mf.scopedInvestments.filter(isAskedProperty);
+    const sum = (rows: typeof otherThanHome) => rows.reduce((s, i) => s + i.value, 0);
+    const keptProperty = sum(otherThanHome.filter((i) => !isSpendable(i, assumed)));
     return {
       isMemberView: mf.isMemberView,
       allYouOwn,
       usable,
       home,
       /** Property other than the home: counted as usable, but only once it is sold. */
-      otherProperty: mf.scopedInvestments
-        .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
-        .reduce((s, i) => s + i.value, 0),
+      otherProperty: sum(otherThanHome) - keptProperty,
+      /** Property kept for its rent: owned, and not money to spend. */
+      keptProperty,
       npsLocked: adult
         ? adult.attributableCorpus - adult.usableCorpus
-        : Math.max(0, allYouOwn - home - usable),
+        : Math.max(0, allYouOwn - home - keptProperty - usable),
       nps: mf.scopedInvestments.filter((i) => i.type === "NPS").reduce((s, i) => s + i.value, 0),
       /** Money in a child's (or other dependant's) name: in the household total, in no adult's view. */
       dependantsOwn: household.data.investments
