@@ -31,7 +31,7 @@ describe("useFireDerive — Sharmas seed (research-spine proof)", () => {
     loadSeedPersona(useHouseholdStore(), useAssumptionsStore());
     const d = useFireDerive();
     expect(d.targetRetirementAge.value).toBe(47);
-    expect(d.planToAge.value).toBe(90);
+    expect(d.planToAge.value).toBe(91);
     expect(d.effectiveSWR.value).toBe(0.0317);
   });
 

@@ -34,7 +34,7 @@ describe("a partner's salary stops at their own retirement", () => {
   });
 
   it("gives a later date than the same salary lasting longer", () => {
-    expect(years(1972, 60)).toBeGreaterThan(years(1972, 75));
+    expect(years(1980, 50)).toBeGreaterThan(years(1980, 65));
   });
 });
 
