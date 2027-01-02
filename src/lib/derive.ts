@@ -3086,10 +3086,7 @@ function deriveWithNpsExit(
     const planned = memberFireAt(memberId, profile, npsYears);
     if (!planned || !npsHoldings.length || !Number.isFinite(planned.yearsToIndividualFire)) return planned;
     const ownYears = Math.max(0, Math.floor(planned.yearsToIndividualFire));
-    // A fixed stop (a chosen age, or the slider) keeps its own exit rule: they stop then even if
-    // the money is ready sooner.
-    const fixedStop = usableOverride(overrides?.npsExitYears, 0) != null;
-    if (ownYears === npsYears || (fixedStop && ownYears < npsYears)) return planned;
+    if (ownYears === npsYears) return planned;
     const own = memberFireAt(memberId, profile, ownYears);
     return own && own.yearsToIndividualFire > planned.yearsToIndividualFire ? own : planned;
   };
