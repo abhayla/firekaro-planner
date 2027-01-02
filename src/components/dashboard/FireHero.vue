@@ -952,14 +952,17 @@ function showStopToday() {
           <div class="gap-tile__k">Gap</div>
           <div
             class="gap-tile__v text-currency"
-            :class="gapTone === 'short' ? 'text-warning' : gapTone === 'surplus' ? 'text-success' : ''"
+            :class="
+              gapTone === 'short' || req.surplusWillNotLast ? 'text-warning' : gapTone === 'surplus' ? 'text-success' : ''
+            "
             data-testid="hero-gap"
           >
             <template v-if="gapTone === 'unknown'">—</template>
             <template v-else>{{ gapTone === "short" ? "−" : "+" }}{{ formatINRCompact(Math.abs(req.gapReal)) }}</template>
           </div>
           <div class="gap-tile__s">
-            {{ gapTone === "short" ? "short" : gapTone === "surplus" ? "surplus" : "not enough data to say" }}
+            <template v-if="req.surplusWillNotLast">above the amount, but it would not last</template>
+            <template v-else>{{ gapTone === "short" ? "short" : gapTone === "surplus" ? "surplus" : "not enough data to say" }}</template>
           </div>
         </div>
         <div class="gap-tile gap-tile--act">
@@ -990,6 +993,9 @@ function showStopToday() {
               {{ PRESCRIPTION_GROWTH_CLAUSE }} (you do
               {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
               {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
+              <span v-if="req.surplusWillNotLast" data-testid="hero-money-short-note">
+                The amount is there, but on today's saving the money would run out before your plan ends if markets fall as you stop.
+              </span>
             </template>
           </div>
         </div>

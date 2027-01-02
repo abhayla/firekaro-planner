@@ -11,6 +11,9 @@ const LENS = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27",
 // Made up: a household on rent and savings.
 const HOUSEHOLD = {"name":"z","setupMode":"Single","profileComplete":true,"wizardCompleted":true,"members":[{"id":"m1","name":"m1","dateOfBirth":"1988-06-15","role":"ADULT","planToAge":82,"targetRetirementAge":57,"city":"Metro","health":"Healthy","riskAppetite":"Moderate","marital":"Single","employmentStatus":"Employed","salary":{"annualCTC":3120655,"hikePercent":6,"hasEpf":true}}],"businesses":[],"otherIncome":[{"id":"o1","type":"Rental","source":"Direct","amount":41100,"frequency":"M","ownerId":"m1","isTaxExempt":false,"label":"Let flat"}],"investments":[{"id":"i0","type":"EPF_VPF","value":11521256,"monthlyContribution":31207,"ownerId":"m1"},{"id":"i1","type":"MutualFunds","value":957480,"monthlyContribution":11000,"ownerId":"m1"},{"id":"i2","type":"FD","value":12043910,"monthlyContribution":0,"ownerId":"m1"},{"id":"i3","type":"PPF","value":8652437,"monthlyContribution":0,"ownerId":"m1"},{"id":"i4","type":"NPS","value":7627489,"monthlyContribution":0,"ownerId":"m1"}],"liabilities":[],"insurance":[],"expenses":{"avgMonthly":101000,"recurring":[],"plannedFuture":[]},"extendedFamilyContingencyPercent":0.075,"healthcareCorpusReservationPercent":0.2,"glidePath":{"enabled":false}} as unknown as Household;
 
+// Made up: one whose surplus does not last after a bad start.
+const SHORT_LATER = {"name":"z","setupMode":"Single","profileComplete":true,"wizardCompleted":true,"members":[{"id":"m1","name":"m1","dateOfBirth":"1986-06-15","role":"ADULT","planToAge":86,"targetRetirementAge":47,"city":"Metro","health":"Healthy","riskAppetite":"Moderate","marital":"Single","employmentStatus":"Employed","salary":{"annualCTC":2120400,"hikePercent":2,"hasEpf":true}}],"businesses":[],"otherIncome":[{"id":"o1","type":"Rental","source":"Direct","amount":65700,"frequency":"M","ownerId":"m1","isTaxExempt":false,"label":"Let flat"}],"investments":[{"id":"i0","type":"EPF_VPF","value":17027598,"monthlyContribution":21204,"ownerId":"m1"},{"id":"i1","type":"MutualFunds","value":2336202,"monthlyContribution":35000,"ownerId":"m1"},{"id":"i2","type":"FD","value":16569855,"monthlyContribution":0,"ownerId":"m1"},{"id":"i3","type":"PPF","value":7229141,"monthlyContribution":0,"ownerId":"m1"},{"id":"i4","type":"NPS","value":1882402,"monthlyContribution":0,"ownerId":"m1"},{"id":"p1","type":"RealEstate","realEstateRole":"Investment","value":20604660,"monthlyContribution":0,"ownerId":"m1"}],"liabilities":[],"insurance":[],"expenses":{"avgMonthly":114000,"recurring":[],"plannedFuture":[{"id":"g1","label":"Education","todayAmount":2900000,"targetYear":2041,"inflationBucket":"Education"}]},"extendedFamilyContingencyPercent":0.075,"healthcareCorpusReservationPercent":0.2,"glidePath":{"enabled":false}} as unknown as Household;
+
 describe("the money check beyond the headline", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
@@ -71,5 +74,48 @@ describe("the money check beyond the headline", () => {
     }
     expect(k.yearsToLean).toBeLessThanOrEqual(k.yearsToRegular);
     expect(k.yearsToFat).toBeGreaterThanOrEqual(k.yearsToRegular);
+  });
+  it("never gives a partner a date the shared money does not last from", () => {
+    const assumptions = useAssumptionsStore().values;
+    const h = JSON.parse(JSON.stringify(HOUSEHOLD));
+    const [first] = h.members;
+    const person = (id: string, born: number, annualCTC: number, targetRetirementAge: number) => ({
+      ...JSON.parse(JSON.stringify(first)),
+      id, dateOfBirth: `${born}-06-15`, planToAge: 83, targetRetirementAge,
+      salary: { ...first.salary, annualCTC },
+    });
+    h.members = [person("m1", 1981, 658006, 52), person("m2", 1989, 884610, 55)];
+    h.otherIncome = [];
+    h.expenses.avgMonthly = 50695;
+    const row = (type: string, value: number, monthlyContribution: number, ownerId: string) =>
+      ({ id: `${type}-${ownerId}`, type, value, monthlyContribution, ownerId });
+    h.investments = [
+      row("EPF_VPF", 6438751, 15053, "m2"), row("MutualFunds", 577936, 10591, "m1"),
+      row("FD", 7088839, 0, "m1"), row("PPF", 1025694, 0, "m1"), row("NPS", 1387664, 0, "m2"),
+    ];
+    const k = derive(h, assumptions, LENS, { currentYear: 2027 });
+    for (const m of k.individualFireByMember) {
+      if (!(m.individualFireAge <= LATEST_QUOTED_AGE)) continue;
+      // The run counts the first earner's age.
+      const stopAge = m.individualFireAge + k.anchorAge - m.anchorAge;
+      expect(survivesBadStart({ snapshot: h, assumptions, lens: LENS, stopAge, currentYear: 2027 })).toBe(true);
+    }
+  });
+
+  it("marks a surplus that would not last, and only one", () => {
+    const assumptions = useAssumptionsStore().values;
+    let marked = 0;
+    for (let targetAge = 45; targetAge <= 46; targetAge++) {
+      const r = requiredMonthlyContributionFor({ snapshot: SHORT_LATER, assumptions, lens: LENS, targetAge, currentYear: 2027 });
+      const lasts = survivesBadStart({ snapshot: SHORT_LATER, assumptions, lens: LENS, stopAge: targetAge, currentYear: 2027 });
+      if (r.surplusWillNotLast) {
+        marked++;
+        expect(r.gapReal).toBeLessThanOrEqual(0);
+        expect(lasts).toBe(false);
+      } else if (r.gapReal <= 0) {
+        expect(r.shortInBadStart).toBe(false);
+      }
+    }
+    expect(marked).toBeGreaterThan(0);
   });
 });

@@ -159,6 +159,8 @@ export interface RequiredContributionResult {
   enoughAsSaving: boolean;
   /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
   shortInBadStart: boolean;
+  /** The amount is met, yet on today's saving the money would run out: no surplus may be praised. */
+  surplusWillNotLast: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -335,6 +337,7 @@ export function requiredMonthlyContributionFor(
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
       shortInBadStart: false,
+      surplusWillNotLast: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -439,7 +442,11 @@ export function requiredMonthlyContributionFor(
   const moneyDate = base.householdFireAge == null ? null : base.householdFireAge - ageGap;
   const paceFireAgeRaw = !shortAtPace
     ? amountPace
-    : moneyDate != null && moneyDate > amountPace! && moneyDate <= LATEST_QUOTED_AGE
+    : // A household date above the quoted ages was never run, whatever age it reads as here.
+      moneyDate != null &&
+        base.householdFireAge! <= LATEST_QUOTED_AGE &&
+        moneyDate > amountPace! &&
+        moneyDate <= LATEST_QUOTED_AGE
       ? moneyDate
       : null;
 
@@ -645,9 +652,16 @@ export function requiredMonthlyContributionFor(
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
   // other differ by a rupee for no reason.
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
+  // The higher figure can come from the amount test, so the run on today's saving is asked.
+  const surplusWillNotLast =
+    solve &&
+    Math.round(needReal) <= Math.round(haveAtTargetReal) &&
+    (shortInBadStart ||
+      (requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && !enoughAsSaving && !lasts(targetAge, null)));
   return {
     requiredMonthlyReal,
     shortInBadStart,
+    surplusWillNotLast,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,

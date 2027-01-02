@@ -476,20 +476,34 @@ function heldToStopAge(
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
   // The amount test gives the age; the money must also last after a bad start from it. Where it
   // does not, the first later age that passes is the date, looked for as far as any age is quoted.
-  const lasting = (years: number, spendScale = 1): number => {
+  const lasting = (years: number, spendScale = 1, latest = LATEST_QUOTED_AGE, run = overrides): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
-    if (first > LATEST_QUOTED_AGE) return years;
+    if (first > latest) return years;
     // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
     // due), so no range can be skipped.
-    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
+    for (let stopAge = first; stopAge <= latest; stopAge++) {
       const passes = survivesBadStart({
-        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge, spendScale,
+        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides: run, anchorAge: planned.anchorAge, spendScale,
       });
       if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
     }
     return Number.POSITIVE_INFINITY;
   };
+
+  // In a partner's view a tried saving is that partner's; the run takes the household's.
+  const memberRun = once((): typeof overrides => {
+    const tried = overrides?.monthlyContributionReal;
+    if (tried == null || !planned.applyMemberLens) return overrides;
+    const saved = derive(entered, assumptions, { ...lens, viewingMemberId: null }, {
+      ...overrides,
+      monthlyContributionReal: undefined,
+      plannedOnly: true,
+    });
+    const own = saved.individualFireByMember.find((m) => m.memberId === lens.viewingMemberId);
+    const moved = saved.monthlyContribution + tried - (own?.attributableAnnualCorpusSavings ?? 0) / 12;
+    return { ...overrides, monthlyContributionReal: Math.max(0, moved) };
+  });
 
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
@@ -503,14 +517,21 @@ function heldToStopAge(
         ownPlannedAge,
         (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
       );
-      // The money is shared: a date the bad start pushed out is each partner's too.
-      const years = waitsForBadStart() ? Math.max(amountYears, yearsToRegular) : amountYears;
+      // One person's share cannot be run alone, so the shared money is run at their date: a partner
+      // is never shown an age it does not last from. The run counts the first earner's age.
+      // A sole adult is the household, so theirs is never before the household's date.
+      const amountDate =
+        planned.individualFireByMember.length === 1 && waitsForBadStart()
+          ? Math.max(amountYears, yearsToRegular)
+          : amountYears;
+      const latest = LATEST_QUOTED_AGE + planned.anchorAge - member.anchorAge;
+      const years = lasting(amountDate, 1, latest, memberRun());
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
         // A later stop takes their need figures from the run for that age. An earlier date keeps
         // them: "FIRE number" stays the one for the age on the plan.
-        ...(years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
+        ...(!Number.isFinite(years) || years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
