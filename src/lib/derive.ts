@@ -523,7 +523,15 @@ function heldToStopAge(
     }),
   );
 
-  const yearsToRegular = lasting(held("yearsToRegular"));
+  // A date is quoted only while the older earner is no older than the limit. The screens check
+  // that limit against the first earner's age, which is enough when the first is the older one.
+  const quotable = (years: number): number =>
+    planned.olderAgeShift > 0 &&
+    years > 0 &&
+    planned.anchorAge + planned.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE
+      ? Number.POSITIVE_INFINITY
+      : years;
+  const yearsToRegular = quotable(lasting(held("yearsToRegular")));
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   const plan =
@@ -970,11 +978,14 @@ function deriveWithNpsExit(
    * Added to a first-earner age to get the youngest earner's age in the same year. The limit on
    * quoted ages reads that, so it does not move with the typing order.
    */
-  const quotedAgeShift = (() => {
+  const earnerAgeGaps = (() => {
     const ages = earners.map((m) => ageFromDOB(m.dateOfBirth, pinnedAsOf)).filter((a) => a > 0);
     const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
-    return ownerAge > 0 && ages.length ? Math.min(...ages) - ownerAge : 0;
+    return ownerAge > 0 && ages.length
+      ? { younger: Math.min(...ages) - ownerAge, older: Math.max(...ages) - ownerAge }
+      : { younger: 0, older: 0 };
   })();
+  const quotedAgeShift = earnerAgeGaps.younger;
 
   // Household-level monthly expenses (joint pool) — scope-independent base.
   //
@@ -2912,6 +2923,7 @@ function deriveWithNpsExit(
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     /** Two or more salaries are all counted to the FIRE date, which the screen has to say. */
     quotedAgeShift,
+    olderAgeShift: earnerAgeGaps.older,
     assumesAllKeepWorking:
       householdScope.salaryStops.length === 0 &&
       members.filter((m) => (m.salary?.annualCTC ?? 0) > 0).length > 1,
