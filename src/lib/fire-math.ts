@@ -533,15 +533,6 @@ export function findCrossovers(points: ProjectionPoint[]): {
 }
 
 /**
- * The rate spending is priced at: never less than an equal share of the years it has to last. Money
- * for N years of spending covers N years with no growth above prices, so asking for more than that
- * is caution nobody needs (a stop at 89 of 90 does not take 22 years of spending).
- */
-export function spendingRate(withdrawalRate: number, years: number): number {
-  return Math.max(withdrawalRate, 1 / Math.max(1, years));
-}
-
-/**
  * The highest share of a pot that can be drawn in year one, and raised with prices every year,
  * with the pot still paying all `years` of it at `realReturn` above those prices.
  */

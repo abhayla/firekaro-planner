@@ -63,17 +63,6 @@ describe("accessibleAtAge — EPF/VPF unlocks at the FIRE age (job exit)", () =>
     expect(r.unlockAge).toBe(48);
     expect(r.accessibleLumpGross).toBe(4_000_000);
     expect(r.incomeStream).toBeUndefined();
-    expect(r.heldBack).toEqual({ share: 0.25, unlockAge: 49 });
-  });
-
-  it("stopping at 55 or later frees all of it at once", () => {
-    const r = accessibleAtAge(makeInv("EPF_VPF", { value: 4_000_000 }), 55, DOB_1990, ASOF);
-    expect(r.heldBack).toBeUndefined();
-  });
-
-  it("no date of birth is read as under 55", () => {
-    const r = accessibleAtAge(makeInv("EPF_VPF", { value: 4_000_000 }), 58, null, ASOF);
-    expect(r.heldBack).toEqual({ share: 0.25, unlockAge: 59 });
   });
 });
 

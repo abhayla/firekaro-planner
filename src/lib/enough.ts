@@ -1,7 +1,7 @@
 /**
- * The second test of "enough": the money also has to last to the plan-to age after a bad start
- * (shares fall as work stops, then two flat years), with locked money only when it opens and rent
- * and tax counted. The first test, the amount, is `derive()`'s FIRE number.
+ * A date also has to be one the money reaches the plan-to age from, in steady markets, with locked
+ * money only when it opens and rent and tax counted: the run the screens already show. The first
+ * test, the amount, is `derive()`'s FIRE number.
  */
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
@@ -13,7 +13,7 @@ import { howLongMoneyLasts } from "@/lib/money-lasts";
 /** No age above this is quoted, so none above it is looked for. */
 export const LATEST_QUOTED_AGE = 70;
 
-export function survivesBadStart(input: {
+export function moneyLasts(input: {
   snapshot: Household;
   assumptions: Assumptions;
   lens: DeriveLens;
@@ -25,5 +25,5 @@ export function survivesBadStart(input: {
   const run = howLongMoneyLasts(moneyAtStop(input));
   // Nothing to pay for, or stopping at the plan-to age itself, leaves nothing to run out.
   if (run.status === "no-spending" || run.status === "past-plan") return true;
-  return run.status === "ok" && run.badStartRunsOutAge === null;
+  return run.status === "ok" && run.steadyRunsOutAge === null;
 }

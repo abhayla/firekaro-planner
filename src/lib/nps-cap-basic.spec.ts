@@ -41,7 +41,7 @@ function earner(basicAnnual?: number): Member {
 /** The 80CCD(2) amount computeTax actually deducted, read as the taxable-income gap vs no NPS. */
 function npsDeducted(member: Member, regime: "OLD" | "NEW"): number {
   const d = deriveDeductions(hhWith(member));
-  const withNps = computeTax({ grossIncome: CTC, regime, fy: FY, employerNpsByMember: d.employerNpsByMember.map((m) => ({ ...m, employerPf: 0 })) });
+  const withNps = computeTax({ grossIncome: CTC, regime, fy: FY, employerNpsByMember: d.employerNpsByMember });
   const without = computeTax({ grossIncome: CTC, regime, fy: FY });
   return without.taxableIncome - withNps.taxableIncome;
 }
@@ -72,10 +72,10 @@ describe("80CCD(2) cap basis — unrecorded basic falls back to 40% of CTC (gh #
   });
 
   it("the per-earner tax card applies the same 40% cap basis (tax-planning screen)", () => {
-    const card = computeEarnerTaxCard(earner(), FY, 0, "NEW", 240_000);
-    const expected = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: 112_000, basic: 0, employerPf: 120_000 }] });
+    const card = computeEarnerTaxCard(earner(), FY, 0, "NEW");
+    const expected = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: 112_000, basic: 0 }] });
     expect(card.tax).toBe(expected.totalTax);
-    const uncapped = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: NPS, basic: 0, employerPf: 120_000 }] });
+    const uncapped = computeTax({ grossIncome: CTC, regime: "NEW", fy: FY, employerNpsByMember: [{ nps: NPS, basic: 0 }] });
     expect(card.tax).toBeGreaterThan(uncapped.totalTax);
   });
 });

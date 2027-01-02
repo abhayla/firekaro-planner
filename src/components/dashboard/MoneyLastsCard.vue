@@ -21,7 +21,6 @@ const fire = useFireDerive();
 const household = useHouseholdStore();
 
 
-const hasEpf = computed(() => household.data.investments.some((i) => i.type === "EPF_VPF"));
 const planToAge = computed(() => money.value.anchorAge + money.value.endYear);
 const shortAt = computed(() => lasts.value.steadyRunsOutAge);
 const state = computed(() => {
@@ -257,7 +256,7 @@ const tone = computed(() => {
       </template>
       It has to pay about {{ formatINRCompact(monthlySpend) }} a month from then, your planned goals and
       the tax on taking it out. Money for a medical shock is kept aside. EPF and PPF count only once they
-      open.<template v-if="hasEpf"> PF taken out before five years of service is taxable; that tax is not counted here.</template> All amounts are in today's rupees.<template v-if="numberKeepsCushion">
+      open. All amounts are in today's rupees.<template v-if="numberKeepsCushion">
         Your FIRE number asks for more than lasting to {{ planToAge }}: it keeps a cushion for bad years and a
         longer life.</template
       >

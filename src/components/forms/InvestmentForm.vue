@@ -427,14 +427,6 @@ const derivedMonthlyForEPF = computed(() => {
 // Q4 (v3) — pencil-edit dialog pattern. An EPF_VPF row offers its balance only: the monthly figure
 // is derived from salary.
 const editing = ref<Investment | null>(null);
-/** The app cannot tell one mutual fund from another, so it says how each is counted. */
-const typeHint = (t: string) =>
-  t === "Cash"
-    ? "Counted as earning 3% a year, and taxed like deposit interest."
-    : t === "MutualFunds"
-      ? "Counted as a share fund. Enter a debt fund as FD / Bonds, and a liquid fund under Cash & savings."
-      : undefined;
-
 const showEdit = computed({
   get: () => !!editing.value,
   set: (v) => { if (!v) editing.value = null; },
@@ -569,8 +561,8 @@ function saveEdit() {
             prefix="₹"
             density="compact"
             :rules="positiveRules"
-          :hint="typeHint(draft.type)"
-            :persistent-hint="!!typeHint(draft.type)"
+          :hint="draft.type === 'Cash' ? 'Counted as earning 3% a year, and taxed like deposit interest.' : undefined"
+            :persistent-hint="draft.type === 'Cash'"
           />
         </v-col>
         <v-col cols="6" md="2" v-else>
@@ -961,7 +953,7 @@ function saveEdit() {
             </template>
             <template v-else>
               <v-col cols="6" md="6">
-                <v-text-field v-model.number="editing.value" type="number" label="Current value *" prefix="₹" density="comfortable" :rules="positiveRules" :hint="editing.type === 'MutualFunds' ? 'Counted as a share fund. For a debt fund, remove this and add it as FD / Bonds; for a liquid fund, as Cash & savings.' : typeHint(editing.type)" :persistent-hint="!!typeHint(editing.type)" />
+                <v-text-field v-model.number="editing.value" type="number" label="Current value *" prefix="₹" density="comfortable" :rules="positiveRules" />
               </v-col>
               <v-col cols="6" md="6">
                 <v-text-field v-model.number="editing.monthlyContribution" type="number" :label="editing.type === 'NPS' ? 'Your own monthly payment (optional)' : 'Monthly contribution (optional)'" prefix="₹" density="comfortable" />

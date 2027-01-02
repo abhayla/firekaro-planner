@@ -26,7 +26,7 @@ import {
   pfAboveSipNote,
   SO_FAR_PLACEHOLDER,
 } from "@/lib/quick-number-copy";
-import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay, quickAgeProblem } from "@/lib/quick-number";
+import { applyQuickAnswers, quickAnswersFromHousehold, quickSpending, keepsInvestChoice, quickPfFromPay, quickPfInSip, quickPlanHasPartnerPay } from "@/lib/quick-number";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { emptyQuickAnswers, type QuickAnswersDraft } from "@/types/quick-number";
 import { useHouseholdStore } from "@/stores/household";
@@ -87,11 +87,8 @@ function clearOtherPlan(): boolean {
   return true;
 }
 
-/** Without spending and both ages there is no plan to put in the old one's place. */
-const canKeep = computed(
-  () =>
-    (answers.value.spend ?? 0) > 0 && !quickAgeProblem(answers.value.age, answers.value.targetAge),
-);
+/** Without spending there is no plan to put in the old one's place. */
+const canKeep = computed(() => (answers.value.spend ?? 0) > 0);
 
 function keepShared() {
   if (!canKeep.value) return;
@@ -186,7 +183,6 @@ const purchaseDelta = computed(() => {
 });
 
 function previewNeed(a: QuickAnswersDraft): number | null {
-  if (quickAgeProblem(a.age, a.targetAge)) return null;
   try {
     const { household: hh } = applyQuickAnswers(
       JSON.parse(JSON.stringify(household.data)),
@@ -254,12 +250,6 @@ function finish() {
     step.value = QUICK_CARDS.findIndex((c) => c.key === "spend");
     return;
   }
-  const ageProblem = quickAgeProblem(answers.value.age, answers.value.targetAge);
-  if (ageProblem) {
-    blockedReason.value = ageProblem;
-    step.value = QUICK_CARDS.findIndex((c) => c.key === "you");
-    return;
-  }
   blockedReason.value = "";
   if (!preview && !clearOtherPlan()) return;
   if (!keepsInvestChoice(opened, answers.value, fromShare)) {
@@ -322,11 +312,6 @@ onMounted(() => {
   // #44 — funnel event 1 of 5. Fire-and-forget; a dropped counter never blocks the page.
   void reportActivationEvent("quick_opened", ui.ensureAnonId());
   if (!chosen || !((chosen.spend ?? 0) > 0)) return;
-  // Nothing is wiped unless a plan can be written in its place; finish() says what is missing.
-  if (quickAgeProblem(chosen.age, chosen.targetAge)) {
-    finish();
-    return;
-  }
   // The visitor chose these shared answers: they replace whatever was saved, after a yes.
   if (hasEntries(household.data)) {
     if (!window.confirm(REPLACE_PLAN_QUESTION)) {

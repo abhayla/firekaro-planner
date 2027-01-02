@@ -42,15 +42,6 @@ export const PPF_LOCK_YEARS = 15;
 export const ASSUMED_PENSION_UNLOCK_AGE = 60;
 
 /**
- * EPF Scheme 2026, paras 46 and 49 (gazette, 29 June 2026): on leaving a job 25% of the balance
- * stays until 12 months without work; retirement at 55 or later frees all of it at once. A 10%
- * floor and a 2-month wait were approved in Nov 2026 but are not notified, so not used.
- */
-export const EPF_FULL_WITHDRAWAL_AGE = 55;
-export const EPF_HELD_SHARE = 0.25;
-export const EPF_HELD_YEARS = 1;
-
-/**
  * #211 — haircut applied to a property's market value when it is SOLD to fund retirement.
  *
  * A flat is not a brokerage account: realising its market value costs brokerage (~1-2%), stamp/
@@ -136,8 +127,6 @@ export interface AccessibilityResult {
   accessibleLumpGross: number;
   /** Part of the lump that is taxable income in the unlock year (NPS above 60%). */
   taxableLumpSum?: number;
-  /** A part of `accessibleLumpGross` that opens later than `unlockAge` (EPF's held 25%). */
-  heldBack?: { share: number; unlockAge: number };
   /** A pension income stream this holding throws off, if any (NPS annuity). */
   incomeStream?: IncomeStream;
   /**
@@ -188,18 +177,10 @@ export function accessibleAtAge(
       return { assetId, unlockAge: retirementAge, accessibleLumpGross: lump };
     }
 
-    case "epf": {
-      const ownerNow = memberDob ? ageFromDOB(memberDob, asOf) : null;
-      // Unknown date of birth ⇒ taken as under 55, so the held part waits.
-      const ageAtExit = ownerNow == null ? null : ownerNow + (yearsToExit ?? retirementAge - ownerNow);
-      const full = ageAtExit != null && ageAtExit >= EPF_FULL_WITHDRAWAL_AGE;
-      return {
-        assetId,
-        unlockAge: retirementAge,
-        accessibleLumpGross: value,
-        ...(full ? {} : { heldBack: { share: EPF_HELD_SHARE, unlockAge: retirementAge + EPF_HELD_YEARS } }),
-      };
-    }
+    case "epf":
+      // EPF/VPF is withdrawable on job exit (current law: after ~2 months'
+      // unemployment) → effectively the FIRE age.
+      return { assetId, unlockAge: retirementAge, accessibleLumpGross: value };
 
     case "ppf":
       return classifyPpf(asset, retirementAge, memberDob, asOf, value, yearsToExit);

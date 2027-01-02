@@ -79,7 +79,8 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   let drawsBeforeStop = false;
   for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
-    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined }).holdingsAtStop
+    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined, plannedOnly: true })
+        .holdingsAtStop
     : k.holdingsAtStop;
   const fromYear = drawsBeforeStop ? 0 : stopYear;
   const gapAt = (year: number) => Math.max(0, -cashAt(year));
@@ -90,7 +91,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const extraSaved =
     drawsBeforeStop && trying != null
       ? (trying -
-          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined, plannedOnly: true })
             .monthlyContribution) *
         12
       : 0;
@@ -105,18 +106,25 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
       : (snapshot.members.find((m) => m.id === asset.ownerId) ?? youngestAdult)
     )?.dateOfBirth;
 
-  const held = rows.flatMap((h) => {
+  const held = rows.map((h) => {
     const pf = h.asset.type === "PPF" || h.asset.type === "EPF_VPF";
-    // EPF opens on stopping work (a quarter a year later below 55); a dated PPF at its maturity.
+    // EPF waits for its owner to be 60, like a PPF of unknown age; a dated PPF for its maturity.
     const access =
       pf || h.asset.type === "RealEstate"
-        ? accessibleAtAge(h.asset, stopAge, dobOf(h.asset), asOf, "private", stopYear)
+        ? accessibleAtAge(
+            h.asset.type === "EPF_VPF" ? { ...h.asset, type: "PPF", openingYear: undefined } : h.asset,
+            stopAge,
+            dobOf(h.asset),
+            asOf,
+            "private",
+            stopYear,
+          )
         : null;
     const reachable =
       access && h.asset.type === "RealEstate" && h.asset.value > 0
         ? access.accessibleLumpGross / h.asset.value
         : 1;
-    const row = {
+    return {
       value: Math.max(0, h.value) / deflator,
       /** Part of that value left after selling: less than all only for a property. */
       reachable,
@@ -131,12 +139,6 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
       untaxedWhileLocked: h.untaxedWhileLocked,
       sharesShare: SHARE_TYPES.has(h.asset.type) ? 1 : 0,
     };
-    const later = access?.heldBack;
-    if (!later) return [row];
-    return [
-      { ...row, value: row.value * (1 - later.share) },
-      { ...row, value: row.value * later.share, opensYear: Math.max(stopYear, later.unlockAge - anchorAge) },
-    ];
   });
 
   const realReturn = (year: number) => {
@@ -226,15 +228,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,
     heldBack: Math.max(0, atStop.healthcareReservation - atStop.healthPremium),
-    // The buffer stays whole. Where the amount needed is smaller than usual (few years left) it is
-    // a bigger share of that amount; money short of the amount holds back in proportion.
-    heldBackMaxShare: Math.min(
-      1,
-      Math.max(
-        percent / (1 + percent),
-        atStop.total > 0 ? Math.max(0, atStop.healthcareReservation - atStop.healthPremium) / atStop.total : 0,
-      ),
-    ),
+    heldBackMaxShare: percent / (1 + percent),
     taxProfile,
     realReturn,
   };

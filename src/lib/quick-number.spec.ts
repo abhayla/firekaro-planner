@@ -1,4 +1,3 @@
-import { quickAgeProblem } from "@/lib/quick-number";
 import { describe, it, expect } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import {
@@ -750,14 +749,5 @@ describe("applyQuickAnswers — shares of FDs and PF on re-entry", () => {
     const answers = { ...AMIT, includeSpouse: true, corpus: 0, spouseCorpus: 3 * CR, debtSharePercent: 0, depositSharePercent: 66.5 };
     const back = quickAnswersFromHousehold(apply(answers).household)!;
     expect([back.spouseCorpus, back.depositSharePercent]).toEqual([3 * CR, 66.5]);
-  });
-});
-
-describe("ages typed on the quick questions", () => {
-  it("stops a cleared or impossible age instead of assuming 35", () => {
-    expect(quickAgeProblem("", 50)).toMatch(/your age/);
-    expect(quickAgeProblem(8, 50)).toMatch(/your age/);
-    expect(quickAgeProblem(38, "")).toMatch(/retire/);
-    expect(quickAgeProblem(38, 50)).toBe("");
   });
 });

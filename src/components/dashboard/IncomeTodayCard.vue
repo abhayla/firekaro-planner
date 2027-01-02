@@ -148,7 +148,6 @@ const shortAndSpent = computed(() => {
     ]),
   };
 });
-const hasEpf = computed(() => household.data.investments.some((i) => i.type === "EPF_VPF"));
 const hasEsop = computed(() =>
   household.data.investments.some((i) => i.type === "ESOP" && (i.vestedValueINR ?? i.vestedPercent ?? 0) > 0),
 );
@@ -174,20 +173,11 @@ const setAside = computed(() =>
     [`health premiums to age ${result.value.lastsToAge}`, result.value.setAside.health],
   ]),
 );
-// Names only the kinds of PF the household holds.
-const heldLabel = computed(() => {
-  const { lockedPf, heldEpf } = result.value.leftOut;
-  const parts = [
-    lockedPf - heldEpf > 0 ? "PPF before 60" : "",
-    heldEpf > 0 ? "a quarter of EPF before 55" : "",
-  ].filter(Boolean);
-  return `Held back: ${parts.join(", ")}`;
-});
 const leftOut = computed(() =>
   list([
     ["property (not cash today)", result.value.leftOut.property],
     ["NPS (locked, so left out)", result.value.leftOut.nps],
-    [heldLabel.value, result.value.leftOut.lockedPf],
+    ["PPF and EPF (left out before 60, to be careful)", result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
     ["ESOP with no vested value entered", result.value.leftOut.unvestedEsop],
   ]),
@@ -294,9 +284,6 @@ const leftOut = computed(() =>
       <summary class="text-body-2">Details</summary>
       <p v-if="setAside && result.reachable >= 1" class="text-caption text-medium-emphasis mt-2">Set aside first: {{ setAside }}.</p>
       <p v-if="leftOut" class="text-caption text-medium-emphasis">Not counted: {{ leftOut }}.</p>
-      <p v-if="hasEpf" class="text-caption text-medium-emphasis" data-testid="income-today-pf-tax">
-        PF taken out before five years of service is taxable; that tax is not counted here.
-      </p>
       <p v-if="hasEsop" class="text-caption text-medium-emphasis">
         Vested ESOP only. Options count the gain over the exercise price after about 31% tax; RSUs and shares you own count in full, before tax on selling.
       </p>

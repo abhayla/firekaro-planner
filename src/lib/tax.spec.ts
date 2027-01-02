@@ -1,4 +1,3 @@
-import { employerPfInPay, employerPfOf, pfFromInvestmentRows } from "@/lib/salary-cash";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -719,7 +718,7 @@ describe("government-earner preview === headline behaviour lock (gh-issue #157 â
     // so its OLD-regime tax is reconstructed the same way computeIndividualFire builds it
     // internally (same deduction basis, same taxpayerAge/isSalaried) â€” never re-deriving the
     // 80CCD(2) figure by hand, only calling the same functions each real surface calls.
-    const card = computeEarnerTaxCard(member, fy, deductions.totalDeductions, "OLD", pfFromInvestmentRows(h.data, member.id));
+    const card = computeEarnerTaxCard(member, fy, deductions.totalDeductions, "OLD");
     const headlineOld = computeTax({
       grossIncome: member.salary!.annualCTC,
       regime: "OLD",
@@ -770,8 +769,7 @@ describe("government-earner preview === headline behaviour lock (gh-issue #157 â
       regime: "OLD",
       fy,
       deductions: 0,
-      // The employer PF exemption is its own rule; leave it out to see the NPS cap alone.
-      employerNpsByMember: headlineDeductions.employerNpsByMember.map((m) => ({ ...m, employerPf: 0 })),
+      employerNpsByMember: headlineDeductions.employerNpsByMember,
     });
     const headlineOldNoNps = computeTax({ grossIncome: 2_000_000, regime: "OLD", fy, deductions: 0 });
     const headlineNpsDeducted = headlineOldNoNps.taxableIncome - headlineOld.taxableIncome;
@@ -862,7 +860,7 @@ describe("per-earner tax-planning card uses the EARNER's attributed deductions, 
       // two surfaces show the SAME number for the SAME earner (headline uses `taxpayerAge` +
       // `isSalaried` internally; computeEarnerTaxCard's earnerOld/earnerNew do not take those
       // args, so this asserts card.tax against the fixed regime headline used â€” see fix below).
-      const card = computeEarnerTaxCard(member, fy, attributableDeductions.totalDeductions, "OLD", pfFromInvestmentRows(h.data, member.id));
+      const card = computeEarnerTaxCard(member, fy, attributableDeductions.totalDeductions, "OLD");
       const headlineOld = computeTax({
         grossIncome: member.salary!.annualCTC,
         regime: "OLD",
@@ -938,64 +936,5 @@ describe("per-earner tax-planning card uses the EARNER's attributed deductions, 
     // every earner. The fix must build each earner's OWN attributable deductions instead.
     expect(body).not.toMatch(/computeEarnerTaxCard\([^)]*derivedDeductions\.value\.totalDeductions/);
     expect(body).toMatch(/computeEarnerTaxCard\(/);
-  });
-});
-
-describe("employer PF inside CTC is not taxable pay", () => {
-  const taxable = (employerPf: number, nps = 0) =>
-    computeTax({
-      grossIncome: 2_000_000,
-      regime: "NEW",
-      fy: "2026-27",
-      employerNpsByMember: [{ nps, basic: 1_000_000, employerPf }],
-    }).taxableIncome;
-
-  it("comes off before tax", () => {
-    expect(taxable(120_000)).toBe(2_000_000 - 75_000 - 120_000);
-  });
-
-  it("comes off in the old regime too", () => {
-    const old = computeTax({
-      grossIncome: 2_000_000,
-      regime: "OLD",
-      fy: "2026-27",
-      employerNpsByMember: [{ nps: 0, basic: 1_000_000, employerPf: 120_000 }],
-    });
-    expect(old.taxableIncome).toBe(2_000_000 - 50_000 - 120_000);
-  });
-
-  it("is nothing for an earner with no PF", () => {
-    expect(employerPfOf({ annualCTC: 2_000_000, hasEpf: false })).toBe(0);
-    expect(employerPfOf({ annualCTC: 2_000_000 })).toBe(120_000);
-  });
-
-  it("is taxable above 7.5 lakh counted together with employer NPS", () => {
-    // NPS 1.4L is deductible (14% of basic); only 6.1L of the PF stays inside the 7.5L.
-    expect(taxable(700_000, 140_000)).toBe(2_000_000 - 75_000 - 140_000 - 610_000);
-  });
-});
-
-describe("employer PF is tax-free only where it is taken out of pay", () => {
-  const salary = { annualCTC: 2_000_000 };
-
-  it("matches the statutory figure when the PF row carries both shares", () => {
-    expect(employerPfInPay(salary, 240_000)).toBe(120_000);
-  });
-
-  it("is nothing with no PF row, so money counted as spendable stays taxed", () => {
-    expect(employerPfInPay(salary, 0)).toBe(0);
-    expect(employerPfInPay(salary, 120_000)).toBe(60_000);
-  });
-});
-
-describe("employer NPS above 7.5 lakh a year", () => {
-  it("is taxed on the excess although 80CCD(2) allows it", () => {
-    const result = computeTax({
-      grossIncome: 15_000_000,
-      regime: "NEW",
-      fy: "2026-27",
-      ...singleEarnerNpsArgs(900_000, 7_000_000, "private"),
-    });
-    expect(result.taxableIncome).toBe(14_175_000);
   });
 });

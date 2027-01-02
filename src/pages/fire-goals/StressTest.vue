@@ -15,8 +15,7 @@ import { answerYearsLeft, latestStopAge } from "@/lib/latest-stop-age";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { runStressScenarios, isReached, primaryPayOf } from "@/lib/stress-test";
-import { useHouseholdStore } from "@/stores/household";
+import { runStressScenarios, isReached } from "@/lib/stress-test";
 import { formatINRCompact, formatYearsMonths } from "@/lib/formatters";
 import DiscoveryFooter from "@/components/shared/DiscoveryFooter.vue";
 import LeafPageHeader from "@/components/income-layout/LeafPageHeader.vue";
@@ -28,7 +27,6 @@ import EntityRow from "@/components/shared/EntityRow.vue";
 import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
 
 const fire = useFireDerive();
-const household = useHouseholdStore();
 
 // The 10 audit scenarios + pass/fail math live in lib/stress-test so the
 // Dashboard red-flag chip (A27.3) computes the same "fails X of 10" with no
@@ -42,7 +40,6 @@ const runArgs = computed(() => ({
   totalCorpus: fire.totalCorpus.value,
   annualIncomeTotal: fire.householdAnnualIncome.value,
   annualTaxTotal: fire.householdAnnualTax.value,
-  primaryPayAnnual: primaryPayOf(household.data.members, fire.householdAnnualIncome.value),
   // ADR-0006 Phase 1b — the kernel triple, so the scenarios run the SAME nominal model as the
   // headline (headline target incl. family layer + reservation, nominal returns, the step-up
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.
