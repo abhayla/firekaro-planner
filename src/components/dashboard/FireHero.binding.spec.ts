@@ -132,7 +132,7 @@ describe("FireHero binding locks — T-377 QN-2 gap hero", () => {
     expect(template).toMatch(/nothing is saved until you set it as your target/);
     expect(template).toMatch(/data-testid="hero-set-target"[\s\S]{0,120}@click="setAsMyTarget"/);
     expect(src, "the persist path writes the household member, not the ui blob").toMatch(
-      /h\.updateMember\(m\.id, \{ targetRetirementAge: age \}\)/,
+      /h\.updateMember\(w\.id, \{ targetRetirementAge: w\.targetRetirementAge \}\)/,
     );
   });
 
@@ -214,7 +214,7 @@ describe("FireHero binding locks — T-377 QN-2 gap hero", () => {
   });
 
   it("'Set as my target' writes only the LENSED member when a lens is on (never both spouses)", () => {
-    expect(src).toMatch(/hh\.value\.isMember[\s\S]{0,160}m\.id === ui\.viewingMemberId/);
+    expect(src).toMatch(/hh\.value\.isMember[\s\S]{0,80}id: ui\.viewingMemberId/);
   });
 
   it("a prescription above today's savings says where the money must come from", () => {

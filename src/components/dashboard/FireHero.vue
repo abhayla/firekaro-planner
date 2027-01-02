@@ -23,7 +23,7 @@ import { nextTick, computed, onMounted, ref, watch } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 import { createReusableTemplate } from "@vueuse/core";
-import { undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
+import { householdTargets, undoStillApplies, type TargetUndo } from "@/lib/set-target-undo";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { todayIsoLocal } from "@/lib/as-of-date";
 import { planYearOf } from "@/lib/derive";
@@ -97,6 +97,12 @@ const salaryStops = computed(() =>
   hh.value.isMember || fire.yearsToRegular.value <= 0 ? [] : fire.salaryStops.value,
 );
 
+/** "This counts on Asha earning until 64", or nothing where nobody is needed past 60. */
+const pastRetirement = computed(() => {
+  const who = fire.earnsPast60.value.map((p) => `${p.name || "your partner"} earning until ${p.untilAge}`);
+  return who.length ? `This counts on ${who.join(" and ")}. Most jobs end at about 60.` : "";
+});
+
 const planReaches = computed(() =>
   isReached(fire.yearsToRegular.value, fire.planToAge.value - fire.anchorAge.value),
 );
@@ -166,7 +172,7 @@ const band = computed<{ offChart: boolean; text: string } | null>(() => {
   }
   return {
     offChart: false,
-    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, latestStopAge(fire.planToAge.value)) : `${p10}–${p90} yrs out`,
+    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, latestStopAge(fire.planToAge.value, fire.olderAgeShift.value)) : `${p10}–${p90} yrs out`,
   };
 });
 const fullBandCopy = computed(() =>
@@ -175,6 +181,7 @@ const fullBandCopy = computed(() =>
     fire.yearsToRegular.value,
     fire.anchorAge.value,
     fire.planToAge.value,
+    fire.olderAgeShift.value,
   ),
 );
 
@@ -185,7 +192,7 @@ const bridgeSubline = computed(() => {
   if (hh.value.isMember) return null;
   const bc = fire.bridgeCoverage.value;
   if (!bc || bc.covered) return null;
-  if (!isAnswerAge(bc.effectiveFireAge, fire.planToAge.value, fire.anchorAge.value)) return null;
+  if (!isAnswerAge(bc.effectiveFireAge, fire.planToAge.value, fire.anchorAge.value, fire.olderAgeShift.value)) return null;
   return `Corpus target is reached at age ${bc.corpusOnlyFireAge} — but locked savings (PPF / NPS / pre-tax) keep your money from being fully spendable then, so sustainable FIRE is age ${bc.effectiveFireAge}.`;
 });
 
@@ -474,11 +481,12 @@ const guessLine = computed(() => {
 });
 
 // A later age than the limit is no date: say it is not reached, as Reports and What-If do.
-const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge) ? age : null);
+const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge, hh.value.isMember ? 0 : fire.olderAgeShift.value) ? age : null);
 
 /** " by age 70", or nothing for someone already that old. */
+const olderBy = () => (hh.value.isMember ? 0 : fire.olderAgeShift.value);
 const byLatest = computed(() => {
-  const latest = latestStopAge(fire.planToAge.value);
+  const latest = latestStopAge(fire.planToAge.value, olderBy());
   return hh.value.anchorAge < latest ? ` by age ${latest}` : "";
 });
 
@@ -492,7 +500,7 @@ const paceLine = computed(() => {
     const raw = req.value.paceFireAge;
     // The slider goes past the limit: do not deny what the chosen age already covers.
     if (!showsAmount && raw != null && raw <= targetAge.value)
-      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value)}, later than we count as a plan.`;
+      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value, olderBy())}, later than we count as a plan.`;
     return `At today's pace you would <b>not</b> reach this number${byLatest.value}${close}.`;
   }
   if (pace <= targetAge.value) {
@@ -527,17 +535,21 @@ function setAsMyTarget() {
   // Under "Viewing as <member>" the card is about THAT adult — writing every earner's target
   // would silently rewrite the other spouse's plan from a button labelled with one name
   // (code-review M2). On the household view, all earners share the household target.
-  const targets = hh.value.isMember
-    ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
-    : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
+  const writes = hh.value.isMember
+    ? [{ id: ui.viewingMemberId as string, targetRetirementAge: age }]
+    : householdTargets(h.earners, age);
   const saved = {
     age,
     slider: ui.whatIfTargetAge,
     delayOn: ui.whatIfLevers.includes("delay-3"),
-    targets: targets.map((m) => ({ id: m.id, targetRetirementAge: m.targetRetirementAge })),
+    targets: writes.map((w) => ({
+      id: w.id,
+      targetRetirementAge: h.data.members.find((m) => m.id === w.id)?.targetRetirementAge,
+      setTo: w.targetRetirementAge,
+    })),
     viewing: ui.viewingMemberId,
   };
-  for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
+  for (const w of writes) h.updateMember(w.id, { targetRetirementAge: w.targetRetirementAge });
   ui.setWhatIfTargetAge(null); // follow the plan again now that the plan IS this age
   // The delay move is now baked into the saved age — switching it off keeps the headline honest.
   if (saved.delayOn) ui.toggleWhatIfLever("delay-3");
@@ -815,7 +827,10 @@ function showStopToday() {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--long"
         >
-          <template v-if="!requiredFinite">
+          <template v-if="req.pastOlderLimit">
+            At this age the older of you would be past 70, and we count a date only up to then.
+          </template>
+          <template v-else-if="!requiredFinite">
             There is no honest monthly amount that closes this — so we're not going to invent one.
           </template>
           <template v-else>Today's pace does not get you there.</template>
@@ -831,7 +846,10 @@ function showStopToday() {
           v-if="!fire.reachableTargetAge.value"
           class="fire-hero__unreachable-body fire-hero__unreachable-body--short"
         >
-          <template v-if="!requiredFinite">
+          <template v-if="req.pastOlderLimit">
+            At this age the older of you would be past 70. Choose an earlier one.
+          </template>
+          <template v-else-if="!requiredFinite">
             No honest monthly amount closes this<template v-if="paceAlreadySaid">, and today's pace does not get there{{ byLatest }}</template>.
           </template>
           <template v-else>Today's pace does not get you there.</template>
@@ -916,6 +934,16 @@ function showStopToday() {
 
       <!-- Beside the date it qualifies: a partner's salary stopping can move it. -->
       <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
+      <p
+        v-if="!hh.isMember && fire.assumesAllKeepWorking.value && fire.yearsToRegular.value > 0 && planReaches"
+        class="fire-hero__subline"
+        data-testid="fire-hero-both-work"
+      >
+        <template v-if="pastRetirement">{{ pastRetirement }} If either stops sooner, the date can be later.</template>
+        <template v-else>
+          This assumes you both keep working until the FIRE date. If one of you stops sooner, the date can be later.
+        </template>
+      </p>
 
       <button
         v-if="expectedPaceCopy && withinPlan(fire.expectedFireAge.value) != null"
@@ -969,7 +997,10 @@ function showStopToday() {
           <!-- On phones the short explanation above already says no amount works. -->
           <div class="gap-tile__s" :class="{ 'gap-tile__s--said': !requiredFinite && paceAlreadySaid }">
             <template v-if="!requiredFinite">
-              <template v-if="req.shortInBadStart">
+              <template v-if="req.pastOlderLimit">
+                at {{ targetAge }} the older of you would be past 70, and we count a date only up to then — drag the age earlier
+              </template>
+              <template v-else-if="req.shortInBadStart">
                 at {{ targetAge }} the money would run short if markets fall as you stop — drag the age later
               </template>
               <template v-else>retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later</template>
@@ -1065,6 +1096,12 @@ function showStopToday() {
           :plan-reaches="planReaches"
           date-name="the household date"
         />
+        <p
+          v-if="fire.assumesAllKeepWorking.value && fire.householdFireAge.value != null"
+          class="fire-hero__subline"
+        >
+          {{ pastRetirement || "The household date assumes you both keep working until then." }}
+        </p>
       </template>
     </div>
 

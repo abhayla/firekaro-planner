@@ -164,7 +164,7 @@ const winBars = computed<WinBar[]>(() =>
         data-testid="accel-empty"
       >
         <template v-if="accel.drawsDown.value">
-          Some years spend more than comes in after a salary stops, so years saved are not estimated here.
+          Some years spend more than comes in, so years saved are not estimated here.
         </template>
         <template v-else-if="accel.dateHeld.value || accel.cannotSize.value">
           Stopping sooner needs a bigger sum, so years saved are not estimated here.

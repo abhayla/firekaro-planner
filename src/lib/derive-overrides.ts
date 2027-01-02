@@ -14,6 +14,11 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /**
+   * Member id to the age their salary ends, where that is before the FIRE date. Nothing saved
+   * feeds this yet: every salary runs to the FIRE date.
+   */
+  earlierStopAges?: Record<string, number>;
   /** The amount test alone, without the bad-start run: what that run itself is built from. */
   amountOnly?: boolean;
   /**
@@ -41,6 +46,11 @@ export interface DeriveOverrides {
   taxedAs?: Investment[];
   /** Evaluate the plan as if retirement were targeted at this age (the hero slider). */
   targetRetirementAge?: number;
+  /**
+   * The household's stop age, where `targetRetirementAge` is one member's own age (their own date
+   * is solved with the household stopping in the same year).
+   */
+  householdTargetAge?: number;
   /**
    * Take NPS this many years from today instead of at the solved FIRE date. The required-
    * contribution solver sets it to the slider age, so "need at X" uses the exit rule at X.

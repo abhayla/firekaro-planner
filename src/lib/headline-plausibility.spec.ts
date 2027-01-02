@@ -1060,9 +1060,10 @@ describe("two salaries, the partner stopping early", () => {
     const h = useHouseholdStore();
     const a = useAssumptionsStore();
     loadMehtasSeed(h, a);
-    const early = derive(h.data, a.values, DEFAULT_PRODUCT_LENS);
-    h.data.members.filter((m) => m.role === "ADULT")[1]!.targetRetirementAge = 60;
-    const late = derive(h.data, a.values, DEFAULT_PRODUCT_LENS);
+    const second = h.data.members.filter((m) => m.role === "ADULT")[1]!.id;
+    const stopping = (age: number) => derive(h.data, a.values, DEFAULT_PRODUCT_LENS, { earlierStopAges: { [second]: age } });
+    const early = stopping(48);
+    const late = stopping(60);
     expect(early.yearsToRegular).toBeGreaterThan(late.yearsToRegular);
     expect(early.anchorAge + early.yearsToRegular).toBeLessThan(65);
   });

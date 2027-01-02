@@ -332,6 +332,8 @@ export interface RetirementHolding {
   value: number;
   /** PPF, EPF and NPS money cannot be counted on before 60. */
   lockedTo60: boolean;
+  /** Years the owner is older than the age `retirementAge` is read at. Their own 60 opens it. */
+  ownerOlderBy?: number;
   /** Its growth is not taxed until it unlocks (NPS). */
   untaxedWhileLocked?: boolean;
   owners: { id: string; share: number }[];
@@ -357,17 +359,25 @@ export function profileMoney(args: {
   };
   const all = valuesOf(args.holdings);
   const after = mixFromValues(all);
-  const reachable = valuesOf(args.holdings.filter((h) => !h.lockedTo60));
+  const ownerAge = (h: RetirementHolding) => args.retirementAge + (h.ownerOlderBy ?? 0);
+  const everLocked = args.holdings.filter((h) => h.lockedTo60 && clean(h.value) > 0);
+  const locked = everLocked.filter((h) => ownerAge(h) < 60);
+  const reachable = valuesOf(args.holdings.filter((h) => !locked.includes(h)));
   const sum = (m: WithdrawalMix) => m.equity + m.deposits + m.otherGains + m.crypto + m.taxFree;
   const mixes = [after];
-  const before60 = args.retirementAge < 60;
+  const before60 = everLocked.length > 0 ? locked.length > 0 : args.retirementAge < 60;
+  const lockedValue = locked.reduce((t, h) => t + clean(h.value), 0);
+  const yearsLocked =
+    lockedValue > 0
+      ? locked.reduce((t, h) => t + clean(h.value) * (60 - ownerAge(h)), 0) / lockedValue
+      : 60 - args.retirementAge;
   if (before60 && (args.unsaved || sum(reachable) > 0)) {
     // Before 60 the sales come only from the reachable money, so it decides which gains are taxed.
     // Interest is earned on the deposits that exist, not as if the locked money were a deposit too.
     const sold = mixFromValues(reachable);
     // EPF and NPS money is locked from sale here, but what it earns is still taxed every year.
     // NPS is the exception: it is not taxed while it stays inside NPS.
-    const untaxed = valuesOf(args.holdings.filter((h) => h.lockedTo60 && h.untaxedWhileLocked));
+    const untaxed = valuesOf(locked.filter((h) => h.untaxedWhileLocked));
     const deposits = sum(all) > 0 ? (all.deposits - untaxed.deposits) / sum(all) : 0;
     const taxFree = Math.max(0, 1 - sold.equity - sold.otherGains - sold.crypto - deposits);
     mixes.unshift({ ...sold, deposits, taxFree });
@@ -402,7 +412,7 @@ export function profileMoney(args: {
             before60: {
               reachable: sum(all) > 0 ? (args.unsaved.held * sum(reachable)) / sum(all) : 0,
               mix: mixFromValues(reachable),
-              years: 60 - args.retirementAge,
+              years: yearsLocked,
             },
           }
         : {}),

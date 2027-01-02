@@ -49,9 +49,9 @@ const checkInLine = computed(() => {
   if (atFire.value) {
     return "You're at your FIRE number — the guardrails above keep your independence safe. Check back each year, or whenever your corpus or expenses move.";
   }
-  const { yearsToRegular, anchorAge, planToAge: endAge } = home.value;
-  if (fireNumber.value > 0 && !isAnswerYears(yearsToRegular, anchorAge, endAge)) {
-    const latest = latestStopAge(endAge);
+  const { yearsToRegular, anchorAge, planToAge: endAge, olderAgeShift } = home.value;
+  if (fireNumber.value > 0 && !isAnswerYears(yearsToRegular, anchorAge, endAge, olderAgeShift)) {
+    const latest = latestStopAge(endAge, olderAgeShift);
     const by = anchorAge < latest ? ` by age ${latest}` : "";
     return `At your current pace you do not reach your FIRE number${by}. Try changes on the What-If page.`;
   }

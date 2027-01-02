@@ -269,8 +269,11 @@ export function calculateYearsToTarget(
     // `+ monthlySavings`; a step-up/stop schedule varies it year-by-year, same year-index origin
     // as projectCorpus so the headline and the chart curve agree).
     const contribution = resolveContribution(monthlySavings, yearIndex);
-    // A negative contribution is money drawn to cover a shortfall; there is no debt below nothing.
-    corpus = Math.max(0, corpus * (1 + r) + contribution);
+    // A negative contribution is money drawn to cover a shortfall. Once the savings cannot cover
+    // it, the plan does not work: it is not forgiven and restarted from nothing.
+    const next = corpus * (1 + r) + contribution;
+    if (contribution < 0 && next < 0) return Infinity;
+    corpus = Math.max(0, next);
     months++;
   }
   return months / 12;

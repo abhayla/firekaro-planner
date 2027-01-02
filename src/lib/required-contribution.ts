@@ -128,6 +128,8 @@ export interface SavingsPathPoint {
 }
 
 export interface RequiredContributionResult {
+  /** No amount, because the older of a couple would be past the limit at `targetAge`. */
+  pastOlderLimit?: boolean;
   /** Rupees/month in today's money needed to reach the number by `targetAge`. Infinity = unreachable. */
   requiredMonthlyReal: number;
   /** What the household (or lensed adult) actually invests today, rupees/month. */
@@ -302,7 +304,7 @@ export function householdAtStop(input: {
   });
   const have = projectHaveAtTarget(atStop, {
     startCorpus: atStop.fireWithdrawableCorpus,
-    inflowReal: atStop.householdContributionSchedule,
+    inflowReal: atStop.haveContributionSchedule,
     returns: atStop.expectedReturnSchedule,
     goalsCounted: true,
     inflation: safe(assumptions.inflation, 0.06),
@@ -412,7 +414,7 @@ export function requiredMonthlyContributionFor(
     amountReaches &&
     !lensedMemberId &&
     !input.overrides?.amountOnly &&
-    targetAge <= LATEST_QUOTED_AGE &&
+    targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE &&
     !survivesBadStart({
       snapshot,
       assumptions,
@@ -473,7 +475,7 @@ export function requiredMonthlyContributionFor(
     // Under a member lens the individual path has no projection of its own, so the adult's
     // attributable corpus is grown with their own scalar contribution through the same primitive.
     startCorpus: atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus,
-    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule,
+    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.haveContributionSchedule,
     // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
     // across 25 years) — FinTech HIGH-1 / code-review M1.
     returns: atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule,
@@ -496,7 +498,13 @@ export function requiredMonthlyContributionFor(
       : [];
 
   // ---- binary search on the real monthly contribution ----
+  // A couple's date is quoted only while the older one is at most 70, so nor is an amount.
+  const pastOlderLimit =
+    !lensedMemberId &&
+    (base.olderAgeShift > 0 || base.quotedAgeShift < 0) &&
+    targetAge + base.olderAgeShift > LATEST_QUOTED_AGE;
   const reaches = (monthly: number | null): boolean => {
+    if (pastOlderLimit) return false;
     const k = derive(snapshot, assumptions, lens, {
       ...extraOverride,
       ...(monthly === null ? {} : { monthlyContributionReal: monthly }),
@@ -601,7 +609,7 @@ export function requiredMonthlyContributionFor(
   // The money must also last after a bad start from that age. Runs are dear, so the amount is
   // found first and the run tried on it; only where it fails is a larger one looked for. The
   // member view has no run: joint money cannot be run for one person.
-  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge <= LATEST_QUOTED_AGE;
+  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE;
   const lasts = (monthly: number | null): boolean =>
     !runs ||
     survivesBadStart({
@@ -631,8 +639,10 @@ export function requiredMonthlyContributionFor(
 
   // A tried amount replaces today's whole saving path, pay rises and all, so it can be more than
   // today's investing at an age the date itself already reaches. The surfaces say that instead.
+  // Someone spending more than reaches the bank is not told to keep saving as they do.
   const enoughAsSaving =
     solve &&
+    !(base.monthlyShortfall > 0) &&
     requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) &&
     reaches(null) &&
     lasts(null);
@@ -643,6 +653,7 @@ export function requiredMonthlyContributionFor(
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
   return {
     requiredMonthlyReal,
+    pastOlderLimit,
     shortInBadStart,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),

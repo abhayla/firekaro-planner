@@ -14,7 +14,7 @@ describe("the condition a FIRE date rests on", () => {
   it("names the needed return and the age today's mix gives", () => {
     loadMehtasSeed(useHouseholdStore(), useAssumptionsStore());
     // A higher rate than the planner's own, so that today's mix falls short of what it needs.
-    useAssumptionsStore().values.swrOverride = 0.055;
+    useAssumptionsStore().values.swrOverride = 0.07;
     const fire = useFireDerive();
     const c = fire.dateCondition.value!;
     expect(c.age).toBe(fire.householdFireAge.value);

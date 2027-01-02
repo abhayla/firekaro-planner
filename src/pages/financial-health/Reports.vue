@@ -89,7 +89,7 @@ function printReport() {
       <div class="report-row"><span>FIRE number to stop at {{ fire.householdPlanAge.value }} (today's rupees)</span><span class="text-currency">{{ formatINRCompact(fire.householdNeed.value) }}</span></div>
       <div v-if="planTax >= 1000" class="report-row" data-testid="report-withdrawal-tax"><span>Tax on withdrawals, per year, included above (today's rupees)</span><span class="text-currency">{{ formatINRCompact(planTax) }}</span></div>
       <div class="report-row"><span>Progress to the amount needed when you plan to stop{{ fire.householdPlanProgress.value.countsGoals ? ", plus goals paid on the way" : "" }}</span><span class="font-mono">{{ planPercent }}%</span></div>
-      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isAnswerYears(fire.yearsToRegular.value, fire.anchorAge.value, fire.planToAge.value) ? formatYearsMonths(fire.yearsToRegular.value) : "Not reached at this pace" }}</span></div>
+      <div class="report-row"><span>Years to FIRE</span><span class="font-mono">{{ isAnswerYears(fire.yearsToRegular.value, fire.anchorAge.value, fire.planToAge.value, fire.olderAgeShift.value) ? formatYearsMonths(fire.yearsToRegular.value) : "Not reached at this pace" }}</span></div>
     </PanelCard>
 
     <PanelCard title="Income &amp; Expenses" icon="mdi-swap-vertical" icon-color="success" class="mb-4">

@@ -1062,9 +1062,10 @@ describe("seed-anchor regression locks (gh-issue #17 — catch silent adequacy-l
     // Per-person PF limit on own money only: 22.83y -> 22.33y.
     // PF above the limit as pay rises: 22.33y -> 22.42y.
     // Employer PF inside CTC no longer taxed as salary: 22.42y -> 22y.
-    expect(k.yearsToRegular).toBeCloseTo(21.9167, 2);
-    expect(Math.round(k.fireNumber / 1e3)).toBe(95_268); // cess on the NPS lump tax; employer PF not taxed
-    expect(Math.round(k.healthPremiumReserve)).toBe(4_555_533); // a sooner date, a smaller reserve // release 22 counts the family's ages from the earner's birthday
+    // Both salaries run to the FIRE date (the partner's used to stop at their typed age): -> 21.75y.
+    expect(k.yearsToRegular).toBeCloseTo(21.75, 2);
+    expect(Math.round(k.fireNumber / 1e3)).toBe(95_769); // both salaries to the date, and money planned to the younger partner's 90
+    expect(Math.round(k.healthPremiumReserve)).toBe(4_608_677); // one more year, to the younger partner's 90 // release 22 counts the family's ages from the earner's birthday
   });
 });
 

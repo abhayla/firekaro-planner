@@ -22,6 +22,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
 import { PLAN_DIRECT_PLAN_UPLIFT, PLAN_STEP_UP_PERCENT, type PlanLeverKey } from "@/lib/lever-catalog";
 import { PLAN_HONESTY_LINE } from "@/lib/quick-number-copy";
+import { householdTargets } from "@/lib/set-target-undo";
 import { formatINRCompact } from "@/lib/formatters";
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
@@ -106,10 +107,10 @@ function makeThisMyPlan() {
     // The effective age (slider + 3) becomes the saved target of the scope on screen — same
     // rule as the hero's "Set as my target" (a member lens writes only that adult).
     const age = targetAge.value;
-    const targets = fire.applyMemberLens.value
-      ? h.data.members.filter((m) => m.id === ui.viewingMemberId)
-      : h.earners.slice(0, 1); // the household's age is the plan owner's; a partner keeps theirs
-    for (const m of targets) h.updateMember(m.id, { targetRetirementAge: age });
+    const writes = fire.applyMemberLens.value
+      ? [{ id: ui.viewingMemberId as string, targetRetirementAge: age }]
+      : householdTargets(h.earners, age);
+    for (const w of writes) h.updateMember(w.id, { targetRetirementAge: w.targetRetirementAge });
     ui.setWhatIfTargetAge(null);
   }
   for (const k of keys) ui.toggleWhatIfLever(k); // now part of the plan, no longer a what-if
