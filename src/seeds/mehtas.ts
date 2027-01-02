@@ -87,6 +87,7 @@ export function loadMehtasSeed(household: HStore, assumptions: AStore, asOf: Dat
     type: "RealEstate",
     label: "3BHK Bandra Mumbai",
     value: 35000000,
+    whenYouStop: "Sell",
     ownerId: "Joint",
   });
   household.addInvestment({

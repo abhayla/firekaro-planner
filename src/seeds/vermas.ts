@@ -159,6 +159,7 @@ export function loadVermasSeed(
     type: "RealEstate",
     label: "2BHK (let out)",
     value: 4000000,
+    whenYouStop: "Sell",
     ownerId: "Joint",
     realEstateRole: "Investment",
     city: "Metro",
