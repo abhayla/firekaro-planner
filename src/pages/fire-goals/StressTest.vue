@@ -15,7 +15,7 @@ import { answerYearsLeft, latestStopAge } from "@/lib/latest-stop-age";
 import DateCondition from "@/components/shared/DateCondition.vue";
 import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
-import { runStressScenarios, isReached, primaryPayOf } from "@/lib/stress-test";
+import { runStressScenarios, isReached, primaryPayOf, reachableInJobLoss } from "@/lib/stress-test";
 import { useHouseholdStore } from "@/stores/household";
 import { formatINRCompact, formatYearsMonths } from "@/lib/formatters";
 import DiscoveryFooter from "@/components/shared/DiscoveryFooter.vue";
@@ -43,6 +43,7 @@ const runArgs = computed(() => ({
   annualIncomeTotal: fire.householdAnnualIncome.value,
   annualTaxTotal: fire.householdAnnualTax.value,
   primaryPayAnnual: primaryPayOf(household.data.members, fire.householdAnnualIncome.value),
+  reachableCorpus: reachableInJobLoss(household.data.investments),
   // ADR-0006 Phase 1b — the kernel triple, so the scenarios run the SAME nominal model as the
   // headline (headline target incl. family layer + reservation, nominal returns, the step-up
   // inflow). Without it the absolute years-to-FIRE here contradicted the hero.

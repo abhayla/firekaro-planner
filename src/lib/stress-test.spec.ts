@@ -282,6 +282,9 @@ describe("job loss for 12 months", () => {
   });
   // Loses 18 lakh of pay against a saving of 9 lakh a year from pay left: a 9 lakh shortfall.
   const kernel = { fireNumberToday: 40_000_000, contributionSchedule: () => 75_000, expectedReturnSchedule: () => 0.11 };
+  it("does not count locked money as able to cover the year", () => {
+    expect(jobLoss({ ...kernel, totalCorpus: 10_000_000, reachableCorpus: 100_000 }).passed).toBe(false);
+  });
   it("fails when the money runs out and some is borrowed", () => {
     const short = jobLoss({ ...kernel, totalCorpus: 100_000 });
     expect(short.passed).toBe(false);
