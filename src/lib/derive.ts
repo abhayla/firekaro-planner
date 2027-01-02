@@ -540,7 +540,12 @@ function heldToStopAge(
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
       // The member's age at the stop, said in the first earner's age for the household.
       const runAt = (age: number) =>
-        at(age, member.anchorAge, planned.anchorAge + (age - member.anchorAge));
+        at(
+          age,
+          member.anchorAge,
+          // Only where the two ages differ, so the other runs are shared with the household's.
+          member.anchorAge === planned.anchorAge ? undefined : planned.anchorAge + (age - member.anchorAge),
+        );
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
       const amountYears = dateFor(
