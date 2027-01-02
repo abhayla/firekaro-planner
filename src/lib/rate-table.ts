@@ -3,7 +3,6 @@
  * much would last. Household figures. Each row is the headline's own calculation with the rate set
  * to that row's. PURE.
  */
-import { resolveEffectiveSWRByHorizon } from "@/lib/assumption-math";
 import { howLongMoneyLasts } from "@/lib/money-lasts";
 import { moneyAtStop, type MoneyAtStopInput } from "@/lib/money-at-stop";
 import { requiredMonthlyContributionFor, type RequiredContributionInput } from "@/lib/required-contribution";
@@ -30,7 +29,20 @@ export type RateTableInput = MoneyAtStopInput &
 export function rateTable(input: RateTableInput, { usedOnly = false } = {}): RateTable {
   const money = moneyAtStop(input);
   const planToAge = money.anchorAge + money.endYear;
-  const rate = resolveEffectiveSWRByHorizon(input.assumptions, input.stopAge, planToAge);
+  const needAt = (assumptions: typeof input.assumptions, overrides: typeof input.overrides) =>
+    requiredMonthlyContributionFor({
+      snapshot: input.snapshot,
+      assumptions,
+      extraContributionSegments: input.extraContributionSegments,
+      lens: input.lens,
+      targetAge: input.stopAge,
+      currentYear: input.currentYear,
+      overrides,
+      solve: false,
+    });
+  // The headline's own rate, which can be above the table rate when few years are left.
+  const headline = needAt(input.assumptions, input.overrides);
+  const rate = headline.swrUsed;
   // With nothing invested there is no mix to hold the row's amount in.
   const invested = input.snapshot.investments.some((i) => (i.value ?? 0) > 0);
 
@@ -38,18 +50,12 @@ export function rateTable(input: RateTableInput, { usedOnly = false } = {}): Rat
     .sort((a, b) => a - b)
     .map((r): RateRow => {
       const used = r === rate;
-      // The rate also moves the medical buffer, so each row is worked out from the start.
+      // The rate also moves the medical buffer, so each row is worked out from the start. The other
+      // rows are priced at exactly the rate they name.
       const assumptions = used ? input.assumptions : { ...input.assumptions, swrOverride: r };
-      const need = requiredMonthlyContributionFor({
-        snapshot: input.snapshot,
-        assumptions,
-        extraContributionSegments: input.extraContributionSegments,
-        lens: input.lens,
-        targetAge: input.stopAge,
-        currentYear: input.currentYear,
-        solve: false,
-      }).needReal;
-      const own = used ? money : moneyAtStop({ ...input, assumptions });
+      const overrides = used ? input.overrides : { ...input.overrides, tableRateOnly: true };
+      const need = used ? headline.needReal : needAt(assumptions, overrides).needReal;
+      const own = used ? money : moneyAtStop({ ...input, assumptions, overrides });
       const held = own.pots.reduce((sum, p) => sum + Math.max(0, p.valueAtStop), 0);
       if (!(invested && held > 0 && need > 0)) return { rate: r, used, need, lasts: null };
       // The row's amount at the stop, held the way the money is held now.

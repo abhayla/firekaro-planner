@@ -25,7 +25,8 @@ const table = computed(() =>
   }),
 );
 const percent = (rate: number) => `${(rate * 100).toFixed(2).replace(/\.00$/, "")}%`;
-const own = computed(() => (assumptions.values.swrOverride ?? 0) > 0);
+const set = computed(() => assumptions.values.swrOverride ?? 0);
+const own = computed(() => set.value > 0);
 const lastsText = (age: number | null | undefined) =>
   age === undefined ? "cannot say" : age === null ? `${table.value.planToAge} or more` : `age ${age}`;
 </script>
@@ -57,7 +58,10 @@ const lastsText = (age: number | null | undefined) =>
     <p class="text-caption text-medium-emphasis mt-2">
       3% means taking ₹3 of every ₹100 in the first year, then raising it with prices. A lower rate needs
       more money. Lasts-to assumes you stop with exactly that row's amount, held in your present mix.
-      <template v-if="own">You set {{ percent(table.rate) }}.</template>
+      <template v-if="own && table.rate > set + 0.00005">
+        You set {{ percent(set) }}. With {{ table.planToAge - stopAge }} years left, we use {{ percent(table.rate) }}.
+      </template>
+      <template v-else-if="own">You set {{ percent(table.rate) }}.</template>
       <template v-else>
         We use {{ percent(table.rate) }} because your money has to last {{ table.planToAge - stopAge }} years.
       </template>
