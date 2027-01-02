@@ -521,10 +521,10 @@ export function requiredMonthlyContributionFor(
 
   // ---- binary search on the real monthly contribution ----
   // A couple's date is quoted only while the older one is at most 70, so nor is an amount.
-  const pastOlderLimit =
-    !lensedMemberId &&
-    (base.olderAgeShift > 0 || base.quotedAgeShift < 0) &&
-    targetAge + base.olderAgeShift > LATEST_QUOTED_AGE;
+  // In a partner's view the ages are the partner's; `ageGap` turns them into the first earner's.
+  const apart = base.olderAgeShift > 0 || base.quotedAgeShift < 0;
+  const olderPast = (age: number) => apart && age + ageGap + base.olderAgeShift > LATEST_QUOTED_AGE;
+  const pastOlderLimit = olderPast(targetAge);
   const reaches = (monthly: number | null): boolean => {
     if (pastOlderLimit) return false;
     const k = derive(snapshot, assumptions, lens, {
@@ -678,7 +678,10 @@ export function requiredMonthlyContributionFor(
     gapReal: needRealRounded - haveAtTargetReal,
     needReal: needRealRounded,
     haveAtTargetReal,
-    paceFireAge: paceFireAgeRaw != null && Number.isFinite(paceFireAgeRaw) ? paceFireAgeRaw : null,
+    paceFireAge:
+      paceFireAgeRaw != null && Number.isFinite(paceFireAgeRaw) && !(lensedMemberId && olderPast(paceFireAgeRaw))
+        ? paceFireAgeRaw
+        : null,
     // The SAME component total, quoted in target-year rupees: `needReal × (1+CPI)^T`. It is not
     // `needToday × (1+b)^T` — that single-rate form was retired in Phase 1c because the basket is
     // only the perpetual leg's rate (see the derivation above). Grown from the ROUNDED real figure
