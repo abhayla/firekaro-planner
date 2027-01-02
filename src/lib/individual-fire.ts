@@ -69,6 +69,8 @@ export interface IndividualFireResult {
   attributableAnnualExpenses: number;
   /** M-owned + M's complementary share of Joint investments (primary residence excluded). ₹ today. */
   attributableCorpus: number;
+  /** The same less the part of NPS that buys a pension or goes in tax: what the date counts. */
+  usableCorpus: number;
   /** #160/#232: M-owned + M's complementary share of shared-with-spouse liabilities. ₹ outstanding today. */
   attributableLiabilitiesValue: number;
   attributableAnnualIncome: number;
@@ -314,6 +316,8 @@ export function computeIndividualFire(
     taxProfile?: WithdrawalTaxProfile;
     /** F10: the household's after-job health premium money; each member carries their share. */
     premiumReserveNominalAt?: (t: number) => number;
+    /** Share of any NPS balance that cannot be drawn, as the household counts it. */
+    npsLockedShare?: number;
   },
 ): IndividualFireResult | null {
   const member = household.members.find((m) => m.id === memberId);
@@ -349,17 +353,23 @@ export function computeIndividualFire(
   );
   let attributableCorpus = 0;
   let attributableEpfAnnualContribution = 0;
+  let attributableNps = 0;
   for (const inv of fireInvestments) {
     const contribWeight = ownedShare(inv.ownerId);
     const w = contribWeight * inv.value;
     if (w <= 0) continue;
     attributableCorpus += w;
+    if (inv.type === "NPS") attributableNps += w;
     if (inv.type === "EPF_VPF") {
       // EPF contribution is attributed the same way as its corpus weight (own full / joint split).
       attributableEpfAnnualContribution += (inv.monthlyContribution ?? 0) * 12 * contribWeight;
     }
   }
   attributableCorpus = Math.round(attributableCorpus);
+  const usableCorpus = Math.max(
+    0,
+    attributableCorpus - Math.round(attributableNps * (conservation?.npsLockedShare ?? 0)),
+  );
 
   // ---- attributable liabilities: own (100%) + shared-with-spouse (complementary share) ----
   // #160: the dashboard's Liabilities tile reads this. #232: a shared loan used to give its owner
@@ -599,7 +609,7 @@ export function computeIndividualFire(
   const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   const rawYearsToFire = hasTarget
     ? calculateYearsToTarget(
-        attributableCorpus,
+        usableCorpus,
         // §4.4: the TWO-LEG schedule, not `individualFireNumber × (1 + basket)^t` — the
         // reservation leg rides medical inflation, so the target the solver chases is steeper.
         memberTargetNominalAt,
@@ -619,6 +629,7 @@ export function computeIndividualFire(
     anchorAge,
     attributableAnnualExpenses,
     attributableCorpus,
+    usableCorpus,
     attributableLiabilitiesValue,
     attributableAnnualIncome,
     attributableAnnualTax,

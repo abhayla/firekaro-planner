@@ -3051,6 +3051,10 @@ function deriveWithNpsExit(
       householdAnnualEps: householdScope.scopeEarners.reduce((s, m) => s + epsShareAnnualFor(m), 0),
       taxProfile: profile,
       premiumReserveNominalAt,
+      npsLockedShare:
+        npsTodayValue > 0
+          ? (npsAnnuityCorpus + Math.round(npsTodayValue * npsShare(npsTax))) / npsTodayValue
+          : 0,
     });
   // Worked out on first use: the solver's many runs read it only under a member lens.
   const individualFire = once(() => members
