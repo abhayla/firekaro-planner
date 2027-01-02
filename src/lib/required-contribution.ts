@@ -47,7 +47,8 @@ import { drawFor } from "./withdrawal-tax";
 import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
-import { derive, type DeriveLens } from "@/lib/derive";
+import { derive, type DeriveLens, type DeriveOverrides } from "@/lib/derive";
+import { moneyLasts, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { projectCorpus } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
 import { expenseRowShare } from "@/lib/member-row-share";
@@ -108,6 +109,8 @@ export interface RequiredContributionInput {
    * away a goal is. Callers supply the wall clock; specs pin it. See `DeriveOverrides.currentYear`.
    */
   currentYear?: number;
+  /** Other things being tried in every run of this solve. */
+  overrides?: DeriveOverrides;
   /**
    * `false` skips the bisection (the expensive part) and returns `requiredMonthlyReal = Infinity`
    * with `solved: false` — for callers that only need need / have-by-target / gap (the QN-4 chart
@@ -154,6 +157,8 @@ export interface RequiredContributionResult {
    * amount is above today's investing: enough only if what pay rises leave over is invested too.
    */
   enoughAsSaving: boolean;
+  /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
+  moneyRunsShort: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -220,6 +225,94 @@ function safe(v: number, fallback = 0): number {
   return Number.isFinite(v) ? v : fallback;
 }
 
+/**
+ * "You'll have by <age>": today's pace projected in the REAL frame with the SAME inflow and return
+ * schedules the kernel just used, so it cannot drift from "when you get there". `atTarget` is the
+ * kernel run with the stop at that age.
+ */
+function projectHaveAtTarget(
+  atTarget: ReturnType<typeof derive>,
+  from: {
+    startCorpus: number;
+    inflowReal: ReturnType<typeof derive>["householdContributionSchedule"];
+    returns: ReturnType<typeof derive>["expectedReturnSchedule"];
+    goalsCounted: boolean;
+    inflation: number;
+    anchorAge: number;
+    yearsToTarget: number;
+    swr: number;
+  },
+) {
+  const { startCorpus, inflowReal, returns, inflation, anchorAge, yearsToTarget } = from;
+  const inflow: typeof inflowReal =
+    typeof inflowReal === "number" && inflowReal <= 0
+      ? inflowReal
+      : (yearIndex: number) =>
+          (typeof inflowReal === "function" ? inflowReal(yearIndex) : inflowReal) *
+          Math.pow(1 + inflation, yearIndex);
+  // ADR-0006: NOMINAL returns + a CPI-grown inflow, then deflate the endpoint at CPI — the exact
+  // path the kernel's own solver walks, not a second, differently-framed projection.
+  const wholeYears = Math.max(0, Math.round(yearsToTarget));
+  // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
+  // forced a minimum of 1, inventing returns that have not happened (code-review H1).
+  const points =
+    wholeYears === 0
+      ? []
+      : projectCorpus({
+          currentCorpus: safe(startCorpus),
+          monthlyContribution: inflow,
+          expectedReturns: returns,
+          inflation: 0, // only the corpus line is read here, never the target/expense lines
+          annualExpensesToday: safe(atTarget.annualExpensesToday),
+          startAge: anchorAge,
+          swr: from.swr,
+          horizonYears: wholeYears,
+        });
+  const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
+  // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
+  const nominal = safe(atTargetPoint?.corpus ?? startCorpus);
+  const goalsGoneReal = (years: number): number =>
+    from.goalsCounted ? safe(atTarget.goalsPaidNominalAt(years)) / Math.pow(1 + inflation, Math.max(0, years)) : 0;
+  const haveReal = Math.max(
+    0,
+    Math.round(nominal / Math.pow(1 + inflation, wholeYears) - goalsGoneReal(yearsToTarget)),
+  );
+  return { points, goalsGoneReal, haveReal };
+}
+
+/**
+ * The household's run with the stop at `stopAge` and what today's pace has saved by then, without
+ * solving for an amount. `anchorAge` spares a kernel run when the caller already has it.
+ */
+export function householdAtStop(input: {
+  snapshot: Household;
+  assumptions: Assumptions;
+  lens: DeriveLens;
+  stopAge: number;
+  overrides: DeriveOverrides;
+  anchorAge?: number;
+}) {
+  const { snapshot, assumptions, lens, overrides } = input;
+  const anchorAge = safe(input.anchorAge ?? derive(snapshot, assumptions, lens, overrides).anchorAge, 30);
+  const yearsToTarget = Math.max(0, Math.round(input.stopAge) - anchorAge);
+  const atStop = derive(snapshot, assumptions, lens, {
+    ...overrides,
+    targetRetirementAge: anchorAge + yearsToTarget,
+    npsExitYears: yearsToTarget,
+  });
+  const have = projectHaveAtTarget(atStop, {
+    startCorpus: atStop.fireWithdrawableCorpus,
+    inflowReal: atStop.householdContributionSchedule,
+    returns: atStop.expectedReturnSchedule,
+    goalsCounted: true,
+    inflation: safe(assumptions.inflation, 0.06),
+    anchorAge,
+    yearsToTarget,
+    swr: safe(atStop.effectiveSWR, 0.035),
+  }).haveReal;
+  return { anchorAge, stopYear: yearsToTarget, atStop, haveReal: have };
+}
+
 export function requiredMonthlyContributionFor(
   input: RequiredContributionInput,
 ): RequiredContributionResult {
@@ -229,7 +322,8 @@ export function requiredMonthlyContributionFor(
   // this solver — baseline, at-target, and each bisection probe — evaluates dated goals against the
   // same year. A solver whose probes disagreed with its own baseline about a goal's due date would
   // bisect against a moving target.
-  const extraOverride = {
+  const extraOverride: DeriveOverrides = {
+    ...input.overrides,
     ...(extra.length > 0 ? { extraContributionSegments: extra } : {}),
     ...(input.currentYear != null ? { currentYear: input.currentYear } : {}),
   };
@@ -240,6 +334,7 @@ export function requiredMonthlyContributionFor(
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
+      moneyRunsShort: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -310,8 +405,25 @@ export function requiredMonthlyContributionFor(
   // A plan whose date falls after its planned age already has one date, the headline's. Reading it
   // from the looked-at age instead let the slider move it: the rate and health money follow that age.
   const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
-  const paceFireAgeRaw =
-    paceAtTarget != null && paceAtTarget <= targetAge
+  // The run at the looked-at age tests the amount only; the money must also last a bad start
+  // there before today's pace may claim that age.
+  const amountReaches = paceAtTarget != null && paceAtTarget <= targetAge;
+  const shortAtTarget =
+    amountReaches &&
+    !lensedMemberId &&
+    !input.overrides?.amountOnly &&
+    targetAge <= LATEST_QUOTED_AGE &&
+    !moneyLasts({
+      snapshot,
+      assumptions,
+      lens,
+      stopAge: targetAge,
+      currentYear: input.currentYear ?? base.planYear,
+      overrides: extraOverride,
+    });
+  const paceFireAgeRaw = shortAtTarget
+    ? latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : null)
+    : amountReaches
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
       : latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : paceAtTarget);
 
@@ -357,47 +469,21 @@ export function requiredMonthlyContributionFor(
   // inflow schedule + real return schedule the kernel just used (no re-built parallel math).
   // Under a member lens the individual path has no projection of its own, so the adult's
   // attributable corpus is grown with their own scalar contribution through the same primitive.
-  const startCorpus = atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus;
-  const inflowReal = atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule;
-  const inflow: typeof inflowReal =
-    typeof inflowReal === "number" && inflowReal <= 0
-      ? inflowReal
-      : (yearIndex: number) =>
-          (typeof inflowReal === "function" ? inflowReal(yearIndex) : inflowReal) *
-          Math.pow(1 + inflation, yearIndex);
-  // The return must match the one the SAME scope's FIRE age was solved at: the household's
-  // glide-aware schedule for the household, the member's OWN scalar real return under a lens.
-  // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
-  // across 25 years) — FinTech HIGH-1 / code-review M1.
-  // ADR-0006: NOMINAL returns + a CPI-grown inflow, then deflate the endpoint at CPI — the exact
-  // path the kernel's own solver walks, so "what you'll have" cannot drift from "when you get
-  // there" through a second, differently-framed projection.
-  const returns = atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule;
-  const wholeYears = Math.max(0, Math.round(yearsToTarget));
-  // horizonYears 0 means "today" — projectCorpus would still run a full year of growth if we
-  // forced a minimum of 1, inventing returns that have not happened (code-review H1).
-  const project = (horizonYears: number) =>
-    projectCorpus({
-      currentCorpus: safe(startCorpus),
-      monthlyContribution: inflow,
-      expectedReturns: returns,
-      inflation: 0, // only the corpus line is read here, never the target/expense lines
-      annualExpensesToday: safe(atTarget.annualExpensesToday),
-      startAge: anchorAge,
-      swr: swrUsed,
-      horizonYears,
-    });
-  const points = wholeYears === 0 ? [] : project(wholeYears);
-  const atTargetPoint = points.find((pt) => pt.ageYears >= anchorAge + wholeYears) ?? points[points.length - 1];
-  // Nominal corpus at T, deflated at general CPI → today's rupees, the frame `needReal` is in.
-  const haveAtTargetNominal = safe(atTargetPoint?.corpus ?? startCorpus);
-  // ADR-0010: goals paid on the way are gone. A member lens has no household goals in it.
-  const goalsGoneReal = (years: number): number =>
-    lensedMemberId ? 0 : safe(atTarget.goalsPaidNominalAt(years)) / Math.pow(1 + inflation, Math.max(0, years));
-  const haveAtTargetReal = Math.max(
-    0,
-    Math.round(haveAtTargetNominal / Math.pow(1 + inflation, wholeYears) - goalsGoneReal(yearsToTarget)),
-  );
+  const { points, goalsGoneReal, haveReal: haveAtTargetReal } = projectHaveAtTarget(atTarget, {
+    // Under a member lens the individual path has no projection of its own, so the adult's
+    // attributable corpus is grown with their own scalar contribution through the same primitive.
+    startCorpus: atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus,
+    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule,
+    // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
+    // across 25 years) — FinTech HIGH-1 / code-review M1.
+    returns: atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule,
+    // ADR-0010: goals paid on the way are gone. A member lens has no household goals in it.
+    goalsCounted: !lensedMemberId,
+    inflation,
+    anchorAge,
+    yearsToTarget,
+    swr: swrUsed,
+  });
 
   // ---- the hero chart: the same projection as "what you'll have", year by year up to the target ----
   // Stops at the target on purpose: other ages have their own need, NPS exit and tax rules.
@@ -512,10 +598,44 @@ export function requiredMonthlyContributionFor(
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
 
+  // The money must also last after a bad start from that age. Runs are dear, so the amount is
+  // found first and the run tried on it; only where it fails is a larger one looked for. The
+  // member view has no run: joint money cannot be run for one person.
+  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge <= LATEST_QUOTED_AGE;
+  const lasts = (monthly: number | null): boolean =>
+    !runs ||
+    moneyLasts({
+      snapshot,
+      assumptions,
+      lens,
+      stopAge: targetAge,
+      currentYear: input.currentYear ?? base.planYear,
+      overrides: { ...extraOverride, ...(monthly === null ? {} : { monthlyContributionReal: monthly }) },
+    });
+  let moneyRunsShort = false;
+  if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(requiredMonthlyReal)) {
+    if (!lasts(hi)) {
+      moneyRunsShort = true;
+      requiredMonthlyReal = Number.POSITIVE_INFINITY;
+    } else {
+      let lo = requiredMonthlyReal;
+      let up = hi;
+      while (up - lo > REQUIRED_CONTRIBUTION_TOLERANCE) {
+        const mid = (lo + up) / 2;
+        if (lasts(mid)) up = mid;
+        else lo = mid;
+      }
+      requiredMonthlyReal = Math.ceil(up);
+    }
+  }
+
   // A tried amount replaces today's whole saving path, pay rises and all, so it can be more than
   // today's investing at an age the date itself already reaches. The surfaces say that instead.
   const enoughAsSaving =
-    solve && requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && reaches(null);
+    solve &&
+    requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) &&
+    reaches(null) &&
+    lasts(null);
 
   // The hero renders needReal and needNominal in ONE sentence, so the nominal figure is grown
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
@@ -523,6 +643,7 @@ export function requiredMonthlyContributionFor(
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
   return {
     requiredMonthlyReal,
+    moneyRunsShort,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,
@@ -537,7 +658,7 @@ export function requiredMonthlyContributionFor(
     needNominal: Math.max(0, Math.round(safe(needRealRounded * cpiInflator, needRealRounded))),
     swrUsed,
     anchorAgeUsed: anchorAge,
-    yearsToTarget: wholeYears,
+    yearsToTarget: Math.max(0, Math.round(yearsToTarget)),
     hasTarget: needRealRounded > 0,
     solved: solve,
     // ADR-0006: the three narrated components are at the SAME target age as `needReal`, so they

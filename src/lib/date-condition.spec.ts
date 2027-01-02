@@ -6,6 +6,7 @@ import { useAssumptionsStore } from "@/stores/assumptions";
 import { loadMehtasSeed } from "@/seeds/mehtas";
 import { loadIyersSeed } from "@/seeds/iyers";
 import { useFireDerive } from "./useFireDerive";
+import { derive } from "./derive";
 import { dateConditionFor, dateConditionText } from "./date-condition";
 
 describe("the condition a FIRE date rests on", () => {
@@ -15,13 +16,22 @@ describe("the condition a FIRE date rests on", () => {
     loadMehtasSeed(useHouseholdStore(), useAssumptionsStore());
     // A higher rate than the planner's own, so that today's mix falls short of what it needs.
     useAssumptionsStore().values.swrOverride = 0.045;
-    const fire = useFireDerive();
-    const c = fire.dateCondition.value!;
-    expect(c.age).toBe(fire.householdFireAge.value);
+    // The date on screen also has to be one the money lasts from, which can settle the condition by
+    // itself, so the wording is checked on the date the amount alone gives.
+    const data = useHouseholdStore().data;
+    const values = useAssumptionsStore().values;
+    const lens = { isFamilyView: false, viewingMemberId: null, currentFY: "2026-27", asOfDate: "2027-01-02" };
+    const at = (atTodaysMix: boolean, targetRetirementAge?: number) =>
+      derive(data, values, lens, { currentYear: 2027, amountOnly: true, atTodaysMix, targetRetirementAge });
+    const shown = at(false);
+    const c = dateConditionFor(shown, (stopAge) => at(true, stopAge))!;
+    expect(c.age).toBe(shown.householdFireAge);
     expect(c.needs).toBeGreaterThan(c.earns);
     // A later age, or the same age after more months of saving.
     expect(c.todaysMixAge! > c.age || (c.todaysMixAge === c.age && c.extraMonths > 0)).toBe(true);
     expect(dateConditionText(c).headline).toContain(`Age ${c.age} if`);
+    // With the money check the date is later than the amount alone gives.
+    expect(useFireDerive().householdFireAge.value!).toBeGreaterThan(c.age);
   });
 
   it("says nothing when today's mix carries the date", () => {

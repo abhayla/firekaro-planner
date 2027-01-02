@@ -969,7 +969,10 @@ function showStopToday() {
           <!-- On phones the short explanation above already says no amount works. -->
           <div class="gap-tile__s" :class="{ 'gap-tile__s--said': !requiredFinite && paceAlreadySaid }">
             <template v-if="!requiredFinite">
-              retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later
+              <template v-if="req.moneyRunsShort">
+                at {{ targetAge }} the money would run short — drag the age later
+              </template>
+              <template v-else>retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later</template>
             </template>
             <template v-else-if="!mustInvestMore">
               your current {{ formatINRCompact(req.currentMonthlyReal) }}/month is enough for {{ targetAge

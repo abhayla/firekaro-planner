@@ -12,6 +12,7 @@
  * whole household; specific member + family-view OFF → that member's slice +
  * the always-visible joint pool.
  */
+import { moneyLasts, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { SHARE_TYPES } from "./money-lasts";
 import { progressTowards } from "@/lib/progress-percent";
 import {
@@ -469,18 +470,41 @@ function heldToStopAge(
   const held = (field: DateField) =>
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
 
+  // The amount test gives the age; the money must also reach the plan-to age from it in steady
+  // markets. Where it does not, the first later age that passes is the date, looked for as far as
+  // any age is quoted.
+  const lasting = (years: number): number => {
+    if (overrides?.amountOnly || !Number.isFinite(years)) return years;
+    const first = planned.anchorAge + Math.ceil(years);
+    if (first > LATEST_QUOTED_AGE) return years;
+    // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
+    // due), so no range can be skipped.
+    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
+      const passes = moneyLasts({
+        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge,
+      });
+      if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
+    }
+    return Number.POSITIVE_INFINITY;
+  };
+  const amountYearsToRegular = once(() => held("yearsToRegular"));
+  /** The money, not the amount, sets the date: no other date may then come before it. */
+  const waitsForMoney = () => yearsToRegular > amountYearsToRegular();
+
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
       const own = entered.members.find((m) => m.id === member.memberId)?.targetRetirementAge;
       const ownPlannedAge = usableOverride(overrides?.targetRetirementAge, 1) ?? (own || 50);
       const inRun = (run: PlannedDerive) =>
         run.individualFireByMember.find((m) => m.memberId === member.memberId) ?? member;
-      const years = dateFor(
+      const amountYears = dateFor(
         member.yearsToIndividualFire,
         member.anchorAge,
         ownPlannedAge,
         (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
       );
+      // No run can be made for one person's share, so theirs waits with the household's.
+      const years = waitsForMoney() ? Math.max(amountYears, yearsToRegular) : amountYears;
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
@@ -493,7 +517,7 @@ function heldToStopAge(
     }),
   );
 
-  const yearsToRegular = held("yearsToRegular");
+  const yearsToRegular = lasting(amountYearsToRegular());
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   const plan =
@@ -506,8 +530,18 @@ function heldToStopAge(
   // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
   const late =
     stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
-  const expectedYearsToRegular = once(() => held("expectedYearsToRegular"));
-  const yearsToLean = once(() => held("yearsToLean"));
+  // With rent, the amount test can be met where the money still runs out, so an earlier date with
+  // pay rises is tried too. A later one (pay rising less than assumed) is always tried.
+  const expectedYearsToRegular = once(() => {
+    const e = held("expectedYearsToRegular");
+    if (e >= yearsToRegular) return lasting(e);
+    if (waitsForMoney()) return yearsToRegular;
+    const rented = (planned.taxProfile.rentNetAnnual ?? 0) > 0 || entered.otherIncome.some((o) => o.type === "Rental");
+    return rented && lasting(e) !== e ? yearsToRegular : e;
+  });
+  const yearsToLean = once(() =>
+    waitsForMoney() ? Math.max(held("yearsToLean"), yearsToRegular) : held("yearsToLean"),
+  );
   // Fat spends more than Regular, so it can never come first.
   const yearsToFat = once(() => Math.max(held("yearsToFat"), yearsToRegular));
   const household = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
