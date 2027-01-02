@@ -250,7 +250,7 @@ const columns = computed(() => {
           {{ summary }}
         </p>
         <p class="text-body-2 mb-2" data-testid="own-or-rent-cash">
-          To buy: {{ formatINRCompact(result.upfront) }} in cash now (down payment and fees), then
+          To buy: {{ formatINRCompact(result.upfront) }} in cash now (down payment<template v-if="result.saleTax > 0">, fees and about {{ formatINRCompact(result.saleTax) }} tax on selling investments</template><template v-else> and fees</template>), then
           {{ formatINRCompact(monthlyIfBought) }} a month (loan and upkeep)<template v-if="!asNow">,
           instead of {{ formatINRCompact(num(form.monthlyRent)) }} rent</template>.
         </p>
