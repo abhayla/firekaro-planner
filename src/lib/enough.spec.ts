@@ -126,4 +126,21 @@ describe("a date the money lasts from", () => {
       expect(moneyLasts({ snapshot: h, assumptions, lens: LENS, stopAge, currentYear: 2027 })).toBe(true);
     }
   });
+
+  it("marks a surplus that would not last, and only one", () => {
+    const assumptions = useAssumptionsStore().values;
+    let marked = 0;
+    for (let targetAge = 40; targetAge <= 55; targetAge++) {
+      const r = requiredMonthlyContributionFor({ snapshot: HOUSEHOLD, assumptions, lens: LENS, targetAge, currentYear: 2027 });
+      const lasts = moneyLasts({ snapshot: HOUSEHOLD, assumptions, lens: LENS, stopAge: targetAge, currentYear: 2027 });
+      if (r.surplusWillNotLast) {
+        marked++;
+        expect(r.gapReal).toBeLessThanOrEqual(0);
+        expect(lasts).toBe(false);
+      } else if (r.gapReal <= 0) {
+        expect(r.moneyRunsShort).toBe(false);
+      }
+    }
+    expect(marked).toBeGreaterThan(0);
+  });
 });

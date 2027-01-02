@@ -159,6 +159,8 @@ export interface RequiredContributionResult {
   enoughAsSaving: boolean;
   /** The amount can be reached by the target age, but no amount within reach lasts from it. */
   moneyRunsShort: boolean;
+  /** The amount is met, yet on today's saving the money would run out: no surplus may be praised. */
+  surplusWillNotLast: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -335,6 +337,7 @@ export function requiredMonthlyContributionFor(
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
       moneyRunsShort: false,
+      surplusWillNotLast: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -651,9 +654,16 @@ export function requiredMonthlyContributionFor(
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
   // other differ by a rupee for no reason.
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
+  // The higher figure can come from the amount test, so the run on today's saving is asked.
+  const surplusWillNotLast =
+    solve &&
+    Math.round(needReal) <= Math.round(haveAtTargetReal) &&
+    (moneyRunsShort ||
+      (requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && !enoughAsSaving && !lasts(targetAge, null)));
   return {
     requiredMonthlyReal,
     moneyRunsShort,
+    surplusWillNotLast,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,
