@@ -453,6 +453,9 @@ const plus3Hint = computed(() => {
   if (reqPlus3.value.enoughAsSaving) {
     return `Three more years (to ${targetAge.value + 3}) and today's investing is enough, ${ENOUGH_AS_SAVING_CLAUSE}.`;
   }
+  if (!Number.isFinite(r) && reqPlus3.value.moneyRunsShort) {
+    return `At ${targetAge.value + 3} the money would still run short.`;
+  }
   if (!Number.isFinite(r)) {
     return `Three more years (to ${targetAge.value + 3}) still wouldn't be enough at any realistic monthly amount.`;
   }

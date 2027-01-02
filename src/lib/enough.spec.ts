@@ -46,4 +46,24 @@ describe("a date the money lasts from", () => {
       expect(r.moneyRunsShort).toBe(true);
     }
   });
+
+  it("does not call a short age on time in one partner's view either", () => {
+    const assumptions = useAssumptionsStore().values;
+    const h = JSON.parse(JSON.stringify(HOUSEHOLD));
+    const [m1] = h.members;
+    m1.salary.ctc = 1788386;
+    m1.planToAge = 86;
+    m1.targetRetirementAge = 51;
+    const m2 = { ...JSON.parse(JSON.stringify(m1)), id: "m2", dateOfBirth: "1990-06-15" };
+    m2.salary.ctc = 837142;
+    m2.salary.hikePercent = 5;
+    h.members.push(m2);
+    for (const r of h.otherIncome) r.amount = 51907;
+    const view = { ...LENS, viewingMemberId: m1.id };
+    for (const targetAge of [39, 45]) {
+      const r = requiredMonthlyContributionFor({ snapshot: h, assumptions, lens: view, targetAge, currentYear: 2027 });
+      const short = !moneyLasts({ snapshot: h, assumptions, lens: LENS, stopAge: r.paceFireAge ?? 70, currentYear: 2027 });
+      expect(r.paceFireAge != null && short).toBe(false);
+    }
+  });
 });

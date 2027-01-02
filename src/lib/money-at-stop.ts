@@ -79,7 +79,8 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   let drawsBeforeStop = false;
   for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
-    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined }).holdingsAtStop
+    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined, plannedOnly: true })
+        .holdingsAtStop
     : k.holdingsAtStop;
   const fromYear = drawsBeforeStop ? 0 : stopYear;
   const gapAt = (year: number) => Math.max(0, -cashAt(year));
@@ -90,7 +91,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const extraSaved =
     drawsBeforeStop && trying != null
       ? (trying -
-          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined, plannedOnly: true })
             .monthlyContribution) *
         12
       : 0;

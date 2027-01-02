@@ -219,7 +219,7 @@ export function derive(
 ) {
   const planned = deriveAtPlannedAge(entered, assumptions, lens, overrides);
   // "What do I need to stop at age X" is already worked out for X.
-  if (usableOverride(overrides?.npsExitYears, 0) != null) return planned;
+  if (usableOverride(overrides?.npsExitYears, 0) != null || overrides?.plannedOnly) return planned;
   return heldToStopAge(planned, entered, assumptions, lens, overrides);
 }
 

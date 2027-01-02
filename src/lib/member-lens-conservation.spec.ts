@@ -205,6 +205,9 @@ describe("#232 round-0 guards — committed-EMI floor and shared-loan FH shares"
         assumptions: a.values,
         lens: { ...LENS, isFamilyView: false, viewingMemberId: viewer.id },
         targetAge: 60,
+        // The floor is what is tested here. The loan does drain the shared money, which the run
+        // over the household's money reports whoever is viewed.
+        overrides: { amountOnly: true },
       }).requiredMonthlyReal;
     };
     const baseline = solveFor(false);
