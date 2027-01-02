@@ -51,7 +51,6 @@ export function useMoneyTotals() {
         ? adult.attributableCorpus - adult.usableCorpus
         : Math.max(0, allYouOwn - home - usable),
       nps: mf.scopedInvestments.filter((i) => i.type === "NPS").reduce((s, i) => s + i.value, 0),
-      holdsNps: mf.scopedInvestments.some((i) => i.type === "NPS" && i.value > 0),
       /** Money in a child's (or other dependant's) name: in the household total, in no adult's view. */
       dependantsOwn: household.data.investments
         .filter((i) => i.ownerId !== "Joint" && !adults.has(i.ownerId))
