@@ -453,8 +453,8 @@ const plus3Hint = computed(() => {
   if (reqPlus3.value.enoughAsSaving) {
     return `Three more years (to ${targetAge.value + 3}) and today's investing is enough, ${ENOUGH_AS_SAVING_CLAUSE}.`;
   }
-  if (!Number.isFinite(r) && reqPlus3.value.moneyRunsShort) {
-    return `At ${targetAge.value + 3} the money would still run short.`;
+  if (!Number.isFinite(r) && reqPlus3.value.shortInBadStart) {
+    return `At ${targetAge.value + 3} the money would still run short if markets fall as you stop.`;
   }
   if (!Number.isFinite(r)) {
     return `Three more years (to ${targetAge.value + 3}) still wouldn't be enough at any realistic monthly amount.`;
@@ -975,8 +975,8 @@ function showStopToday() {
           <!-- On phones the short explanation above already says no amount works. -->
           <div class="gap-tile__s" :class="{ 'gap-tile__s--said': !requiredFinite && paceAlreadySaid }">
             <template v-if="!requiredFinite">
-              <template v-if="req.moneyRunsShort">
-                at {{ targetAge }} the money would run short — drag the age later
+              <template v-if="req.shortInBadStart">
+                at {{ targetAge }} the money would run short if markets fall as you stop — drag the age later
               </template>
               <template v-else>retiring at {{ targetAge }} is beyond any realistic monthly amount — drag the age later</template>
             </template>
@@ -994,7 +994,7 @@ function showStopToday() {
               {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
               {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
               <span v-if="req.surplusWillNotLast" data-testid="hero-money-short-note">
-                The amount is there, but on today's saving the money would run out before your plan ends.
+                The amount is there, but on today's saving the money would run out before your plan ends if markets fall as you stop.
               </span>
             </template>
           </div>

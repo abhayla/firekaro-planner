@@ -176,10 +176,12 @@ export interface TaxConfigCoverage {
   newestConfiguredFy: string;
 }
 
+/** "YYYY-YY" sorts chronologically. Sorted once: the math asks thousands of times. */
+const CONFIGURED_FYS = Object.keys(TAX_CONFIGS).sort();
+
 export function getTaxConfigCoverage(fy: string): TaxConfigCoverage {
-  const fys = Object.keys(TAX_CONFIGS).sort(); // "YYYY-YY" sorts chronologically
-  const oldest = fys[0];
-  const newest = fys[fys.length - 1];
+  const oldest = CONFIGURED_FYS[0];
+  const newest = CONFIGURED_FYS[CONFIGURED_FYS.length - 1];
   const isConfigured = Object.prototype.hasOwnProperty.call(TAX_CONFIGS, fy);
   const startYear = parseInt(fy.slice(0, 4), 10);
   const oldestYear = parseInt(oldest.slice(0, 4), 10);
@@ -417,7 +419,13 @@ export interface ComputeTaxArgs {
   // + `employerNpsBasic` scalars for a multi-earner household). gh-issue #4.
   // Per-member `sector` ("government" gets the 14% OLD-regime 80CCD(2) ceiling, like the NEW
   // regime; "private"/omitted gets 10% OLD). gh-issue #4.
-  employerNpsByMember?: { nps: number; basic: number; sector?: "private" | "government" }[];
+  // `employerPf` is the employer's PF share paid out of that member's CTC: not their taxable pay.
+  employerNpsByMember?: {
+    nps: number;
+    basic: number;
+    sector?: "private" | "government";
+    employerPf?: number;
+  }[];
   isSalaried?: boolean;
   // #239: the salary part of `grossIncome`. The standard deduction (§16(ia)) is capped at it — a
   // ₹20k salary gets ₹20k off, never ₹75k off other income. Omitted ⇒ `grossIncome` is all salary.
@@ -432,6 +440,9 @@ export interface ComputeTaxArgs {
   // ₹5L at 80+ (super-senior). Omitted/<60 ⇒ standard ₹2.5L. NEW regime ignores it. gh-issue #6.
   taxpayerAge?: number;
 }
+
+/** Employer PF, NPS and superannuation above this a year, together, are the employee's pay. */
+const EMPLOYER_RETIRAL_TAX_FREE_LIMIT = 750_000;
 
 export function computeTax(args: ComputeTaxArgs): FullTaxResult {
   const { grossIncome, regime, fy, isSalaried = true } = args;
@@ -467,8 +478,23 @@ export function computeTax(args: ComputeTaxArgs): FullTaxResult {
     employerNps = basicForCap > 0 ? Math.min(rawEmployerNps, npsCeiling * basicForCap) : rawEmployerNps;
   }
 
+  // Employer PF is tax-free under both regimes; PF and NPS from the employer above 7.5L a year
+  // together are taxable (§17(2)(vii)).
+  const employerPf = (args.employerNpsByMember ?? []).reduce(
+    (sum, m) =>
+      sum + Math.min(Math.max(0, m.employerPf ?? 0), Math.max(0, EMPLOYER_RETIRAL_TAX_FREE_LIMIT - Math.max(0, m.nps))),
+    0,
+  );
+
+  // NPS above that limit on its own is taxed too, even where 80CCD(2) allows it (the safer reading).
+  const npsOverLimit = (args.employerNpsByMember ?? []).reduce(
+    (sum, m) => sum + Math.max(0, m.nps - EMPLOYER_RETIRAL_TAX_FREE_LIMIT),
+    0,
+  );
+
   const movedIn = Math.max(0, args.movedInIncome ?? 0);
-  const taxableIncome = Math.max(0, grossIncome - movedIn - sd - ded - employerNps) + movedIn;
+  const taxableIncome =
+    Math.max(0, grossIncome - movedIn - sd - ded - employerNps - employerPf + npsOverLimit) + movedIn;
 
   // OLD regime: apply the age-based basic-exemption variant (senior ₹3L / super-senior ₹5L).
   // NEW regime is age-agnostic, so its slabs pass through unchanged. gh-issue #6.
@@ -542,6 +568,7 @@ export function singleEarnerNpsArgs(
   nps: number,
   basic: number,
   sector: "private" | "government" = "private",
+  employerPf = 0,
 ): Pick<ComputeTaxArgs, "employerNpsByMember"> {
-  return { employerNpsByMember: [{ nps, basic, sector }] };
+  return { employerNpsByMember: [{ nps, basic, sector, employerPf }] };
 }

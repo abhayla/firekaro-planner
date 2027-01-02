@@ -48,7 +48,7 @@ import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive, type DeriveLens, type DeriveOverrides } from "@/lib/derive";
-import { moneyLasts, LATEST_QUOTED_AGE } from "@/lib/enough";
+import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { projectCorpus } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
 import { expenseRowShare } from "@/lib/member-row-share";
@@ -157,8 +157,8 @@ export interface RequiredContributionResult {
    * amount is above today's investing: enough only if what pay rises leave over is invested too.
    */
   enoughAsSaving: boolean;
-  /** The amount can be reached by the target age, but no amount within reach lasts from it. */
-  moneyRunsShort: boolean;
+  /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
+  shortInBadStart: boolean;
   /** The amount is met, yet on today's saving the money would run out: no surplus may be praised. */
   surplusWillNotLast: boolean;
   /**
@@ -336,7 +336,7 @@ export function requiredMonthlyContributionFor(
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
-      moneyRunsShort: false,
+      shortInBadStart: false,
       surplusWillNotLast: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
@@ -408,15 +408,15 @@ export function requiredMonthlyContributionFor(
   // A plan whose date falls after its planned age already has one date, the headline's. Reading it
   // from the looked-at age instead let the slider move it: the rate and health money follow that age.
   const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
-  // Money is shared, so a member's view is held to the household's run too: its saving is the
-  // household's, moved by what the member would add.
+  // Money is shared, so a partner's view is held to the household's run too: its saving is the
+  // household's, moved by what the partner would add.
   const runLens = lensedMemberId ? { ...lens, viewingMemberId: null } : lens;
   const householdSaving = lensedMemberId ? derive(snapshot, assumptions, runLens, extraOverride).monthlyContribution : 0;
   // The run counts ages as the first earner's, and a partner's view names the partner's own.
   const ageGap = lensedAdult ? base.anchorAge - lensedAdult.anchorAge : 0;
   const lasts = (stopAge: number, monthly: number | null): boolean =>
     !!input.overrides?.amountOnly ||
-    moneyLasts({
+    survivesBadStart({
       snapshot,
       assumptions,
       lens: runLens,
@@ -432,8 +432,8 @@ export function requiredMonthlyContributionFor(
                 : monthly,
             },
     });
-  // The runs above test the amount only; no age is named for today's pace unless the money lasts
-  // from it in steady markets.
+  // The runs above test the amount only; no age is named for today's pace unless the money also
+  // lasts a bad start from it.
   const amountPace =
     paceAtTarget != null && paceAtTarget <= targetAge
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
@@ -525,8 +525,6 @@ export function requiredMonthlyContributionFor(
       ...(monthly === null ? {} : { monthlyContributionReal: monthly }),
       targetRetirementAge: targetAge,
       npsExitYears,
-      // The run is tried once, on the amount found: trying it on every probe froze the screen.
-      amountOnly: true,
     });
     if (lensedMemberId) {
       const m = k.individualFireByMember.find((x) => x.memberId === lensedMemberId);
@@ -623,12 +621,12 @@ export function requiredMonthlyContributionFor(
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
 
-  // The money must also last from that age. Runs are dear, so the amount is found first and the
-  // run tried on it; only where it fails is a larger one looked for.
-  let moneyRunsShort = false;
+  // The money must also last after a bad start from that age. Runs are dear, so the amount is
+  // found first and the run tried on it; only where it fails is a larger one looked for.
+  let shortInBadStart = false;
   if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(targetAge, requiredMonthlyReal)) {
     if (!lasts(targetAge, hi)) {
-      moneyRunsShort = true;
+      shortInBadStart = true;
       requiredMonthlyReal = Number.POSITIVE_INFINITY;
     } else {
       let lo = requiredMonthlyReal;
@@ -658,11 +656,11 @@ export function requiredMonthlyContributionFor(
   const surplusWillNotLast =
     solve &&
     Math.round(needReal) <= Math.round(haveAtTargetReal) &&
-    (moneyRunsShort ||
+    (shortInBadStart ||
       (requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && !enoughAsSaving && !lasts(targetAge, null)));
   return {
     requiredMonthlyReal,
-    moneyRunsShort,
+    shortInBadStart,
     surplusWillNotLast,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),

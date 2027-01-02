@@ -12,7 +12,6 @@
  * whole household; specific member + family-view OFF → that member's slice +
  * the always-visible joint pool.
  */
-import { moneyLasts, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { SHARE_TYPES } from "./money-lasts";
 import { progressTowards } from "@/lib/progress-percent";
 import {
@@ -34,6 +33,7 @@ import {
   calculateFireTarget,
   sustainableWithdrawalRate,
   type TargetSchedule,
+  spendingRate,
 } from "@/lib/fire-math";
 import { derivedFamilyLayer, plannedGoalRise } from "@/lib/derived-records";
 import { marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
@@ -149,6 +149,7 @@ export function bridgeRentalPostTaxAnnual(
     }, 0);
 }
 
+import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { usableOverride, financialYearStartYear, type DeriveOverrides } from "@/lib/derive-overrides";
 export type { DeriveOverrides } from "@/lib/derive-overrides";
 
@@ -229,6 +230,7 @@ type PlannedDerive = ReturnType<typeof deriveAtPlannedAge>;
 export interface DatePlanFields {
   fireNumber: number;
   effectiveSWR: number;
+  tableSWR: number;
   sharesShare: number;
   blendedReturn: number;
   effectiveTargetGrowthNominal: number;
@@ -441,7 +443,10 @@ function heldToStopAge(
   overrides: DeriveOverrides | undefined,
 ): PlannedDerive {
   const at = stopAgeSolver(entered, assumptions, lens, overrides);
-  const rate = (age: number) => resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+  const rate = (age: number) => {
+    const table = resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+    return overrides?.tableRateOnly || age > LATEST_QUOTED_AGE ? table : spendingRate(table, planned.planToAge - age);
+  };
   // Stopping earlier also keeps paying any bill that ends between then and the planned age.
   const currentYear = planYearOf(entered, lens.asOfDate, overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)));
   const sameNeed = (age: number, plannedAge: number, anchorAge: number) =>
@@ -469,27 +474,36 @@ function heldToStopAge(
   };
   const held = (field: DateField) =>
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
-
-  // The amount test gives the age; the money must also reach the plan-to age from it in steady
-  // markets. Where it does not, the first later age that passes is the date, looked for as far as
-  // any age is quoted.
-  const lasting = (years: number, latest = LATEST_QUOTED_AGE): number => {
+  // The amount test gives the age; the money must also last after a bad start from it. Where it
+  // does not, the first later age that passes is the date, looked for as far as any age is quoted.
+  const lasting = (years: number, spendScale = 1, latest = LATEST_QUOTED_AGE, run = overrides): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
     if (first > latest) return years;
     // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
     // due), so no range can be skipped.
     for (let stopAge = first; stopAge <= latest; stopAge++) {
-      const passes = moneyLasts({
-        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge,
+      const passes = survivesBadStart({
+        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides: run, anchorAge: planned.anchorAge, spendScale,
       });
       if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
     }
     return Number.POSITIVE_INFINITY;
   };
-  const amountYearsToRegular = once(() => held("yearsToRegular"));
-  /** The money, not the amount, sets the date: no other date may then come before it. */
-  const waitsForMoney = () => yearsToRegular > amountYearsToRegular();
+
+  // In a partner's view a tried saving is that partner's; the run takes the household's.
+  const memberRun = once((): typeof overrides => {
+    const tried = overrides?.monthlyContributionReal;
+    if (tried == null || !planned.applyMemberLens) return overrides;
+    const saved = derive(entered, assumptions, { ...lens, viewingMemberId: null }, {
+      ...overrides,
+      monthlyContributionReal: undefined,
+      plannedOnly: true,
+    });
+    const own = saved.individualFireByMember.find((m) => m.memberId === lens.viewingMemberId);
+    const moved = saved.monthlyContribution + tried - (own?.attributableAnnualCorpusSavings ?? 0) / 12;
+    return { ...overrides, monthlyContributionReal: Math.max(0, moved) };
+  });
 
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
@@ -505,9 +519,13 @@ function heldToStopAge(
       );
       // One person's share cannot be run alone, so the shared money is run at their date: a partner
       // is never shown an age it does not last from. The run counts the first earner's age.
-      const amountDate = waitsForMoney() ? Math.max(amountYears, yearsToRegular) : amountYears;
+      // A sole adult is the household, so theirs is never before the household's date.
+      const amountDate =
+        planned.individualFireByMember.length === 1 && waitsForBadStart()
+          ? Math.max(amountYears, yearsToRegular)
+          : amountYears;
       const latest = LATEST_QUOTED_AGE + planned.anchorAge - member.anchorAge;
-      const years = lasting(amountDate, latest);
+      const years = lasting(amountDate, 1, latest, memberRun());
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
@@ -520,7 +538,7 @@ function heldToStopAge(
     }),
   );
 
-  const yearsToRegular = lasting(amountYearsToRegular());
+  const yearsToRegular = lasting(held("yearsToRegular"));
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   const plan =
@@ -533,20 +551,34 @@ function heldToStopAge(
   // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
   const late =
     stopAge != null && yearsToRegular < planned.yearsToRegular ? at(stopAge, planned.anchorAge) : null;
-  // With rent, the amount test can be met where the money still runs out, so an earlier date with
-  // pay rises is tried too. A later one (pay rising less than assumed) is always tried.
+  // No bad-start run checks these three, so they are worked out at the table rate.
+  const unchecked = once(() =>
+    overrides?.tableRateOnly
+      ? null
+      : derive(entered, assumptions, lens, { ...overrides, amountOnly: true, tableRateOnly: true }),
+  );
+  const plain = (field: "expectedYearsToRegular" | "yearsToLean" | "yearsToFat") =>
+    unchecked()?.[field] ?? held(field);
+  // Pay rises claim nothing once the bad start, not the amount, is what sets the date.
+  const waitsForBadStart = once(() => yearsToRegular > held("yearsToRegular"));
+  // A later expected date (pay rising less than assumed) is tested like the headline. An earlier one
+  // must not lean on the smaller late-stop amount, which no run has checked with that money.
   const expectedYearsToRegular = once(() => {
     const e = held("expectedYearsToRegular");
     if (e >= yearsToRegular) return lasting(e);
-    if (waitsForMoney()) return yearsToRegular;
-    const rented = (planned.taxProfile.rentNetAnnual ?? 0) > 0 || entered.otherIncome.some((o) => o.type === "Rental");
-    return rented && lasting(e) !== e ? yearsToRegular : e;
+    if (waitsForBadStart()) return yearsToRegular;
+    const age = planned.anchorAge + Math.ceil(e);
+    const smaller = rate(age) > resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
+    return smaller ? Math.min(plain("expectedYearsToRegular"), yearsToRegular) : e;
   });
+  // Lean spends less than Regular and Fat more, so neither crosses the Regular date. Each is also
+  // run at its own spending: the amount alone can be met where that money runs out.
   const yearsToLean = once(() =>
-    waitsForMoney() ? Math.max(held("yearsToLean"), yearsToRegular) : held("yearsToLean"),
+    Math.min(lasting(Math.min(plain("yearsToLean"), yearsToRegular), assumptions.leanMultiplier), yearsToRegular),
   );
-  // Fat spends more than Regular, so it can never come first.
-  const yearsToFat = once(() => Math.max(held("yearsToFat"), yearsToRegular));
+  const yearsToFat = once(() =>
+    lasting(Math.max(plain("yearsToFat"), yearsToRegular), assumptions.fatMultiplier),
+  );
   const household = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   // The money meets this plan's need today, yet the date is later: stopping sooner takes more, and
   // the chart's early years must show that bigger need instead of a line already crossed.
@@ -573,7 +605,7 @@ function heldToStopAge(
       : { ...crossover, year: null, age: null, yearsFromNow: null };
   };
   // The bridge must not name an earlier age than the date shown, or "now" when the date is later.
-  const waitsForAge = late != null && late.yearsToRegular < yearsToRegular - 1e-9;
+  const waitsForAge = planned.waitsForAge || (late != null && late.yearsToRegular < yearsToRegular - 1e-9);
   const dated = late ?? plan;
   const bridge =
     dated.bridgeCoverage &&
@@ -601,7 +633,7 @@ function heldToStopAge(
       return crossovers();
     },
     bridgeCoverage: bridge,
-    dateHeld: yearsToRegular > planned.yearsToRegular,
+    dateHeld: planned.dateHeld || yearsToRegular > planned.yearsToRegular,
     // The money is enough before this date, but only for stopping at this age or later.
     waitsForAge,
     // The plan for stopping a year sooner: what a lever has to pay for to move a date that waits.
@@ -668,6 +700,61 @@ function deriveAtPlannedAge(
   if (!Number.isFinite(second.yearsToRegular)) return second;
   const third = at(second.yearsToRegular);
   const later = third.yearsToRegular >= second.yearsToRegular ? third : second;
+  // The NPS exit rule changes after 15 years in it and at 60, so the passes can keep swapping
+  // sides and neither date is right for the rule it was worked out with. Take the first year in
+  // which stopping, with NPS taken on that year's rule, is enough: one run gives date and figures.
+  const asOf = lens.asOfDate
+    ? new Date(lens.asOfDate)
+    : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1);
+  const holders = household.members.filter((m) =>
+    household.investments.some((i) => i.type === "NPS" && i.ownerId === m.id),
+  );
+  const npsRuleAt = (years: number) => {
+    const n = Math.floor(years);
+    return holders
+      .map((m) => npsExitType(m.salary?.employerSector, ageFromDOB(m.dateOfBirth, asOf) + n, n))
+      .join();
+  };
+  // The years the kept pass was solved for, against the years it then answers with.
+  const solvedFor = later === third ? second.yearsToRegular : today.yearsToRegular;
+  if (
+    // Or it was solved with NPS taken in another year than the one it answers with.
+    ((holders.length > 0 && Math.floor(solvedFor) !== Math.floor(later.yearsToRegular)) ||
+      npsRuleAt(solvedFor) !== npsRuleAt(later.yearsToRegular) ||
+      npsRuleAt(second.yearsToRegular) !== npsRuleAt(third.yearsToRegular))
+  ) {
+    const first = Math.floor(Math.min(second.yearsToRegular, third.yearsToRegular));
+    // Stops past any working life are not searched.
+    const last = Math.min(Math.floor(later.yearsToRegular), LAST_WORKING_AGE_SEARCHED - later.anchorAge);
+    for (let n = first; n <= last; n++) {
+      const run = at(n);
+      if (!(run.yearsToRegular < n + 1)) continue;
+      const years = Math.max(run.yearsToRegular, n);
+      if (years > later.yearsToRegular) break;
+      // Taken only if stopping then, asked the way the age slider asks, agrees on both the date and
+      // the money: otherwise the cautious pass is kept.
+      const stop = Math.ceil(years);
+      const check = deriveWithNpsExit(
+        household,
+        assumptions,
+        lens,
+        { ...overrides, targetRetirementAge: later.anchorAge + stop },
+        stop,
+      );
+      if (!(check.yearsToRegular <= stop && run.fireNumber >= check.fireNumber * 0.99 && run.fireNumber <= check.fireNumber * 1.05)) continue;
+      if (years === run.yearsToRegular) return run;
+      return withChanges(run, {
+        yearsToRegular: years,
+        salaryStops: salaryStopsThatMatter(run.salaryStops, years),
+        corpusOnlyYearsToRegular: Math.min(run.corpusOnlyYearsToRegular, years),
+        householdFireAge: run.anchorAge + Math.floor(years),
+        expectedFireAgeBasis: run.expectedYearsToRegular < years ? run.expectedFireAgeBasis : null,
+        // Enough before this, but on the earlier rule: nothing may name an earlier date or age.
+        dateHeld: true,
+        waitsForAge: true,
+      });
+    }
+  }
   // The two passes can flip across 60: unlocked it lands before 60, locked after. Stopping at 60
   // then works, so the headline date is 60 and not the later locked one. Only the headline moves:
   // Lean, Fat and the hike date keep the cautious locked figures.
@@ -695,6 +782,8 @@ function deriveAtPlannedAge(
       later.expectedYearsToRegular < to60 ? later.expectedFireAgeBasis : null,
   });
 }
+
+const LAST_WORKING_AGE_SEARCHED = 75;
 
 /** A salary that ends before the date is reached is worth telling the user about. */
 function salaryStopsThatMatter<T extends { inYears: number }>(stops: T[], yearsToFire: number): T[] {
@@ -1515,9 +1604,17 @@ function deriveWithNpsExit(
   // Horizon-driven SWR (A1.1). `atTodaysMix` also holds it to what today's holdings can carry to
   // the plan-to age, which answers "when could we stop if the money stays invested as it is".
   const horizonSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  const effectiveSWR = overrides?.atTodaysMix
+  // `tableSWR` sizes the medical reserve and the health premium; `effectiveSWR` prices spending, and
+  // is higher when the years left are few (`spendingRate`). Today's mix is held to its own rate.
+  const tableSWR = overrides?.atTodaysMix
     ? Math.min(horizonSWR, sustainableWithdrawalRate(realLivingReturn, planToAge - targetRetirementAge))
     : horizonSWR;
+  // The higher rate is given only where the bad-start run can check it: no age past the last one
+  // quoted, and not where the caller asks for the table rate.
+  const effectiveSWR =
+    overrides?.atTodaysMix || overrides?.tableRateOnly || targetRetirementAge > LATEST_QUOTED_AGE
+      ? tableSWR
+      : spendingRate(tableSWR, planToAge - targetRetirementAge);
 
   // A14.2 — NPS at exit. The annuitised share (see nps-withdrawal.ts) becomes a pension that
   // offsets the expenses the corpus must fund, and is removed, with the lump-sum tax, from the
@@ -1741,8 +1838,13 @@ function deriveWithNpsExit(
   // The medical buffer is sized on the whole spending: rent can stop, and a hospital bill cannot
   // be paid out of next month's.
   const needWithoutRent =
-    rentNetAnnual > 0 ? corpusNeeded(retirementAnnualExpensesToday, withoutRent(taxProfile)) : null;
+    rentNetAnnual > 0 ? corpusFor(retirementAnnualExpensesToday, tableSWR, withoutRent(taxProfile)) : null;
   const baseFireNumber = baseCorpusFor(retirementAnnualExpensesToday, effectiveSWR, taxProfile);
+  /** The same base at the table rate: what the medical reserve and the premium are sized on. */
+  const tableBaseFireNumber =
+    effectiveSWR === tableSWR
+      ? baseFireNumber
+      : baseCorpusFor(retirementAnnualExpensesToday, tableSWR, taxProfile);
 
   // Family-layer additive corpus (A6.10). T-376/gh-#165: EVERY plannedFuture line
   // (general/education/marriage/medical/undefined kind) enters the lump — not just
@@ -1789,7 +1891,7 @@ function deriveWithNpsExit(
   // toward ~44% of it by year 30. That IS "the healthcare weight of a household rises with age"
   // (FinTech ADR review), and it is bounded — the weight can never exceed the buffer's own price
   // path, because both legs are explicit schedules rather than one blended rate.
-  const shockBuffer = (needWithoutRent ?? baseFireNumber) * healthcareReservationPercent;
+  const shockBuffer = (needWithoutRent ?? tableBaseFireNumber) * healthcareReservationPercent;
 
   // F10: premiums that start when the employer's cover ends. A separate sum from the buffer.
   const premiumInput: PremiumInput = {
@@ -1801,16 +1903,16 @@ function deriveWithNpsExit(
     generalInflation: assumptions.inflation,
     householdInflation: resolveHouseholdBasket(assumptions),
   };
-  const premiumRate = impliedRealRate(effectiveSWR, planToAge - targetRetirementAge);
+  const premiumRate = impliedRealRate(tableSWR, planToAge - targetRetirementAge);
   // Tax on drawing the premium, at the margin above the household's spending.
   const premiumGrossUp = (() => {
     const p = premiumInput.premiumToday;
-    if (!(p > 0) || !(effectiveSWR > 0)) return 1;
+    if (!(p > 0) || !(tableSWR > 0)) return 1;
     // Premiums grow with age, so tax is taken at the margin of the largest one (the cautious end).
     const largest = Math.max(p, extraPremiumAt(premiumInput, planToAge - anchorAge, 0));
     const ratio =
-      (corpusNeeded(retirementAnnualExpensesToday + largest) - baseFireNumber) /
-      (largest / effectiveSWR);
+      (corpusFor(retirementAnnualExpensesToday + largest, tableSWR, taxProfile) - tableBaseFireNumber) /
+      (largest / tableSWR);
     return Number.isFinite(ratio) ? Math.max(1, ratio) : 1;
   })();
   /** Today's-₹ money needed for the premium if work stops `t` years from now. */
@@ -2591,7 +2693,7 @@ function deriveWithNpsExit(
     assumptions.withdrawalRule === "FloorCeiling"
       ? {
           retirementAge: targetRetirementAge,
-          config: { ...DEFAULT_FLOOR_CEILING, swr: effectiveSWR, inflation: householdInflation },
+          config: { ...DEFAULT_FLOOR_CEILING, swr: tableSWR, inflation: householdInflation },
           retirementIncomeAnnual: npsAnnuityLevel,
         }
       : undefined;
@@ -2616,7 +2718,7 @@ function deriveWithNpsExit(
     fatTargetSchedule: fatTargetSchedule,
     annualExpensesToday: annualExpensesToday,
     startAge: anchorAge,
-    swr: effectiveSWR,
+    swr: tableSWR,
     horizonYears: projectionHorizonYears,
     decumulation,
   });
@@ -2776,6 +2878,7 @@ function deriveWithNpsExit(
     salaryStops: salaryStopsThatMatter(householdScope.salaryStops, yearsToRegular),
     savingsRate,
     effectiveSWR,
+    tableSWR,
     planToAge,
     fireNumber,
     baseFireNumber,

@@ -7,6 +7,7 @@
  * the most that `howLongItLasts` carries to the plan-to age; `monthlyAfterTax` is the rate-based
  * figure that decides the status. PURE.
  */
+import { EPF_FULL_WITHDRAWAL_AGE, EPF_HELD_SHARE } from "@/lib/accessibility";
 import { esopCountedValue } from "@/lib/esop-tax";
 import type { Assumptions } from "@/types/assumptions";
 import type { Household, Investment } from "@/types/household";
@@ -41,6 +42,8 @@ export interface RunwayBasis {
   planToAge: number;
   money: number;
   rate: number;
+  /** The rate the medical buffer is sized at; `rate` where left out. */
+  healthRate?: number;
   contingency: number;
   healthcarePercent: number;
   profile: WithdrawalTaxProfile;
@@ -79,6 +82,8 @@ export interface IncomeToday {
     property: number;
     nps: number;
     lockedPf: number;
+    /** The part of `lockedPf` that is EPF, so the label names only what the household has. */
+    heldEpf: number;
     /** The quick form's one figure for EPF, PPF, NPS and deposits; it cannot be told apart. */
     lockedMixed: number;
     /** ESOP with no vested value entered. */
@@ -106,15 +111,18 @@ export function incomeIfYouStopToday(
   const actual = derive(household, assumptions, lens, { currentYear: clock.year });
   const age = actual.anchorAge;
 
-  // PF unlocks on its owner's age. A joint or unowned row waits for the youngest adult.
+  // PPF waits for 60. EPF opens on leaving work, a quarter of it held back below 55. A joint or
+  // unowned row goes by the youngest adult.
   const ageOf = new Map(
     household.members.map((m) => [m.id, ageFromDOB(m.dateOfBirth, new Date(clock.today))]),
   );
   const youngestAdult = Math.min(
     ...household.members.filter((m) => isAdultRole(m.role)).map((m) => ageOf.get(m.id)!),
   );
-  const isPf = (i: Investment) => i.type === "PPF" || i.type === "EPF_VPF";
-  const locked = (i: Investment) => isPf(i) && !((ageOf.get(i.ownerId) ?? youngestAdult) >= 60);
+  const ownerAge = (i: Investment) => ageOf.get(i.ownerId) ?? youngestAdult;
+  const locked = (i: Investment) => i.type === "PPF" && !(ownerAge(i) >= 60);
+  const heldShare = (i: Investment) =>
+    i.type === "EPF_VPF" && !(ownerAge(i) >= EPF_FULL_WITHDRAWAL_AGE) ? EPF_HELD_SHARE : 0;
   const mixed = (i: Investment) => i.type === "PPF" && i.quickSource === true;
   // Unvested ESOP is lost when the job ends, so only an entered vested figure counts: the vested
   // value itself, or a grant with its vested percent, counted the way the store counts it.
@@ -127,12 +135,15 @@ export function incomeIfYouStopToday(
     i.type === "ESOP" && i.vestedValueINR == null &&
     (i.totalGrantValue == null || i.vestedPercent == null);
   const drawable = household.investments
-    .map((i) => (i.type === "ESOP" ? { ...i, value: vested(i) } : i))
+    .map((i) => (i.type === "ESOP" ? { ...i, value: vested(i) } : { ...i, value: i.value * (1 - heldShare(i)) }))
     .filter((i) => i.type !== "RealEstate" && i.type !== "NPS" && !locked(i) && i.value > 0);
   const leftOut = {
     property: sum(household.investments.filter((i) => i.type === "RealEstate")),
     nps: sum(household.investments.filter((i) => i.type === "NPS")),
-    lockedPf: sum(household.investments.filter((i) => locked(i) && !mixed(i))),
+    lockedPf:
+      sum(household.investments.filter((i) => locked(i) && !mixed(i))) +
+      household.investments.reduce((s, i) => s + i.value * heldShare(i), 0),
+    heldEpf: household.investments.reduce((s, i) => s + i.value * heldShare(i), 0),
     lockedMixed: sum(household.investments.filter((i) => locked(i) && mixed(i))),
     unvestedEsop: sum(household.investments.filter(unentered)),
   };
@@ -210,6 +221,7 @@ export function incomeIfYouStopToday(
   const monthlyFrom = (amount: number, taxed = profile) =>
     spendSupportedBy(amount, {
       rate: k.effectiveSWR,
+      healthRate: k.tableSWR,
       profile: taxed,
       contingency,
       healthcarePercent: k.healthcareReservationPercent,
@@ -225,6 +237,7 @@ export function incomeIfYouStopToday(
     planToAge: k.planToAge,
     money,
     rate: k.effectiveSWR,
+    healthRate: k.tableSWR,
     contingency,
     healthcarePercent: k.healthcareReservationPercent,
     profile,
@@ -289,7 +302,8 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
 
   // The medical buffer is held back as the card above holds it, and never more than its share.
   const share = basis.healthcarePercent / (1 + basis.healthcarePercent);
-  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, { ...profile, rentNetAnnual: 0 }));
+  const most = (profile.rentNetAnnual ?? 0) > 0 ? money * share : money;
+  const buffer = Math.min(most, basis.healthcarePercent * corpusFor(spend, basis.healthRate ?? basis.rate, { ...profile, rentNetAnnual: 0 }));
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
   // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out

@@ -30,6 +30,18 @@ describe("withdrawal rate table", () => {
     }
   });
 
+  it("prices the 3% row at 3% when a late stop leaves few years", () => {
+    setActivePinia(createPinia());
+    loadSeed("sharmas");
+    const base = { snapshot: useHouseholdStore().data, assumptions: useAssumptionsStore().values, lens, currentYear: 2026, stopAge: 70 };
+    const { rows, rate } = rateTable(base);
+    expect(rate).toBeGreaterThan(0.04);
+    const [three, four, used] = [0.03, 0.04, rate].map((r) => rows.find((row) => row.rate === r)!);
+    expect(used!.used).toBe(true);
+    expect(three!.need / four!.need).toBeGreaterThan(1.15);
+    expect(four!.need).toBeGreaterThan(used!.need);
+  });
+
   it("gives each row what setting that rate would give", () => {
     setActivePinia(createPinia());
     loadSeed("sharmas");

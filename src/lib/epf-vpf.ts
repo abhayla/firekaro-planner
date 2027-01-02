@@ -99,27 +99,74 @@ export function calculateEpfVpfYear(input: EpfVpfYearInput): EpfVpfYearResult {
  * share. Takes the saved rows as typed (before the pension share is taken out) and returns, added
  * up over people, how much of their own money is above the limit.
  *
- * With `ahead`, the contribution grows as the projection grows it while the limit stays fixed, so
- * the answer is the share above the limit over the saving years, restated on today's contribution.
+ * With `ahead`, the contribution grows as the projection grows it while the limit stays fixed, and
+ * the answer is restated on today's contribution: see {@link equivalentTaxedShare}.
  */
 export function epfExcessOverLimit(
   rows: Investment[],
   members: Member[],
   ahead?: { years: (ownerId: string) => number; growth: number },
 ): number {
-  const owners = new Set(rows.filter((r) => r.type === "EPF_VPF").map((r) => r.ownerId));
-  return [...owners].reduce((sum, owner) => {
-    const own = ownPfAnnual(rows.filter((r) => r.ownerId === owner), members);
-    const years = ahead ? Math.max(1, Math.round(ahead.years(owner))) : 1;
-    let excess = 0;
-    let weight = 0;
-    for (let y = 0; y < years; y++) {
-      const grown = (1 + (ahead?.growth ?? 0)) ** y;
-      excess += Math.max(0, own * grown - EPF_VPF_TAX_FREE_THRESHOLD);
-      weight += grown;
+  const pf = rows.filter((r) => r.type === "EPF_VPF");
+  const owners = [...new Set(pf.map((r) => r.ownerId))].map((owner) => {
+    const theirs = pf.filter((r) => r.ownerId === owner);
+    const total = theirs.reduce((s, r) => s + (r.monthlyContribution ?? 0) * 12, 0);
+    return {
+      own: ownPfAnnual(theirs, members),
+      total,
+      balance: theirs.reduce((s, r) => s + Math.max(0, r.value ?? 0), 0),
+      years: ahead ? Math.max(1, Math.round(ahead.years(owner))) : 1,
+    };
+  });
+  if (!ahead) return owners.reduce((s, o) => s + Math.max(0, o.own - EPF_VPF_TAX_FREE_THRESHOLD), 0);
+  return equivalentTaxedShare(owners, ahead.growth) * owners.reduce((s, o) => s + o.total, 0);
+}
+
+/**
+ * The one taxed share which, applied to the whole pot from today, ends with the same money as the
+ * law's two parts: the balance today, the employer's money and own money up to the limit earn
+ * untaxed; own money above it earns after tax. Money paid early compounds longest, so a plain
+ * average of the contributions above the limit would overstate the tax. Today's balance is taken
+ * as untaxed. The share hardly moves with the rate and slab, so typical ones are used.
+ */
+function equivalentTaxedShare(
+  owners: { own: number; total: number; balance: number; years: number }[],
+  growth: number,
+): number {
+  const rate = 0.0825;
+  const slab = 0.3;
+  const taxedRate = rate * (1 - slab);
+  const horizon = Math.max(1, ...owners.map((o) => o.years));
+  // Each year's money arrives through the year, so it earns half a year's interest in that year.
+  const yearOn = (pot: number, paid: number, r: number) => pot * (1 + r) + paid * (1 + r / 2);
+  const potAt = (share: number) => {
+    const r = rate * (1 - slab * share);
+    return owners.reduce((sum, o) => {
+      let pot = o.balance;
+      for (let y = 0; y < horizon; y++) pot = yearOn(pot, y < o.years ? o.total * (1 + growth) ** y : 0, r);
+      return sum + pot;
+    }, 0);
+  };
+  const lawful = owners.reduce((sum, o) => {
+    let free = o.balance;
+    let taxed = 0;
+    for (let y = 0; y < horizon; y++) {
+      const grown = y < o.years ? (1 + growth) ** y : 0;
+      const excess = Math.max(0, o.own * grown - EPF_VPF_TAX_FREE_THRESHOLD);
+      free = yearOn(free, o.total * grown - excess, rate);
+      taxed = yearOn(taxed, excess, taxedRate);
     }
-    return sum + excess / weight;
+    return sum + free + taxed;
   }, 0);
+  if (lawful >= potAt(0) - 1) return 0;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (low + high) / 2;
+    if (potAt(mid) > lawful) low = mid;
+    else high = mid;
+  }
+  return low;
 }
 
 /**

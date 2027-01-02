@@ -55,7 +55,7 @@ const years = (n: number) =>
 const baselineExpenses = computed(() => fire.annualExpensesToday.value);
 const baselineMonthly = computed(() => fire.monthlyContribution?.value ?? 0);
 const baselineReturn = computed(() => fire.blendedReturn.value);
-const baselineSWR = computed(() => fire.effectiveSWR.value);
+const baselineSWR = computed(() => fire.tableSWR.value);
 const baselineInflation = computed(() => assumptions.values.inflation);
 const baselineStepUp = computed(() => assumptions.values.householdSavingsStepUpPercent ?? 0);
 

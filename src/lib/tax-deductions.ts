@@ -35,7 +35,7 @@ import {
   basicForNpsCap,
 } from "@/lib/salary-cash";
 import { toAnnual } from "@/lib/cashflow";
-import { ownPfAnnual } from "@/lib/salary-cash";
+import { employerPfInPay, ownPfAnnual } from "@/lib/salary-cash";
 import { computeTax, singleEarnerNpsArgs } from "@/lib/tax";
 
 // ---------- Statutory limits (audit-grounded, FY 2025-26 onward) ----------
@@ -135,7 +135,7 @@ export interface DeductionBreakdown {
    * Per-member {nps, basic} pairs. Pass to computeTax as `employerNpsByMember` for a
    * per-member 80CCD(2) cap (no cross-member headroom borrowing). gh-issue #4.
    */
-  employerNpsByMember: { nps: number; basic: number; sector?: "private" | "government" }[];
+  employerNpsByMember: { nps: number; basic: number; sector?: "private" | "government"; employerPf?: number }[];
   /** Sec 80D — health insurance premium (self + parents). */
   section80D: number;
   /** Sec 24 — home loan interest. */
@@ -447,6 +447,7 @@ export function deriveDeductions(
       nps: m.salary?.employerNpsAnnual ?? 0,
       basic: basicForNpsCap(m.salary),
       sector: m.salary?.employerSector ?? "private", // govt → 14% OLD ceiling (gh-issue #4)
+      employerPf: employerPfInPay(m.salary, pfFromRows(household.investments, m.id)),
     }))
     .filter((e) => e.nps > 0 || e.basic > 0);
 
@@ -649,7 +650,12 @@ export function computeEarnerTaxCard(
   const gross = member.salary?.annualCTC ?? 0;
   const earnerNps = member.salary?.employerNpsAnnual ?? 0;
   const earnerBasic = basicForNpsCap(member.salary);
-  const earnerNpsArgs = singleEarnerNpsArgs(earnerNps, earnerBasic, member.salary?.employerSector ?? "private");
+  const earnerNpsArgs = singleEarnerNpsArgs(
+    earnerNps,
+    earnerBasic,
+    member.salary?.employerSector ?? "private",
+    employerPfInPay(member.salary, annualPf),
+  );
   const earnerOld = computeTax({
     grossIncome: gross,
     regime: "OLD",

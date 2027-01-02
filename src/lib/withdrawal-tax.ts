@@ -290,17 +290,22 @@ export function spendSupportedBy(
     contingency: number;
     /** Medical buffer as a share of the corpus for the spend. */
     healthcarePercent: number;
+    /** The rate that buffer's corpus is sized at, where spending is priced at another. */
+    healthRate?: number;
   },
 ): number {
   if (!(total > 0 || clean(plan.profile.rentNetAnnual ?? 0) > 0) || !(plan.rate > 0)) return 0;
   const corpusAt = (yearly: number) => corpusFor(yearly, plan.rate, plan.profile);
   // The medical buffer is sized without rent, as the planner's target sizes it.
   const noRent = withoutRent(plan.profile);
+  // With rent, the buffer can outgrow what it is a share of, so it never takes more than its share
+  // of the money. Without rent it cannot, and may rightly be more where its rate is the lower one.
+  const rented = clean(plan.profile.rentNetAnnual ?? 0) > 0;
   const needFor = (yearly: number) =>
     corpusAt(yearly * (1 + plan.contingency)) +
     Math.min(
-      plan.healthcarePercent * corpusFor(yearly, plan.rate, noRent),
-      (total * plan.healthcarePercent) / (1 + plan.healthcarePercent),
+      plan.healthcarePercent * corpusFor(yearly, plan.healthRate ?? plan.rate, noRent),
+      rented ? (total * plan.healthcarePercent) / (1 + plan.healthcarePercent) : Number.POSITIVE_INFINITY,
     );
   let low = 0;
   let high = total * plan.rate + clean(plan.profile.rentNetAnnual ?? 0);
