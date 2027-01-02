@@ -659,6 +659,13 @@ function saveEdit() {
         (your basic, or 50% of CTC if not recorded, × 12% employee + employer × (1 + VPF top-up)).
       </div>
 
+      <!-- Asked in the open: the date depends on the answer. -->
+      <SellOrKeepField
+        v-if="draft.type === 'RealEstate' && draft.realEstateRole !== 'PrimaryResidence'"
+        v-model="draft.whenYouStop"
+        class="mt-2"
+      />
+
       <!-- v5 P4 (A24.1/A24.2) — ESOP grant details: origin country + exercise economics. -->
       <v-row v-if="draft.type === 'ESOP'" dense class="mt-1">
         <v-col cols="12" md="4">
@@ -766,9 +773,6 @@ function saveEdit() {
               </v-col>
               <v-col cols="6" md="4">
                 <v-text-field v-model.number="draft.purchaseYear" type="number" label="Purchase year" density="compact" />
-              </v-col>
-              <v-col v-if="draft.realEstateRole !== 'PrimaryResidence'" cols="12">
-                <SellOrKeepField v-model="draft.whenYouStop" />
               </v-col>
               <v-col cols="12" v-if="draft.realEstateRole === 'Investment'">
                 <v-alert type="info" density="compact" variant="tonal" class="mt-1">

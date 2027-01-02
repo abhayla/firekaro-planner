@@ -44,6 +44,11 @@ const answerAt = computed(() =>
   margin: 8px 0;
   text-align: left;
 }
+/* The card behind can be dark blue, where the theme's link colour does not show. */
+.date-condition a {
+  color: inherit;
+  text-decoration: underline;
+}
 .date-condition__headline {
   font-weight: 700;
 }
