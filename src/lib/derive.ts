@@ -420,6 +420,34 @@ function stopAgeSolver(
   return (stopAge: number, anchorAge: number) => (found ??= open())(stopAge, anchorAge);
 }
 
+/** An adult of the couple. The relation is free text, so only a known non-partner is left out. */
+function isPartnerAdult(m: Household["members"][number]): boolean {
+  return (
+    isAdultRole(m.role) &&
+    !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(m.relation ?? "")
+  );
+}
+
+/** The earning partners, or every earner where none is a partner. */
+function coupleEarnersOf(household: Household): Household["members"] {
+  const earning = household.members.filter((m) => isEarningMember(m, household.businesses));
+  const partners = earning.filter(isPartnerAdult);
+  return partners.length ? partners : earning;
+}
+
+/**
+ * How many years younger and older than the first earner the couple's youngest and oldest are. The
+ * limits on quoted ages read these, so that they do not move with the typing order.
+ */
+export function partnerAgeGaps(household: Household, asOf: Date): { younger: number; older: number } {
+  const first = household.members.find((m) => isEarningMember(m, household.businesses));
+  const ownerAge = first ? ageFromDOB(first.dateOfBirth, asOf) : 0;
+  const ages = coupleEarnersOf(household).map((m) => ageFromDOB(m.dateOfBirth, asOf)).filter((a) => a > 0);
+  return ownerAge > 0 && ages.length
+    ? { younger: Math.min(...ages) - ownerAge, older: Math.max(...ages) - ownerAge }
+    : { younger: 0, older: 0 };
+}
+
 /**
  * The year that years-to-a-goal are counted from. It moves on the main earner's birthday, together
  * with their age, so nothing jumps on 1 January: a goal stays at the same age of theirs all year.
@@ -427,14 +455,23 @@ function stopAgeSolver(
  */
 export function planYearOf(household: Household, asOfDate: string | undefined, fallback: number): number {
   if (!asOfDate) return fallback;
-  const anchor =
-    household.members.find((m) => isEarningMember(m, household.businesses)) ??
-    household.members
-      .filter((m) => isAdultRole(m.role))
-      .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
-  const born = Number(anchor?.dateOfBirth.slice(0, 4));
-  const age = anchor ? ageFromDOB(anchor.dateOfBirth, new Date(asOfDate)) : 0;
-  return born > 1900 && age > 0 ? born + age : fallback;
+  const earning = household.members.filter((m) => isEarningMember(m, household.businesses));
+  const couple = earning.filter(isPartnerAdult);
+  const candidates = couple.length
+    ? couple
+    : earning.length
+      ? earning
+      : household.members
+          .filter((m) => isAdultRole(m.role))
+          .sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))
+          .slice(0, 1);
+  // The latest of the couple's years, so the typing order cannot move it.
+  const years = candidates.flatMap((m) => {
+    const born = Number(m.dateOfBirth.slice(0, 4));
+    const age = ageFromDOB(m.dateOfBirth, new Date(asOfDate));
+    return born > 1900 && age > 0 ? [born + age] : [];
+  });
+  return years.length ? Math.max(...years) : fallback;
 }
 
 function heldToStopAge(
@@ -891,20 +928,25 @@ function deriveWithNpsExit(
     return ages.length ? Math.min(...ages) : 30;
   }
   /**
-   * One target for the household, whichever adult was typed first: the earliest year still ahead
-   * that any earner typed (the cautious end, as an earlier stop needs more money), said in the
-   * first earner's age.
+   * One target for the household, whichever adult was typed first: the earliest year that either
+   * earning partner typed (the cautious end, as an earlier stop needs more money), said in the
+   * first earner's age. For a couple, a year already passed means now. A blank is not a choice.
    */
   function householdTargetAge(): number {
     const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
-    const typed = earners.map((m) => {
-      const own = ageFromDOB(m.dateOfBirth, pinnedAsOf) || ownerAge;
-      const target = m.targetRetirementAge ?? 50;
-      return { ahead: target > own, inOwnerAge: target - own + ownerAge };
+    const entered = coupleEarners.flatMap((m) =>
+      m.targetRetirementAge ? [{ member: m, target: m.targetRetirementAge }] : [],
+    );
+    // Nothing typed at all: 50 for the youngest.
+    const youngest = [...coupleEarners].sort((a, b) => (a.dateOfBirth < b.dateOfBirth ? 1 : -1))[0];
+    const choices = entered.length ? entered : youngest ? [{ member: youngest, target: 50 }] : [];
+    const inOwnerAge = choices.map(({ member, target }) => {
+      const own = ageFromDOB(member.dateOfBirth, pinnedAsOf);
+      if (!(own > 0 && ownerAge > 0)) return target;
+      const years = coupleEarners.length > 1 ? Math.max(target - own, 0) : target - own;
+      return years + ownerAge;
     });
-    const ahead = typed.filter((t) => t.ahead);
-    const from = ahead.length ? ahead : typed;
-    return from.length ? Math.min(...from.map((t) => t.inOwnerAge)) : 50;
+    return inOwnerAge.length ? Math.min(...inOwnerAge) : 50;
   }
   function targetRetirementAgeFor(applyForScope: boolean): number {
     // T-377: the hero slider's "what if I retired at N" — applied to EVERY scope so the
@@ -929,18 +971,18 @@ function deriveWithNpsExit(
     // adult with no relation entered) is restated: a grown child or sibling is not someone the
     // money is planned to outlive by decades.
     const anchorNow = anchorAgeFor(false);
-    // The field is free text, so only known non-partners are left out; anything else errs cautious.
-    const isPartner = (m: (typeof members)[number]) =>
-      !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(m.relation ?? "");
     const adults = members.filter((m) => isAdultRole(m.role));
-    const typed = (m: (typeof members)[number]) => (typeof m.planToAge === "number" && m.planToAge > 0 ? m.planToAge : 0);
-    // A partner with nothing entered is planned to the same age as the other, so that blank does
-    // not depend on who was typed first.
-    const blankPlanTo = Math.max(0, ...adults.filter(isPartner).map(typed)) || 90;
+    const typed = (m: (typeof members)[number]) =>
+      typeof m.planToAge === "number" && m.planToAge > 0 ? m.planToAge : 0;
+    // A blank is 90, or the other partner's age if that is later, whoever was typed first. It is
+    // filled only for the earning couple and for someone entered as a spouse or partner.
+    const blankPlanTo = Math.max(90, ...adults.filter(isPartnerAdult).map(typed));
+    const inCouple = (m: (typeof members)[number]) =>
+      coupleEarners.includes(m) || /\b(spouse|partner|wife|husband)\b/i.test(m.relation ?? "");
     const adultPlanTos = adults.flatMap((m) => {
-      const planTo = typed(m) || (isPartner(m) ? blankPlanTo : 0);
+      const planTo = typed(m) || (isPartnerAdult(m) && inCouple(m) ? blankPlanTo : 0);
       if (!planTo) return [];
-      const age = isPartner(m) ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
+      const age = isPartnerAdult(m) ? ageFromDOB(m.dateOfBirth, pinnedAsOf) : 0;
       return [age > 0 && anchorNow > 0 ? planTo - age + anchorNow : planTo];
     });
     return adultPlanTos.length ? Math.max(...adultPlanTos) : 90;
@@ -978,13 +1020,8 @@ function deriveWithNpsExit(
    * Added to a first-earner age to get the youngest earner's age in the same year. The limit on
    * quoted ages reads that, so it does not move with the typing order.
    */
-  const earnerAgeGaps = (() => {
-    const ages = earners.map((m) => ageFromDOB(m.dateOfBirth, pinnedAsOf)).filter((a) => a > 0);
-    const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, pinnedAsOf) : 0;
-    return ownerAge > 0 && ages.length
-      ? { younger: Math.min(...ages) - ownerAge, older: Math.max(...ages) - ownerAge }
-      : { younger: 0, older: 0 };
-  })();
+  const earnerAgeGaps = partnerAgeGaps(household, pinnedAsOf);
+  const coupleEarners = coupleEarnersOf(household);
   const quotedAgeShift = earnerAgeGaps.younger;
 
   // Household-level monthly expenses (joint pool) — scope-independent base.
@@ -2926,7 +2963,7 @@ function deriveWithNpsExit(
     olderAgeShift: earnerAgeGaps.older,
     assumesAllKeepWorking:
       householdScope.salaryStops.length === 0 &&
-      members.filter((m) => (m.salary?.annualCTC ?? 0) > 0).length > 1,
+      members.filter((m) => isPartnerAdult(m) && (m.salary?.annualCTC ?? 0) > 0).length > 1,
     savingsRate,
     effectiveSWR,
     tableSWR,

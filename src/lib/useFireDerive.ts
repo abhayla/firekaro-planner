@@ -314,7 +314,7 @@ export function useFireDerive() {
         memberName: null,
         anchorAge: k.anchorAge,
         // householdFireAge is null when unreachable; guard the no-DOB NaN edge to null too.
-        fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge) ? k.householdFireAge : null,
+        fireAge: isAnswerAge(k.householdFireAge, k.planToAge, k.anchorAge, k.olderAgeShift) ? k.householdFireAge : null,
         yearsToFire: k.yearsToRegular,
         fireNumber: k.fireNumber,
         // The same money the percentage beside it counts (NPS pension share left out).
@@ -532,7 +532,7 @@ export function useFireDerive() {
    */
   const reachableTargetAge = computed<number | null>(() => {
     const pace = requiredContribution.value.paceFireAge;
-    if (!isAnswerAge(pace, d.value.planToAge, d.value.anchorAge) || pace <= activePlan.value.targetAge) return null;
+    if (!isAnswerAge(pace, d.value.planToAge, d.value.anchorAge, d.value.olderAgeShift) || pace <= activePlan.value.targetAge) return null;
     if (ui.whatIfLevers.length > 0) return null;
     const at = requiredMonthlyContributionFor({
       snapshot: activePlan.value.snapshot,
@@ -595,7 +595,7 @@ export function useFireDerive() {
     individualFireExpenseGapAnnual: computed(() => d.value.individualFireExpenseGapAnnual),
     householdFireAge: computed(() => {
       const age = d.value.householdFireAge;
-      return isAnswerAge(age, d.value.planToAge, d.value.anchorAge) ? age : null;
+      return isAnswerAge(age, d.value.planToAge, d.value.anchorAge, d.value.olderAgeShift) ? age : null;
     }),
     anchorAge: computed(() => d.value.anchorAge),
     targetRetirementAge: computed(() => d.value.targetRetirementAge),
@@ -685,6 +685,7 @@ export function useFireDerive() {
     epfAfterTaxReturn: computed(() => d.value.epfAfterTaxReturn),
     yearsToRegular: computed(() => d.value.yearsToRegular),
     salaryStops: computed(() => d.value.salaryStops),
+    olderAgeShift: computed(() => d.value.olderAgeShift),
     assumesAllKeepWorking: computed(() => d.value.assumesAllKeepWorking),
     corpusOnlyYearsToRegular: computed(() => d.value.corpusOnlyYearsToRegular),
     bridgeCoverage: computed(() => d.value.bridgeCoverage),

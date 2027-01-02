@@ -166,7 +166,7 @@ const band = computed<{ offChart: boolean; text: string } | null>(() => {
   }
   return {
     offChart: false,
-    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, latestStopAge(fire.planToAge.value)) : `${p10}–${p90} yrs out`,
+    text: hasAge ? ageRangeText(anchor + p10, anchor + p90, latestStopAge(fire.planToAge.value, fire.olderAgeShift.value)) : `${p10}–${p90} yrs out`,
   };
 });
 const fullBandCopy = computed(() =>
@@ -175,6 +175,7 @@ const fullBandCopy = computed(() =>
     fire.yearsToRegular.value,
     fire.anchorAge.value,
     fire.planToAge.value,
+    fire.olderAgeShift.value,
   ),
 );
 
@@ -185,7 +186,7 @@ const bridgeSubline = computed(() => {
   if (hh.value.isMember) return null;
   const bc = fire.bridgeCoverage.value;
   if (!bc || bc.covered) return null;
-  if (!isAnswerAge(bc.effectiveFireAge, fire.planToAge.value, fire.anchorAge.value)) return null;
+  if (!isAnswerAge(bc.effectiveFireAge, fire.planToAge.value, fire.anchorAge.value, fire.olderAgeShift.value)) return null;
   return `Corpus target is reached at age ${bc.corpusOnlyFireAge} — but locked savings (PPF / NPS / pre-tax) keep your money from being fully spendable then, so sustainable FIRE is age ${bc.effectiveFireAge}.`;
 });
 
@@ -474,11 +475,11 @@ const guessLine = computed(() => {
 });
 
 // A later age than the limit is no date: say it is not reached, as Reports and What-If do.
-const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge) ? age : null);
+const withinPlan = (age: number | null) => (isAnswerAge(age, fire.planToAge.value, hh.value.anchorAge, hh.value.isMember ? 0 : fire.olderAgeShift.value) ? age : null);
 
 /** " by age 70", or nothing for someone already that old. */
 const byLatest = computed(() => {
-  const latest = latestStopAge(fire.planToAge.value);
+  const latest = latestStopAge(fire.planToAge.value, fire.olderAgeShift.value);
   return hh.value.anchorAge < latest ? ` by age ${latest}` : "";
 });
 
@@ -492,7 +493,7 @@ const paceLine = computed(() => {
     const raw = req.value.paceFireAge;
     // The slider goes past the limit: do not deny what the chosen age already covers.
     if (!showsAmount && raw != null && raw <= targetAge.value)
-      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value)}, later than we count as a plan.`;
+      return `At today's pace you would get there only after age ${latestStopAge(fire.planToAge.value, fire.olderAgeShift.value)}, later than we count as a plan.`;
     return `At today's pace you would <b>not</b> reach this number${byLatest.value}${close}.`;
   }
   if (pace <= targetAge.value) {
@@ -921,7 +922,7 @@ function showStopToday() {
       <!-- Beside the date it qualifies: a partner's salary stopping can move it. -->
       <SalaryStopNotes v-if="!xs && salaryStops.length" :stops="salaryStops" :plan-reaches="planReaches" />
       <p
-        v-if="!hh.isMember && fire.assumesAllKeepWorking.value && fire.yearsToRegular.value > 0"
+        v-if="!hh.isMember && fire.assumesAllKeepWorking.value && fire.yearsToRegular.value > 0 && planReaches"
         class="fire-hero__subline"
         data-testid="fire-hero-both-work"
       >

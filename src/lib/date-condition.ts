@@ -29,7 +29,7 @@ export function dateConditionFor(
   atTodaysMix: (targetRetirementAge?: number) => DeriveResult,
 ): DateCondition | null {
   const age = shown.householdFireAge;
-  if (!isAnswerAge(age, shown.planToAge, shown.anchorAge) || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
+  if (!isAnswerAge(age, shown.planToAge, shown.anchorAge, shown.olderAgeShift) || !isReached(shown.yearsToRegular, shown.planToAge - shown.anchorAge)) return null;
   const plan = shown.latePlan ?? shown;
   const short = returnShortfall({
     swr: plan.effectiveSWR,
@@ -47,21 +47,21 @@ export function dateConditionFor(
   const extraYears = atPlanned == null ? 0 : own.yearsToRegular - shown.yearsToRegular;
   // Under half a month rounds to no extra saving at all.
   if (atPlanned != null && extraYears < 1 / 24) return null;
-  const todaysMixAge = atPlanned ?? laterAge(age, shown.planToAge, atTodaysMix);
+  const todaysMixAge = atPlanned ?? laterAge(age, latestStopAge(shown.planToAge, shown.olderAgeShift), shown.planToAge, atTodaysMix);
   if (atPlanned == null && todaysMixAge != null && todaysMixAge < age) return null;
   return {
     age,
     needs: short.needs,
     earns: short.earns,
     todaysMixAge,
-    searchedTo: shown.anchorAge < latestStopAge(shown.planToAge) ? latestStopAge(shown.planToAge) : null,
+    searchedTo: shown.anchorAge < latestStopAge(shown.planToAge, shown.olderAgeShift) ? latestStopAge(shown.planToAge, shown.olderAgeShift) : null,
     extraMonths: Math.round(extraYears * 12),
     runsShortAge: short.runsShortAge,
   };
 }
 
 const workingAge = (r: DeriveResult, planToAge: number): number | null =>
-  isAnswerAge(r.householdFireAge, planToAge, r.anchorAge) && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
+  isAnswerAge(r.householdFireAge, planToAge, r.anchorAge, r.olderAgeShift) && isReached(r.yearsToRegular, r.planToAge - r.anchorAge)
     ? r.householdFireAge
     : null;
 
@@ -69,13 +69,13 @@ const workingAge = (r: DeriveResult, planToAge: number): number | null =>
  * The planned age can be the hardest to reach, as it asks the money to last longest. So before
  * saying no age works, ask at later ones: the horizon shortens, so once one works, later ones do.
  */
-function laterAge(from: number, planToAge: number, at: (stopAge: number) => DeriveResult): number | null {
+function laterAge(from: number, last: number, planToAge: number, at: (stopAge: number) => DeriveResult): number | null {
   const works = (stopAge: number) => {
     const found = workingAge(at(stopAge), planToAge);
     return found != null && found <= stopAge ? found : null;
   };
   let low = from + 1;
-  let high = latestStopAge(planToAge);
+  let high = last;
   let best = high >= low ? works(high) : null;
   if (best == null) return null;
   while (low < high) {

@@ -28,6 +28,7 @@ const verdict = computed(() =>
     currentAge: fire.anchorAge.value,
     targetRetirementAge: fire.targetRetirementAge.value,
     planToAge: fire.planToAge.value,
+    olderBy: fire.olderAgeShift.value,
   }),
 );
 

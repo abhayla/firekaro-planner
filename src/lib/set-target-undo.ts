@@ -1,18 +1,23 @@
 import { ageFromDOB } from "@/lib/age";
 
 /**
- * The household stops together: the first earner takes `age` and every other earner the age they
- * will be in that same year, so a partner's older entry cannot override what was just chosen.
+ * The household stops together: the first earner takes `age` and the other partner the age they
+ * will be in that same year, so their older entry cannot override what was just chosen. An age
+ * past what a person can save (over 80) is left blank, and one under 30 is held at 30.
  */
 export function householdTargets(
-  earners: readonly { id: string; dateOfBirth?: string }[],
+  earners: readonly { id: string; dateOfBirth?: string; relation?: string }[],
   age: number,
   asOf: Date = new Date(),
-): { id: string; targetRetirementAge: number }[] {
+): { id: string; targetRetirementAge: number | undefined }[] {
   const ownerAge = earners[0] ? ageFromDOB(earners[0].dateOfBirth, asOf) : 0;
-  return earners.map((m) => {
+  const others = earners
+    .slice(1)
+    .filter((m) => !/\b(child|son|daughter|brother|sister|sibling|parent|father|mother)\b/i.test(m.relation ?? ""));
+  return [...earners.slice(0, 1), ...others].map((m, i) => {
     const own = ageFromDOB(m.dateOfBirth, asOf);
-    return { id: m.id, targetRetirementAge: own > 0 && ownerAge > 0 ? age - ownerAge + own : age };
+    const theirs = i > 0 && own > 0 && ownerAge > 0 ? age - ownerAge + own : age;
+    return { id: m.id, targetRetirementAge: theirs > 80 ? undefined : Math.max(30, theirs) };
   });
 }
 
@@ -23,7 +28,7 @@ export interface TargetUndo {
   slider: number | null;
   delayOn: boolean;
   /** What each person had (`targetRetirementAge`) and what was written over it (`setTo`). */
-  targets: { id: string; targetRetirementAge: number | undefined; setTo: number }[];
+  targets: { id: string; targetRetirementAge: number | undefined; setTo: number | undefined }[];
   viewing: string | null;
 }
 

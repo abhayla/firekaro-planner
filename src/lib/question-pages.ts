@@ -143,6 +143,7 @@ export function isItEnough(
     currentAge: k.anchorAge,
     targetRetirementAge: input.age,
     planToAge: k.planToAge,
+    olderBy: k.olderAgeShift,
   });
   // Same figure as page 2, so the two pages can never disagree.
   const monthlyAfterTax =
