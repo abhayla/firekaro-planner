@@ -176,10 +176,12 @@ export interface TaxConfigCoverage {
   newestConfiguredFy: string;
 }
 
+/** "YYYY-YY" sorts chronologically. Sorted once: the math asks thousands of times. */
+const CONFIGURED_FYS = Object.keys(TAX_CONFIGS).sort();
+
 export function getTaxConfigCoverage(fy: string): TaxConfigCoverage {
-  const fys = Object.keys(TAX_CONFIGS).sort(); // "YYYY-YY" sorts chronologically
-  const oldest = fys[0];
-  const newest = fys[fys.length - 1];
+  const oldest = CONFIGURED_FYS[0];
+  const newest = CONFIGURED_FYS[CONFIGURED_FYS.length - 1];
   const isConfigured = Object.prototype.hasOwnProperty.call(TAX_CONFIGS, fy);
   const startYear = parseInt(fy.slice(0, 4), 10);
   const oldestYear = parseInt(oldest.slice(0, 4), 10);
