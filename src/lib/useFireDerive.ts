@@ -1,7 +1,9 @@
 import { dateConditionFor, type DateCondition } from "@/lib/date-condition";
 import { shortfallOf } from "@/lib/cashflow-steps";
 import { isAnswerAge } from "@/lib/latest-stop-age";
-import { computed } from "vue";
+import { computed, effectScope } from "vue";
+import { plainCopy } from "@/lib/plain-copy";
+import { getActivePinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
 import { useUiStore } from "@/stores/ui";
@@ -114,18 +116,37 @@ export interface HeroHeadline {
  */
 let lastCondition: { key: string; value: DateCondition | null } | null = null;
 
+// Many components on one screen ask. One set of computeds per app answers them all, so a change is
+// worked out once. The date is part of the key: ages and "years from now" rest on it.
+const shared = new WeakMap<object, { day: string; fire: ReturnType<typeof createFireDerive> }>();
+
 export function useFireDerive() {
+  const pinia = getActivePinia()!;
+  const day = todayIsoLocal();
+  let entry = shared.get(pinia);
+  if (!entry || entry.day !== day) {
+    entry = { day, fire: effectScope(true).run(createFireDerive)! };
+    shared.set(pinia, entry);
+  }
+  return entry.fire;
+}
+
+function createFireDerive() {
   const h = useHouseholdStore();
   const a = useAssumptionsStore();
   const ui = useUiStore();
 
+  // The math runs on plain copies of what is stored (see `plainCopy`).
+  const data = computed(() => plainCopy(h.data));
+  const values = computed(() => plainCopy(a.values));
+
   // The lens defaults to the whole household (derive() only scopes to a member when
   // one is EXPLICITLY selected — gh-issue #22 root fix), so no per-consumer flag is
   // needed: every consumer gets the coherent household FIRE number by default.
-  const run = (atTodaysMix: boolean, targetRetirementAge?: number, wholeHousehold = false, snapshot = h.data) =>
+  const run = (atTodaysMix: boolean, targetRetirementAge?: number, wholeHousehold = false, snapshot?: typeof h.data) =>
     readNow(derive(
-      snapshot,
-      a.values,
+      snapshot ?? data.value,
+      values.value,
       {
         isFamilyView: ui.isFamilyView,
         viewingMemberId: wholeHousehold ? null : ui.viewingMemberId,
@@ -146,7 +167,7 @@ export function useFireDerive() {
   // The condition is the household's, whoever is being viewed. Every screen asks for it, so the
   // answer is kept until something it rests on changes.
   const condition = computed(() => {
-    const key = JSON.stringify([h.data, a.values, ui.currentFY, ui.isFamilyView, todayIsoLocal()]);
+    const key = JSON.stringify([data.value, values.value, ui.currentFY, ui.isFamilyView, todayIsoLocal()]);
     if (lastCondition?.key !== key) {
       const shown = ui.viewingMemberId ? run(false, undefined, true) : d.value;
       lastCondition = { key, value: dateConditionFor(shown, (stopAge) => run(true, stopAge, true)) };
@@ -166,13 +187,13 @@ export function useFireDerive() {
   const memberFinancials = computed(() => {
     const k = d.value;
     const adult = k.individualFireByMember.find((r) => r.memberId === ui.viewingMemberId) ?? null;
-    const splitPercent = a.values.householdSplitPercent ?? 50;
+    const splitPercent = values.value.householdSplitPercent ?? 50;
     // The member's share applied to every member-scoped FH figure (1 by default = household view).
     // #232: complementary shares (member-row-share.ts), the SAME ones computeIndividualFire uses.
     const invWeight = (ownerId: string): number =>
-      !adult ? 1 : ownedRowShare(h.data, adult.memberId, splitPercent, ownerId);
+      !adult ? 1 : ownedRowShare(data.value, adult.memberId, splitPercent, ownerId);
     const liabWeight = (ownerId: string, isSharedWithSpouse: boolean): number =>
-      !adult ? 1 : liabilityShare(h.data, adult.memberId, splitPercent, { ownerId, isSharedWithSpouse });
+      !adult ? 1 : liabilityShare(data.value, adult.memberId, splitPercent, { ownerId, isSharedWithSpouse });
 
     // Split-scoped lists — the member's SHARE of each holding/loan (own full, Joint × split). The
     // FH screens read these for both totals AND per-row breakdowns, so every screen uses one convention.
@@ -213,9 +234,9 @@ export function useFireDerive() {
     // #232: a member's surplus is their CONSERVED attributable savings (a non-earner's shortfall is
     // carried by the earner, Σ members == household), never their own leftover floored at 0.
     // Money neither spent nor invested is not a surplus the plan saves.
-    const notInvested = (h.data.expenses.notInvestedMonthly ?? 0) * 12;
+    const notInvested = (data.value.expenses.notInvestedMonthly ?? 0) * 12;
     const surplus = adult ? adult.attributableAnnualSavings : Math.max(0, annualTakeHome - annualExpenses - notInvested);
-    const adultMember = adult ? h.data.members.find((m) => m.id === adult.memberId) ?? null : null;
+    const adultMember = adult ? data.value.members.find((m) => m.id === adult.memberId) ?? null : null;
     return {
       isMemberView: adult != null,
       memberName: adult?.name ?? null,
@@ -244,7 +265,7 @@ export function useFireDerive() {
         ? netCashSalary({
             annualCTC: annualIncome,
             // That member's OWN EPF rows — EPF is never "Joint", so no split applies.
-            annualPf: pfFromInvestmentRows(h.data, adult.memberId),
+            annualPf: pfFromInvestmentRows(data.value, adult.memberId),
             annualEmployerNps: employerNpsOf(adultMember ? [adultMember] : []),
             annualTax,
             professionalTax: adultMember?.salary?.annualCTC
@@ -369,7 +390,7 @@ export function useFireDerive() {
     // deliberately the household/primary-earner value, so using it would show one spouse the
     // other's target age (code-review M3).
     const lensedMember = d.value.applyMemberLens
-      ? h.data.members.find((m) => m.id === ui.viewingMemberId) ?? null
+      ? data.value.members.find((m) => m.id === ui.viewingMemberId) ?? null
       : null;
     const fromPlan = lensedMember?.targetRetirementAge ?? d.value.targetRetirementAge;
     return notPast(Number.isFinite(fromPlan) && (fromPlan ?? 0) > 0 ? Math.round(fromPlan as number) : 50);
@@ -389,7 +410,7 @@ export function useFireDerive() {
   // age with NO lever applied — the reference every "less to find" is measured against;
   // `activePlan` is the same inputs with the switched-on levers stacked (re-solved, never summed).
   const planLevers = computed(() =>
-    buildPlanLevers(h.data, a.values, {
+    buildPlanLevers(data.value, values.value, {
       anchorAge: d.value.anchorAge,
       directPlans: ui.quick?.directPlans ?? null,
       memberLens: d.value.applyMemberLens,
@@ -397,8 +418,8 @@ export function useFireDerive() {
     }),
   );
   const planBase = computed<PlanInputs>(() => ({
-    snapshot: h.data,
-    assumptions: a.values,
+    snapshot: data.value,
+    assumptions: values.value,
     targetAge: sliderTargetAge.value,
     extraSegments: [],
   }));
@@ -435,8 +456,8 @@ export function useFireDerive() {
   /** Need and progress for the saved plan of the household (`null`) or of one adult. */
   function planned(memberId: string | null) {
     return plannedProgress({
-      snapshot: h.data,
-      assumptions: a.values,
+      snapshot: data.value,
+      assumptions: values.value,
       lens: solverLens.value,
       currentYear: new Date().getFullYear(),
       memberId,
@@ -451,8 +472,8 @@ export function useFireDerive() {
    */
   function needAtAge(age: number, memberId: string | null = ui.viewingMemberId): RequiredContributionResult {
     return requiredMonthlyContributionFor({
-      snapshot: h.data,
-      assumptions: a.values,
+      snapshot: data.value,
+      assumptions: values.value,
       lens: { ...solverLens.value, viewingMemberId: memberId },
       targetAge: age,
       currentYear: new Date().getFullYear(),
@@ -506,7 +527,7 @@ export function useFireDerive() {
    */
   const stopAge = householdPlanAge;
   const planRun = computed(() =>
-    readNow(derive(h.data, a.values, solverLens.value, {
+    readNow(derive(data.value, values.value, solverLens.value, {
       currentYear: new Date().getFullYear(),
       targetRetirementAge: stopAge.value,
       npsExitYears: Math.max(0, stopAge.value - d.value.anchorAge),
@@ -703,10 +724,10 @@ export function useFireDerive() {
     projection: computed(() => d.value.projection),
     // #139 — chart-owned real/nominal toggle. The chart passes its local `showRealTerms`
     // ref; OFF returns the projection byte-identical, ON returns today's-₹ values. Deflator
-    // is live GENERAL CPI (`a.values.inflation`), never householdInflation (#20). Crossover
+    // is live GENERAL CPI (`values.value.inflation`), never householdInflation (#20). Crossover
     // markers still read `crossovers` (unchanged) — deflation provably preserves the year.
     deflateProjection: (real: boolean): ProjectionPoint[] =>
-      deflateProjectionPoints(d.value.projection, a.values.inflation, real),
+      deflateProjectionPoints(d.value.projection, values.value.inflation, real),
     crossovers: computed(() => d.value.crossovers),
     progressPercent: computed(() => d.value.progressPercent),
     fyTax: computed(() => d.value.fyTax),
