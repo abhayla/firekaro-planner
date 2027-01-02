@@ -2039,12 +2039,8 @@ function deriveWithNpsExit(
    * `calculateYearsToTarget`'s `monthlySavings <= 0 -> Infinity` empty-state sentinel still fires —
    * including for an override of 0 (the T-377 empty-state guarantee, unchanged by #207).
    */
-  // Spending above pay today: the scalar 0 would draw nothing and hide any later recovery.
-  const shortToday =
-    contributionOverride == null && leftOverAt(0, householdScope.conservativePaths) < 0;
-  const noInflow = monthlyContribution <= 0 && !shortToday;
   const baseContributionSchedule: ContributionSchedule =
-    noInflow
+    monthlyContribution <= 0
       ? monthlyContribution
       : contributionOverride != null
         ? // T-377 as amended by #207: the solver replaces the residual's LEVEL with a fixed real
@@ -2084,7 +2080,7 @@ function deriveWithNpsExit(
    * NEVER feeds the headline (spec §3.2); it feeds `expectedFireAge` alone.
    */
   const expectedContributionSchedule: ContributionSchedule =
-    contributionOverride != null || noInflow
+    contributionOverride != null || monthlyContribution <= 0
       ? baseContributionSchedule
       : (yearIndex: number) => {
           const left = leftOverAt(yearIndex, householdScope.expectedPaths);
@@ -2156,6 +2152,12 @@ function deriveWithNpsExit(
       (typeof real === "function" ? real(yearIndex) : real) * cpiFactor(yearIndex);
   };
   const nominalContributionSchedule = toNominalContribution(householdContributionSchedule);
+  // Spending above pay today: no date is worked out from it (the schedule above is 0), but the
+  // chart still takes the gap out of the savings, year by year.
+  const chartContributionSchedule =
+    contributionOverride == null && leftOverAt(0, householdScope.conservativePaths) < 0
+      ? toNominalContribution((y: number) => leftOverAt(y, householdScope.conservativePaths))
+      : nominalContributionSchedule;
   // The one number quoted as "your return": the yearly returns up to the age the household entered,
   // as a single rate. Trying another stop age does not change it.
   const quotedYears = Math.max(1, Math.round(enteredStopAge - anchorAge));
@@ -2675,7 +2677,7 @@ function deriveWithNpsExit(
     // CPI), nominal returns, and the expense/target line grown at the household BASKET. Before
     // ADR-0006 this line grew at general CPI to make the two frames agree by collapsing both;
     // now they agree because they are the same frame.
-    monthlyContribution: nominalContributionSchedule,
+    monthlyContribution: chartContributionSchedule,
     expectedReturns: expectedReturnSchedule,
     inflation: householdInflation,
     // The chart's REGULAR target must be the headline FIRE number (base + family layer +

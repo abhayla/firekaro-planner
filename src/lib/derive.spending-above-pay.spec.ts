@@ -20,18 +20,13 @@ const run = (spend: number) => derive(household(spend), DEFAULT_ASSUMPTIONS, LEN
 describe("spending above pay comes out of savings while working", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
-  it("draws on savings until pay catches up", () => {
+  it("gives no date while spending is above pay, and the chart draws on savings", () => {
     const k = run(140_000);
     expect(k.monthlyShortfall).toBeGreaterThan(0);
-    const inflow = k.householdContributionSchedule as (y: number) => number;
-    expect(inflow(0)).toBeLessThan(0);
-    expect(inflow(15)).toBeGreaterThan(0);
-  });
-
-  it("gives no date once the savings cannot cover the gap", () => {
-    const h = household(140_000);
-    h.investments[0].value = 50_000;
-    expect(derive(h, DEFAULT_ASSUMPTIONS, LENS, { currentYear: 2027 }).yearsToRegular).toBe(Number.POSITIVE_INFINITY);
+    expect(k.yearsToRegular).toBe(Number.POSITIVE_INFINITY);
+    expect(k.projection[5].corpus).toBeLessThan(run(110_000).projection[5].corpus);
+    const idle = derive({ ...household(140_000), expenses: { ...household(140_000).expenses, avgMonthly: 400_000 } }, DEFAULT_ASSUMPTIONS, LENS, { currentYear: 2027 });
+    expect(idle.projection[3].corpus).toBeLessThan(idle.projection[0].corpus);
   });
 
   it("counts PF as money that cannot pay a bill", () => {
@@ -43,8 +38,7 @@ describe("spending above pay comes out of savings while working", () => {
     expect(k.monthlyShortfall).toBeGreaterThan(0);
   });
 
-  it("gives no date when pay never catches up, and no shortfall when there is money left over", () => {
-    expect(run(1_000_000).yearsToRegular).toBe(Number.POSITIVE_INFINITY);
+  it("shows no shortfall when there is money left over", () => {
     expect(run(60_000).monthlyShortfall).toBe(0);
   });
 });

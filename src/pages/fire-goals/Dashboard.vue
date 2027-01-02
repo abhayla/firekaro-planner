@@ -372,7 +372,12 @@ onMounted(() => {
         data-testid="spending-above-pay"
       >
         You spend about {{ formatINRCompact(fire.monthlyShortfall.value) }} a month more than reaches
-        your bank account. The plan takes it from your savings.
+        your bank account.
+        {{
+          fire.monthlyContribution.value > 0
+            ? "It comes out of your savings, so they grow more slowly."
+            : "It comes out of your savings, and no FIRE date is worked out until that changes."
+        }}
       </v-alert>
 
       <!-- Option-D verdict hero: big age + confidence range + since-you-were-away delta

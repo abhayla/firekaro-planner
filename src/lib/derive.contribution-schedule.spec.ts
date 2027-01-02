@@ -45,13 +45,13 @@ describe("derive — time-varying household savings schedule (#46 Stage C)", () 
     expect(zeroStepUp.fireNumber).toBe(base.fireNumber);
     // The exposed scalar monthlyContribution is unchanged (MC / What-If baseline / retire-by-age read it).
     expect(zeroStepUp.monthlyContribution).toBe(base.monthlyContribution);
-    // A household that spends far above its pay draws its savings down and gets no date.
+    // A household with NO surplus still short-circuits to the scalar sentinel (empty-state guard).
     const noSurplus = derive(
       { ...h.data, expenses: { ...h.data.expenses, avgMonthly: 10_000_000 } },
       a.values,
       DEFAULT_LENS,
     );
-    expect(typeof noSurplus.householdContributionSchedule).toBe("function");
+    expect(typeof noSurplus.householdContributionSchedule).toBe("number");
     expect(noSurplus.corpusOnlyYearsToRegular).toBe(Number.POSITIVE_INFINITY);
   });
 

@@ -573,7 +573,7 @@ export function computeIndividualFire(
   // Organic: the conserved income-path surplus (see the #232 block above). Override (T-377/#207,
   // same contract as derive.ts): the solver's starting amount rides this member's income scale.
   const nominalContribution =
-    monthlyContribution <= 0 && (contributionIsOverride || !(memberAnnualSurplusAt(0) < 0))
+    monthlyContribution <= 0
       ? monthlyContribution
       : contributionIsOverride
         ? (yearIndex: number) =>
