@@ -49,7 +49,7 @@ import {
   type SurplusPathInput,
 } from "@/lib/income-path";
 import { todayIsoLocal } from "@/lib/as-of-date";
-import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution, spendingRate } from "@/lib/fire-math";
+import { calculateFIRENumber, calculateFireTarget, calculateYearsToTarget, resolveContribution } from "@/lib/fire-math";
 import { computeTax, recommendRegime, marginalSlabRate, getTaxConfigForFY } from "@/lib/tax";
 import { deductionsForMember, jointShareFor } from "@/lib/tax-deductions";
 import { ownedRowShare, liabilityShare, expenseRowShare } from "@/lib/member-row-share";
@@ -482,7 +482,8 @@ export function computeIndividualFire(
 
   // Spending is priced as derive() prices it; the health reserve stays on the table rate.
   const tableSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  const effectiveSWR = spendingRate(tableSWR, planToAge - targetRetirementAge);
+  // No bad-start run can be made for one person's share, so the table rate stays.
+  const effectiveSWR: number = tableSWR;
   // One taxpayer, on the household's mix of money. Pension, rent and EPS are left out: the member
   // view never netted them off the spending either.
   const householdTax = conservation?.taxProfile;

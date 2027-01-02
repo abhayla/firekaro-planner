@@ -405,8 +405,25 @@ export function requiredMonthlyContributionFor(
   // A plan whose date falls after its planned age already has one date, the headline's. Reading it
   // from the looked-at age instead let the slider move it: the rate and health money follow that age.
   const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
-  const paceFireAgeRaw =
-    paceAtTarget != null && paceAtTarget <= targetAge
+  // The run at the looked-at age tests the amount only; the money must also last a bad start
+  // there before today's pace may claim that age.
+  const amountReaches = paceAtTarget != null && paceAtTarget <= targetAge;
+  const badStartAtTarget =
+    amountReaches &&
+    !lensedMemberId &&
+    !input.overrides?.amountOnly &&
+    targetAge <= LATEST_QUOTED_AGE &&
+    !survivesBadStart({
+      snapshot,
+      assumptions,
+      lens,
+      stopAge: targetAge,
+      currentYear: input.currentYear ?? base.planYear,
+      overrides: extraOverride,
+    });
+  const paceFireAgeRaw = badStartAtTarget
+    ? latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : null)
+    : amountReaches
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
       : latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : paceAtTarget);
 
