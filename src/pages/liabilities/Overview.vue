@@ -83,7 +83,11 @@ const noLiabilities = computed(() => lensedLiabilities.value.length === 0);
           label="DTI ratio"
           :value="`${Math.round(dtiRatio)}%`"
           :value-color="dtiColor"
-          footnote="EMIs / monthly take-home"
+          :footnote="
+            fire.memberFinancials.value.isMemberView
+              ? 'Whole household: all EMIs / its take-home'
+              : 'EMIs / monthly take-home'
+          "
         >
           <template #footer>
             <v-chip :color="dtiColor" size="x-small" variant="tonal" class="mt-2 font-mono">

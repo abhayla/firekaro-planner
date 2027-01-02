@@ -38,7 +38,7 @@ export function plannedProgress(input: PlannedProgressInput) {
   });
   const todaysPrices = adult ? adult.individualFireNumber : kernel.fireNumber;
   const need = solved.hasTarget && solved.progressNeedReal > 0 ? solved.progressNeedReal : todaysPrices;
-  const corpus = adult ? adult.attributableCorpus : kernel.fireWithdrawableCorpus;
+  const corpus = adult ? adult.usableCorpus : kernel.fireWithdrawableCorpus;
   const percent = progressTowards(corpus, need);
   return { age, need, percent, solved };
 }

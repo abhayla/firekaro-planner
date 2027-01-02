@@ -9,6 +9,7 @@ import StatDashboard, { type KpiTile } from "@/components/income-layout/StatDash
 import RankedBars, { type RankedBar } from "@/components/income-layout/RankedBars.vue";
 import IncomeVsExpenses from "@/components/charts/IncomeVsExpenses.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
+import WholeHouseholdBadge from "@/components/shared/WholeHouseholdBadge.vue";
 
 const fire = useFireDerive();
 
@@ -119,6 +120,7 @@ const rankedBars = computed<RankedBar[]>(() =>
     </StatDashboard>
 
     <div class="section-eyebrow">Income vs expenses</div>
+    <WholeHouseholdBadge class="mb-2" />
     <IncomeVsExpenses class="mb-6" />
 
     <div class="section-eyebrow">Per-earner breakdown</div>

@@ -69,6 +69,11 @@ export interface IndividualFireResult {
   attributableAnnualExpenses: number;
   /** M-owned + M's complementary share of Joint investments (primary residence excluded). ₹ today. */
   attributableCorpus: number;
+  /** The same less the part of NPS that buys a pension or goes in tax: what the date counts. */
+  usableCorpus: number;
+  /** A real ₹/month of saving in a given year, less the part that goes into NPS and stays locked.
+   *  A shortfall (zero or less) is returned unchanged. */
+  spendableMonthly: (amount: number, yearIndex: number) => number;
   /** #160/#232: M-owned + M's complementary share of shared-with-spouse liabilities. ₹ outstanding today. */
   attributableLiabilitiesValue: number;
   attributableAnnualIncome: number;
@@ -314,6 +319,9 @@ export function computeIndividualFire(
     taxProfile?: WithdrawalTaxProfile;
     /** F10: the household's after-job health premium money; each member carries their share. */
     premiumReserveNominalAt?: (t: number) => number;
+    /** The NPS lock, per account holder: the share of a balance that cannot be drawn, and the share
+     *  of the rows' monthly figure that really goes in. */
+    nps?: { lockedShareOf: (ownerId: string) => number; fundedShare: number };
   },
 ): IndividualFireResult | null {
   const member = household.members.find((m) => m.id === memberId);
@@ -349,17 +357,20 @@ export function computeIndividualFire(
   );
   let attributableCorpus = 0;
   let attributableEpfAnnualContribution = 0;
+  let lockedNps = 0;
   for (const inv of fireInvestments) {
     const contribWeight = ownedShare(inv.ownerId);
     const w = contribWeight * inv.value;
     if (w <= 0) continue;
     attributableCorpus += w;
+    if (inv.type === "NPS") lockedNps += w * (conservation?.nps?.lockedShareOf(inv.ownerId) ?? 0);
     if (inv.type === "EPF_VPF") {
       // EPF contribution is attributed the same way as its corpus weight (own full / joint split).
       attributableEpfAnnualContribution += (inv.monthlyContribution ?? 0) * 12 * contribWeight;
     }
   }
   attributableCorpus = Math.round(attributableCorpus);
+  const usableCorpus = Math.max(0, attributableCorpus - Math.round(lockedNps));
 
   // ---- attributable liabilities: own (100%) + shared-with-spouse (complementary share) ----
   // #160: the dashboard's Liabilities tile reads this. #232: a shared loan used to give its owner
@@ -577,6 +588,21 @@ export function computeIndividualFire(
   // Nominal frame: target grows at the household expense basket, corpus at the NOMINAL blended
   // return, the real contribution at general CPI. A non-positive scalar contribution is passed
   // through unchanged so the `<= 0 → Infinity` sentinel still fires.
+  /** Real ₹/month of this adult's saving that goes into NPS and will not be spendable. */
+  const npsLockedMonthlyAt = (yearIndex: number): number =>
+    fireInvestments.reduce(
+      (sum, i) =>
+        i.type === "NPS" && yearIndex < salaryYears(i.ownerId)
+          ? sum +
+            (i.monthlyContribution ?? 0) *
+              (conservation?.nps?.fundedShare ?? 0) *
+              (conservation?.nps?.lockedShareOf(i.ownerId) ?? 0) *
+              ownedShare(i.ownerId)
+          : sum,
+      0,
+    );
+  const spendableMonthly = (amount: number, yearIndex: number): number =>
+    amount > 0 ? Math.max(0, amount - npsLockedMonthlyAt(yearIndex)) : amount;
   // Organic: the conserved income-path surplus (see the #232 block above). Override (T-377/#207,
   // same contract as derive.ts): the solver's starting amount rides this member's income scale.
   const nominalContribution =
@@ -584,12 +610,15 @@ export function computeIndividualFire(
       ? monthlyContribution
       : contributionIsOverride
         ? (yearIndex: number) =>
-            (aSalaryHasStopped(yearIndex)
-              ? monthlyContribution + (memberAnnualSurplusAt(yearIndex) - corpusSurplus0) / 12
-              : monthlyContribution * realIncomeScaleAt(own.surplus.paths, yearIndex)) *
-            Math.pow(1 + generalInflation, yearIndex)
+            spendableMonthly(
+              aSalaryHasStopped(yearIndex)
+                ? monthlyContribution + (memberAnnualSurplusAt(yearIndex) - corpusSurplus0) / 12
+                : monthlyContribution * realIncomeScaleAt(own.surplus.paths, yearIndex),
+              yearIndex,
+            ) * Math.pow(1 + generalInflation, yearIndex)
         : (yearIndex: number) =>
-            (memberAnnualSurplusAt(yearIndex) / 12) * Math.pow(1 + generalInflation, yearIndex);
+            spendableMonthly(memberAnnualSurplusAt(yearIndex) / 12, yearIndex) *
+            Math.pow(1 + generalInflation, yearIndex);
   // Each year earns what this member's separate pots earn with this saving, as the household's do.
   const returnSchedule = pots.yearlyReturns((y) => resolveContribution(nominalContribution, y));
   const quotedYears = Math.max(1, Math.round((member.targetRetirementAge ?? 50) - ageFromDOB(member.dateOfBirth, asOf)));
@@ -599,7 +628,7 @@ export function computeIndividualFire(
   const realReturn = (1 + blendedReturn) / (1 + generalInflation) - 1;
   const rawYearsToFire = hasTarget
     ? calculateYearsToTarget(
-        attributableCorpus,
+        usableCorpus,
         // §4.4: the TWO-LEG schedule, not `individualFireNumber × (1 + basket)^t` — the
         // reservation leg rides medical inflation, so the target the solver chases is steeper.
         memberTargetNominalAt,
@@ -619,6 +648,8 @@ export function computeIndividualFire(
     anchorAge,
     attributableAnnualExpenses,
     attributableCorpus,
+    usableCorpus,
+    spendableMonthly,
     attributableLiabilitiesValue,
     attributableAnnualIncome,
     attributableAnnualTax,
