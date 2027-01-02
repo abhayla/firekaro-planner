@@ -736,15 +736,26 @@ function deriveAtPlannedAge(
   // ADR-0009: which money can be sold turns on whether work stops before 60. When the date reached
   // falls on the other side of 60 from the hoped-for age, the tax is worked out for that date.
   const stopAge = today.anchorAge + Math.floor(today.yearsToRegular);
-  // Money locked to 60 is read on the younger partner's age, whoever was typed first.
-  const toYounger = partnerAgeGaps(
-    household,
-    lens.asOfDate
-      ? new Date(lens.asOfDate)
-      : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1),
-  ).younger;
+  // Money locked to 60 opens at its owner's own 60, whoever was typed first.
+  const onDate = lens.asOfDate
+    ? new Date(lens.asOfDate)
+    : new Date(overrides?.currentYear ?? Number(lens.currentFY.slice(0, 4)), 3, 1);
+  const toYounger = partnerAgeGaps(household, onDate).younger;
   const sixty = 60 - toYounger;
-  const crosses60 = stopAge >= sixty !== today.targetRetirementAge >= sixty;
+  const first = household.members.find((m) => isEarningMember(m, household.businesses));
+  const firstAge = first ? ageFromDOB(first.dateOfBirth, onDate) : 0;
+  // The first earner's age at which each holder of locked money turns 60.
+  const opensAt = household.investments
+    .filter((i) => i.type === "PPF" || i.type === "EPF_VPF" || i.type === "NPS")
+    .flatMap((i) =>
+      household.members.filter((m) =>
+        i.ownerId === JOINT_DEDUCTION_OWNER ? isAdultRole(m.role) : m.id === i.ownerId,
+      ),
+    )
+    .map((m) => ageFromDOB(m.dateOfBirth, onDate))
+    .filter((age) => age > 0 && firstAge > 0)
+    .map((age) => 60 - (age - firstAge));
+  const crosses60 = [sixty, ...opensAt].some((at) => stopAge >= at !== today.targetRetirementAge >= at);
   if (!crosses60 && !household.investments.some((i) => i.type === "NPS")) return today;
   // NPS is taken when work stops, so solve again with the balance and exit rule as they will be
   // then. A third pass settles the date; the later of the two is the one kept.
@@ -1842,7 +1853,15 @@ function deriveWithNpsExit(
       value,
       lockedTo60: inv.type === "PPF" || inv.type === "EPF_VPF" || inv.type === "NPS",
       untaxedWhileLocked: inv.type === "NPS",
-      ownerOlderBy: owners.reduce((t, o) => t + o.share * olderThanYoungest(o.id), 0),
+      // The owner's age, not the taxpayer's: a non-earner's money is taxed on an earner's return.
+      ownerOlderBy:
+        inv.ownerId === JOINT_DEDUCTION_OWNER
+          ? adultIds.reduce(
+              (t, id) =>
+                t + jointShareFor(household, id, assumptions.householdSplitPercent ?? 50) * olderThanYoungest(id),
+              0,
+            )
+          : olderThanYoungest(inv.ownerId),
       owners,
     };
   });

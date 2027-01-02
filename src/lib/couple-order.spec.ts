@@ -182,3 +182,18 @@ describe("locked money opens at its owner's own 60", () => {
     expect(pensionMix("a")).toBeGreaterThan(pensionMix("b"));
   });
 });
+
+describe("locked money of a partner who does not earn", () => {
+  const number = (born: string) => {
+    const h = couple({ born: "1987-03-01", pay: 2_400_000, target: 45 }, { born, pay: 0, target: 45 }, 60_000);
+    h.investments = [
+      { id: "ppf", type: "PPF", label: "ppf", value: 10_000_000, monthlyContribution: 0, ownerId: "b" },
+      { id: "mf", type: "MutualFunds", label: "mf", value: 8_000_000, monthlyContribution: 10_000, ownerId: "a" },
+    ] as Household["investments"];
+    return derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 }).fireNumber;
+  };
+
+  it("opens at their own 60, not the earner's", () => {
+    expect(number("1968-03-01")).toBeGreaterThan(number("1987-03-01"));
+  });
+});
