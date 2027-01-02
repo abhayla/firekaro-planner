@@ -2091,8 +2091,14 @@ function deriveWithNpsExit(
     (s, g) => s + (g.todayAmount ?? 0),
     0,
   );
+  // The buffer is a share of spending, so after work stops it is a share of what is still spent:
+  // an EMI or fee that has ended by then leaves the buffer with it.
   const extendedContingencyAnnual = familyLayer.extendedContingency
-    ? familyLayer.extendedContingency.amount * 12
+    ? Math.max(
+        0,
+        familyLayer.extendedContingency.amount * 12 -
+          endedByRetirementAnnualExpenses * (household.extendedFamilyContingencyPercent ?? 0.075),
+      )
     : 0;
   // Selling to pay for a goal is taxed too, and the contingency is part of the taxed spending.
   const goalGrossUp = saleTaxGrossUp(taxProfile.mixes[taxProfile.mixes.length - 1]!);
@@ -3220,6 +3226,8 @@ function deriveWithNpsExit(
     taxProfile,
     familyLayer,
     familyLayerCorpus,
+    /** The yearly family buffer the target is sized for, after payments that end by the stop. */
+    extendedContingencyAnnual,
     healthcareReservation,
     healthcareReservationPercent,
     variants: {
