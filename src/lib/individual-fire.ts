@@ -37,6 +37,7 @@
 import { corpusFor, type WithdrawalTaxProfile } from "./withdrawal-tax";
 import { epsShareAnnualFor, withoutEpsShare } from "@/lib/eps-pension";
 import { usableOverride, type DeriveOverrides } from "@/lib/derive-overrides";
+import { LATEST_QUOTED_AGE } from "@/lib/enough";
 import { isAdultRole, type Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { isEarningMember } from "@/lib/member-earning";
@@ -482,7 +483,13 @@ export function computeIndividualFire(
 
   // Spending is priced as derive() prices it; the health reserve stays on the table rate.
   const tableSWR = resolveEffectiveSWRByHorizon(assumptions, targetRetirementAge, planToAge);
-  const effectiveSWR = spendingRate(tableSWR, planToAge - targetRetirementAge);
+  // Only a sole adult's plan is the household's own, which the bad-start run checks. One of several
+  // adults gets the table rate: no run can be made for one person's share.
+  const sole = household.members.filter((m) => isAdultRole(m.role)).length === 1;
+  const effectiveSWR =
+    sole && targetRetirementAge <= LATEST_QUOTED_AGE
+      ? spendingRate(tableSWR, planToAge - targetRetirementAge)
+      : tableSWR;
   // One taxpayer, on the household's mix of money. Pension, rent and EPS are left out: the member
   // view never netted them off the spending either.
   const householdTax = conservation?.taxProfile;

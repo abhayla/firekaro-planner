@@ -174,11 +174,20 @@ const setAside = computed(() =>
     [`health premiums to age ${result.value.lastsToAge}`, result.value.setAside.health],
   ]),
 );
+// Names only the kinds of PF the household holds.
+const heldLabel = computed(() => {
+  const { lockedPf, heldEpf } = result.value.leftOut;
+  const parts = [
+    lockedPf - heldEpf > 0 ? "PPF before 60" : "",
+    heldEpf > 0 ? "a quarter of EPF before 55" : "",
+  ].filter(Boolean);
+  return `Held back: ${parts.join(", ")}`;
+});
 const leftOut = computed(() =>
   list([
     ["property (not cash today)", result.value.leftOut.property],
     ["NPS (locked, so left out)", result.value.leftOut.nps],
-    ["Held back: PPF before 60, a quarter of EPF before 55", result.value.leftOut.lockedPf],
+    [heldLabel.value, result.value.leftOut.lockedPf],
     ["EPF, PPF, NPS and FDs entered as one figure", result.value.leftOut.lockedMixed],
     ["ESOP with no vested value entered", result.value.leftOut.unvestedEsop],
   ]),

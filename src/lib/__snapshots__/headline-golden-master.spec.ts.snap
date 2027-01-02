@@ -16,7 +16,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > iyers: der
   "savingsRate": 48,
   "targetRetirementAge": 55,
   "totalCorpus": 17400000,
-  "yearsToFat": 27.5,
+  "yearsToFat": 29.0833,
   "yearsToLean": 19.0833,
   "yearsToRegular": 24.0833,
 }
@@ -82,7 +82,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > vermas: de
   "savingsRate": 42.5,
   "targetRetirementAge": 50,
   "totalCorpus": 25850000,
-  "yearsToFat": 23.0833,
+  "yearsToFat": 24.0833,
   "yearsToLean": 15.0833,
   "yearsToRegular": 19.9167,
 }

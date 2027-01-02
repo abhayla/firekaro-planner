@@ -86,14 +86,13 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   // Saving more than today while the years before the stop are lived through is put by as well:
   // the surplus path alone would leave a tried amount out of the money.
   const trying = tried.monthlyContributionReal;
+  // A smaller amount than today's puts by less, too.
   const extraSaved =
     drawsBeforeStop && trying != null
-      ? Math.max(
-          0,
-          trying -
-            derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
-              .monthlyContribution,
-        ) * 12
+      ? (trying -
+          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+            .monthlyContribution) *
+        12
       : 0;
 
   const deflator = Math.pow(1 + assumptions.inflation, fromYear);
@@ -222,12 +221,20 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     spendAt: (year) =>
       year < stopYear ? gapAt(year) : spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
     premiumAt: (year) => (year < stopYear ? 0 : k.extraHealthPremiumAt(year, stopYear)),
-    savedAt: drawsBeforeStop ? (year) => Math.max(0, cashAt(year)) + (year < stopYear ? extraSaved : 0) : undefined,
+    savedAt: drawsBeforeStop ? (year) => Math.max(0, Math.max(0, cashAt(year)) + (year < stopYear ? extraSaved : 0)) : undefined,
     gapNow: gapAt(0),
     salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,
     heldBack: Math.max(0, atStop.healthcareReservation - atStop.healthPremium),
-    heldBackMaxShare: percent / (1 + percent),
+    // The buffer stays whole. Where the amount needed is smaller than usual (few years left) it is
+    // a bigger share of that amount; money short of the amount holds back in proportion.
+    heldBackMaxShare: Math.min(
+      1,
+      Math.max(
+        percent / (1 + percent),
+        atStop.total > 0 ? Math.max(0, atStop.healthcareReservation - atStop.healthPremium) / atStop.total : 0,
+      ),
+    ),
     taxProfile,
     realReturn,
   };

@@ -271,3 +271,24 @@ describe("the 30% fall is a real fall, once", () => {
     expect(row(retired).yearsToFire).toBeLessThan(15);
   });
 });
+
+describe("job loss for 12 months", () => {
+  const jobLoss = (over: Partial<StressRunArgs> = {}) =>
+    runStressScenarios({ ...base, ...over }).results.find((r) => r.scenario.id === "earner-job-loss")!;
+
+  it("costs about a year or more, not a few months", () => {
+    // Spends 12 lakh, earns 30 lakh: a year without pay loses 18 lakh of saving and draws 12 lakh.
+    expect(jobLoss().delta).toBeGreaterThanOrEqual(1);
+  });
+  // Loses 18 lakh of pay against a saving of 9 lakh a year from pay left: a 9 lakh shortfall.
+  const kernel = { fireNumberToday: 40_000_000, contributionSchedule: () => 75_000, expectedReturnSchedule: () => 0.11 };
+  it("fails when the money runs out and some is borrowed", () => {
+    const short = jobLoss({ ...kernel, totalCorpus: 100_000 });
+    expect(short.passed).toBe(false);
+    const funded = jobLoss({ ...kernel, totalCorpus: 10_000_000 });
+    expect(short.delta).toBeGreaterThan(funded.delta);
+  });
+  it("costs less when the highest earner is half the household", () => {
+    expect(jobLoss({ primaryPayAnnual: 1_500_000 }).delta).toBeLessThan(jobLoss().delta);
+  });
+});
