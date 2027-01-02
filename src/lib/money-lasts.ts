@@ -113,14 +113,18 @@ function drawWithTax(spending: number, corpus: number, mix: WithdrawalMix, profi
   return draw;
 }
 
-function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean): number | null {
-  const total = input.pots.reduce((s, p) => s + clean(p.valueAtStop), 0);
+function setAside(pots: Balance[], input: MoneyLastsInput): void {
+  const total = pots.reduce((s, p) => s + p.balance, 0);
   const holding = Math.min(clean(input.heldBack), total * share(input.heldBackMaxShare));
   const heldFraction = total > 0 ? holding / total : 0;
-  const pots: Balance[] = input.pots.map((p) => {
-    const value = clean(p.valueAtStop);
-    return { ...p, balance: value * (1 - heldFraction), held: value * heldFraction };
-  });
+  for (const pot of pots) {
+    pot.held = pot.balance * heldFraction;
+    pot.balance -= pot.held;
+  }
+}
+
+function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean): number | null {
+  const pots: Balance[] = input.pots.map((p) => ({ ...p, balance: clean(p.valueAtStop), held: 0 }));
   const profile: WithdrawalTaxProfile = { ...input.taxProfile, mixes: [] };
   // While working, the rent is already in what is left of the pay.
   const working: WithdrawalTaxProfile = { ...profile, pensionAnnual: 0, rentNetAnnual: 0 };
@@ -137,6 +141,8 @@ function runsOutAge(input: MoneyLastsInput, stopYear: number, badStart: boolean)
   pots.push(saved);
 
   for (let year = stopYear; year < input.endYear; year++) {
+    // The buffer is set aside when work stops, so what is spent while still working cannot lock it.
+    if (year === workStops) setAside(pots, input);
     const corpus = pots.reduce((s, p) => s + p.balance + p.held, 0);
     const goals = input.goals.reduce((s, g) => (Math.max(stopYear, g.year) === year ? s + clean(g.amount) : s), 0);
     const spending = clean(input.spendAt(year));

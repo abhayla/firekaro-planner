@@ -607,6 +607,8 @@ export function useFireDerive() {
     monthlyTakeHome: computed(() => d.value.monthlyTakeHome),
     savingsRate: computed(() => d.value.savingsRate),
     effectiveSWR: computed(() => d.value.effectiveSWR),
+    /** The withdrawal rate itself; `effectiveSWR` is the rate spending is priced at. */
+    tableSWR: computed(() => d.value.tableSWR),
     planToAge: computed(() => d.value.planToAge),
     fireNumber: computed(() => d.value.fireNumber),
     baseFireNumber: computed(() => d.value.baseFireNumber),

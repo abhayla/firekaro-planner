@@ -3,4 +3,4 @@
  * pull request that changes what the calculation returns. A release that changes no numbers must
  * leave it alone. `calc-version.spec.ts` fails when the numbers move, as the reminder.
  */
-export const CALC_VERSION = 21;
+export const CALC_VERSION = 22;

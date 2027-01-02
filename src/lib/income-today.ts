@@ -42,6 +42,8 @@ export interface RunwayBasis {
   planToAge: number;
   money: number;
   rate: number;
+  /** The rate the medical buffer is sized at; `rate` where left out. */
+  healthRate?: number;
   contingency: number;
   healthcarePercent: number;
   profile: WithdrawalTaxProfile;
@@ -219,6 +221,7 @@ export function incomeIfYouStopToday(
   const monthlyFrom = (amount: number, taxed = profile) =>
     spendSupportedBy(amount, {
       rate: k.effectiveSWR,
+      healthRate: k.tableSWR,
       profile: taxed,
       contingency,
       healthcarePercent: k.healthcareReservationPercent,
@@ -234,6 +237,7 @@ export function incomeIfYouStopToday(
     planToAge: k.planToAge,
     money,
     rate: k.effectiveSWR,
+    healthRate: k.tableSWR,
     contingency,
     healthcarePercent: k.healthcareReservationPercent,
     profile,
@@ -298,7 +302,8 @@ export function howLongItLasts(basis: RunwayBasis, monthlySpend: number): Runway
 
   // The medical buffer is held back as the card above holds it, and never more than its share.
   const share = basis.healthcarePercent / (1 + basis.healthcarePercent);
-  const buffer = Math.min(money * share, basis.healthcarePercent * corpusFor(spend, basis.rate, { ...profile, rentNetAnnual: 0 }));
+  const most = (profile.rentNetAnnual ?? 0) > 0 ? money * share : money;
+  const buffer = Math.min(most, basis.healthcarePercent * corpusFor(spend, basis.healthRate ?? basis.rate, { ...profile, rentNetAnnual: 0 }));
   const pot = money - (Number.isFinite(buffer) ? buffer : money * share);
 
   // The draw pays what rent does not of the spending and family buffer, and its own tax, worked out

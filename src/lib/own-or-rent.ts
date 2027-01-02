@@ -192,7 +192,7 @@ export function ownOrRent(
   const base = run(withoutRent(household, input));
 
   const horizon = Math.max(0, base.planToAge - base.anchorAge);
-  const rate = impliedRealRate(base.effectiveSWR, base.planToAge - base.targetRetirementAge);
+  const rate = impliedRealRate(base.tableSWR, base.planToAge - base.targetRetirementAge);
   const discount = (1 + rate) * (1 + assumptions.inflation);
   // The medical buffer stays sized on today's full spending, rent included.
   const buffer = Math.max(
@@ -245,9 +245,9 @@ export function ownOrRent(
       first > 0
         ? Math.max(
             1,
-            (corpusFor(base.retirementAnnualExpensesToday + first, base.effectiveSWR, base.taxProfile) -
-              base.baseFireNumber) /
-              (first / base.effectiveSWR),
+            (corpusFor(base.retirementAnnualExpensesToday + first, base.tableSWR, base.taxProfile) -
+              corpusFor(base.retirementAnnualExpensesToday, base.tableSWR, base.taxProfile)) /
+              (first / base.tableSWR),
           )
         : 1;
     const presentValue = (from: number, to: number, at: number) => {

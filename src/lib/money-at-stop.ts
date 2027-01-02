@@ -11,7 +11,8 @@ import { withoutEpsShare } from "@/lib/eps-pension";
 import { derive, type DeriveLens } from "@/lib/derive";
 import { plannedGoalRise } from "@/lib/derived-records";
 import { SMALL_GAP_A_YEAR, type MoneyLastsInput, type MoneyPot } from "@/lib/money-lasts";
-import { requiredMonthlyContributionFor } from "@/lib/required-contribution";
+import type { DeriveOverrides } from "@/lib/derive-overrides";
+import { householdAtStop } from "@/lib/required-contribution";
 import { pfFromRows, PROFESSIONAL_TAX_ANNUAL_PER_EARNER } from "@/lib/salary-cash";
 import { JOINT_DEDUCTION_OWNER } from "@/lib/tax-deductions";
 import { saleTaxGrossUp } from "@/lib/withdrawal-tax";
@@ -22,6 +23,10 @@ export interface MoneyAtStopInput {
   lens: DeriveLens;
   stopAge: number;
   currentYear: number;
+  /** What is being tried in the plan this money is for (a saving amount, a lever). */
+  overrides?: DeriveOverrides;
+  /** The primary earner's age, when the caller has it: saves a kernel run. */
+  anchorAge?: number;
 }
 
 /**
@@ -47,22 +52,17 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const { snapshot, assumptions, currentYear } = input;
   const lens: DeriveLens = { ...input.lens, isFamilyView: false, viewingMemberId: null };
   const asOf = lens.asOfDate ? new Date(lens.asOfDate) : new Date();
-  const solved = requiredMonthlyContributionFor({
+  const tried: DeriveOverrides = { ...input.overrides, amountOnly: true, currentYear };
+  const solved = householdAtStop({
     snapshot,
     assumptions,
     lens,
-    targetAge: input.stopAge,
-    currentYear,
-    solve: false,
+    stopAge: input.stopAge,
+    overrides: tried,
+    anchorAge: input.anchorAge,
   });
-  const anchorAge = solved.anchorAgeUsed;
-  const stopYear = Math.max(0, Math.round(input.stopAge) - anchorAge);
+  const { anchorAge, stopYear, atStop: k } = solved;
   const stopAge = anchorAge + stopYear;
-  const k = derive(snapshot, assumptions, lens, {
-    currentYear,
-    targetRetirementAge: stopAge,
-    npsExitYears: stopYear,
-  });
 
   // The kernel counts PF and the employer's NPS share as income left over, but neither can pay a
   // bill. Professional tax leaves the pay too. Its surplus has already taken off the pension (EPS)
@@ -79,10 +79,21 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   let drawsBeforeStop = false;
   for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
-    ? derive(snapshot, assumptions, lens, { currentYear, targetRetirementAge: anchorAge }).holdingsAtStop
+    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined }).holdingsAtStop
     : k.holdingsAtStop;
   const fromYear = drawsBeforeStop ? 0 : stopYear;
   const gapAt = (year: number) => Math.max(0, -cashAt(year));
+  // Saving more than today while the years before the stop are lived through is put by as well:
+  // the surplus path alone would leave a tried amount out of the money.
+  const trying = tried.monthlyContributionReal;
+  // A smaller amount than today's puts by less, too.
+  const extraSaved =
+    drawsBeforeStop && trying != null
+      ? (trying -
+          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+            .monthlyContribution) *
+        12
+      : 0;
 
   const deflator = Math.pow(1 + assumptions.inflation, fromYear);
   const youngestAdult = snapshot.members
@@ -138,7 +149,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     split = held.map(({ value, reachable, ...h }) => ({ ...h, valueAtStop: value * reachable }));
   } else {
     // Money locked or tied up keeps its own value; saving over and above the holdings is open.
-    const total = solved.haveAtTargetReal;
+    const total = solved.haveReal;
     const tiedRows = held.filter((h) => h.opensYear > stopYear);
     const tiedValue = tiedRows.reduce((s, h) => s + h.value, 0);
     const tiedScale = tiedValue > total ? total / tiedValue : 1;
@@ -204,18 +215,26 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     paidGoals: k.familyLayer.allPlannedGoals
       .map((g) => ({ year: Math.max(0, g.targetYear - k.planYear), label: g.label, todayAmount: g.todayAmount ?? 0 }))
       .filter((g) => g.year < fromYear),
-    haveAtStop: solved.haveAtTargetReal,
+    haveAtStop: solved.haveReal,
     endYear: k.planToAge - anchorAge,
     pots,
     spendAt: (year) =>
       year < stopYear ? gapAt(year) : spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
     premiumAt: (year) => (year < stopYear ? 0 : k.extraHealthPremiumAt(year, stopYear)),
-    savedAt: drawsBeforeStop ? (year) => Math.max(0, cashAt(year)) : undefined,
+    savedAt: drawsBeforeStop ? (year) => Math.max(0, Math.max(0, cashAt(year)) + (year < stopYear ? extraSaved : 0)) : undefined,
     gapNow: gapAt(0),
     salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,
     heldBack: Math.max(0, atStop.healthcareReservation - atStop.healthPremium),
-    heldBackMaxShare: percent / (1 + percent),
+    // The buffer stays whole. Where the amount needed is smaller than usual (few years left) it is
+    // a bigger share of that amount; money short of the amount holds back in proportion.
+    heldBackMaxShare: Math.min(
+      1,
+      Math.max(
+        percent / (1 + percent),
+        atStop.total > 0 ? Math.max(0, atStop.healthcareReservation - atStop.healthPremium) / atStop.total : 0,
+      ),
+    ),
     taxProfile,
     realReturn,
   };

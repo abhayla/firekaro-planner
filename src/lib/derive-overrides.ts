@@ -14,6 +14,13 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /** The amount test alone, without the bad-start run: what that run itself is built from. */
+  amountOnly?: boolean;
+  /**
+   * Price spending at the table rate even where few years are left. For figures no bad-start run
+   * checks (public pages, Lean, Fat, the with-pay-rises date), which must not get the smaller amount.
+   */
+  tableRateOnly?: boolean;
   /**
    * The STARTING real monthly corpus inflow (₹/month, today's ₹) — it REPLACES the residual's
    * LEVEL, and the income path then scales it (gh #207): `contribution(t) = this × income(t)/income(0)`,
