@@ -16,6 +16,6 @@ describe("tax on selling to pay a down payment", () => {
     expect(tax).toBeGreaterThan(300_000);
   });
   it("ignores money that is locked away", () => {
-    expect(taxOnRaising([row("PPF", 5_000_000)], 1_000_000, 0)).toBe(0);
+    expect(taxOnRaising([row("RealEstate", 5_000_000)], 1_000_000, 0)).toBe(0);
   });
 });
