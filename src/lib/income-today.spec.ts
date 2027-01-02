@@ -80,7 +80,7 @@ describe("income if you stop today (F4)", () => {
     expect(planner.lastsToAge).toBe(90);
   });
 
-  it("does not count PF, NPS or property before 60, and says how much", () => {
+  it("counts three quarters of EPF below 55, not NPS or property, and says what is held back", () => {
     const base = run(household([hold("MutualFunds", 10_000_000)]));
     const more = run(
       household([
@@ -90,20 +90,24 @@ describe("income if you stop today (F4)", () => {
         hold("RealEstate", 9_000_000),
       ]),
     );
-    expect(more.monthlyAfterTax).toBeCloseTo(base.monthlyAfterTax, 0);
-    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 5_000_000, lockedMixed: 0, unvestedEsop: 0 });
+    const open = run(household([hold("MutualFunds", 10_000_000), hold("EPF_VPF", 5_000_000)]));
+    expect(open.monthlyAfterTax).toBeGreaterThan(base.monthlyAfterTax);
+    expect(more.monthlyAfterTax).toBeCloseTo(open.monthlyAfterTax, 0);
+    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 1_250_000, lockedMixed: 0, unvestedEsop: 0 });
   });
 
-  it("counts PF from 60", () => {
-    expect(run(household([hold("EPF_VPF", 10_000_000)], 60)).status).toBe("ok");
-    expect(run(household([hold("EPF_VPF", 10_000_000)], 45)).status).toBe("no-money");
+  it("counts PPF from 60, and all of EPF from 55", () => {
+    expect(run(household([hold("PPF", 10_000_000)], 60)).status).toBe("ok");
+    expect(run(household([hold("PPF", 10_000_000)], 45)).status).toBe("no-money");
+    expect(run(household([hold("EPF_VPF", 10_000_000)], 55)).leftOut.lockedPf).toBe(0);
+    expect(run(household([hold("EPF_VPF", 10_000_000)], 54)).leftOut.lockedPf).toBe(2_500_000);
   });
 
   it("locks PF by its owner's age, not the main earner's", () => {
     const h = household([hold("MutualFunds", 1_000_000)], 61);
     h.members.push({ ...h.members[0]!, id: "sp", name: "Spouse", dateOfBirth: "1986-01-01" });
     h.investments.push({ ...hold("EPF_VPF", 10_000_000), id: "sp-pf", ownerId: "sp" });
-    expect(run(h).leftOut.lockedPf).toBe(10_000_000);
+    expect(run(h).leftOut.lockedPf).toBe(2_500_000);
   });
 
   it("does not call the quick form's mixed figure PPF", () => {
