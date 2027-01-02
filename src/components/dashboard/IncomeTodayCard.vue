@@ -293,7 +293,7 @@ const leftOut = computed(() =>
     <p v-if="result.soldNames" class="text-body-2 mt-2" data-testid="income-today-property">
       This assumes you sell {{ result.soldNames }} today, after costs and tax, and the rent from it stops.
     </p>
-    <p v-else-if="result.propertyAssumed === 'Keep'" class="text-body-2 mt-2" data-testid="income-today-property">
+    <p v-if="result.propertyAssumed === 'Keep'" class="text-body-2 mt-2" data-testid="income-today-kept">
       This assumes you keep your let property and live partly on the rent.
     </p>
 
