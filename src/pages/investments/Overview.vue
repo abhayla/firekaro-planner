@@ -124,7 +124,6 @@ const allocationSegments = computed<ProportionSegment[]>(() =>
               <div class="hero-corpus__sublabel">
                 {{ ALL_YOU_OWN }}: {{ formatINRCompact(money.allYouOwn) }}.
                 <span v-if="notUsable">Not usable: {{ notUsable }}.</span>
-                <span v-if="money.isMemberView && money.holdsNps"> NPS lock not taken off.</span>
               </div>
               <v-chip
                 :color="allocStatus.status === 'adequate' ? 'success' : 'warning'"
