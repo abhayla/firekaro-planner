@@ -41,4 +41,12 @@ describe("spending above pay comes out of savings while working", () => {
   it("shows no shortfall when there is money left over", () => {
     expect(run(60_000).monthlyShortfall).toBe(0);
   });
+
+  it("still reports the cash gap when some money is set aside as not invested", () => {
+    const h = household(130_000);
+    h.investments.push({ id: "pf", type: "EPF_VPF", label: "PF", value: 500_000, monthlyContribution: 18_000, ownerId: "a" });
+    h.expenses.notInvestedMonthly = 40_000;
+    expect(derive(h, DEFAULT_ASSUMPTIONS, LENS, { currentYear: 2027 }).monthlyShortfall).toBeGreaterThan(0);
+  });
+
 });

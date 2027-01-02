@@ -1396,6 +1396,7 @@ function deriveWithNpsExit(
       perAssesseeTax,
       marginalRate,
       annualSavings,
+      annualEpsShare,
       monthlyContribution,
       monthlyTakeHome,
       savingsRate,
@@ -2097,9 +2098,14 @@ function deriveWithNpsExit(
         0,
       )
     : 0;
-  const surplusToday = householdScope.realMonthlySurplusAt(0, householdScope.conservativePaths);
+  // Before the money set aside as not invested: that is still in hand to pay a bill.
   const cashToday =
-    surplusToday + (surplusToday >= 0 ? (household.expenses.notInvestedMonthly ?? 0) : 0) - neverInHand / 12;
+    (householdScope.annualIncome.total -
+      householdScope.annualTax -
+      householdScope.annualExpensesToday -
+      householdScope.annualEpsShare -
+      neverInHand) /
+    12;
   const cashShortfallMonthly = Number.isFinite(cashToday) ? Math.max(0, -Math.round(cashToday)) : 0;
 
   // The part of NPS saving that ends up as annuity or tax is not corpus.
@@ -2153,11 +2159,12 @@ function deriveWithNpsExit(
   };
   const nominalContributionSchedule = toNominalContribution(householdContributionSchedule);
   // Spending above pay today: no date is worked out from it (the schedule above is 0), but the
-  // chart still takes the gap out of the savings, year by year.
-  const chartContributionSchedule =
+  // chart and "you'll have by" still take the gap out of the savings, year by year.
+  const haveContributionSchedule: ContributionSchedule =
     contributionOverride == null && leftOverAt(0, householdScope.conservativePaths) < 0
-      ? toNominalContribution((y: number) => leftOverAt(y, householdScope.conservativePaths))
-      : nominalContributionSchedule;
+      ? (y: number) => leftOverAt(y, householdScope.conservativePaths)
+      : householdContributionSchedule;
+  const chartContributionSchedule = toNominalContribution(haveContributionSchedule);
   // The one number quoted as "your return": the yearly returns up to the age the household entered,
   // as a single rate. Trying another stop age does not change it.
   const quotedYears = Math.max(1, Math.round(enteredStopAge - anchorAge));
@@ -2901,6 +2908,7 @@ function deriveWithNpsExit(
     // step-up-resolved when householdSavingsStepUpPercent > 0). Exposed so the solver projects
     // "what you will have" with the SAME inflow the kernel used, never a parallel schedule.
     householdContributionSchedule,
+    haveContributionSchedule,
     // ADR-0006: the REAL drift of the FIRE target, (1+basket)/(1+CPI) − 1. Exposed so the Monte
     // Carlo band (which stays in the CPI-real frame) can drift its target at the same rate the
     // headline does, and so the solver quotes a today's-₹ need for the RIGHT year. 0 exactly when

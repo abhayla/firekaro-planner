@@ -302,7 +302,7 @@ export function householdAtStop(input: {
   });
   const have = projectHaveAtTarget(atStop, {
     startCorpus: atStop.fireWithdrawableCorpus,
-    inflowReal: atStop.householdContributionSchedule,
+    inflowReal: atStop.haveContributionSchedule,
     returns: atStop.expectedReturnSchedule,
     goalsCounted: true,
     inflation: safe(assumptions.inflation, 0.06),
@@ -456,7 +456,7 @@ export function requiredMonthlyContributionFor(
     // Under a member lens the individual path has no projection of its own, so the adult's
     // attributable corpus is grown with their own scalar contribution through the same primitive.
     startCorpus: atTargetAdult ? atTargetAdult.attributableCorpus : atTarget.fireWithdrawableCorpus,
-    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.householdContributionSchedule,
+    inflowReal: atTargetAdult ? currentMonthlyReal : atTarget.haveContributionSchedule,
     // Growing a debt-heavy spouse's corpus at the household blend over-states it (up to ~1.7x
     // across 25 years) — FinTech HIGH-1 / code-review M1.
     returns: atTargetAdult ? atTargetAdult.returnSchedule : atTarget.expectedReturnSchedule,

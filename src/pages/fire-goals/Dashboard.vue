@@ -374,9 +374,9 @@ onMounted(() => {
         You spend about {{ formatINRCompact(fire.monthlyShortfall.value) }} a month more than reaches
         your bank account.
         {{
-          fire.monthlyContribution.value > 0
-            ? "It comes out of your savings, so they grow more slowly."
-            : "It comes out of your savings, and no FIRE date is worked out until that changes."
+          Number.isFinite(fire.yearsToRegular.value)
+            ? "It has to come out of your savings, so they grow more slowly."
+            : "It has to come out of your savings, and no FIRE date is worked out until that changes."
         }}
       </v-alert>
 
