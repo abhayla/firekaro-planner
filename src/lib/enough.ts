@@ -31,7 +31,13 @@ const asked = new Map<string, boolean>();
 const KEPT = 400;
 
 export function survivesBadStart(input: RunAsk): boolean {
-  const key = JSON.stringify(input);
+  // The run is the household's whoever is viewed, and the anchor age only spares working it out, so
+  // neither tells two asks apart.
+  const key = JSON.stringify({
+    ...input,
+    anchorAge: undefined,
+    lens: { ...input.lens, viewingMemberId: null, isFamilyView: false },
+  });
   let answer = asked.get(key);
   if (answer === undefined) {
     answer = runSurvives(input);
