@@ -226,7 +226,15 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     salaryEndsBeforeStop: k.earnerYearsLeft.some((years) => years < stopYear),
     goals,
     heldBack: Math.max(0, atStop.healthcareReservation - atStop.healthPremium),
-    heldBackMaxShare: percent / (1 + percent),
+    // The buffer stays whole. Where the amount needed is smaller than usual (few years left) it is
+    // a bigger share of that amount; money short of the amount holds back in proportion.
+    heldBackMaxShare: Math.min(
+      1,
+      Math.max(
+        percent / (1 + percent),
+        atStop.total > 0 ? Math.max(0, atStop.healthcareReservation - atStop.healthPremium) / atStop.total : 0,
+      ),
+    ),
     taxProfile,
     realReturn,
   };
