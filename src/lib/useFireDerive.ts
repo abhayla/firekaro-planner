@@ -324,7 +324,7 @@ function createFireDerive() {
     if (!adult) return { target: 0, percent: 0 };
     const solved = requiredContribution.value;
     const target = solved.hasTarget && solved.needReal > 0 ? solved.needReal : adult.individualFireNumber;
-    const percent = progressTowards(adult.attributableCorpus, target);
+    const percent = progressTowards(adult.usableCorpus, target);
     return { target, percent };
   });
 
@@ -365,7 +365,7 @@ function createFireDerive() {
       fireAge: reachable && isAnswerAge(r.individualFireAge, k.planToAge, r.anchorAge) ? r.individualFireAge : null,
       yearsToFire: r.yearsToIndividualFire,
       fireNumber: r.individualFireNumber,
-      corpusForProgress: r.attributableCorpus,
+      corpusForProgress: r.usableCorpus,
       // As for the household: progress is against the need the headline quotes for this adult.
       fireTargetForProgress: memberProgress.value.target,
       progressPercent: memberProgress.value.percent,

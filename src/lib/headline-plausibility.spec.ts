@@ -565,7 +565,9 @@ describe("member-lensed FIRE headline (heroHeadline) — D-2026-06-13-02 locks",
         expect(hh.memberName, ctx).toBe(r.name);
         // (b) sourced from the honest mini-household FIRE — never household ÷ 1.
         expect(hh.fireNumber, `${ctx} — number == individualFireNumber`).toBe(r.individualFireNumber);
-        expect(hh.corpusForProgress, ctx).toBe(r.attributableCorpus);
+        // As for the household: NPS that cannot be drawn is not counted.
+        expect(hh.corpusForProgress, ctx).toBe(r.usableCorpus);
+        expect(r.usableCorpus, ctx).toBeLessThanOrEqual(r.attributableCorpus);
         // The progress target is the need this adult's headline quotes (as for the household), not
         // today's-prices `individualFireNumber`, which sat unlabelled beside a different headline.
         expect(hh.fireTargetForProgress, ctx).toBe(fire.requiredContribution.value.needReal);

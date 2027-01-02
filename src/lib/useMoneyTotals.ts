@@ -34,7 +34,7 @@ export function useMoneyTotals() {
       ? fire.individualFireByMember.value.find((r) => r.memberId === ui.viewingMemberId)
       : undefined;
     const allYouOwn = mf.totalAssets;
-    const usable = adult ? adult.attributableCorpus : fire.fireWithdrawableCorpus.value;
+    const usable = adult ? adult.usableCorpus : fire.fireWithdrawableCorpus.value;
     const home = mf.scopedInvestments
       .filter((i) => i.type === "RealEstate" && i.realEstateRole === "PrimaryResidence")
       .reduce((s, i) => s + i.value, 0);
@@ -52,10 +52,10 @@ export function useMoneyTotals() {
       otherProperty: sum(otherThanHome) - keptProperty,
       /** Property kept for its rent: owned, and not money to spend. */
       keptProperty,
-      // A person's own figure does not take the NPS lock off, so there is nothing to name there.
-      npsLocked: adult ? 0 : Math.max(0, allYouOwn - home - keptProperty - usable),
+      npsLocked: adult
+        ? adult.attributableCorpus - adult.usableCorpus
+        : Math.max(0, allYouOwn - home - keptProperty - usable),
       nps: mf.scopedInvestments.filter((i) => i.type === "NPS").reduce((s, i) => s + i.value, 0),
-      holdsNps: mf.scopedInvestments.some((i) => i.type === "NPS" && i.value > 0),
       /** Money in a child's (or other dependant's) name: in the household total, in no adult's view. */
       dependantsOwn: household.data.investments
         .filter((i) => i.ownerId !== "Joint" && !adults.has(i.ownerId))
