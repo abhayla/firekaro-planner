@@ -231,6 +231,22 @@ export function useAcceleration() {
     };
   }
 
+  /**
+   * The steady-rate model overstates a trim (money not invested, bills that end, goals, tax on
+   * what is drawn), so its years are solved on the plan itself, like the headline.
+   */
+  function solvedTrim(impact: LeverImpact): LeverImpact {
+    const trim = fire.planLevers.value.find((l) => l.key === "trim-expenses");
+    const date = fire.yearsToRegular.value;
+    const none = { ...impact, deltaYears: NaN, reachable: false };
+    if (!trim?.available || !Number.isFinite(date)) return none;
+    const plan = trim.apply({ snapshot: h.data, assumptions: a.values, targetAge: 0, extraSegments: [] });
+    const trimmed = fire.yearsToDateFor(plan.snapshot);
+    if (!Number.isFinite(trimmed)) return none;
+    const deltaYears = Math.max(0, date - trimmed);
+    return { ...impact, baselineYears: date, perturbedYears: date - deltaYears, deltaYears, reachable: true };
+  }
+
   const rankedLevers = computed<RankedLever[]>(() => {
     // The simple model cannot size a lever when the date is set by the bigger early-stop need.
     if (fire.dateHeld.value || cannotSize.value) return [];
@@ -238,7 +254,8 @@ export function useAcceleration() {
     const ranked = rankLeverImpacts(baseline.value, levers)
       .map((impact) => {
         const lever = levers.find((l) => l.key === impact.key);
-        return lever ? heldToStopAge(impact, lever) : impact;
+        if (!lever) return impact;
+        return impact.key === "trim-expenses" ? solvedTrim(impact) : heldToStopAge(impact, lever);
       })
       .sort((x, y) => (y.reachable ? y.deltaYears : -1) - (x.reachable ? x.deltaYears : -1));
     const rawYears = (key: string) => {
