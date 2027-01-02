@@ -525,7 +525,13 @@ function heldToStopAge(
           ? Math.max(amountYears, yearsToRegular)
           : amountYears;
       const latest = LATEST_QUOTED_AGE + planned.anchorAge - member.anchorAge;
-      const years = lasting(amountDate, 1, latest, memberRun());
+      // No run is made past the quoted ages, so a couple's partner is given no date there: naming
+      // one would let saving more turn a date into none.
+      const untried =
+        !overrides?.amountOnly &&
+        planned.individualFireByMember.length > 1 &&
+        planned.anchorAge + Math.ceil(amountDate) > latest;
+      const years = untried ? Number.POSITIVE_INFINITY : lasting(amountDate, 1, latest, memberRun());
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
