@@ -27,12 +27,12 @@ describe("useFireDerive — Sharmas seed (research-spine proof)", () => {
     setActivePinia(createPinia());
   });
 
-  it("A1.3: resolves Rohit's 43-year horizon (retire@47, planTo@90) to 3.17% SWR", () => {
+  it("A1.3: resolves Rohit's 44-year horizon (retire@47, planTo@91, Priya's 90) to 3.15% SWR", () => {
     loadSeedPersona(useHouseholdStore(), useAssumptionsStore());
     const d = useFireDerive();
     expect(d.targetRetirementAge.value).toBe(47);
     expect(d.planToAge.value).toBe(91);
-    expect(d.effectiveSWR.value).toBe(0.0317);
+    expect(d.effectiveSWR.value).toBe(0.0315);
   });
 
   it("A6.10 + A10.5: headline FIRE number includes family layer + healthcare reservation on top of base", () => {

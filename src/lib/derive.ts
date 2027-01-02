@@ -571,20 +571,20 @@ function heldToStopAge(
   const yearsToRegular = quotable(lasting(held("yearsToRegular")));
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
-  // A date past the target was solved with NPS drawn at the date, while the figures shown are for
-  // stopping at the target: with any NPS, take the target's own run so every card names one amount.
-  const drawsNpsLater =
+  // A date held past both the planned run's own date and the target leaves that run drawing NPS
+  // at a date nobody is shown, so the chart and the milestones card priced one age two ways.
+  const heldPastNps =
     stopAge != null &&
     stopAge > planned.targetRetirementAge &&
+    yearsToRegular > planned.yearsToRegular &&
     entered.investments.some((i) => i.type === "NPS");
   const plan =
-    stopAge != null && drawsNpsLater
-      ? at(planned.targetRetirementAge, planned.anchorAge)
-      : stopAge == null ||
-          stopAge >= planned.targetRetirementAge ||
-          sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
-        ? planned
-        : at(stopAge, planned.anchorAge);
+    stopAge == null ||
+    (!heldPastNps &&
+      (stopAge >= planned.targetRetirementAge ||
+        sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)))
+      ? planned
+      : at(stopAge, planned.anchorAge);
   // A date after the planned age was solved with that age's smaller need. The FIRE number shown
   // stays the planned age's, but whatever tests or draws the date must use the date's own plan.
   const late =
