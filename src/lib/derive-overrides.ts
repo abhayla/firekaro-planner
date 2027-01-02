@@ -14,6 +14,8 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /** Only the plan at its own age, with no date solved: for callers that read what is held today. */
+  plannedOnly?: boolean;
   /**
    * Member id to the age their salary ends, where that is before the FIRE date. Nothing saved
    * feeds this yet: every salary runs to the FIRE date.

@@ -39,7 +39,7 @@ exports[`A7.2 golden-master — per-persona headline (DEFAULT lens) > mehtas: de
   "targetRetirementAge": 47,
   "totalCorpus": 80600000,
   "yearsToFat": 13.6667,
-  "yearsToLean": 1.5833,
+  "yearsToLean": 3,
   "yearsToRegular": 9,
 }
 `;

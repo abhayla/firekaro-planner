@@ -221,7 +221,7 @@ export function derive(
 ) {
   const planned = deriveAtPlannedAge(entered, assumptions, lens, overrides);
   // "What do I need to stop at age X" is already worked out for X.
-  if (usableOverride(overrides?.npsExitYears, 0) != null) return planned;
+  if (usableOverride(overrides?.npsExitYears, 0) != null || overrides?.plannedOnly) return planned;
   return heldToStopAge(planned, entered, assumptions, lens, overrides);
 }
 
@@ -518,21 +518,39 @@ function heldToStopAge(
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
   // The amount test gives the age; the money must also last after a bad start from it. Where it
   // does not, the first later age that passes is the date, looked for as far as any age is quoted.
-  const lasting = (years: number): number => {
+  const lasting = (
+    years: number,
+    spendScale = 1,
+    latest = LATEST_QUOTED_AGE - planned.quotedAgeShift,
+    run = overrides,
+  ): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
-    const latest = LATEST_QUOTED_AGE - planned.quotedAgeShift;
     if (first > latest) return years;
     // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
     // due), so no range can be skipped.
     for (let stopAge = first; stopAge <= latest; stopAge++) {
       const passes = survivesBadStart({
-        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge,
+        snapshot: entered, assumptions, lens, stopAge, currentYear, overrides: run, anchorAge: planned.anchorAge, spendScale,
       });
       if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
     }
     return Number.POSITIVE_INFINITY;
   };
+
+  // In a partner's view a tried saving is that partner's; the run takes the household's.
+  const memberRun = once((): typeof overrides => {
+    const tried = overrides?.monthlyContributionReal;
+    if (tried == null || !planned.applyMemberLens) return overrides;
+    const saved = derive(entered, assumptions, { ...lens, viewingMemberId: null }, {
+      ...overrides,
+      monthlyContributionReal: undefined,
+      plannedOnly: true,
+    });
+    const own = saved.individualFireByMember.find((m) => m.memberId === lens.viewingMemberId);
+    const moved = saved.monthlyContribution + tried - (own?.attributableAnnualCorpusSavings ?? 0) / 12;
+    return { ...overrides, monthlyContributionReal: Math.max(0, moved) };
+  });
 
   const members = once(() =>
     planned.individualFireByMember.map((member) => {
@@ -554,17 +572,29 @@ function heldToStopAge(
         ownPlannedAge,
         (age) => inRun(runAt(age)).yearsToIndividualFire,
       );
-      // A sole adult is the household: a date the bad start pushed out is theirs too.
-      const years =
+      // One person's share cannot be run alone, so the shared money is run at their date: a partner
+      // is never shown an age it does not last from. The run counts the first earner's age.
+      // A sole adult is the household, so theirs is never before the household's date.
+      const amountDate =
         planned.individualFireByMember.length === 1 && waitsForBadStart()
           ? Math.max(amountYears, yearsToRegular)
           : amountYears;
+      // A couple's date is quoted only while the older one is within the ages quoted.
+      const couple = planned.individualFireByMember.length > 1;
+      const latest = LATEST_QUOTED_AGE - (couple ? planned.olderAgeShift : planned.quotedAgeShift);
+      // No run is made past the quoted ages, so a couple's partner is given no date there: naming
+      // one would let saving more turn a date into none.
+      const untried =
+        !overrides?.amountOnly &&
+        couple &&
+        planned.anchorAge + Math.ceil(amountDate) > latest;
+      const years = untried ? Number.POSITIVE_INFINITY : lasting(amountDate, 1, latest, memberRun());
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
         // A later stop takes their need figures from the run for that age. An earlier date keeps
         // them: "FIRE number" stays the one for the age on the plan.
-        ...(years < member.yearsToIndividualFire ? member : inRun(runAt(age))),
+        ...(!Number.isFinite(years) || years < member.yearsToIndividualFire ? member : inRun(runAt(age))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
@@ -625,9 +655,14 @@ function heldToStopAge(
     const smaller = rate(age) > resolveEffectiveSWRByHorizon(assumptions, age, planned.planToAge);
     return smaller ? Math.min(plain("expectedYearsToRegular"), yearsToRegular) : e;
   });
-  // Lean spends less than Regular and Fat more, so neither crosses the Regular date.
-  const yearsToLean = once(() => Math.min(plain("yearsToLean"), yearsToRegular));
-  const yearsToFat = once(() => Math.max(plain("yearsToFat"), yearsToRegular));
+  // Lean spends less than Regular and Fat more, so neither crosses the Regular date. Each is also
+  // run at its own spending: the amount alone can be met where that money runs out.
+  const yearsToLean = once(() =>
+    Math.min(lasting(Math.min(plain("yearsToLean"), yearsToRegular), assumptions.leanMultiplier), yearsToRegular),
+  );
+  const yearsToFat = once(() =>
+    lasting(Math.max(plain("yearsToFat"), yearsToRegular), assumptions.fatMultiplier),
+  );
   const household = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   // The money meets this plan's need today, yet the date is later: stopping sooner takes more, and
   // the chart's early years must show that bigger need instead of a line already crossed.

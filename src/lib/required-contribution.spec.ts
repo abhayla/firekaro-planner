@@ -610,6 +610,8 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
       assumptions: a.values,
       lens: memberLens,
       targetAge: 60,
+      // The ceiling is what is tested; the run over the shared money is tested on its own.
+      overrides: { amountOnly: true },
     });
     expect(Number.isFinite(split50.requiredMonthlyReal), "at a 50% split the target must be reachable").toBe(true);
 
@@ -623,6 +625,8 @@ describe("required-contribution — living floor, scopeSplit, and binary-search 
       assumptions: a.values,
       lens: memberLens,
       targetAge: 60,
+      // The ceiling is what is tested; the run over the shared money is tested on its own.
+      overrides: { amountOnly: true },
     });
     expect(
       split100.requiredMonthlyReal,

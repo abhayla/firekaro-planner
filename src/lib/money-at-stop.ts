@@ -27,6 +27,8 @@ export interface MoneyAtStopInput {
   overrides?: DeriveOverrides;
   /** The primary earner's age, when the caller has it: saves a kernel run. */
   anchorAge?: number;
+  /** Spending after the stop as a share of today's, for Lean and Fat. */
+  spendScale?: number;
 }
 
 /**
@@ -79,7 +81,8 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   let drawsBeforeStop = false;
   for (let year = 0; year < stopYear && !drawsBeforeStop; year++) drawsBeforeStop = cashAt(year) < -SMALL_GAP_A_YEAR;
   const rows = drawsBeforeStop
-    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined }).holdingsAtStop
+    ? derive(snapshot, assumptions, lens, { ...tried, targetRetirementAge: anchorAge, npsExitYears: undefined, plannedOnly: true })
+        .holdingsAtStop
     : k.holdingsAtStop;
   const fromYear = drawsBeforeStop ? 0 : stopYear;
   const gapAt = (year: number) => Math.max(0, -cashAt(year));
@@ -90,7 +93,7 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
   const extraSaved =
     drawsBeforeStop && trying != null
       ? (trying -
-          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined })
+          derive(snapshot, assumptions, lens, { ...tried, monthlyContributionReal: undefined, plannedOnly: true })
             .monthlyContribution) *
         12
       : 0;
@@ -219,7 +222,9 @@ export function moneyAtStop(input: MoneyAtStopInput): MoneyAtStop {
     endYear: k.planToAge - anchorAge,
     pots,
     spendAt: (year) =>
-      year < stopYear ? gapAt(year) : spendingNow * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
+      year < stopYear
+        ? gapAt(year)
+        : spendingNow * (input.spendScale ?? 1) * basketAt(year) + k.extraHealthPremiumAt(year, stopYear),
     premiumAt: (year) => (year < stopYear ? 0 : k.extraHealthPremiumAt(year, stopYear)),
     savedAt: drawsBeforeStop ? (year) => Math.max(0, Math.max(0, cashAt(year)) + (year < stopYear ? extraSaved : 0)) : undefined,
     gapNow: gapAt(0),

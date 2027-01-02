@@ -161,6 +161,8 @@ export interface RequiredContributionResult {
   enoughAsSaving: boolean;
   /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
   shortInBadStart: boolean;
+  /** The amount is met, yet on today's saving the money would run out: no surplus may be praised. */
+  surplusWillNotLast: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -295,7 +297,7 @@ export function householdAtStop(input: {
   anchorAge?: number;
 }) {
   const { snapshot, assumptions, lens, overrides } = input;
-  const anchorAge = safe(input.anchorAge ?? derive(snapshot, assumptions, lens, overrides).anchorAge, 30);
+  const anchorAge = safe(input.anchorAge ?? derive(snapshot, assumptions, lens, { ...overrides, plannedOnly: true }).anchorAge, 30);
   const yearsToTarget = Math.max(0, Math.round(input.stopAge) - anchorAge);
   const atStop = derive(snapshot, assumptions, lens, {
     ...overrides,
@@ -337,6 +339,7 @@ export function requiredMonthlyContributionFor(
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
       shortInBadStart: false,
+      surplusWillNotLast: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -407,27 +410,46 @@ export function requiredMonthlyContributionFor(
   // A plan whose date falls after its planned age already has one date, the headline's. Reading it
   // from the looked-at age instead let the slider move it: the rate and health money follow that age.
   const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
-  // The run at the looked-at age tests the amount only; the money must also last a bad start
-  // there before today's pace may claim that age.
-  const amountReaches = paceAtTarget != null && paceAtTarget <= targetAge;
-  const badStartAtTarget =
-    amountReaches &&
-    !lensedMemberId &&
-    !input.overrides?.amountOnly &&
-    targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE &&
-    !survivesBadStart({
+  // Money is shared, so a partner's view is held to the household's run too: its saving is the
+  // household's, moved by what the partner would add.
+  const runLens = lensedMemberId ? { ...lens, viewingMemberId: null } : lens;
+  const householdSaving = lensedMemberId ? derive(snapshot, assumptions, runLens, extraOverride).monthlyContribution : 0;
+  // The run counts ages as the first earner's, and a partner's view names the partner's own.
+  const ageGap = lensedAdult ? base.anchorAge - lensedAdult.anchorAge : 0;
+  const lasts = (stopAge: number, monthly: number | null): boolean =>
+    !!input.overrides?.amountOnly ||
+    survivesBadStart({
       snapshot,
       assumptions,
-      lens,
-      stopAge: targetAge,
+      lens: runLens,
+      stopAge: stopAge + ageGap,
       currentYear: input.currentYear ?? base.planYear,
-      overrides: extraOverride,
+      overrides:
+        monthly === null
+          ? extraOverride
+          : {
+              ...extraOverride,
+              monthlyContributionReal: lensedMemberId
+                ? Math.max(0, householdSaving + monthly - currentMonthlyReal)
+                : monthly,
+            },
     });
-  const paceFireAgeRaw = badStartAtTarget
-    ? latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : null)
-    : amountReaches
+  // The runs above test the amount only; no age is named for today's pace unless the money also
+  // lasts a bad start from it.
+  const amountPace =
+    paceAtTarget != null && paceAtTarget <= targetAge
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
       : latePace ?? (paceOwnExit != null && paceOwnExit > targetAge ? paceOwnExit : paceAtTarget);
+  const shortAtPace = amountPace != null && !lasts(amountPace, null);
+  const moneyDate = base.householdFireAge == null ? null : base.householdFireAge - ageGap;
+  const paceFireAgeRaw = !shortAtPace
+    ? amountPace
+    : // A household date above the quoted ages was never run, whatever age it reads as here.
+      moneyDate != null &&
+        base.householdFireAge! + (lensedMemberId ? base.olderAgeShift : base.quotedAgeShift) <= LATEST_QUOTED_AGE &&
+        moneyDate > amountPace!
+      ? moneyDate
+      : null;
 
   const needRealToday = atTargetAdult ? atTargetAdult.individualFireNumber : atTarget.fireNumber;
   const swrUsed = safe(atTarget.effectiveSWR, 0.035);
@@ -499,10 +521,10 @@ export function requiredMonthlyContributionFor(
 
   // ---- binary search on the real monthly contribution ----
   // A couple's date is quoted only while the older one is at most 70, so nor is an amount.
-  const pastOlderLimit =
-    !lensedMemberId &&
-    (base.olderAgeShift > 0 || base.quotedAgeShift < 0) &&
-    targetAge + base.olderAgeShift > LATEST_QUOTED_AGE;
+  // In a partner's view the ages are the partner's; `ageGap` turns them into the first earner's.
+  const apart = base.olderAgeShift > 0 || base.quotedAgeShift < 0;
+  const olderPast = (age: number) => apart && age + ageGap + base.olderAgeShift > LATEST_QUOTED_AGE;
+  const pastOlderLimit = olderPast(targetAge);
   const reaches = (monthly: number | null): boolean => {
     if (pastOlderLimit) return false;
     const k = derive(snapshot, assumptions, lens, {
@@ -607,22 +629,10 @@ export function requiredMonthlyContributionFor(
   }
 
   // The money must also last after a bad start from that age. Runs are dear, so the amount is
-  // found first and the run tried on it; only where it fails is a larger one looked for. The
-  // member view has no run: joint money cannot be run for one person.
-  const runs = !lensedMemberId && !input.overrides?.amountOnly && targetAge + base.quotedAgeShift <= LATEST_QUOTED_AGE;
-  const lasts = (monthly: number | null): boolean =>
-    !runs ||
-    survivesBadStart({
-      snapshot,
-      assumptions,
-      lens,
-      stopAge: targetAge,
-      currentYear: input.currentYear ?? base.planYear,
-      overrides: { ...extraOverride, ...(monthly === null ? {} : { monthlyContributionReal: monthly }) },
-    });
+  // found first and the run tried on it; only where it fails is a larger one looked for.
   let shortInBadStart = false;
-  if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(requiredMonthlyReal)) {
-    if (!lasts(hi)) {
+  if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(targetAge, requiredMonthlyReal)) {
+    if (!lasts(targetAge, hi)) {
       shortInBadStart = true;
       requiredMonthlyReal = Number.POSITIVE_INFINITY;
     } else {
@@ -630,7 +640,7 @@ export function requiredMonthlyContributionFor(
       let up = hi;
       while (up - lo > REQUIRED_CONTRIBUTION_TOLERANCE) {
         const mid = (lo + up) / 2;
-        if (lasts(mid)) up = mid;
+        if (lasts(targetAge, mid)) up = mid;
         else lo = mid;
       }
       requiredMonthlyReal = Math.ceil(up);
@@ -645,23 +655,33 @@ export function requiredMonthlyContributionFor(
     !(base.monthlyShortfall > 0) &&
     requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) &&
     reaches(null) &&
-    lasts(null);
+    lasts(targetAge, null);
 
   // The hero renders needReal and needNominal in ONE sentence, so the nominal figure is grown
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
   // other differ by a rupee for no reason.
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
+  // The higher figure can come from the amount test, so the run on today's saving is asked.
+  const surplusWillNotLast =
+    solve &&
+    Math.round(needReal) <= Math.round(haveAtTargetReal) &&
+    (shortInBadStart ||
+      (requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && !enoughAsSaving && !lasts(targetAge, null)));
   return {
     requiredMonthlyReal,
     pastOlderLimit,
     shortInBadStart,
+    surplusWillNotLast,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,
     gapReal: needRealRounded - haveAtTargetReal,
     needReal: needRealRounded,
     haveAtTargetReal,
-    paceFireAge: paceFireAgeRaw != null && Number.isFinite(paceFireAgeRaw) ? paceFireAgeRaw : null,
+    paceFireAge:
+      paceFireAgeRaw != null && Number.isFinite(paceFireAgeRaw) && !(lensedMemberId && olderPast(paceFireAgeRaw))
+        ? paceFireAgeRaw
+        : null,
     // The SAME component total, quoted in target-year rupees: `needReal × (1+CPI)^T`. It is not
     // `needToday × (1+b)^T` — that single-rate form was retired in Phase 1c because the basket is
     // only the perpetual leg's rate (see the derivation above). Grown from the ROUNDED real figure
