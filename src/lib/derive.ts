@@ -1813,6 +1813,14 @@ function deriveWithNpsExit(
     }
     return value;
   };
+  // Locked money opens at its owner's own 60; the stop age below is read on the youngest earner.
+  const firstEarner = household.members.find((m) => isEarningMember(m, household.businesses));
+  const youngestAge = firstEarner ? ageFromDOB(firstEarner.dateOfBirth, pinnedAsOf) + earnerAgeGaps.younger : 0;
+  const olderThanYoungest = (id: string): number => {
+    const owner = household.members.find((m) => m.id === id);
+    const age = owner ? ageFromDOB(owner.dateOfBirth, pinnedAsOf) : 0;
+    return age > 0 && youngestAge > 0 ? age - youngestAge : 0;
+  };
   const retirementHoldings: RetirementHolding[] = taxedHoldings.map((inv) => {
     let value = atStop(
       inv.value,
@@ -1834,6 +1842,7 @@ function deriveWithNpsExit(
       value,
       lockedTo60: inv.type === "PPF" || inv.type === "EPF_VPF" || inv.type === "NPS",
       untaxedWhileLocked: inv.type === "NPS",
+      ownerOlderBy: owners.reduce((t, o) => t + o.share * olderThanYoungest(o.id), 0),
       owners,
     };
   });

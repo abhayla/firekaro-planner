@@ -167,3 +167,18 @@ describe("money locked to 60, held by either partner", () => {
     expect(figures(swapped)).toEqual(figures(household()));
   });
 });
+
+describe("locked money opens at its owner's own 60", () => {
+  const pensionMix = (ownerId: "a" | "b") => {
+    const h = couple({ born: "1972-03-01", pay: 2_400_000, target: 55 }, { born: "1987-03-01", pay: 1_800_000, target: 45 }, 60_000);
+    h.investments = [
+      { id: "pf", type: "EPF_VPF", label: "pf", value: 20_000_000, monthlyContribution: 0, ownerId },
+      { id: "mf", type: "MutualFunds", label: "mf", value: 8_000_000, monthlyContribution: 10_000, ownerId: "a" },
+    ] as Household["investments"];
+    return derive(h, DEFAULT_ASSUMPTIONS, lens, { currentYear: 2027 }).fireNumber;
+  };
+
+  it("needs more when the money is the older partner's, who reaches 60 sooner", () => {
+    expect(pensionMix("a")).toBeGreaterThan(pensionMix("b"));
+  });
+});
