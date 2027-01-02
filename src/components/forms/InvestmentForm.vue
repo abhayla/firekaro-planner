@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SellOrKeepField from "@/components/forms/SellOrKeepField.vue";
 import { esopCountedValue } from "@/lib/esop-tax";
 import { confirmDelete } from "@/lib/confirm-delete";
 import { computed, ref, watch } from "vue";
@@ -107,6 +108,7 @@ const draft = ref<{
   internationalRoute: "FoF" | "LRS-Direct" | "GIFT-City";
   realEstateRole: "PrimaryResidence" | "Investment" | "Inherited";
   grantorCountry: "India" | "US" | "Other";
+  whenYouStop?: Investment["whenYouStop"];
   exercisePrice: number | null;
   fmvAtVest: number | null;
   bucket: 1 | 2 | 3 | 4 | null;
@@ -318,6 +320,7 @@ function addInvestment() {
               draft.value.purchaseYear !== null ? Number(draft.value.purchaseYear) : undefined,
             // v5 P4 (A20.1) — role drives FIRE-corpus inclusion (Primary excluded).
             realEstateRole: draft.value.realEstateRole,
+            whenYouStop: draft.value.realEstateRole === "PrimaryResidence" ? undefined : draft.value.whenYouStop,
           }
         : {}),
       ...(t === "International"
@@ -529,6 +532,10 @@ function saveEdit() {
           : undefined,
       realEstateRole:
         editing.value.type === "RealEstate" ? editing.value.realEstateRole : undefined,
+      whenYouStop:
+        editing.value.type === "RealEstate" && editing.value.realEstateRole !== "PrimaryResidence"
+          ? editing.value.whenYouStop
+          : undefined,
       bucket: editing.value.bucket ?? undefined,
       contributionSchedule,
     });
@@ -760,6 +767,9 @@ function saveEdit() {
               <v-col cols="6" md="4">
                 <v-text-field v-model.number="draft.purchaseYear" type="number" label="Purchase year" density="compact" />
               </v-col>
+              <v-col v-if="draft.realEstateRole !== 'PrimaryResidence'" cols="12">
+                <SellOrKeepField v-model="draft.whenYouStop" />
+              </v-col>
               <v-col cols="12" v-if="draft.realEstateRole === 'Investment'">
                 <v-alert type="info" density="compact" variant="tonal" class="mt-1">
                   Investment real estate is illiquid in FIRE planning — a sale takes months and the
@@ -971,6 +981,9 @@ function saveEdit() {
               </v-col>
               <v-col v-if="editing.type === 'RealEstate'" cols="12" md="6">
                 <v-select v-model="editing.realEstateRole" :items="RE_ROLE_OPTIONS" item-title="title" item-value="value" label="Role" density="comfortable" />
+              </v-col>
+              <v-col v-if="editing.type === 'RealEstate' && editing.realEstateRole !== 'PrimaryResidence'" cols="12">
+                <SellOrKeepField v-model="editing.whenYouStop" />
               </v-col>
               <!-- #46 — opt-in "Plan a future change": step-up % + optional start/stop age. -->
               <v-col cols="12">

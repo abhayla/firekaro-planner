@@ -9,6 +9,7 @@
  */
 import { REAL_ESTATE_ILLIQUIDITY_HAIRCUT } from "@/lib/accessibility";
 import {
+  askedProperties,
   hasOpenPropertyQuestion,
   isAskedProperty,
   isSpendable,
@@ -89,6 +90,8 @@ export interface IncomeToday {
   /** Held but not counted. */
   /** What was assumed for properties the user has not answered. */
   propertyAssumed?: SellOrKeep;
+  /** True when the figure counts the money from selling a property today. */
+  sellsProperty?: boolean;
   leftOut: {
     property: number;
     nps: number;
@@ -298,6 +301,7 @@ function incomeWith(
 
   return {
     ageOwner,
+    sellsProperty: askedProperties(household.investments).some((p) => isSpendable(p, assumed)),
     basisAfterLoans: {
       ...basis,
       money: Math.max(0, held - setAside.loans),

@@ -722,6 +722,7 @@ function createFireDerive() {
     soonerPlan: computed(() => d.value.soonerPlan),
     datePlan: computed(() => d.value.latePlan ?? d.value),
     dateCondition: condition,
+    propertyAssumed: computed(() => d.value.propertyAssumed),
     yearsToLean: computed(() => d.value.yearsToLean),
     yearsToFat: computed(() => d.value.yearsToFat),
     chartStopAge: computed(() => d.value.chartStopAge),
