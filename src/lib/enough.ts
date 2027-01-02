@@ -21,6 +21,8 @@ export function survivesBadStart(input: {
   currentYear: number;
   overrides?: DeriveOverrides;
   anchorAge?: number;
+  /** Spending after the stop as a share of today's, for Lean and Fat. */
+  spendScale?: number;
 }): boolean {
   const run = howLongMoneyLasts(moneyAtStop(input));
   // Nothing to pay for, or stopping at the plan-to age itself, leaves nothing to run out.

@@ -14,6 +14,8 @@ import type { Investment } from "@/types/household";
 import type { ContributionSegments } from "@/lib/contribution-schedule";
 
 export interface DeriveOverrides {
+  /** Only the plan at its own age, with no date solved: for callers that read what is held today. */
+  plannedOnly?: boolean;
   /** The amount test alone, without the bad-start run: what that run itself is built from. */
   amountOnly?: boolean;
   /**
