@@ -108,14 +108,6 @@ function clampAge(value: number | undefined, lo: number, hi: number, fallback: n
   return Math.min(hi, Math.max(lo, Math.round(value)));
 }
 
-/** Why the ages typed cannot be used, or "" when they can. A cleared box arrives as "". */
-export function quickAgeProblem(age: unknown, targetAge: unknown): string {
-  const within = (v: unknown, lo: number, hi: number) => typeof v === "number" && v >= lo && v <= hi;
-  if (!within(age, 18, 80)) return "Give your age, from 18 to 80. Every figure depends on it.";
-  if (!within(targetAge, 40, 75)) return "Give the age you want to retire at, from 40 to 75.";
-  return "";
-}
-
 /** Jan-1 birthday keeps the derived age exact for every day of the year. */
 function birthDateFor(age: number, now: Date): string {
   const year = now.getFullYear() - Math.max(0, Math.round(age));

@@ -196,22 +196,9 @@ describe("the limit stays fixed while pay rises", () => {
     expect(epfExcessOverLimit(rows, members)).toBe(0);
   });
 
-  it("counts only what the later years above the limit earn", () => {
+  it("counts the years in which the grown contribution is above the limit", () => {
     const got = epfExcessOverLimit(rows, members, { years: () => 4, growth: 0.06 });
-    // Only the last year is above, by 7259, and it has earned for half a year.
-    expect(got).toBeGreaterThan(0);
-    expect(got).toBeLessThan(7_259.456 / 4.374616);
-  });
-
-  it("does not tax money that stayed under the limit for the years it compounds", () => {
-    const withBalance = [{ ...(rows as Investment[])[0]!, value: 5_000_000 }];
-    const long = { years: () => 40, growth: 0.06 };
-    expect(epfExcessOverLimit(withBalance, members, long)).toBeLessThan(epfExcessOverLimit(rows, members, long));
-  });
-
-  it("over one year with no balance is the money above the limit", () => {
-    const big = [{ ...(rows as Investment[])[0]!, monthlyContribution: 100_000 }];
-    const own = epfExcessOverLimit(big, members);
-    expect(epfExcessOverLimit(big, members, { years: () => 1, growth: 0.06 })).toBeCloseTo(own, -2);
+    // 216000, 228960, 242698, 257259: only the last year is above, by 7259, over a weight of 4.374616.
+    expect(got).toBeCloseTo(7_259.456 / 4.374616, 0);
   });
 });

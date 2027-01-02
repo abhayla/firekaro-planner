@@ -159,25 +159,6 @@ export function ownPfAnnual(investments: Investment[], members: Member[]): numbe
   return Math.round(total);
 }
 
-/** The employer's PF share a year, which sits inside CTC; 0 for an earner with no PF. */
-export function employerPfOf(salary: (SalaryLike & { hasEpf?: boolean }) | undefined | null): number {
-  return salary?.hasEpf === false ? 0 : statutoryPfFor(salary).employerPF;
-}
-
-/**
- * The employer's PF that is both tax-free and really taken out of pay: never more than the
- * employer's part of the earner's own PF rows, so money counted as spendable stays taxed.
- */
-export function employerPfInPay(
-  salary: (SalaryLike & { hasEpf?: boolean }) | undefined | null,
-  annualPfFromRows: number,
-): number {
-  const pf = statutoryPfFor(salary);
-  const total = pf.employeePF + pf.vpf + pf.employerPF;
-  if (total <= 0) return 0;
-  return Math.min(employerPfOf(salary), Math.round((annualPfFromRows * pf.employerPF) / total));
-}
-
 /** The whole monthly EPF·VPF contribution an EPF row carries for this earner (₹, rounded). */
 export function monthlyEpfContributionFor(salary: SalaryLike | undefined | null): number {
   const { employeePF, vpf, employerPF } = statutoryPfFor(salary);

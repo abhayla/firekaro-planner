@@ -65,8 +65,8 @@ const summary = computed(() => {
   if (!anyOn.value) return "Switch on a few moves to see the number you can actually live with.";
   const names = activeNames.value.join(" + ");
   if (!stackedRequiredFinite.value) {
-    if (req.value.shortInBadStart)
-      return `Even with ${names}, the money would run short at ${targetAge.value} if markets fall as you stop — add "retire later", or drag the age.`;
+    if (req.value.moneyRunsShort)
+      return `Even with ${names}, the money would run short at ${targetAge.value} — add "retire later", or drag the age.`;
     return `Even with ${names}, retiring at ${targetAge.value} is beyond any realistic monthly amount — add "retire later", or drag the age.`;
   }
   const current = req.value.currentMonthlyReal;

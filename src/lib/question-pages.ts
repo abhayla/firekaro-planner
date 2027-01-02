@@ -104,9 +104,7 @@ function planFor(
     household,
     assumptions,
     { isFamilyView: false, viewingMemberId: null, currentFY: clock.fy, asOfDate: clock.today },
-    // The public pages have no wording for a bad start yet, so they test the amount only
-    // until they get it; "locked money" must not stand for a failure it does not describe.
-    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true, amountOnly: true, tableRateOnly: true },
+    { currentYear: clock.year, targetRetirementAge: input.age, lockedMoneyTaxedAsEpf: true },
   );
 }
 
@@ -231,7 +229,6 @@ export function monthlyWithdrawal(
   for (let i = 0; usable && i < 5; i++) {
     low = spendSupportedBy(total - k.healthPremiumReserve, {
       rate: k.effectiveSWR,
-      healthRate: k.tableSWR,
       profile: k.taxProfile,
       contingency: contingencyOf(k, spend),
       healthcarePercent: k.healthcareReservationPercent,
@@ -245,7 +242,6 @@ export function monthlyWithdrawal(
   if (usable && low > 0) {
     const again = spendSupportedBy(total - k.healthPremiumReserve, {
       rate: k.effectiveSWR,
-      healthRate: k.tableSWR,
       profile: k.taxProfile,
       contingency: contingencyOf(k, spend),
       healthcarePercent: k.healthcareReservationPercent,

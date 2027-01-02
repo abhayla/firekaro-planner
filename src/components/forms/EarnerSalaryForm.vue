@@ -309,7 +309,7 @@ function saveEdit() {
                 label="Annual CTC *"
                 prefix="₹"
                 density="comfortable"
-                hint="From your offer letter, including your employer's PF share"
+                hint="From your offer / increment letter"
                 persistent-hint
                 :rules="positiveCTCRules"
               />

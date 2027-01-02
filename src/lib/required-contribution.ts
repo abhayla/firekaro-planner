@@ -48,7 +48,7 @@ import { epsShareAnnualFor } from "@/lib/eps-pension";
 import type { Household } from "@/types/household";
 import type { Assumptions } from "@/types/assumptions";
 import { derive, type DeriveLens, type DeriveOverrides } from "@/lib/derive";
-import { survivesBadStart, LATEST_QUOTED_AGE } from "@/lib/enough";
+import { moneyLasts, LATEST_QUOTED_AGE } from "@/lib/enough";
 import { projectCorpus } from "@/lib/fire-math";
 import { toMonthly } from "@/lib/cashflow";
 import { expenseRowShare } from "@/lib/member-row-share";
@@ -157,8 +157,10 @@ export interface RequiredContributionResult {
    * amount is above today's investing: enough only if what pay rises leave over is invested too.
    */
   enoughAsSaving: boolean;
-  /** The amount can be reached by the target age, but no amount within reach lasts a bad start. */
-  shortInBadStart: boolean;
+  /** The amount can be reached by the target age, but no amount within reach lasts from it. */
+  moneyRunsShort: boolean;
+  /** The amount is met, yet on today's saving the money would run out: no surplus may be praised. */
+  surplusWillNotLast: boolean;
   /**
    * T-378: the three components of `needReal`, taken from the SAME at-target kernel run.
    *
@@ -334,7 +336,8 @@ export function requiredMonthlyContributionFor(
     return {
       requiredMonthlyReal: Number.POSITIVE_INFINITY,
       enoughAsSaving: false,
-      shortInBadStart: false,
+      moneyRunsShort: false,
+      surplusWillNotLast: false,
       monthlyPfSavedReal: 0,
       currentMonthlyReal: Math.max(0, Math.round(safe(k.monthlyContribution))),
       gapReal: Number.NaN, // → resolveGapTone "unknown" → the UI makes NO claim
@@ -405,15 +408,15 @@ export function requiredMonthlyContributionFor(
   // A plan whose date falls after its planned age already has one date, the headline's. Reading it
   // from the looked-at age instead let the slider move it: the rate and health money follow that age.
   const latePace = !lensedAdult && base.latePlan ? base.householdFireAge : null;
-  // Money is shared, so a partner's view is held to the household's run too: its saving is the
-  // household's, moved by what the partner would add.
+  // Money is shared, so a member's view is held to the household's run too: its saving is the
+  // household's, moved by what the member would add.
   const runLens = lensedMemberId ? { ...lens, viewingMemberId: null } : lens;
   const householdSaving = lensedMemberId ? derive(snapshot, assumptions, runLens, extraOverride).monthlyContribution : 0;
   // The run counts ages as the first earner's, and a partner's view names the partner's own.
   const ageGap = lensedAdult ? base.anchorAge - lensedAdult.anchorAge : 0;
   const lasts = (stopAge: number, monthly: number | null): boolean =>
     !!input.overrides?.amountOnly ||
-    survivesBadStart({
+    moneyLasts({
       snapshot,
       assumptions,
       lens: runLens,
@@ -429,8 +432,8 @@ export function requiredMonthlyContributionFor(
                 : monthly,
             },
     });
-  // The runs above test the amount only; no age is named for today's pace unless the money also
-  // lasts a bad start from it.
+  // The runs above test the amount only; no age is named for today's pace unless the money lasts
+  // from it in steady markets.
   const amountPace =
     paceAtTarget != null && paceAtTarget <= targetAge
       ? Math.min(latePace ?? paceOwnExit ?? paceAtTarget, targetAge)
@@ -439,7 +442,11 @@ export function requiredMonthlyContributionFor(
   const moneyDate = base.householdFireAge == null ? null : base.householdFireAge - ageGap;
   const paceFireAgeRaw = !shortAtPace
     ? amountPace
-    : moneyDate != null && moneyDate > amountPace! && moneyDate <= LATEST_QUOTED_AGE
+    : // A household date above the quoted ages was never run, whatever age it reads as here.
+      moneyDate != null &&
+        base.householdFireAge! <= LATEST_QUOTED_AGE &&
+        moneyDate > amountPace! &&
+        moneyDate <= LATEST_QUOTED_AGE
       ? moneyDate
       : null;
 
@@ -518,6 +525,8 @@ export function requiredMonthlyContributionFor(
       ...(monthly === null ? {} : { monthlyContributionReal: monthly }),
       targetRetirementAge: targetAge,
       npsExitYears,
+      // The run is tried once, on the amount found: trying it on every probe froze the screen.
+      amountOnly: true,
     });
     if (lensedMemberId) {
       const m = k.individualFireByMember.find((x) => x.memberId === lensedMemberId);
@@ -614,12 +623,12 @@ export function requiredMonthlyContributionFor(
     requiredMonthlyReal = up <= REQUIRED_CONTRIBUTION_TOLERANCE ? 0 : Math.ceil(up);
   }
 
-  // The money must also last after a bad start from that age. Runs are dear, so the amount is
-  // found first and the run tried on it; only where it fails is a larger one looked for.
-  let shortInBadStart = false;
+  // The money must also last from that age. Runs are dear, so the amount is found first and the
+  // run tried on it; only where it fails is a larger one looked for.
+  let moneyRunsShort = false;
   if (solve && Number.isFinite(requiredMonthlyReal) && !lasts(targetAge, requiredMonthlyReal)) {
     if (!lasts(targetAge, hi)) {
-      shortInBadStart = true;
+      moneyRunsShort = true;
       requiredMonthlyReal = Number.POSITIVE_INFINITY;
     } else {
       let lo = requiredMonthlyReal;
@@ -645,9 +654,16 @@ export function requiredMonthlyContributionFor(
   // from the ROUNDED real figure — otherwise the two numbers a user can check against each
   // other differ by a rupee for no reason.
   const needRealRounded = Math.max(0, Math.round(safe(needReal)));
+  // The higher figure can come from the amount test, so the run on today's saving is asked.
+  const surplusWillNotLast =
+    solve &&
+    Math.round(needReal) <= Math.round(haveAtTargetReal) &&
+    (moneyRunsShort ||
+      (requiredMonthlyReal > Math.max(0, Math.round(safe(currentMonthlyReal))) && !enoughAsSaving && !lasts(targetAge, null)));
   return {
     requiredMonthlyReal,
-    shortInBadStart,
+    moneyRunsShort,
+    surplusWillNotLast,
     enoughAsSaving,
     currentMonthlyReal: Math.max(0, Math.round(safe(currentMonthlyReal))),
     monthlyPfSavedReal,

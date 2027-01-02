@@ -66,9 +66,6 @@ function seed(load: (h: H, a: A) => void, mutate?: (d: Household) => void): Hous
   load(h, a);
   const d = JSON.parse(JSON.stringify(h.data)) as Household;
   mutate?.(d);
-  // These cases are about whose return pays, checked against a separate statute reference that
-  // has no PF. No PF keeps each salary wholly taxable.
-  for (const m of d.members) if (m.salary) m.salary.hasEpf = false;
   return d;
 }
 const vermas = (mutate?: (d: Household) => void) =>
@@ -324,7 +321,7 @@ function build(base: Household, g: Gen): Household {
           relation: a.relation,
           dateOfBirth: `${2025 - a.age}-04-01`,
           planToAge: 90,
-          ...(a.ctc > 0 ? { salary: { annualCTC: a.ctc, hikePercent: 5, hasEpf: false } } : {}),
+          ...(a.ctc > 0 ? { salary: { annualCTC: a.ctc, hikePercent: 5 } } : {}),
         }) as never,
     ),
     ...minorIds.map(
@@ -628,7 +625,7 @@ describe("#239 — deduction caps (one focused case per class)", () => {
     base = vermas();
   });
   const adult = (id: string, ctc: number) =>
-    ({ id, name: id, role: "ADULT", relation: "", dateOfBirth: "1985-04-01", planToAge: 90, ...(ctc ? { salary: { annualCTC: ctc, hikePercent: 5, hasEpf: false } } : {}) }) as never;
+    ({ id, name: id, role: "ADULT", relation: "", dateOfBirth: "1985-04-01", planToAge: 90, ...(ctc ? { salary: { annualCTC: ctc, hikePercent: 5 } } : {}) }) as never;
   const minor = (id: string) => ({ id, name: id, role: "DEPENDENT", dateOfBirth: "2015-01-01", planToAge: 90 }) as never;
   const household = (members: never[], otherIncome: Household["otherIncome"], liabilities: Household["liabilities"]) =>
     ({ ...base, members, otherIncome, liabilities, businesses: [], investments: [], insurance: [] }) as Household;
@@ -698,7 +695,7 @@ describe("#239 — deduction caps (one focused case per class)", () => {
   });
 
   it("class 6 (review MAJOR): clubbing uses POST-deduction income — never the parent the code would under-tax", () => {
-    const a = { ...(adult("A", 5_100_000) as object), salary: { annualCTC: 5_100_000, hikePercent: 5, employerNpsAnnual: 300_000, basicAnnual: 2_550_000, hasEpf: false } } as never;
+    const a = { ...(adult("A", 5_100_000) as object), salary: { annualCTC: 5_100_000, hikePercent: 5, employerNpsAnnual: 300_000, basicAnnual: 2_550_000 } } as never;
     const d = household([a, adult("B", 5_050_000), minor("M")], [interest("m", "M", 300_000)], []);
     // A (basic ₹25.5L recorded, so the 14% cap ₹3.57L admits all ₹3L): ₹51L − ₹75k − ₹3L 80CCD(2) = ₹47.25L; B: ₹50.5L − ₹75k = ₹49.75L → the minor belongs on B
     // (₹52.75L, near full 10% surcharge). Before: clubbed on A (₹50.25L, marginal relief) → ₹22,64,600.

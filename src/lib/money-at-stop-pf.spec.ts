@@ -36,31 +36,3 @@ describe("PF in how long the money lasts", () => {
     expect(money.gapNow).toBeLessThan(30_000);
   });
 });
-
-describe("PF after leaving work (EPF Scheme 2026)", () => {
-  beforeEach(() => setActivePinia(createPinia()));
-
-  const pfPots = (stopAge: number) => {
-    const { household } = applyQuickAnswers(
-      JSON.parse(JSON.stringify(emptyHousehold())),
-      { ...emptyQuickAnswers(), age: 35, income: 100_000, spend: 60_000, sip: 10_000 },
-      { assumptions: DEFAULT_ASSUMPTIONS, now: new Date("2027-01-01") },
-    );
-    household.investments = household.investments.filter((i) => i.type === "EPF_VPF");
-    const money = moneyAtStop({ snapshot: household, assumptions: DEFAULT_ASSUMPTIONS, lens, stopAge, currentYear: 2027 });
-    // EPF is paid out tax-free, then earns like a deposit; the first row is the PF balance itself.
-    return money.pots;
-  };
-
-  it("opens three quarters at the stop and the rest a year later, not at 60", () => {
-    const pots = pfPots(45);
-    const held = pots.filter((p) => p.opensYear === 11);
-    expect(held).toHaveLength(1);
-    expect(held[0]!.valueAtStop / pots[0]!.valueAtStop).toBeCloseTo(1 / 3, 5);
-    expect(pots.every((p) => p.opensYear <= 11)).toBe(true);
-  });
-
-  it("opens all of it at a stop of 55 or later", () => {
-    expect(pfPots(55).every((p) => p.opensYear === 20)).toBe(true);
-  });
-});

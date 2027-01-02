@@ -1,5 +1,3 @@
-import { basicForNpsCap, employerPfInPay } from "@/lib/salary-cash";
-import { singleEarnerNpsArgs } from "@/lib/tax";
 /**
  * How much term cover each earner's family would need if that earner died, and the health cover
  * commonly advised. A rule of thumb agreed with the calculation recheck (1 Jan 2027), not a
@@ -60,17 +58,7 @@ export function lifeCoverNeeds(household: Household, today: Date, fy: string): C
       annualCTC: pay,
       annualPf: pfFromInvestmentRows(household, m.id),
       annualEmployerNps: employerNpsOf([m]),
-      annualTax: computeTax({
-        grossIncome: pay,
-        regime: "NEW",
-        fy,
-        ...singleEarnerNpsArgs(
-          m.salary?.employerNpsAnnual ?? 0,
-          basicForNpsCap(m.salary),
-          m.salary?.employerSector ?? "private",
-          employerPfInPay(m.salary, pfFromInvestmentRows(household, m.id)),
-        ),
-      }).totalTax,
+      annualTax: computeTax({ grossIncome: pay, regime: "NEW", fy }).totalTax,
       professionalTax: PROFESSIONAL_TAX_ANNUAL_PER_EARNER,
     }).annual;
   };

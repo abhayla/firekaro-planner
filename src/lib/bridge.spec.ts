@@ -73,14 +73,12 @@ describe("computeBridgeCoverage — fully-liquid household is covered (no headli
     expect(r.reachableCorpus).toBeGreaterThan(0);
   });
 
-  it("EPF opens on leaving work: three quarters at once, the held quarter a year later", () => {
+  it("EPF counts as liquid at the FIRE age (job exit) → still covered", () => {
     const r = computeBridgeCoverage(
       baseInput({ retirementAge: 50, holdings: [holding("EPF_VPF", 20_000_000)] }),
     );
     expect(r.covered).toBe(true);
-    expect(r.unlockTimeline).toHaveLength(1);
-    expect(r.unlockTimeline[0]!.age).toBe(51);
-    expect(r.lockedCorpus).toBeCloseTo(r.reachableCorpus / 3, -1);
+    expect(r.unlockTimeline).toHaveLength(0);
   });
 });
 

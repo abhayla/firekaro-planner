@@ -137,16 +137,3 @@ export function goalMoneyText(cost: GoalCost, stopAge: number, money: (rupees: n
     ? `${number} the number at ${stopAge}, and ${totalSays}.`
     : `${number} the number at ${stopAge}.`;
 }
-
-/** Education goals that could be the course being typed: all but those naming a different child. */
-export function possibleSameCourse<T extends { label: string }>(
-  goals: T[],
-  typedLabel: string,
-  childNames: string[],
-): T[] {
-  const typedFor = childNamedIn(typedLabel, childNames);
-  return goals.filter((g) => {
-    const savedFor = childNamedIn(g.label, childNames);
-    return !(typedFor && savedFor && typedFor !== savedFor);
-  });
-}
