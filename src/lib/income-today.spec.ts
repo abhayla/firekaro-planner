@@ -93,7 +93,7 @@ describe("income if you stop today (F4)", () => {
     const open = run(household([hold("MutualFunds", 10_000_000), hold("EPF_VPF", 5_000_000)]));
     expect(open.monthlyAfterTax).toBeGreaterThan(base.monthlyAfterTax);
     expect(more.monthlyAfterTax).toBeCloseTo(open.monthlyAfterTax, 0);
-    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 1_250_000, lockedMixed: 0, unvestedEsop: 0 });
+    expect(more.leftOut).toEqual({ property: 9_000_000, nps: 2_000_000, lockedPf: 1_250_000, heldEpf: expect.any(Number), lockedMixed: 0, unvestedEsop: 0 });
   });
 
   it("counts PPF from 60, and all of EPF from 55", () => {
