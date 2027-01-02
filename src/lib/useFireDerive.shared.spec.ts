@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
 import { useHouseholdStore } from "@/stores/household";
 import { useAssumptionsStore } from "@/stores/assumptions";
@@ -15,8 +15,23 @@ describe("one set of figures per app", () => {
     const before = first.fireNumber.value;
     useHouseholdStore().data.expenses.avgMonthly *= 2;
     expect(first.fireNumber.value).toBeGreaterThan(before);
+    const spent = first.fireNumber.value;
     useAssumptionsStore().values.inflation += 0.01;
-    expect(first.planLeverEffects.value.baseline.currentMonthlyReal).toBeGreaterThanOrEqual(0);
+    expect(first.deflateProjection(true).length).toBeGreaterThan(0);
+    useAssumptionsStore().values.swrOverride = 0.03;
+    expect(first.fireNumber.value).not.toBe(spent);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("works the figures out afresh on a new day", () => {
+    setActivePinia(createPinia());
+    loadSeed("sharmas");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 0, 2, 12));
+    const today = useFireDerive();
+    vi.setSystemTime(new Date(2027, 0, 3, 12));
+    expect(useFireDerive()).not.toBe(today);
   });
 
   it("does not carry figures over to another app", () => {
