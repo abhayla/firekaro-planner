@@ -52,3 +52,26 @@ export function hasOpenPropertyQuestion(household: Household): boolean {
   if (properties.some((p) => !p.whenYouStop)) return true;
   return household.otherIncome.some((o) => o.type === "Rental" && rentProperty(o, properties) === undefined);
 }
+
+/**
+ * What a screen says was taken for anything unanswered, naming the properties. Null where nothing
+ * is open.
+ */
+export function propertyAssumptionText(household: Household, assumed: SellOrKeep): string | null {
+  const properties = askedProperties(household.investments);
+  const open = properties.filter((p) => !p.whenYouStop);
+  if (open.length > 0) {
+    const names = propertyNames(open);
+    return assumed === "Sell"
+      ? `This assumes you sell ${names} when you stop working, and the rent from ${open.length === 1 ? "it" : "them"} stops.`
+      : `This assumes you keep ${names} and live partly on the rent.`;
+  }
+  const unlinked = household.otherIncome.some((o) => o.type === "Rental" && rentProperty(o, properties) === undefined);
+  if (!unlinked) return null;
+  return assumed === "Sell"
+    ? "A rent does not say which property it is from, so it is not counted after you stop working."
+    : "A rent does not say which property it is from. It is counted after you stop working.";
+}
+
+export const propertyNames = (properties: readonly Investment[]): string =>
+  properties.map((p) => p.label || "your property").join(" and ");

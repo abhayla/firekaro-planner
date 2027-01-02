@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAskedProperty, isSpendable } from "@/lib/let-property";
 import { isAnswerAge, latestStopAge } from "@/lib/latest-stop-age";
 import { typedMonthly } from "@/lib/money-pots";
 import DateCondition from "@/components/shared/DateCondition.vue";
@@ -70,7 +71,7 @@ const agesOwner = computed(() => {
 // Property other than the home counts towards the target, but cannot be spent without selling.
 const otherProperty = computed(() =>
   fire.memberFinancials.value.scopedInvestments
-    .filter((i) => i.type === "RealEstate" && i.realEstateRole !== "PrimaryResidence")
+    .filter((i) => isAskedProperty(i) && isSpendable(i, fire.propertyAssumed.value ?? "Sell"))
     .reduce((s, i) => s + Math.max(0, i.value), 0),
 );
 

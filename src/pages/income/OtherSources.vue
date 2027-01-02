@@ -168,7 +168,8 @@ function blankDraft(type: OtherIncomeType): Partial<OtherIncomeLine> {
   return {
     type,
     source: recent?.source ?? "Direct",
-    sourceEntityId: recent?.sourceEntityId,
+    // Which property a rent is from is asked each time, never copied from the last one.
+    sourceEntityId: type === "Rental" ? undefined : recent?.sourceEntityId,
     label: "",
     amount: undefined,
     frequency: recent?.frequency ?? "M",

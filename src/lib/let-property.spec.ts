@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { derive } from "@/lib/derive";
 import { resolveHouseholdBasket } from "@/lib/assumption-math";
 import { incomeIfYouStopToday } from "@/lib/income-today";
-import { NOT_A_LISTED_PROPERTY, rentContinues } from "@/lib/let-property";
+import { NOT_A_LISTED_PROPERTY, propertyAssumptionText, rentContinues } from "@/lib/let-property";
 import { DEFAULT_ASSUMPTIONS as A } from "@/types/assumptions";
 import type { Household } from "@/types/household";
 
@@ -87,6 +87,24 @@ describe("a let property is sold or kept, never both", () => {
     const line = { ...h.otherIncome[0]!, sourceEntityId: undefined };
     expect(rentContinues(line, h.investments, "Keep")).toBe(true);
     expect(rentContinues(line, h.investments, "Sell")).toBe(false);
+  });
+
+  it("says what was assumed only for what is unanswered, by name", () => {
+    expect(propertyAssumptionText(flat(100000), "Keep")).toContain("keep f1");
+    expect(propertyAssumptionText(flat(100000, "Keep"), "Sell")).toBeNull();
+    const two = couple([
+      { id: "f1", value: 20000000, rent: 60000, answer: "Keep" },
+      { id: "f2", value: 10000000, rent: 20000, answer: "Keep" },
+    ]);
+    two.otherIncome[0]!.sourceEntityId = undefined;
+    expect(propertyAssumptionText(two, "Sell")).not.toContain("you sell");
+  });
+
+  it("money set against the plan's need uses the plan's own assumption", () => {
+    const h = flat(100000);
+    const money = (answer: "Sell" | "Keep") => incomeIfYouStopToday(flat(100000, answer), A, CLOCK).basis.money;
+    expect(incomeIfYouStopToday(h, A, CLOCK, "Keep").basis.money).toBe(money("Keep"));
+    expect(incomeIfYouStopToday(h, A, CLOCK, "Sell").basis.money).toBe(money("Sell"));
   });
 
   it("stop today shows the lower of the two while unanswered", () => {

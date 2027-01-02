@@ -4,6 +4,8 @@ import { computed } from "vue";
 import { useFireDerive } from "@/lib/useFireDerive";
 import { useUiStore } from "@/stores/ui";
 import { dateConditionText } from "@/lib/date-condition";
+import { isAskedProperty, propertyAssumptionText } from "@/lib/let-property";
+import { useHouseholdStore } from "@/stores/household";
 
 const fire = useFireDerive();
 const ui = useUiStore();
@@ -11,19 +13,22 @@ const text = computed(() =>
   fire.dateCondition.value ? dateConditionText(fire.dateCondition.value) : null,
 );
 // What was taken for a property the user has not answered about.
+const household = useHouseholdStore();
 const property = computed(() =>
-  fire.propertyAssumed.value === "Sell"
-    ? "This assumes you sell your let property and its rent stops."
-    : fire.propertyAssumed.value === "Keep"
-      ? "This assumes you keep your let property and live partly on its rent."
-      : null,
+  fire.propertyAssumed.value ? propertyAssumptionText(household.data, fire.propertyAssumed.value) : null,
+);
+// A rent that names no property is put right on the rent itself.
+const answerAt = computed(() =>
+  household.data.investments.some((i) => isAskedProperty(i) && !i.whenYouStop)
+    ? "/investments"
+    : "/income/other-sources",
 );
 </script>
 
 <template>
   <div v-if="property" class="date-condition" data-testid="property-assumption">
     <div class="text-body-2">
-      {{ property }} <RouterLink to="/investments">Tell us what you will do</RouterLink>
+      {{ property }} <RouterLink :to="answerAt">Tell us</RouterLink>
     </div>
   </div>
   <div v-if="text" class="date-condition" data-testid="date-condition">

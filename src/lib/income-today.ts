@@ -14,6 +14,7 @@ import {
   isAskedProperty,
   isSpendable,
   NOT_A_LISTED_PROPERTY,
+  propertyNames,
   rentContinues,
   type SellOrKeep,
 } from "@/lib/let-property";
@@ -90,8 +91,8 @@ export interface IncomeToday {
   /** Held but not counted. */
   /** What was assumed for properties the user has not answered. */
   propertyAssumed?: SellOrKeep;
-  /** True when the figure counts the money from selling a property today. */
-  sellsProperty?: boolean;
+  /** The properties whose sale the figure counts, by name; null when it counts none. */
+  soldNames?: string | null;
   leftOut: {
     property: number;
     nps: number;
@@ -115,7 +116,10 @@ export function incomeIfYouStopToday(
   household: Household,
   assumptions: Assumptions,
   clock: IncomeTodayClock,
+  /** The plan's own assumption, for a caller that sets this money against the plan's need. */
+  planAssumes?: SellOrKeep | null,
 ): IncomeToday {
+  if (planAssumes) return { ...incomeWith(household, assumptions, clock, planAssumes), propertyAssumed: planAssumes };
   if (!hasOpenPropertyQuestion(household)) return incomeWith(household, assumptions, clock, "Sell");
   // Unanswered: the lower of the two monthly figures.
   const sell = incomeWith(household, assumptions, clock, "Sell");
@@ -301,7 +305,7 @@ function incomeWith(
 
   return {
     ageOwner,
-    sellsProperty: askedProperties(household.investments).some((p) => isSpendable(p, assumed)),
+    soldNames: propertyNames(askedProperties(household.investments).filter((p) => isSpendable(p, assumed))) || null,
     basisAfterLoans: {
       ...basis,
       money: Math.max(0, held - setAside.loans),
