@@ -573,17 +573,17 @@ function heldToStopAge(
   // The whole plan (need, chart, range) is then the one for the age work actually stops.
   const stopAge = Number.isFinite(yearsToRegular) ? planned.anchorAge + Math.ceil(yearsToRegular) : null;
   // A date held past both the planned run's own date and the target leaves that run drawing NPS
-  // at a date nobody is shown, so the chart and the milestones card priced one age two ways.
+  // at a date nobody is shown. Take the target's own run, which is what the milestones card uses.
   const heldPastNps =
     stopAge != null &&
     stopAge > planned.targetRetirementAge &&
     yearsToRegular > planned.yearsToRegular &&
     entered.investments.some((i) => i.type === "NPS");
-  const plan =
-    stopAge == null ||
-    (!heldPastNps &&
-      (stopAge >= planned.targetRetirementAge ||
-        sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)))
+  const plan = heldPastNps
+    ? at(planned.targetRetirementAge, planned.anchorAge)
+    : stopAge == null ||
+        stopAge >= planned.targetRetirementAge ||
+        sameNeed(stopAge, planned.targetRetirementAge, planned.anchorAge)
       ? planned
       : at(stopAge, planned.anchorAge);
   // A date after the planned age was solved with that age's smaller need. The FIRE number shown
