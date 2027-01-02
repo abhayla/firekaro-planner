@@ -574,7 +574,7 @@ function heldToStopAge(
   // A date is quoted only while the older earner is no older than the limit. The screens check
   // that limit against the first earner's age, which is enough when the first is the older one.
   const quotable = (years: number): number =>
-    (planned.olderAgeShift > 0 || planned.quotedAgeShift < 0) &&
+    planned.olderAgeShift > 0 &&
     years > 0 &&
     planned.anchorAge + planned.olderAgeShift + Math.ceil(years) > LATEST_QUOTED_AGE
       ? Number.POSITIVE_INFINITY
