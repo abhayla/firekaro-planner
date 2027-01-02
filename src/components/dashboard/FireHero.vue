@@ -990,6 +990,9 @@ function showStopToday() {
               {{ PRESCRIPTION_GROWTH_CLAUSE }} (you do
               {{ formatINRCompact(req.currentMonthlyReal) }} now) to retire at
               {{ targetAge }}<template v-if="feasibilityNote"> — {{ feasibilityNote }}</template>
+              <span v-if="gapTone === 'surplus'" data-testid="hero-money-short-note">
+                The amount is there, but on today's saving the money would run out before your plan ends.
+              </span>
             </template>
           </div>
         </div>

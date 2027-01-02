@@ -439,7 +439,11 @@ export function requiredMonthlyContributionFor(
   const moneyDate = base.householdFireAge == null ? null : base.householdFireAge - ageGap;
   const paceFireAgeRaw = !shortAtPace
     ? amountPace
-    : moneyDate != null && moneyDate > amountPace! && moneyDate <= LATEST_QUOTED_AGE
+    : // A household date above the quoted ages was never run, whatever age it reads as here.
+      moneyDate != null &&
+        base.householdFireAge! <= LATEST_QUOTED_AGE &&
+        moneyDate > amountPace! &&
+        moneyDate <= LATEST_QUOTED_AGE
       ? moneyDate
       : null;
 

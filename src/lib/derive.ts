@@ -473,13 +473,13 @@ function heldToStopAge(
   // The amount test gives the age; the money must also reach the plan-to age from it in steady
   // markets. Where it does not, the first later age that passes is the date, looked for as far as
   // any age is quoted.
-  const lasting = (years: number): number => {
+  const lasting = (years: number, latest = LATEST_QUOTED_AGE): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
-    if (first > LATEST_QUOTED_AGE) return years;
+    if (first > latest) return years;
     // Every age in turn: a later one can fail after an earlier one passed (a large goal falling
     // due), so no range can be skipped.
-    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
+    for (let stopAge = first; stopAge <= latest; stopAge++) {
       const passes = moneyLasts({
         snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge,
       });
@@ -503,14 +503,17 @@ function heldToStopAge(
         ownPlannedAge,
         (age) => inRun(at(age, member.anchorAge)).yearsToIndividualFire,
       );
-      // No run can be made for one person's share, so theirs waits with the household's.
-      const years = waitsForMoney() ? Math.max(amountYears, yearsToRegular) : amountYears;
+      // One person's share cannot be run alone, so the shared money is run at their date: a partner
+      // is never shown an age it does not last from. The run counts the first earner's age.
+      const amountDate = waitsForMoney() ? Math.max(amountYears, yearsToRegular) : amountYears;
+      const latest = LATEST_QUOTED_AGE + planned.anchorAge - member.anchorAge;
+      const years = lasting(amountDate, latest);
       if (years === member.yearsToIndividualFire) return member;
       const age = member.anchorAge + Math.ceil(years);
       return {
         // A later stop takes their need figures from the run for that age. An earlier date keeps
         // them: "FIRE number" stays the one for the age on the plan.
-        ...(years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
+        ...(!Number.isFinite(years) || years < member.yearsToIndividualFire ? member : inRun(at(age, member.anchorAge))),
         yearsToIndividualFire: years,
         individualFireAge: age,
       };
