@@ -472,16 +472,26 @@ function heldToStopAge(
   };
   const held = (field: DateField) =>
     dateFor(planned[field], planned.anchorAge, planned.targetRetirementAge, (age) => at(age, planned.anchorAge)[field]);
-  // The amount test gives the age; the money must also last after a bad start from it. Each later
-  // age is tried in turn, as far as any age is quoted.
+  // The amount test gives the age; the money must also last after a bad start from it. Where it
+  // does not, the first later age that passes is the date, looked for as far as any age is quoted.
   const lasting = (years: number): number => {
     if (overrides?.amountOnly || !Number.isFinite(years)) return years;
     const first = planned.anchorAge + Math.ceil(years);
-    for (let stopAge = first; stopAge <= LATEST_QUOTED_AGE; stopAge++) {
-      const passes = survivesBadStart({ snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge });
-      if (passes) return stopAge === first ? years : stopAge - planned.anchorAge;
+    if (first > LATEST_QUOTED_AGE) return years;
+    const passes = (stopAge: number) =>
+      survivesBadStart({ snapshot: entered, assumptions, lens, stopAge, currentYear, overrides, anchorAge: planned.anchorAge });
+    if (passes(first)) return years;
+    if (first === LATEST_QUOTED_AGE || !passes(LATEST_QUOTED_AGE)) return Number.POSITIVE_INFINITY;
+    // A later stop asks the money to last for less long, so once one age passes the later ones do:
+    // halve the range rather than run every age.
+    let fails = first;
+    let works = LATEST_QUOTED_AGE;
+    while (works - fails > 1) {
+      const mid = Math.floor((fails + works) / 2);
+      if (passes(mid)) works = mid;
+      else fails = mid;
     }
-    return first > LATEST_QUOTED_AGE ? years : Number.POSITIVE_INFINITY;
+    return works - planned.anchorAge;
   };
 
   const members = once(() =>
